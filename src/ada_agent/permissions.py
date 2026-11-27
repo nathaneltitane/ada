@@ -6,6 +6,7 @@ import json
 import os
 
 from .filesystem import Workspace, protected_check
+from .messages import detail_format
 
 ALLOW, ASK, DENY = "allow", "ask", "deny"
 _ORDER = {ALLOW: 0, ASK: 1, DENY: 2}
@@ -44,12 +45,12 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 		with open(path, encoding="utf-8") as handle:
 			loaded = json.load(handle)
 		if not isinstance(loaded, dict):
-			raise ValueError("top level must be an object")
+			raise ValueError("it must hold a JSON object")
 		data.update(loaded)
 	except FileNotFoundError:
 		pass
 	except (OSError, ValueError) as error:
-		raise PermissionError_(f"cannot read {path}: {error}")
+		raise PermissionError_(f"Permissions unreadable: {path}, {detail_format(error)}.")
 
 	# project rules can only tighten
 
@@ -65,9 +66,9 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 			pass
 	for rule in data["rules"]:
 		if rule.get("action") not in _ORDER:
-			raise PermissionError_(f"invalid rule action in permissions: {rule!r}")
+			raise PermissionError_("Permissions invalid: unknown action in rule. Use 'allow', 'ask' or 'deny'.")
 	if data.get("autonomy") not in ("guided", "strict"):
-		raise PermissionError_("autonomy must be 'guided' or 'strict'")
+		raise PermissionError_("Permissions invalid: 'autonomy' must be 'guided' or 'strict'.")
 	return data
 
 # permission policy
@@ -151,7 +152,7 @@ class Policy:
 			if bad:
 				return DENY, bad
 		if executable in INTERPRETERS and (executable == "env" or any(argument in INTERPRETER_FLAGS for argument in argv[1:])):
-			return ASK, "command interpretation requested; explicit approval required"
+			return ASK, "it runs a command interpreter"
 		if executable in ("find",) and any(argument in ("-exec", "-execdir", "-delete", "-ok") for argument in argv):
 			return ASK, "find can execute or delete"
 		return None

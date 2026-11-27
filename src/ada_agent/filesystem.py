@@ -31,7 +31,7 @@ class OutsideRootsError(PathError):
 
 		# use to keep the refused directory
 
-		super().__init__(f"{path} is not in your trusted directories list (edit 'roots' in config.json)")
+		super().__init__(f"Directory not trusted: {path}. Start ADA there and answer yes, or add it to 'roots' in config.json.")
 		self.path = path
 
 def protected_check(path_relative: str) -> bool:
@@ -155,7 +155,7 @@ class Workspace:
 
 		real = os.path.realpath(os.path.expanduser(root))
 		if not os.path.isdir(real):
-			raise PathError(f"workspace is not a directory: {root}")
+			raise PathError(f"Not a directory: {root}.")
 		if not any(self.inside_check(real, root_allowed) for root_allowed in allowed_roots):
 			raise OutsideRootsError(real)
 		self.root = real

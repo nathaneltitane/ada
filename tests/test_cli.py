@@ -47,7 +47,7 @@ class TrustTests(unittest.TestCase):
 			os.makedirs(path_outside)
 			code, out, err = ada_run_terminal(environment, ["-w", path_outside], "y\n/exit\n")
 			self.assertEqual(code, 0, err)
-			self.assertIn("is not in your trusted directories list", err)
+			self.assertIn("trusted directories list", err)
 			self.assertEqual(roots_read(environment), [environment.root, path_outside])
 			saved = json.load(open(os.path.join(environment.directory_configuration, "config.json")))
 			self.assertEqual(saved["host"], "http://127.0.0.1:1")
@@ -68,7 +68,7 @@ class TrustTests(unittest.TestCase):
 			os.makedirs(path_outside)
 			code, out, err = ada_run_terminal(environment, ["-w", path_outside], "n\n")
 			self.assertEqual(code, 2)
-			self.assertIn("is not in your trusted directories list", err)
+			self.assertIn("trusted directories list", err)
 			self.assertEqual(roots_read(environment), [environment.root])
 
 	def test_one_shot_and_system_root_never_ask(self):
@@ -116,7 +116,7 @@ class TrustTests(unittest.TestCase):
 			del sys.modules["readline"]
 			self.assertTrue(cli.trust_ask("/outside"))
 		text = output.getvalue()
-		self.assertEqual(text.count("is not in your trusted directories list"), 2)
+		self.assertEqual(text.count("trusted directories list"), 2)
 		self.assertIn("\x1b[3A\x1b[J", text)
 		self.assertIs(handlers[signal.SIGWINCH], signal.SIG_DFL)
 
@@ -129,10 +129,10 @@ class CliTests(unittest.TestCase):
 			result = ada_run(environment, ["--workspace", "/definitely/not/here"])
 			self.assertEqual(result.returncode, 2)
 			self.assertNotIn("Traceback", result.stderr)
-			self.assertIn("ada: error:", result.stderr)
+			self.assertIn("[  𐄂  ] Not a directory", result.stderr)
 			result = ada_run(environment, ["--workspace", environment.temporary.name])
 			self.assertNotIn("Traceback", result.stderr)
-			self.assertIn("is not in your trusted directories list", result.stderr)
+			self.assertIn("Directory not trusted", result.stderr)
 
 	def test_bad_config_is_concise(self):
 
@@ -157,7 +157,7 @@ class CliTests(unittest.TestCase):
 			self.assertEqual(out["stats"]["passes"], 2)
 			self.assertEqual(out["stats"]["tool_calls"], 1)
 			self.assertEqual(out["text"], "it is x")
-			self.assertIn("▸ read a.py", result.stderr)
+			self.assertIn("[  ▷  ] read a.py", result.stderr)
 			files = os.listdir(os.path.join(environment.datadir, "sessions"))
 			self.assertEqual(len(files), 1)
 			r2 = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--json-stats"], mock=mock)
@@ -176,7 +176,7 @@ class CliTests(unittest.TestCase):
 		with Environment() as environment:
 			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"])
 			self.assertEqual(result.returncode, 1)
-			self.assertIn("cannot reach Ollama", result.stderr)
+			self.assertIn("Ollama not reachable", result.stderr)
 			self.assertNotIn("Traceback", result.stderr)
 
 	def test_interactive_slash_commands(self):
@@ -188,8 +188,9 @@ class CliTests(unittest.TestCase):
 			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/stats\n/context\n/sessions\n/model foo:1\n/config\n/reset\n/bogus\n/exit\n", mock=mock)
 			mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "Context: about", "Model set to foo:1", "Instructions: built-in", "Started a fresh session", "/bogus is not a command"):
+			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "Context: about", "Model set: foo:1.", "Instructions: built-in", "Session started:"):
 				self.assertIn(needle, result.stdout, needle)
+			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
 
 	def test_tab_completes_slash_commands(self):
 
@@ -251,7 +252,7 @@ class CliTests(unittest.TestCase):
 			result = ada_run(environment, ["-W"], mock=mock)
 			mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn(f"warmed up for {other}", result.stdout)
+			self.assertIn(f"Loaded qwen3-coder:30b for {other}", result.stdout)
 			self.assertIn(f"Workspace: {other}", mock.requests[1]["messages"][0]["content"])
 
 	def test_warm_up_flag_gives_up_on_errors(self):
@@ -261,7 +262,7 @@ class CliTests(unittest.TestCase):
 		with Environment() as environment:
 			result = ada_run(environment, ["--warm-up", "-w", environment.directory_workspace], mock=MockOllama([]))
 			self.assertEqual(result.returncode, 1)
-			self.assertIn("warm-up failed", result.stderr)
+			self.assertIn("Ollama error: 500", result.stderr)
 
 	def test_migrate_flag(self):
 
@@ -271,7 +272,7 @@ class CliTests(unittest.TestCase):
 			os.makedirs(environment.datadir, exist_ok=True)
 			json.dump({"messages": [{"role": "user", "content": "old"}]}, open(os.path.join(environment.datadir, "session.json"), "w"))
 			result = ada_run(environment, ["--migrate"])
-			self.assertIn("migrated legacy session", result.stdout)
+			self.assertIn("Old session moved", result.stdout)
 			self.assertTrue(os.path.exists(os.path.join(environment.datadir, "session.json")))
 
 if __name__ == "__main__":

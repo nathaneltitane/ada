@@ -16,7 +16,8 @@ import time
 from . import __version__, config as module_configuration, permissions as module_permissions
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
-from .ollama import OllamaError
+from .messages import COLOR_MARKER, INDENT, detail_format, marker_build
+from .ollama import OllamaError, OllamaUnreachableError
 from .session import SessionError, SessionStore
 from .stats import Stats
 from .tools import Tools
@@ -26,21 +27,21 @@ from .tools import Tools
 SECONDS_OLLAMA_WAIT = 120
 SECONDS_OLLAMA_RETRY = 5
 
-HELP = """/help       this help
-/cd [dir]   switch to another directory (new session); a plain 'cd dir' works too
-/stats      statistics for the last request and the session
-/context    context occupancy (measured vs estimated)
-/reset      start a fresh session in this workspace
-/save       write the session now (autosaved after every step)
-/sessions   list sessions for this workspace
-/resume [id] resume latest (or given) session
-/model [m]  show or set the model for this run
-/config     effective configuration and file locations
-/exit       end the session (/bye works too)"""
+HELP = """/help         show this help
+/cd [dir]     switch directory and start a new session, a plain 'cd dir' works too
+/stats        statistics for the last request and the session
+/context      context use, measured and estimated
+/reset        start a fresh session in this directory
+/save         save the session now, it also saves after every step
+/sessions     list the sessions of this directory
+/resume [id]  resume the latest or a given session
+/model [m]    show or set the model for this session
+/config       settings and file locations
+/exit         end the session"""
 
 # slash commands for tab completion, taken from the help
 
-COMMANDS = [line.split()[0] for line in HELP.splitlines()] + ["/bye", "/quit"]
+COMMANDS = [line.split()[0] for line in HELP.splitlines()] + ["/quit"]
 
 def command_complete(text, state):
 
@@ -68,6 +69,41 @@ def completion_setup():
 	readline.set_completer_delims(readline.get_completer_delims().replace("/", ""))
 	readline.parse_and_bind("tab: complete")
 	readline.parse_and_bind("set show-all-if-ambiguous on")
+
+def message_format(kind: str, text: str, is_color: bool) -> str:
+
+	# use to put a marker before a message - continuation lines line up with its text
+
+	marker = marker_build(kind)
+	if is_color:
+		marker = f"\033[{COLOR_MARKER}m{marker}\033[0m"
+	return f"{marker} " + text.replace("\n", "\n" + INDENT)
+
+def color_check(stream) -> bool:
+
+	# use to check that a stream takes color
+
+	return stream.isatty() and "NO_COLOR" not in os.environ
+
+def message_print(kind: str, text: str, stream=None) -> None:
+
+	# use to print a message outside the terminal interface
+
+	stream = stream or sys.stderr
+	print(message_format(kind, text, color_check(stream)), file=stream, flush=True)
+
+def count_build(count: int, singular: str, plural: str) -> str:
+
+	# use to write a count with its word
+
+	return f"{count:,} {singular if count == 1 else plural}"
+
+def sentence_build(text: str) -> str:
+
+	# use to turn a lowercase detail into a sentence
+
+	text = text.strip().rstrip(".")
+	return f"{text[:1].upper()}{text[1:]}." if text else ""
 
 # terminal interface
 
@@ -104,20 +140,25 @@ class Terminal:
 			sys.stdout.flush()
 			self._streaming = False
 
+	def message_show(self, kind: str, text: str, stream=None) -> None:
+
+		# use to print a message with its marker
+
+		self.stream_end()
+		print(message_format(kind, text, self.color), file=stream or sys.stderr, flush=True)
+
 	def information_show(self, text: str) -> None:
 
 		# use to print a status note
 
-		self.stream_end()
-		print(self._color("2", f"· {text}"), file=sys.stderr)
+		self.message_show("information", text)
 
 	def tool_announce(self, summary: str) -> None:
 
 		# use to announce a tool call
 
 		if self.configuration["verbosity"] >= 1:
-			self.stream_end()
-			print(self._color("36", f"▸ {summary}"), file=sys.stderr, flush=True)
+			self.message_show("action", summary)
 
 	def result_show(self, raw: str, truncated: bool, seconds: float) -> None:
 
@@ -129,31 +170,29 @@ class Terminal:
 		elif value == 2:
 			first = raw.strip().replace("\n", " ⏎ ")
 			limit = self.configuration["preview_chars"]
-			more = f" … (+{len(raw) - limit} chars)" if len(first) > limit else ""
-			print(self._color("2", f"  {first[:limit]}{more}"), file=sys.stderr)
+			more = f" … +{len(first) - limit:,} characters" if len(first) > limit else ""
+			print(INDENT + self._color("2", f"{first[:limit]}{more}"), file=sys.stderr)
 		if value >= 1 and truncated:
-			print(self._color("33", f"  result truncated for the model ({len(raw)} chars > {self.configuration['tool_chars']})"), file=sys.stderr)
+			self.message_show("information", f"Result shortened for the model: {len(raw):,} characters, limit {self.configuration['tool_chars']:,}.")
 
 	def denial_show(self, summary: str, reason: str) -> None:
 
 		# use to show a refused call
 
-		print(self._color("31", f"✗ {summary}: {reason}"), file=sys.stderr)
+		self.message_show("error", f"Refused: {summary}, {detail_format(reason)}.")
 
 	def approval_ask(self, summary: str, reason: str, diff: str) -> str:
 
 		# use to ask for approval
 
-		self.stream_end()
-		print(self._color("33", f"? {summary}"), file=sys.stderr)
-		print(self._color("2", f"  ({reason})"), file=sys.stderr)
+		self.message_show("question", f"{summary}\n{sentence_build(reason)}")
 		if diff:
-			print("\n".join("  " + diff_line for diff_line in diff.splitlines()[:30]), file=sys.stderr)
+			print("\n".join(INDENT + diff_line for diff_line in diff.splitlines()[:30]), file=sys.stderr)
 		if not self.interactive:
-			print(self._color("31", "  declined (non-interactive run)"), file=sys.stderr)
+			self.message_show("warning", "Declined: no one to ask in a non-interactive run.")
 			return "no"
 		try:
-			answer = input("  allow? [y]es / [n]o / [a]lways this exact call: ").strip().lower()
+			answer = input(f"{INDENT}Allow? [y]es / [n]o / [a]lways for this exact call: ").strip().lower()
 		except (EOFError, KeyboardInterrupt):
 			return "no"
 		return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
@@ -191,12 +230,12 @@ def trust_ask(path: str) -> bool:
 	# use to ask before trusting a directory
 
 	lines = [
-		f"  {path} is not in your trusted directories list.",
-		"  By adding it, ADA can read, search and edit everything inside it.",
+		message_format("question", f"{path} is not in your trusted directories list.", color_check(sys.stderr)),
+		f"{INDENT}By adding it, ADA can read, search and edit everything inside it.",
 		"",
 	]
 	try:
-		answer = question_ask(lines, "  Add directory? [y]es / [n]o: ").strip().lower()
+		answer = question_ask(lines, f"{INDENT}Add directory? [y]es / [n]o: ").strip().lower()
 	except (EOFError, KeyboardInterrupt):
 		return False
 	finally:
@@ -227,7 +266,7 @@ def error_report(message: str, code: int = 2) -> "int":
 
 	# use to print an error
 
-	print(f"ada: error: {message}", file=sys.stderr)
+	message_print("error", message)
 	return code
 
 def model_warm_wait(agent: Agent, configuration: dict, path_workspace: str) -> int:
@@ -242,11 +281,11 @@ def model_warm_wait(agent: Agent, configuration: dict, path_workspace: str) -> i
 
 			# only a missing service is worth waiting for
 
-			if not str(error).startswith("cannot reach") or time.monotonic() > time_limit:
-				return error_report(f"warm-up failed: {error}", 1)
+			if not isinstance(error, OllamaUnreachableError) or time.monotonic() > time_limit:
+				return error_report(str(error), 1)
 			time.sleep(SECONDS_OLLAMA_RETRY)
 			continue
-		print(f"ada: {configuration['model']} warmed up for {path_workspace} in {seconds:.1f} s")
+		message_print("information", f"Loaded {configuration['model']} for {path_workspace}: {seconds:.1f} s.", sys.stdout)
 		return 0
 
 def main(argv: list[str] | None = None) -> int:
@@ -260,8 +299,11 @@ def main(argv: list[str] | None = None) -> int:
 		try:
 			id_session = store.legacy_migrate(os.getcwd())
 		except OSError as error:
-			return error_report(f"migration failed: {error}")
-		print(f"migrated legacy session to {id_session}" if id_session else "no legacy session to migrate")
+			return error_report(f"Old session not moved: {detail_format(error)}.")
+		if id_session:
+			message_print("success", f"Old session moved: {id_session}.", sys.stdout)
+		else:
+			message_print("information", "Old session: nothing to move.", sys.stdout)
 		return 0
 	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
 
@@ -287,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
 		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace)
 		system, system_source = module_configuration.prompt_load(configuration)
 		for warning in warnings:
-			print(f"ada: warning: {warning}", file=sys.stderr)
+			message_print("warning", warning)
 		interface = Terminal(configuration, interactive=is_interactive)
 		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate()), policy, interface,
 					  f"{system}\nWorkspace: {workspace.root}")
@@ -317,12 +359,12 @@ def main(argv: list[str] | None = None) -> int:
 		if arguments.resume:
 			id_session = store.latest_find(workspace.root) if arguments.resume == "latest" else arguments.resume
 			if not id_session:
-				return error_report("no previous session for this workspace")
+				return error_report("Session not found: no earlier session in this directory.")
 			session = store.session_load(id_session, workspace.root)
 			agent.messages = session["messages"]
 			agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
 			if session.get("repairs"):
-				interface.information_show(f"Fixed {session['repairs']} step(s) that were cut off last time.")
+				interface.information_show(f"Steps repaired: {session['repairs']} were cut off last time.")
 	except SessionError as error:
 		return error_report(str(error))
 
@@ -338,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
 		try:
 			store.session_save(session)
 		except OSError as error:
-			interface.information_show(f"Could not save the session: {error}")
+			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
 
 	def model_warm() -> None:
 
@@ -361,21 +403,26 @@ def main(argv: list[str] | None = None) -> int:
 			finished.set()
 
 		threading.Thread(target=warm_run, daemon=True).start()
-		text_start = f"Loading {configuration['model']} and reading the instructions"
+		text_start = f"Loading {configuration['model']} and reading instructions"
 		try:
 			while not finished.wait(0 if seconds_countdown == configuration["warm_up_seconds"] else 1):
 				text_left = f"{seconds_countdown} s" if seconds_countdown > 0 else "any moment now"
-				sys.stderr.write("\r\033[K" + interface._color("2", f"{text_start} · {text_left}"))
+				sys.stderr.write("\r\033[K" + message_format("information", f"{text_start}: {text_left}.", interface.color))
 				sys.stderr.flush()
 				seconds_countdown -= 1
 		except KeyboardInterrupt:
-			sys.stderr.write("\r\033[K" + interface._color("2", "Skipped loading - the first answer may take longer.") + "\n")
+			sys.stderr.write("\r\033[K")
+			interface.information_show("Loading skipped: the first answer may take longer.")
 			return
 		sys.stderr.write("\r\033[K")
 		if "error" in outcome:
-			print(interface._color("33", f"Could not load the model ahead of time ({outcome['error']}). The first request tries again."), file=sys.stderr)
+
+			# the first sentence of the error is the reason - its own colon becomes a comma
+
+			text_reason = detail_format(str(outcome["error"]).split(". ")[0]).replace(": ", ", ", 1)
+			interface.message_show("warning", f"Model not loaded ahead of time: {text_reason}. The first request tries again.")
 			return
-		print(interface._color("2", f"Ready in {outcome['seconds']:.1f} s."), file=sys.stderr)
+		interface.information_show(f"Ready: {outcome['seconds']:.1f} s.")
 
 	def workspace_switch(text_path: str) -> None:
 
@@ -386,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
 		try:
 			opened = workspace_open(path)
 		except errors_open as error:
-			print(f"Cannot switch there: {error}", file=sys.stderr)
+			interface.message_show("error", str(error))
 			return
 		session_persist()
 		configuration, workspace, system_source, interface, agent = opened
@@ -402,28 +449,29 @@ def main(argv: list[str] | None = None) -> int:
 			result = agent.turn_run(text)
 		except KeyboardInterrupt:
 			interface.stream_end()
-			print("\nStopped. The conversation so far is kept.", file=sys.stderr)
+			print(file=sys.stderr)
+			interface.message_show("warning", "Stopped: you pressed Ctrl+C. The conversation so far is kept.")
 			session_persist()
 			return None
 		except Exception as error:
-			from .ollama import OllamaError
 			interface.stream_end()
 
 			# keep history for retry
 
 			agent.messages = list(agent.messages)
-			text_error = str(error) if isinstance(error, OllamaError) else f"{type(error).__name__}: {error}"
-			print(interface._color("31", f"Something went wrong: {text_error}. The conversation is kept, so you can try again."), file=sys.stderr)
+			text_error = str(error) if isinstance(error, OllamaError) else f"Unexpected error: {type(error).__name__}, {detail_format(error)}."
+			interface.message_show("error", f"{text_error} The conversation is kept, so you can try again.")
 			session_persist()
 			return None
 		interface.stream_end()
 		if result["stop"] != "done":
-			print(interface._color("33", f"Stopped: {result['stop']}"), file=sys.stderr)
+			interface.message_show("warning", f"Stopped: {result['stop']}")
 		session_persist()
 		if configuration["verbosity"] >= 1:
 			statistics = result["stats"]
-			print(interface._color("2", f"[{statistics.passes} passes, {statistics.tool_calls} tools, {statistics.generated_tokens} tok out, {statistics.elapsed_s:.1f}s total"
-							 f" (infer {statistics.load_s + statistics.prompt_eval_s + statistics.generation_s:.1f}s, tools {statistics.tool_s:.1f}s, approvals {statistics.approval_s:.1f}s)]"), file=sys.stderr)
+			seconds_inference = statistics.load_s + statistics.prompt_eval_s + statistics.generation_s
+			interface.information_show(f"Done: {statistics.elapsed_s:.1f} s, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
+									   f" inference {seconds_inference:.1f} s, tools {statistics.tool_s:.1f} s, approvals {statistics.approval_s:.1f} s.")
 		return result
 
 	if arguments.prompt is not None:
@@ -437,15 +485,24 @@ def main(argv: list[str] | None = None) -> int:
 		# line editing and history
 
 		import readline  # noqa: F401
+		is_readline = True
 	except ImportError:
-		pass
+		is_readline = False
 	completion_setup()
+
+	# readline counts the prompt width without the color codes when they sit between \001 and \002
+
+	text_marker = marker_build("input")
+	if interface.color:
+		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
+		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
+	prompt_input = f"{text_marker} "
 	print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}")
 	if not arguments.resume:
 		model_warm()
 	while True:
 		try:
-			line = input("ada> ").strip()
+			line = input(prompt_input).strip()
 		except EOFError:
 			print()
 			break
@@ -467,7 +524,7 @@ def main(argv: list[str] | None = None) -> int:
 		if line.startswith("/"):
 			command, _, rest = line.partition(" ")
 			rest = rest.strip()
-			if command in ("/exit", "/bye", "/quit"):
+			if command in ("/exit", "/quit"):
 				break
 			elif command == "/help":
 				print(HELP)
@@ -484,17 +541,17 @@ def main(argv: list[str] | None = None) -> int:
 			elif command == "/context":
 				estimate = agent.context.tokens_count(agent._messages_full())
 				statistics = agent.last_turn
-				measured = "" if not statistics or statistics.context_estimated else f", {statistics.latest_context_tokens} at the last measure"
-				print(f"Context: about {estimate} of {configuration['context']} tokens used ({100 * estimate / configuration['context']:.0f}%{measured}).\n"
+				measured = "" if not statistics or statistics.context_estimated else f", {statistics.latest_context_tokens:,} at the last measure"
+				print(f"Context: about {estimate:,} of {configuration['context']:,} tokens used, {100 * estimate / configuration['context']:.0f}%{measured}.\n"
 					  f"Older messages are trimmed at {int(configuration['prune_at'] * 100)}%. Messages so far: {len(agent.messages)}.")
 			elif command == "/reset":
 				session_persist()
 				agent.state_reset()
 				session = store.session_create(workspace.root, configuration["model"])
-				print(f"Started a fresh session ({session['id']}).")
+				interface.message_show("success", f"Session started: {session['id']}.", sys.stdout)
 			elif command == "/save":
 				session_persist()
-				print(f"Session saved to {store.path_build(session['id'])}.")
+				interface.message_show("success", f"Session saved: {store.path_build(session['id'])}.", sys.stdout)
 			elif command == "/sessions":
 				list_sessions = store.sessions_list(workspace.root)[:20]
 				if not list_sessions:
@@ -505,25 +562,25 @@ def main(argv: list[str] | None = None) -> int:
 				try:
 					id_session = rest or store.latest_find(workspace.root)
 					if not id_session:
-						raise SessionError("There is no earlier session to resume in this directory.")
+						raise SessionError("Session not found: no earlier session in this directory.")
 					session_persist()
 					session = store.session_load(id_session, workspace.root)
 					agent.messages = session["messages"]
 					agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
-					print(f"Resumed session {id_session} with {len(agent.messages)} messages.")
+					interface.message_show("success", f"Session resumed: {id_session}, {len(agent.messages)} messages.", sys.stdout)
 				except SessionError as error:
-					print(error)
+					interface.message_show("error", str(error))
 			elif command == "/model":
 				if rest:
 					configuration["model"] = rest
-					print(f"Model set to {configuration['model']} for this session.")
+					interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
 				else:
 					print(f"Model: {configuration['model']}")
 			elif command == "/config":
 				print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
 				print(json.dumps({key: value for key, value in configuration.items() if key != "system"}, indent=1))
 			else:
-				print(f"{command} is not a command. Type /help to see them all.")
+				interface.message_show("error", f"Not a command: {command}. Type '/help' to see them all.")
 			continue
 		request_run(line)
 	session_persist()

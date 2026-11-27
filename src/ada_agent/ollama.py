@@ -7,9 +7,16 @@ import json
 import urllib.parse
 from typing import Callable
 
+from .messages import detail_format
+
 # ollama request failure
 
 class OllamaError(Exception):
+	pass
+
+# ollama service not answering at all
+
+class OllamaUnreachableError(OllamaError):
 	pass
 
 def messages_strip(messages: list[dict]) -> list[dict]:
@@ -36,20 +43,21 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 			connection.request("POST", "/api/chat", body, {"Content-Type": "application/json"})
 			response = connection.getresponse()
 		except (ConnectionError, OSError) as error:
-			raise OllamaError(f"cannot reach Ollama at {configuration['host']} ({error}). Is the service running? (systemctl status ollama)")
+			raise OllamaUnreachableError(f"Ollama not reachable at {configuration['host']}: {detail_format(error)}. Check the service with 'systemctl status ollama'.")
 		if response.status != 200:
 			detail = response.read(2000).decode("utf-8", "replace")
 			try:
 				detail = json.loads(detail).get("error", detail)
 			except ValueError:
 				pass
-			hint = f" Pull it with: ollama pull {configuration['model']}" if response.status == 404 else ""
-			raise OllamaError(f"Ollama returned HTTP {response.status}: {detail}.{hint}")
+			if response.status == 404:
+				raise OllamaError(f"Model not installed: {configuration['model']}. Install it with 'ollama pull {configuration['model']}'.")
+			raise OllamaError(f"Ollama error: {response.status}, {detail_format(detail)}.")
 		while True:
 			try:
 				line = response.readline()
 			except (OSError, http.client.HTTPException) as error:
-				raise OllamaError(f"connection to Ollama lost mid-response: {error}")
+				raise OllamaError(f"Connection to Ollama dropped: {detail_format(error)}.")
 			if not line:
 				break
 			line = line.strip()
@@ -58,9 +66,9 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 			try:
 				chunk = json.loads(line)
 			except ValueError:
-				raise OllamaError("malformed streaming data from Ollama")
+				raise OllamaError("Ollama answer unreadable: malformed data.")
 			if chunk.get("error"):
-				raise OllamaError(f"Ollama error: {chunk['error']}")
+				raise OllamaError(f"Ollama error: {detail_format(chunk['error'])}.")
 			message_chunk = chunk.get("message") or {}
 			if message_chunk.get("content"):
 				content.append(message_chunk["content"])
@@ -77,7 +85,7 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 	finally:
 		connection.close()
 	if not final:
-		raise OllamaError("response ended before completion (no 'done' chunk)")
+		raise OllamaError("Answer incomplete: it stopped before the end.")
 	message = {"role": "assistant", "content": "".join(content)}
 	if calls:
 		message["tool_calls"] = calls

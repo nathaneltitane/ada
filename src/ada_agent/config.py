@@ -6,6 +6,8 @@ import json
 import os
 from typing import Any
 
+from .messages import detail_format
+
 
 DEFAULTS: dict[str, Any] = {
 	"model": "qwen3-coder:30b",
@@ -88,9 +90,9 @@ def _json_load(path: str) -> dict:
 	except FileNotFoundError:
 		return {}
 	except (OSError, ValueError) as error:
-		raise ConfigError(f"cannot read {path}: {error}")
+		raise ConfigError(f"Settings unreadable: {path}, {detail_format(error)}.")
 	if not isinstance(value, dict):
-		raise ConfigError(f"{path}: top level must be a JSON object")
+		raise ConfigError(f"Settings invalid: {path} must hold a JSON object.")
 	return value
 
 def configuration_validate(configuration: dict) -> list[str]:
@@ -101,27 +103,27 @@ def configuration_validate(configuration: dict) -> list[str]:
 	for key in INT_KEYS:
 		value = configuration.get(key)
 		if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-			problems.append(f"{key} must be a non-negative integer")
+			problems.append(f"'{key}' must be a whole number of 0 or more")
 	if isinstance(configuration.get("context"), int) and configuration["context"] < 512:
-		problems.append("context must be at least 512")
+		problems.append("'context' must be at least 512")
 	if isinstance(configuration.get("max_steps"), int) and configuration["max_steps"] < 1:
-		problems.append("max_steps must be at least 1")
+		problems.append("'max_steps' must be at least 1")
 	if not isinstance(configuration.get("model"), str) or not configuration["model"]:
-		problems.append("model must be a non-empty string")
+		problems.append("'model' must be a name")
 	roots = configuration.get("roots")
 	if not isinstance(roots, list) or not all(isinstance(root, str) for root in roots):
-		problems.append("roots must be a list of strings")
+		problems.append("'roots' must be a list of directories")
 	if not isinstance(configuration.get("temperature"), (int, float)):
-		problems.append("temperature must be a number")
+		problems.append("'temperature' must be a number")
 	if not (0 < configuration.get("prune_to", 0) < configuration.get("prune_at", 0) <= 1):
-		problems.append("need 0 < prune_to < prune_at <= 1")
+		problems.append("'prune_to' and 'prune_at' must follow 0 < prune_to < prune_at <= 1")
 	if not isinstance(configuration.get("verify"), dict):
-		problems.append("verify must be an object")
+		problems.append("'verify' must be an object")
 	else:
 		for name, entry in configuration["verify"].items():
 			argv = entry.get("argv") if isinstance(entry, dict) else None
 			if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
-				problems.append(f"verify.{name}.argv must be a non-empty string list")
+				problems.append(f"'verify.{name}.argv' must be a list of words")
 	return problems
 
 def configuration_load(workspace: str | None = None, overrides: dict | None = None) -> tuple[dict, list[str]]:
@@ -142,14 +144,14 @@ def configuration_load(workspace: str | None = None, overrides: dict | None = No
 				else:
 					configuration[key] = value
 			else:
-				warnings.append(f"project config key '{key}' ignored (not allowed in project config)")
+				warnings.append(f"Project setting ignored: '{key}' cannot be changed there.")
 	for key, value in (overrides or {}).items():
 		if value is not None:
 			configuration[key] = value
 	configuration["roots"] = [os.path.realpath(os.path.expanduser(root)) for root in configuration["roots"]]
 	problems = configuration_validate(configuration)
 	if problems:
-		raise ConfigError("invalid configuration: " + "; ".join(problems))
+		raise ConfigError("Settings invalid: " + ", ".join(problems) + ".")
 	return configuration, warnings
 
 def root_add(path: str) -> str:
@@ -161,7 +163,7 @@ def root_add(path: str) -> str:
 	configuration = _json_load(file_configuration)
 	roots = configuration.get("roots", list(DEFAULTS["roots"]))
 	if not isinstance(roots, list):
-		raise ConfigError(f"{file_configuration}: roots must be a list of strings")
+		raise ConfigError("Settings invalid: 'roots' must be a list of directories.")
 	if path not in roots:
 		roots.append(path)
 	configuration["roots"] = roots
@@ -175,7 +177,7 @@ def root_add(path: str) -> str:
 			handle.write("\n")
 		os.replace(file_temporary, file_configuration)
 	except OSError as error:
-		raise ConfigError(f"cannot write {file_configuration}: {error}")
+		raise ConfigError(f"Settings not saved: {file_configuration}, {detail_format(error)}.")
 	return file_configuration
 
 def prompt_load(configuration: dict) -> tuple[str, str]:
@@ -189,7 +191,7 @@ def prompt_load(configuration: dict) -> tuple[str, str]:
 			with open(path, encoding="utf-8") as handle:
 				return handle.read().strip(), path
 		except OSError as error:
-			raise ConfigError(f"cannot read system_file {path}: {error}")
+			raise ConfigError(f"Instructions unreadable: {path}, {detail_format(error)}.")
 	if isinstance(configuration.get("system"), str) and configuration["system"].strip():
 		return configuration["system"].strip(), "config.json:system"
 	default_path = os.path.join(configuration_locate(), "system.md")

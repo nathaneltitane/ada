@@ -12,8 +12,9 @@
   - Uninstall: '--uninstall' moves the program to the Trash and keeps your settings, '--purge' takes those too
   - Trusted directories: starting in a new directory asks to add it to your trusted directories list, and a yes keeps it there for good
   - Directories: '/cd' or a plain 'cd' switches directory and starts a new session, without asking the model
-  - Completion: Tab completes slash commands; '/' then Tab lists them all
-  - Messages: plain sentences throughout, and '/bye' ends the session like '/exit'
+  - Completion: Tab completes slash commands, and '/' then Tab lists them all
+  - Messages: one marker per kind, like frobulator's, and one wording pattern throughout
+  - Prompt: '[  >  ]' in place of 'ada>'
   - Resizing: the trusted directory question comes back whole after the window is resized
   - Warm-up: a 30 second countdown at start loads the model and reads the instructions, so the first request is fast
   - Warm-up at login: a service loads the model for your last directory as soon as you log in

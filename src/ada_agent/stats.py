@@ -102,8 +102,8 @@ class Stats:
 			("Tool execution", f"{self.tool_s:.2f} s"),
 			("Approval waiting", f"{self.approval_s:.2f} s"),
 			("Total elapsed", f"{self.elapsed_s:.2f} s"),
-			("Reading rate", "n/a" if rate_prompt is None else f"{rate_prompt:.1f} tok/s"),
-			("Generation rate", "n/a" if rate is None else f"{rate:.1f} tok/s"),
+			("Reading rate", "not measured" if rate_prompt is None else f"{rate_prompt:.1f} tokens/s"),
+			("Generation rate", "not measured" if rate is None else f"{rate:.1f} tokens/s"),
 			("Truncated tool responses", self.truncated_results),
 			("Context pruning events", self.prune_events),
 		]

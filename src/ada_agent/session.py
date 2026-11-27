@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from .context import messages_repair
+from .messages import detail_format
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
@@ -62,7 +63,7 @@ class SessionStore:
 		# use to build a session file path
 
 		if not SAFE_ID.match(session_id or ""):
-			raise SessionError(f"invalid session id: {session_id!r}")
+			raise SessionError(f"Session name invalid: {session_id}.")
 		return os.path.join(self.dir, session_id + ".json")
 
 	def session_save(self, session: dict) -> None:
@@ -80,11 +81,11 @@ class SessionStore:
 			with open(self.path_build(session_id), encoding="utf-8") as handle:
 				session = json.load(handle)
 		except FileNotFoundError:
-			raise SessionError(f"no such session: {session_id}")
+			raise SessionError(f"Session not found: {session_id}.")
 		except (OSError, ValueError) as error:
-			raise SessionError(f"session {session_id} unreadable: {error}")
+			raise SessionError(f"Session unreadable: {session_id}, {detail_format(error)}.")
 		if session.get("workspace") != workspace:
-			raise SessionError(f"session {session_id} belongs to workspace {session.get('workspace')}, not {workspace}")
+			raise SessionError(f"Session belongs elsewhere: {session.get('workspace')}.")
 		session.setdefault("messages", [])
 		session["repairs"] = messages_repair(session["messages"])
 		return session

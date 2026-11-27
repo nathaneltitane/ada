@@ -92,9 +92,9 @@ class Agent:
 					self.prompt_previous = 0
 					self.messages = full[1:]
 					turn.prune_events += 1
-					self.interface.information_show("context pruned (older tool results/turns reduced)")
+					self.interface.information_show("Context trimmed: older tool results and turns made room.")
 				if exhausted:
-					stop = "the task no longer fits in the context. Narrow it down, or start fresh with /reset."
+					stop = "the task no longer fits in the context. Narrow it down, or start fresh with '/reset'."
 					break
 				sent_estimate = tokens_estimate(full, TOOLS)
 				message, final = self.chat(self.configuration, full, TOOLS, self.interface.stream)
@@ -171,7 +171,7 @@ class Agent:
 			if answer == "always" and reason != "potentially destructive change" and not (preflight["policy_args"] or {}).get("write"):
 				self.always.add(approval_key)
 			elif answer not in ("yes", "always"):
-				self.interface.denial_show(preflight["summary"], "declined by user")
+				self.interface.denial_show(preflight["summary"], "you declined it")
 				return "denied: user declined this operation. Do not retry it; ask the user or choose another approach."
 		self.interface.tool_announce(preflight["summary"])
 		began = time.monotonic()

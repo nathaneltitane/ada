@@ -53,7 +53,7 @@ class OllamaTransportTests(unittest.TestCase):
 			environment.configuration["host"] = "http://127.0.0.1:1"
 			with self.assertRaises(O.OllamaError) as cm:
 				O.chat_request(environment.configuration, [], [], None)
-			self.assertIn("cannot reach Ollama", str(cm.exception))
+			self.assertIn("Ollama not reachable", str(cm.exception))
 			mock = MockOllama([(404, {"error": "model 'x' not found"}), [{"message": {"content": "partial"}, "done": False}]])
 			environment.configuration["host"] = mock.url
 			with self.assertRaises(O.OllamaError) as cm:
@@ -61,7 +61,7 @@ class OllamaTransportTests(unittest.TestCase):
 			self.assertIn("ollama pull", str(cm.exception))
 			with self.assertRaises(O.OllamaError) as cm:
 				O.chat_request(environment.configuration, [], [], None)
-			self.assertIn("before completion", str(cm.exception))
+			self.assertIn("stopped before the end", str(cm.exception))
 			mock.close()
 
 class AgentLoopTests(unittest.TestCase):
