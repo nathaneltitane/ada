@@ -36,11 +36,11 @@ HELP = """/help       this help
 /resume [id] resume latest (or given) session
 /model [m]  show or set the model for this run
 /config     effective configuration and file locations
-/exit       quit"""
+/exit       end the session (/bye works too)"""
 
 # slash commands for tab completion, taken from the help
 
-COMMANDS = [line.split()[0] for line in HELP.splitlines()] + ["/quit"]
+COMMANDS = [line.split()[0] for line in HELP.splitlines()] + ["/bye", "/quit"]
 
 def command_complete(text, state):
 
@@ -199,6 +199,11 @@ def trust_ask(path: str) -> bool:
 		answer = question_ask(lines, "  Add directory? [y]es / [n]o: ").strip().lower()
 	except (EOFError, KeyboardInterrupt):
 		return False
+	finally:
+
+		# blank line between the question and what follows
+
+		print(file=sys.stderr)
 	return answer in ("y", "yes")
 
 def parser_build() -> argparse.ArgumentParser:
@@ -317,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
 			agent.messages = session["messages"]
 			agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
 			if session.get("repairs"):
-				interface.information_show(f"repaired {session['repairs']} interrupted tool exchange(s)")
+				interface.information_show(f"Fixed {session['repairs']} step(s) that were cut off last time.")
 	except SessionError as error:
 		return error_report(str(error))
 
@@ -333,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
 		try:
 			store.session_save(session)
 		except OSError as error:
-			interface.information_show(f"session not saved: {error}")
+			interface.information_show(f"Could not save the session: {error}")
 
 	def model_warm() -> None:
 
@@ -356,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
 			finished.set()
 
 		threading.Thread(target=warm_run, daemon=True).start()
-		text_start = f"warming up {configuration['model']} (loading the model and reading the instructions)"
+		text_start = f"Loading {configuration['model']} and reading the instructions"
 		try:
 			while not finished.wait(0 if seconds_countdown == configuration["warm_up_seconds"] else 1):
 				text_left = f"{seconds_countdown} s" if seconds_countdown > 0 else "any moment now"
@@ -364,13 +369,13 @@ def main(argv: list[str] | None = None) -> int:
 				sys.stderr.flush()
 				seconds_countdown -= 1
 		except KeyboardInterrupt:
-			sys.stderr.write("\r\033[K" + interface._color("2", "warm-up skipped") + "\n")
+			sys.stderr.write("\r\033[K" + interface._color("2", "Skipped loading - the first answer may take longer.") + "\n")
 			return
 		sys.stderr.write("\r\033[K")
 		if "error" in outcome:
-			print(f"ada: warning: warm-up failed: {outcome['error']}", file=sys.stderr)
+			print(interface._color("33", f"Could not load the model ahead of time ({outcome['error']}). The first request tries again."), file=sys.stderr)
 			return
-		print(interface._color("2", f"ready in {outcome['seconds']:.1f} s"), file=sys.stderr)
+		print(interface._color("2", f"Ready in {outcome['seconds']:.1f} s."), file=sys.stderr)
 
 	def workspace_switch(text_path: str) -> None:
 
@@ -381,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
 		try:
 			opened = workspace_open(path)
 		except errors_open as error:
-			print(f"ada: {error}", file=sys.stderr)
+			print(f"Cannot switch there: {error}", file=sys.stderr)
 			return
 		session_persist()
 		configuration, workspace, system_source, interface, agent = opened
@@ -397,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
 			result = agent.turn_run(text)
 		except KeyboardInterrupt:
 			interface.stream_end()
-			print("\nada: interrupted", file=sys.stderr)
+			print("\nStopped. The conversation so far is kept.", file=sys.stderr)
 			session_persist()
 			return None
 		except Exception as error:
@@ -407,12 +412,13 @@ def main(argv: list[str] | None = None) -> int:
 			# keep history for retry
 
 			agent.messages = list(agent.messages)
-			print(f"ada: error: {error}" if isinstance(error, OllamaError) else f"ada: error: {type(error).__name__}: {error}", file=sys.stderr)
+			text_error = str(error) if isinstance(error, OllamaError) else f"{type(error).__name__}: {error}"
+			print(interface._color("31", f"Something went wrong: {text_error}. The conversation is kept, so you can try again."), file=sys.stderr)
 			session_persist()
 			return None
 		interface.stream_end()
 		if result["stop"] != "done":
-			print(interface._color("33", f"ada: stopped: {result['stop']}"), file=sys.stderr)
+			print(interface._color("33", f"Stopped: {result['stop']}"), file=sys.stderr)
 		session_persist()
 		if configuration["verbosity"] >= 1:
 			statistics = result["stats"]
@@ -434,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
 	except ImportError:
 		pass
 	completion_setup()
-	print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}  (/help)")
+	print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}")
 	if not arguments.resume:
 		model_warm()
 	while True:
@@ -461,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
 		if line.startswith("/"):
 			command, _, rest = line.partition(" ")
 			rest = rest.strip()
-			if command in ("/exit", "/quit"):
+			if command in ("/exit", "/bye", "/quit"):
 				break
 			elif command == "/help":
 				print(HELP)
@@ -478,41 +484,46 @@ def main(argv: list[str] | None = None) -> int:
 			elif command == "/context":
 				estimate = agent.context.tokens_count(agent._messages_full())
 				statistics = agent.last_turn
-				measured = "" if not statistics or statistics.context_estimated else f"; last measured {statistics.latest_context_tokens}"
-				print(f"context ≈ {estimate} / {configuration['context']} tokens ({100 * estimate / configuration['context']:.0f}%, estimated{measured}); "
-					  f"prune at {int(configuration['prune_at'] * 100)}%; messages: {len(agent.messages)}")
+				measured = "" if not statistics or statistics.context_estimated else f", {statistics.latest_context_tokens} at the last measure"
+				print(f"Context: about {estimate} of {configuration['context']} tokens used ({100 * estimate / configuration['context']:.0f}%{measured}).\n"
+					  f"Older messages are trimmed at {int(configuration['prune_at'] * 100)}%. Messages so far: {len(agent.messages)}.")
 			elif command == "/reset":
 				session_persist()
 				agent.state_reset()
 				session = store.session_create(workspace.root, configuration["model"])
-				print(f"new session {session['id']}")
+				print(f"Started a fresh session ({session['id']}).")
 			elif command == "/save":
 				session_persist()
-				print(f"saved {store.path_build(session['id'])}")
+				print(f"Session saved to {store.path_build(session['id'])}.")
 			elif command == "/sessions":
-				for item in store.sessions_list(workspace.root)[:20]:
+				list_sessions = store.sessions_list(workspace.root)[:20]
+				if not list_sessions:
+					print("No saved sessions in this directory yet.")
+				for item in list_sessions:
 					print(f"{item['id']}  {item['updated']}  {item['preview']}")
 			elif command == "/resume":
 				try:
 					id_session = rest or store.latest_find(workspace.root)
 					if not id_session:
-						raise SessionError("no previous session for this workspace")
+						raise SessionError("There is no earlier session to resume in this directory.")
 					session_persist()
 					session = store.session_load(id_session, workspace.root)
 					agent.messages = session["messages"]
 					agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
-					print(f"resumed {id_session} ({len(agent.messages)} messages)")
+					print(f"Resumed session {id_session} with {len(agent.messages)} messages.")
 				except SessionError as error:
-					print(f"ada: {error}")
+					print(error)
 			elif command == "/model":
 				if rest:
 					configuration["model"] = rest
-				print(f"model: {configuration['model']}")
+					print(f"Model set to {configuration['model']} for this session.")
+				else:
+					print(f"Model: {configuration['model']}")
 			elif command == "/config":
-				print(f"config dir: {module_configuration.configuration_locate()}\ndata dir: {module_configuration.data_locate()}\nsystem prompt: {system_source}")
+				print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
 				print(json.dumps({key: value for key, value in configuration.items() if key != "system"}, indent=1))
 			else:
-				print("unknown command; /help")
+				print(f"{command} is not a command. Type /help to see them all.")
 			continue
 		request_run(line)
 	session_persist()

@@ -94,7 +94,7 @@ class Agent:
 					turn.prune_events += 1
 					self.interface.information_show("context pruned (older tool results/turns reduced)")
 				if exhausted:
-					stop = "context exhausted: the current task does not fit in the context window; narrow it or /reset"
+					stop = "the task no longer fits in the context. Narrow it down, or start fresh with /reset."
 					break
 				sent_estimate = tokens_estimate(full, TOOLS)
 				message, final = self.chat(self.configuration, full, TOOLS, self.interface.stream)
@@ -117,7 +117,7 @@ class Agent:
 				text = message.get("content", "")
 				calls = message.get("tool_calls") or []
 				if final.get("done_reason") == "length" and not calls:
-					stop = "output limit reached (raise 'output' in config)"
+					stop = "the answer hit the length limit. Raise 'output' in the settings to allow longer answers."
 				if not calls:
 					break
 				self.interface.stream_end()
@@ -132,7 +132,7 @@ class Agent:
 					result = self._call_execute(name, arguments if isinstance(arguments, dict) else {}, turn, seen)
 					self.messages.append({"role": "tool", "tool_name": name, "content": result})
 			else:
-				stop = f"step limit reached ({self.configuration['max_steps']}); send a follow-up to continue"
+				stop = f"the request took {self.configuration['max_steps']} steps, the most allowed. Send a follow-up to continue."
 		except KeyboardInterrupt:
 			messages_repair(self.messages)
 			stop = "interrupted"

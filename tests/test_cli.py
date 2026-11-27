@@ -188,7 +188,7 @@ class CliTests(unittest.TestCase):
 			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/stats\n/context\n/sessions\n/model foo:1\n/config\n/reset\n/bogus\n/exit\n", mock=mock)
 			mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "context ≈", "model: foo:1", "system prompt: built-in", "new session", "unknown command"):
+			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "Context: about", "Model set to foo:1", "Instructions: built-in", "Started a fresh session", "/bogus is not a command"):
 				self.assertIn(needle, result.stdout, needle)
 
 	def test_tab_completes_slash_commands(self):

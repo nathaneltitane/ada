@@ -16,7 +16,7 @@ Every flag has a long form: `--workspace --model --resume --prompt --verbosity -
 systemd user service `ada-warm-up.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
 start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-warm-up`.
 
-Slash commands: `/help /cd [dir] /stats /context /reset /save /sessions /resume [id] /model [m] /config /exit`.
+Slash commands: `/help /cd [dir] /stats /context /reset /save /sessions /resume [id] /model [m] /config /exit` (`/bye` ends the session too).
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 `/cd dir` (or a plain `cd dir` line) switches directory and starts a new session; it never goes to the model.
 At start and after `/cd`, ADA warms the model up with a countdown (`warm_up_seconds`, default 30, `0` turns it off;

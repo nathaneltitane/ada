@@ -228,7 +228,7 @@ class AgentLoopTests(unittest.TestCase):
 			agent, mock, interface = agent_make(environment, script, max_steps=2)
 			result = agent.turn_run("go")
 			mock.close()
-			self.assertIn("step limit", result["stop"])
+			self.assertIn("the most allowed", result["stop"])
 			self.assertEqual(result["stats"].passes, 2)
 			self.assertEqual(messages_validate(agent.messages), [])
 
@@ -306,7 +306,7 @@ class AgentLoopTests(unittest.TestCase):
 			agent, mock, interface = agent_make(environment, [])
 			result = agent.turn_run("x" * 60000)
 			mock.close()
-			self.assertIn("context exhausted", result["stop"])
+			self.assertIn("no longer fits in the context", result["stop"])
 			self.assertEqual(mock.requests, [])
 
 	def test_system_prompt_and_tools_prefix_stable_across_requests(self):

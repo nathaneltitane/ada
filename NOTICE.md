@@ -13,6 +13,8 @@
   - Trusted directories: starting in a new directory asks to add it to your trusted directories list, and a yes keeps it there for good
   - Directories: '/cd' or a plain 'cd' switches directory and starts a new session, without asking the model
   - Completion: Tab completes slash commands; '/' then Tab lists them all
+  - Messages: plain sentences throughout, and '/bye' ends the session like '/exit'
+  - Resizing: the trusted directory question comes back whole after the window is resized
   - Warm-up: a 30 second countdown at start loads the model and reads the instructions, so the first request is fast
   - Warm-up at login: a service loads the model for your last directory as soon as you log in
   - Flags: every option has a short and a long form
