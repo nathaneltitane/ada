@@ -494,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
 		session_persist()
 		configuration, workspace, system_source, interface, agent = opened
 		session = store.session_create(workspace.root, configuration["model"])
-		print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}")
+		print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}\n")
 		model_warm()
 
 	def request_run(text: str) -> dict | None:
@@ -553,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
 		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
-	print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}")
+	print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}\n")
 	if not arguments.resume:
 		model_warm()
 	while True:
