@@ -1,0 +1,186 @@
+# agent loop with tool calls
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Callable
+
+from . import ollama as module_ollama
+from .context import ContextManager, tokens_estimate, messages_repair
+from .permissions import ALLOW, ASK, DENY, Policy
+from .stats import Stats
+from .tools import TOOLS, Tools
+
+def text_clip(text: str, limit: int) -> tuple[str, bool]:
+
+	# use to keep head and tail
+
+	if len(text) <= limit:
+		return text, False
+	tail = max(200, limit // 4)
+	head = max(0, limit - tail - 60)
+	omitted = len(text) - head - tail
+	return f"{text[:head]}\n[... {omitted} chars omitted; narrow the request ...]\n{text[-tail:]}", True
+
+# agent loop
+
+class Agent:
+	def __init__(self, configuration: dict, tools: Tools, policy: Policy, interface, system: str,
+				 chat: Callable = module_ollama.chat_request):
+
+		# use to set up the agent
+
+		self.configuration, self.tools, self.policy, self.interface = configuration, tools, policy, interface
+		self.chat = chat
+		self.system = system
+
+		# system message excluded
+
+		self.messages: list[dict] = []
+		self.session_stats = Stats()
+		self.always: set[str] = set()
+		self.is_changed = False
+
+		# prompt length of the previous pass
+
+		self.prompt_previous = 0
+		self.context = ContextManager(configuration["context"], configuration["output"], configuration["prune_at"], configuration["prune_to"], TOOLS)
+		self.last_turn: Stats | None = None
+
+	def _messages_full(self) -> list[dict]:
+
+		# use to prepend the system prompt
+
+		return [{"role": "system", "content": self.system}] + self.messages
+
+	def warm_up(self) -> float:
+
+		# use to load the model and cache the instructions
+
+		started = time.monotonic()
+		_, final = self.chat({**self.configuration, "output": 1}, self._messages_full()[:1], TOOLS, None)
+		self.prompt_previous = int(final.get("prompt_eval_count") or 0)
+		return time.monotonic() - started
+
+	def state_reset(self) -> None:
+
+		# use to start a fresh conversation
+
+		self.messages = []
+		self.always.clear()
+		self.prompt_previous = 0
+
+	# -- one user request ---------------------------------------------------
+
+	def turn_run(self, user_text: str) -> dict:
+
+		# use to answer one request
+
+		turn = Stats()
+		started = time.monotonic()
+		stop = "done"
+		text = ""
+		seen: dict[str, int] = {}
+		self.is_changed = False
+		self.messages.append({"role": "user", "content": user_text})
+		try:
+			for step in range(self.configuration["max_steps"]):
+				full = self._messages_full()
+				pruned, exhausted = self.context.messages_prune(full)
+				if pruned:
+					self.prompt_previous = 0
+					self.messages = full[1:]
+					turn.prune_events += 1
+					self.interface.information_show("context pruned (older tool results/turns reduced)")
+				if exhausted:
+					stop = "context exhausted: the current task does not fit in the context window; narrow it or /reset"
+					break
+				sent_estimate = tokens_estimate(full, TOOLS)
+				message, final = self.chat(self.configuration, full, TOOLS, self.interface.stream)
+				turn.inference_add(final)
+				measured = int(final.get("prompt_eval_count") or 0)
+
+				# ollama keeps the unchanged start of the previous prompt
+
+				if measured and self.prompt_previous:
+					turn.cache_add(min(self.prompt_previous, measured))
+				self.prompt_previous = measured
+				if measured and measured >= 0.6 * sent_estimate:
+					self.context.ratio_calibrate(full, measured)
+				else:
+					# flag missing counts as estimated
+
+					turn.latest_context_tokens = int(sent_estimate * self.context.ratio) + int(final.get("eval_count") or 0)
+					turn.context_estimated = True
+				self.messages.append(message)
+				text = message.get("content", "")
+				calls = message.get("tool_calls") or []
+				if final.get("done_reason") == "length" and not calls:
+					stop = "output limit reached (raise 'output' in config)"
+				if not calls:
+					break
+				self.interface.stream_end()
+				for call in calls:
+					function = call.get("function", {})
+					name, arguments = function.get("name", ""), function.get("arguments", {})
+					if isinstance(arguments, str):
+						try:
+							arguments = json.loads(arguments)
+						except ValueError:
+							arguments = {}
+					result = self._call_execute(name, arguments if isinstance(arguments, dict) else {}, turn, seen)
+					self.messages.append({"role": "tool", "tool_name": name, "content": result})
+			else:
+				stop = f"step limit reached ({self.configuration['max_steps']}); send a follow-up to continue"
+		except KeyboardInterrupt:
+			messages_repair(self.messages)
+			stop = "interrupted"
+			raise
+		finally:
+			turn.elapsed_s = time.monotonic() - started
+			self.last_turn = turn
+			self.session_stats.statistics_merge(turn)
+		return {"text": text, "stop": stop, "stats": turn}
+
+	# -- tool execution -----------------------------------------------------
+
+	def _call_execute(self, name: str, arguments: dict, turn: Stats, seen: dict) -> str:
+
+		# use to check and run one tool call
+
+		turn.tool_calls += 1
+		key = name + json.dumps(arguments, sort_keys=True, default=str)
+		seen[key] = seen.get(key, 0) + 1
+		if seen[key] > 2:
+			return "error: identical call repeated 3 times; try a different approach or answer with what you have"
+		if name == "verify" and not arguments.get("name") and not self.is_changed:
+			return "error: nothing was changed in this request; the built-in checks run only after an edit, write or shell change. Answer instead."
+		preflight = self.tools.call_preflight(name, arguments)
+		action, reason = self.policy.action_decide(preflight["policy_tool"], preflight["policy_args"])
+		if action == ALLOW and preflight.get("destructive"):
+			action, reason = self.policy._default_find("destructive"), "potentially destructive change"
+		approval_key = key
+		if action == DENY:
+			self.interface.denial_show(preflight["summary"], reason)
+			return f"denied: {reason}. Do not retry this operation."
+		if action == ASK and approval_key not in self.always:
+			asked = time.monotonic()
+			answer = self.interface.approval_ask(preflight["summary"], reason, preflight.get("diff", ""))
+			turn.approval_s += time.monotonic() - asked
+			if answer == "always" and reason != "potentially destructive change" and not (preflight["policy_args"] or {}).get("write"):
+				self.always.add(approval_key)
+			elif answer not in ("yes", "always"):
+				self.interface.denial_show(preflight["summary"], "declined by user")
+				return "denied: user declined this operation. Do not retry it; ask the user or choose another approach."
+		self.interface.tool_announce(preflight["summary"])
+		began = time.monotonic()
+		raw = self.tools.tool_run(name, arguments)
+		turn.tool_s += time.monotonic() - began
+		if name in ("edit", "write", "shell") and not raw.startswith(("error", "denied")):
+			self.is_changed = True
+		model_text, truncated = text_clip(raw, self.configuration["tool_chars"])
+		if truncated:
+			turn.truncated_results += 1
+		self.interface.result_show(raw, truncated, time.monotonic() - began)
+		return model_text

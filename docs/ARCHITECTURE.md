@@ -1,0 +1,42 @@
+# Architecture
+
+```
+ada (launcher) -> cli.py ──> agent.py ──> ollama.py (stdlib http.client, NDJSON stream)
+                    │            ├──> context.py   (estimate, calibrate, prune, validate/repair)
+                    │            ├──> permissions.py    (policy: hard denies, rules, defaults)
+                    │            └──> tools.py ──> filesystem.py  (workspace, protected paths, ignore, Git-aware enumeration)
+                    │                          ├─> project.py  (manifest parsing, entry-point ranking, cache)
+                    │                          └─> sandbox.py  (bwrap argv, masks, bounded runner)
+                    ├──> config.py  (defaults, precedence, validation)
+                    ├──> session.py (atomic JSON sessions, migration)
+                    └──> stats.py   (cumulative statistics)
+```
+About 2,600 lines of source (plus about 1,600 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
+Startup measured at about 0.06 s (`ada --version`).
+
+## Request flow
+1. `run_turn` appends the user message. Each step: prune if the calibrated estimate exceeds `prune_at`; one streaming `/api/chat` call;
+   append the assistant message; for each structured tool call: `preflight` (summary, destructive flag, policy args) -> `Policy.decide` ->
+   (ask) -> run -> clip for the model -> append the tool message.
+2. Stops on: a reply without tool calls, `max_steps`, output limit, context exhaustion, or interrupt. Each stop reason is reported.
+3. Loop guard: the third identical tool call in a turn is refused with an instruction to change approach.
+
+## Prompt and cache design
+System prompt + workspace line (about 150 tokens estimated) + 10 tool schemas (about 730 tokens estimated). Static and ordered identically on every request,
+no date, no repository map, no per-turn metadata. History is append-only until pruning triggers; pruning is deterministic and hysteretic
+(prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
+Initial overhead is an estimate (chars/3.5): about 875 tokens. Measure the real figure with `bench.py live` (benchmark A, `prompt_tokens_sum`).
+
+## Context management
+`estimate_tokens` (chars/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. Pruning order: (1) replace old tool
+results (all but the last two) with a one-line stub, (2) drop whole old turns, leaving one digest of earlier user requests, (3) stub more of
+the current turn's results. The current user request is never touched. Assistant tool-call messages are never separated from their results.
+If it still does not fit, the turn stops with an explicit "context exhausted" message.
+Note: if Ollama's `prompt_eval_count` excludes cached prompt tokens, measured counts can be lower than the true prompt size; ADA then
+reports the figure as estimated instead of trusting it.
+
+## Repository intelligence
+`project` enumerates files (Git index when available, else a bounded walk honoring ignore rules), parses root and nested manifests, scans source
+files for `main`-style entry points, and ranks candidates: listed in a root app target (+45), in a nested target (+22), target name matches the
+repository name (+15), primary language of the repository (+15), role penalties for test / vendored / generated / website / integration / example paths.
+Evidence strings are returned with each candidate, plus a confidence level. Nothing is specific to any repository. Cache key: manifest mtimes/sizes, root mtime, `.git/index` mtime.

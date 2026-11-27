@@ -1,0 +1,115 @@
+# ADA usage reference
+
+A small (stdlib-only Python) terminal coding agent for a local Ollama model.
+Deterministic code does discovery, search, editing, permissions, context pruning and
+statistics. The model is used only for reasoning and code generation: one inference per
+step, no background or auxiliary model calls.
+
+## Use
+
+```text
+command ada [-w DIR] [-m MODEL] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
+```
+
+Every flag has a long form: `--workspace --model --resume --prompt --verbosity --json-stats --no-session --warm-up --migrate --version --help`.
+`-W, --warm-up` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
+systemd user service `ada-warm-up.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
+start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-warm-up`.
+
+Slash commands: `/help /cd [dir] /stats /context /reset /save /sessions /resume [id] /model [m] /config /exit`.
+Tab completes slash commands at the start of the line; `/` then Tab lists them all.
+`/cd dir` (or a plain `cd dir` line) switches directory and starts a new session; it never goes to the model.
+At start and after `/cd`, ADA warms the model up with a countdown (`warm_up_seconds`, default 30, `0` turns it off;
+Ctrl+C skips it), so the first request only reads your message. Skipped with `--resume`, `-p` and piped input.
+The built-in `verify` checks only run after an edit, write or shell change in the same request.
+`-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_chars`), 3 full tool results.
+Approval prompt: `y`es, `n`o, `a`lways (this exact call, this session; never for writable or destructive operations).
+
+## Tools (10, compact fixed schema, about 730 tokens estimated)
+
+| Tool | Purpose | Default policy |
+|---|---|---|
+| project | languages, build manifests, ranked entry points with evidence, verify names (cached) | allow |
+| list / glob / grep | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored dirs | allow |
+| read | numbered line ranges, explicit truncation, binary rejected | allow |
+| edit | one exact, unique match; atomic; keeps mode and CRLF; diff reported | allow (ask if destructive) |
+| write | new files only | allow |
+| git | status, diff, log (hooks/pagers/external diff disabled), commit with named paths | allow / commit asks / push denied |
+| shell | argv array in Bubblewrap, no network, workspace read-only unless `write` | ask |
+| verify | named validations; `py_syntax` and `git_diff` built in; PASS only on exit code 0 | built-ins allow, others ask |
+
+## Configuration
+
+Files (`~/.config/ada/`): `config.json`, `system.md`, `permissions.json`, `ignore`.
+Precedence, lowest to highest: built-in defaults, `config.json`, `<workspace>/.ada/config.json`
+(only model, context, output, max_steps, tool_chars, temperature, system, verify, ignore), CLI flags.
+Project config can never change `roots` or sandbox limits, and project `permissions.json` can only add
+`ask`/`deny` rules.
+
+Trusted directories: `roots` lists the directories ADA may work in. Starting ADA in a directory outside them asks
+`Add directory? [y]es / [n]o`; yes adds the directory to `roots` in your own `config.json` and never asks again
+for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
+is always refused.
+System prompt precedence: `system_file` > non-empty `system` string in config.json (0.1 compatible) > `system.md` > built-in.
+Existing 0.1 keys (`model context output roots max_steps tool_chars system`) are unchanged.
+New keys: `host temperature keep_alive preview_chars verbosity color system_file shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
+
+`permissions.json`: `defaults` per category, plus `rules` of `{"action": "allow|ask|deny", "tool": "shell", "argv": ["git","status"]}`
+(argv prefix, exact tokens) or `"path": "glob"` for edit/write/read. Precedence: hard denies (code) > matching deny > ask > allow > defaults.
+Example allowing the test runner without prompts:
+
+```json
+{"action": "allow", "tool": "verify", "argv": ["python3", "-B", "-m", "unittest", "-q"]}
+```
+
+`verify` commands (`config.json`): `"verify": {"unit": {"argv": ["python3","-B","-m","unittest","-q"], "write": false}}`.
+
+## Statistics
+
+`/stats` shows per-request and cumulative figures: passes, tool calls, prompt tokens sent (sum over passes), cached tokens
+(estimated: Ollama reuses the unchanged start of the previous prompt, so each pass counts the smaller of the two prompt lengths unless
+pruning happened in between), prompt tokens actually processed, latest context (measured when Ollama reports it, else labelled estimated),
+generated tokens, load / prompt-eval / generation / tool / approval-wait / total time, reading and generation rates, truncated results,
+pruning events. The session block is left out while it matches the last request.
+
+## Sessions
+
+`~/.local/share/ada/sessions/<id>.json` (0600, atomic writes), one per workspace run, validated against the workspace on resume.
+Interrupted tool exchanges are repaired on load. Persisted: user/assistant/tool messages including tool outputs (so source snippets
+the agent read are on disk), stats. Not persisted: system prompt, model reasoning. Nothing from other sessions is injected.
+
+## Tests and benchmarks
+
+```bash
+python3 -W ignore -m unittest discover -s tests          # 106 tests; bubblewrap tests skip without it
+python3 benchmarks/bench.py offline                      # deterministic tools, no model
+python3 benchmarks/bench.py live --repo /path/to/repository --cold   # A-F against your Ollama
+```
+
+`live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.
+Results are written to `benchmarks/results/`. See `docs/RESULTS.md` for what was and was not run.
+
+More: `README.md`, `NOTICE.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/RESEARCH.md`, `docs/RESULTS.md`, `CHANGELOG.md`.
+
+## Install details
+
+```text
+bash install.sh                        # install or upgrade
+bash install.sh --dry-run              # show every step first
+bash install.sh --uninstall            # program to the Trash, settings and sessions kept
+bash install.sh --uninstall --purge    # settings, sessions, logs and backups to the Trash too
+```
+
+Uninstalling never deletes: everything goes through `gio trash` and can be restored from the Trash.
+Without `gio` it stops with an error instead.
+
+The installer is user-level (no root). It backs up an existing install to
+`~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada` and
+the library to `~/.local/share/ada/lib/`, installs missing config defaults to `~/.config/ada/`,
+and never overwrites existing config (a changed default is saved beside yours as `<name>.default`).
+The previous library directory is moved into that backup, so removed modules never linger. A legacy `session.json` is copied (not moved) into `sessions/`. Your Bash `ada` function, Ollama and
+models are not touched.
+
+Requirements: Python 3.9+ (Debian 12 ships 3.11), git, bubblewrap (`sudo apt install bubblewrap`),
+Ollama. Without bubblewrap everything works except `shell`/`verify` of external commands, which
+refuse to run (fail closed).

@@ -1,0 +1,28 @@
+# Security model and limitations
+
+## Enforced boundaries
+| Boundary | Mechanism |
+|---|---|
+| Filesystem scope | Workspace must be inside configured `roots` (realpath). All tools resolve paths with `realpath` and reject escapes, including via symlinked files or directories. |
+| Protected paths | `.git/`, `.ssh`, `.aws`, `.gnupg`, `.kube`, `.ada/`, `.env*` (except `.env.example/.sample/.template`), `*.pem`, `*.key`, `id_*`, `.netrc`, `.npmrc`, `.pypirc`, credentials/secrets files, `git-credentials`, `git-token`, `.credentials.json`: rejected by read/edit/write/list/grep/glob/git; masked inside the sandbox. |
+| Shell | Bubblewrap `--unshare-all` (network, pid, ipc, uts), `--clearenv`, `--die-with-parent`, `--new-session`, no home mount, `/usr` and system dirs read-only, fresh `/tmp`, workspace read-only unless `write=true` (always asks), `.git` read-only even when writable and `.git/config` masked. No bwrap or failed self-check: refuses to run (no unsandboxed fallback). |
+| Execution limits | Wall-time timeout, bounded memory (head+tail capture), process-group kill on every exit path. |
+| Network | None inside the sandbox; `curl wget nc ssh scp ...` and `git push` are hard-denied before the sandbox. |
+| Privilege | `sudo su doas pkexec chroot nsenter mount ...` hard-denied. |
+| Permissions | Hard denies are code and cannot be configured away; deny beats ask beats allow; project config can only tighten; model text is never authorization; tool/file content is data. |
+
+## Known limitations (read these)
+- **Python file tools run on the host, not in the sandbox.** They validate with `realpath` and use `O_NOFOLLOW`/atomic replace, but a race
+  where a parent directory is swapped for a symlink between check and use is not fully closed. A hard link inside the workspace to a file elsewhere is not detected.
+  Moving file tools into a helper process under bwrap is future work, not done.
+- A read-only workspace is not confidentiality: everything readable in the workspace is readable by approved commands. Protected files are masked only if found by a bounded scan
+  (`sandbox_mask_limit`, default 50,000 entries; larger workspaces make the shell refuse to run). Files created during a command are not masked. Directories in the default excludes
+  (`node_modules`, `build` ...) are not scanned for secrets.
+- Shell argument analysis is heuristic (path-looking tokens, interpreter flags). Allow rules match exact argv prefixes only, but a rule like `["make"]` allows whatever the Makefile does.
+  Rules for interpreters (`bash`, `python3`, `env`, `find -exec`) with `-c`/`-e`/`-exec` are forced to ask.
+- Destructive-edit detection is a conservative heuristic (empty replacement, >=20 lines removed, or >50% of a file). It cannot classify semantic damage; use `git diff` and commits for recovery.
+- `git` runs on the host with hooks, fsmonitor, pagers, external diff and textconv disabled. Filter drivers (`filter.*.clean`) configured in your own `.git/config` or global config could still
+  run during `status`/`diff`; the agent cannot edit `.git`. `git commit` skips repository hooks by design.
+- Sessions on disk (0600) contain tool outputs, which may include source code. Protected files are never read by tools, so their contents are not persisted via tools.
+- Approval prompts show a summary; always read the argv before approving.
+- Not implemented: syntax highlighting, per-command network allowlists, resource (CPU/memory) cgroup limits for sandboxed commands.

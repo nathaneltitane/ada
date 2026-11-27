@@ -1,0 +1,15 @@
+# global search exclusions (gitignore-lite: "name/" = directory anywhere, else glob)
+.git/
+build/
+dist/
+node_modules/
+__pycache__/
+.venv/
+venv/
+.cache/
+*.o
+*.obj
+*.so
+*.a
+*.pyc
+*.class

@@ -1,0 +1,278 @@
+import json, os, subprocess, sys, unittest
+from helpers import *  # noqa
+
+ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ada")
+
+def ada_run(environment, arguments, stdin=None, mock=None):
+
+	# use to run the ada executable
+
+	configuration = {"roots": [environment.root], "host": mock.url if mock else "http://127.0.0.1:1", "color": "never"}
+	json.dump(configuration, open(os.path.join(environment.directory_configuration, "config.json"), "w"))
+	env = {**os.environ, "ADA_CONFIG_DIR": environment.directory_configuration, "ADA_DATA_DIR": environment.datadir}
+	return subprocess.run([sys.executable, ADA] + arguments, input=stdin, capture_output=True, text=True, env=env, timeout=60)
+
+def ada_run_terminal(environment, arguments, text_input, configuration_write=True):
+
+	# use to run ada on a terminal
+
+	import pty
+	if configuration_write:
+		configuration = {"roots": [environment.root], "host": "http://127.0.0.1:1", "color": "never"}
+		json.dump(configuration, open(os.path.join(environment.directory_configuration, "config.json"), "w"))
+	env = {**os.environ, "ADA_CONFIG_DIR": environment.directory_configuration, "ADA_DATA_DIR": environment.datadir}
+	primary, secondary = pty.openpty()
+	process = subprocess.Popen([sys.executable, ADA] + arguments, stdin=secondary, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+	os.close(secondary)
+	os.write(primary, text_input.encode())
+	try:
+		out, err = process.communicate(timeout=60)
+	finally:
+		os.close(primary)
+	return process.returncode, out, err
+
+def roots_read(environment):
+
+	# use to read the saved roots
+
+	return json.load(open(os.path.join(environment.directory_configuration, "config.json")))["roots"]
+
+class TrustTests(unittest.TestCase):
+	def test_yes_trusts_the_folder_for_good(self):
+
+		# use to check a yes adds the root
+
+		with Environment() as environment:
+			path_outside = os.path.join(os.path.realpath(environment.temporary.name), "outside")
+			os.makedirs(path_outside)
+			code, out, err = ada_run_terminal(environment, ["-w", path_outside], "y\n/exit\n")
+			self.assertEqual(code, 0, err)
+			self.assertIn("is not in your trusted directories list", err)
+			self.assertEqual(roots_read(environment), [environment.root, path_outside])
+			saved = json.load(open(os.path.join(environment.directory_configuration, "config.json")))
+			self.assertEqual(saved["host"], "http://127.0.0.1:1")
+
+			# trusted directories never ask again
+
+			os.makedirs(os.path.join(path_outside, "inner"))
+			code, out, err = ada_run_terminal(environment, ["-w", os.path.join(path_outside, "inner")], "/exit\n", configuration_write=False)
+			self.assertEqual(code, 0, err)
+			self.assertNotIn("trust?", err)
+
+	def test_no_keeps_the_error(self):
+
+		# use to check a no refuses
+
+		with Environment() as environment:
+			path_outside = os.path.join(os.path.realpath(environment.temporary.name), "outside")
+			os.makedirs(path_outside)
+			code, out, err = ada_run_terminal(environment, ["-w", path_outside], "n\n")
+			self.assertEqual(code, 2)
+			self.assertIn("is not in your trusted directories list", err)
+			self.assertEqual(roots_read(environment), [environment.root])
+
+	def test_one_shot_and_system_root_never_ask(self):
+
+		# use to check runs that never ask
+
+		with Environment() as environment:
+			path_outside = os.path.join(os.path.realpath(environment.temporary.name), "outside")
+			os.makedirs(path_outside)
+			code, out, err = ada_run_terminal(environment, ["-w", path_outside, "-p", "hello"], "y\n")
+			self.assertEqual(code, 2)
+			self.assertNotIn("trust?", err)
+			code, out, err = ada_run_terminal(environment, ["-w", os.sep], "y\n")
+			self.assertEqual(code, 2)
+			self.assertNotIn("trust?", err)
+			self.assertEqual(roots_read(environment), [environment.root])
+
+	def test_resize_redraws_the_whole_question(self):
+
+		# use to check a terminal resize brings the question lines back
+
+		import io, signal
+		from unittest import mock
+		from ada_agent import cli
+
+		handlers = {}
+
+		def handler_set(number, handler):
+
+			# use to keep the handler instead of installing it
+
+			handler_previous = handlers.get(number, signal.SIG_DFL)
+			handlers[number] = handler
+			return handler_previous
+
+		def answer_give(prompt):
+
+			# use to resize while the question waits
+
+			handlers[signal.SIGWINCH](signal.SIGWINCH, None)
+			return "y"
+
+		output = io.StringIO()
+		with mock.patch.object(sys.stdin, "isatty", return_value=True), mock.patch.dict(sys.modules, {"readline": None}), mock.patch.object(signal, "signal", side_effect=handler_set), mock.patch("builtins.input", side_effect=answer_give), mock.patch.object(sys, "stderr", output):
+			del sys.modules["readline"]
+			self.assertTrue(cli.trust_ask("/outside"))
+		text = output.getvalue()
+		self.assertEqual(text.count("is not in your trusted directories list"), 2)
+		self.assertIn("\x1b[3A\x1b[J", text)
+		self.assertIs(handlers[signal.SIGWINCH], signal.SIG_DFL)
+
+class CliTests(unittest.TestCase):
+	def test_invalid_workspace_is_concise(self):
+
+		# use to check invalid workspace is concise
+
+		with Environment() as environment:
+			result = ada_run(environment, ["--workspace", "/definitely/not/here"])
+			self.assertEqual(result.returncode, 2)
+			self.assertNotIn("Traceback", result.stderr)
+			self.assertIn("ada: error:", result.stderr)
+			result = ada_run(environment, ["--workspace", environment.temporary.name])
+			self.assertNotIn("Traceback", result.stderr)
+			self.assertIn("is not in your trusted directories list", result.stderr)
+
+	def test_bad_config_is_concise(self):
+
+		# use to check bad config is concise
+
+		with Environment() as environment:
+			open(os.path.join(environment.directory_configuration, "config.json"), "w").write("{bad")
+			env = {**os.environ, "ADA_CONFIG_DIR": environment.directory_configuration, "ADA_DATA_DIR": environment.datadir}
+			result = subprocess.run([sys.executable, ADA, "-w", environment.directory_workspace], capture_output=True, text=True, env=env)
+			self.assertEqual(result.returncode, 2)
+			self.assertNotIn("Traceback", result.stderr)
+
+	def test_one_shot_json_stats_and_session_resume(self):
+
+		# use to check one shot resume
+
+		with Environment({"a.py": "x = 1\n"}) as environment:
+			mock = MockOllama([chunks_call(("read", {"path": "a.py"}), pe=300, ev=10), chunks_text("it is x", pe=400, ev=5), chunks_text("again", pe=450, ev=2)])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "what is in a.py", "--json-stats", "-v", "2"], mock=mock)
+			self.assertEqual(result.returncode, 0, result.stderr)
+			out = json.loads(result.stdout.strip().splitlines()[-1])
+			self.assertEqual(out["stats"]["passes"], 2)
+			self.assertEqual(out["stats"]["tool_calls"], 1)
+			self.assertEqual(out["text"], "it is x")
+			self.assertIn("▸ read a.py", result.stderr)
+			files = os.listdir(os.path.join(environment.datadir, "sessions"))
+			self.assertEqual(len(files), 1)
+			r2 = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--json-stats"], mock=mock)
+			self.assertEqual(r2.returncode, 0, r2.stderr)
+			sent = mock.requests[2]["messages"]
+			self.assertEqual([message["role"] for message in sent], ["system", "user", "assistant", "tool", "assistant", "user"])
+			self.assertIn("Workspace:", sent[0]["content"])
+			sess = json.load(open(os.path.join(environment.datadir, "sessions", files[0])))
+			self.assertEqual(sess["stats"]["passes"], 3)
+			mock.close()
+
+	def test_ollama_down_is_concise_and_nonzero(self):
+
+		# use to check ollama down
+
+		with Environment() as environment:
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"])
+			self.assertEqual(result.returncode, 1)
+			self.assertIn("cannot reach Ollama", result.stderr)
+			self.assertNotIn("Traceback", result.stderr)
+
+	def test_interactive_slash_commands(self):
+
+		# use to check interactive slash commands
+
+		with Environment() as environment:
+			mock = MockOllama([chunks_text("hello", pe=500, ev=3)])
+			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/stats\n/context\n/sessions\n/model foo:1\n/config\n/reset\n/bogus\n/exit\n", mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "context ≈", "model: foo:1", "system prompt: built-in", "new session", "unknown command"):
+				self.assertIn(needle, result.stdout, needle)
+
+	def test_tab_completes_slash_commands(self):
+
+		# use to check slash command completion
+
+		import readline
+		from unittest import mock
+		from ada_agent import cli
+
+		def matches_list(line, text):
+
+			# use to collect every match for a line
+
+			with mock.patch.object(readline, "get_line_buffer", return_value=line), mock.patch.object(readline, "get_begidx", return_value=len(line) - len(text)):
+				matches = []
+				while (match := cli.command_complete(text, len(matches))) is not None:
+					matches.append(match)
+				return matches
+
+		self.assertEqual(matches_list("/s", "/s"), ["/stats", "/save", "/sessions"])
+		self.assertEqual(matches_list("/re", "/re"), ["/reset", "/resume"])
+		self.assertEqual(len(matches_list("/", "/")), len(cli.COMMANDS))
+
+		# arguments and plain prompts are left alone
+
+		self.assertEqual(matches_list("/cd /s", "/s"), [])
+		self.assertEqual(matches_list("hello /s", "/s"), [])
+
+	def test_folder_switch(self):
+
+		# use to check /cd and a plain cd never reach the model
+
+		with Environment() as environment:
+			os.makedirs(os.path.join(environment.root, "other"))
+			mock = MockOllama([])
+			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="cd ../other\n/cd ../ws\ncd /nowhere-ada\n/exit\n", mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertEqual(mock.requests, [])
+			self.assertIn(f"{os.path.join(environment.root, 'other')} · session", result.stdout)
+			self.assertEqual(result.stdout.count(f"{environment.directory_workspace} · session"), 2)
+			self.assertIn("nowhere-ada", result.stderr)
+
+	def test_warm_up_flag_uses_the_latest_folder(self):
+
+		# use to check the login warm-up
+
+		with Environment() as environment:
+			other = os.path.join(environment.root, "other")
+			os.makedirs(other)
+			mock = MockOllama([chunks_text("one", pe=10, ev=1), chunks_text("", pe=800, ev=1)])
+			ada_run(environment, ["-w", other, "-p", "hi"], mock=mock)
+
+			# a newer session outside the roots is skipped
+
+			outside = os.path.realpath(environment.temporary.name)
+			session = {"id": "zz-outside", "workspace": outside, "updated": "9999", "messages": []}
+			json.dump(session, open(os.path.join(environment.datadir, "sessions", "zz-outside.json"), "w"))
+			result = ada_run(environment, ["-W"], mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(f"warmed up for {other}", result.stdout)
+			self.assertIn(f"Workspace: {other}", mock.requests[1]["messages"][0]["content"])
+
+	def test_warm_up_flag_gives_up_on_errors(self):
+
+		# use to check a model error is not retried
+
+		with Environment() as environment:
+			result = ada_run(environment, ["--warm-up", "-w", environment.directory_workspace], mock=MockOllama([]))
+			self.assertEqual(result.returncode, 1)
+			self.assertIn("warm-up failed", result.stderr)
+
+	def test_migrate_flag(self):
+
+		# use to check migrate flag
+
+		with Environment() as environment:
+			os.makedirs(environment.datadir, exist_ok=True)
+			json.dump({"messages": [{"role": "user", "content": "old"}]}, open(os.path.join(environment.datadir, "session.json"), "w"))
+			result = ada_run(environment, ["--migrate"])
+			self.assertIn("migrated legacy session", result.stdout)
+			self.assertTrue(os.path.exists(os.path.join(environment.datadir, "session.json")))
+
+if __name__ == "__main__":
+	unittest.main()

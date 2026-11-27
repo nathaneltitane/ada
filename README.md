@@ -1,0 +1,104 @@
+<p align="center"><b>ADA</b><br><b>Local autonomous development agent</b><br>YOUR CODE NEVER LEAVES YOUR MACHINE.</p>
+
+---
+
+[![Donate](https://img.shields.io/badge/Paypal-2f343f.svg?style=for-the-badge&logo=paypal&label=Donate)](https://www.paypal.com/donate?hosted_button_id=ZW3CDCANHJCWJ)<br>
+Show your appreciation with a PayPal donation!
+
+---
+
+[![Star](https://img.shields.io/github/stars/nathaneltitane/ada.svg?style=for-the-badge&logo=github&label=Star&color=2f343f)](https://github.com/nathaneltitane/ada)<br>
+Useful? Star the repository - it helps others find it.
+
+---
+
+### Welcome to [ADA](https://github.com/nathaneltitane/ada)
+
+ADA is a small coding assistant for the terminal that runs on a local [Ollama](https://ollama.com) model.
+It reads, searches and edits your project, and asks before anything risky - news in 'NOTICE.md'.
+
+---
+
+### TL:DR
+
+**Install ↴**
+
+Get the repository and run the installer, it never touches your settings:
+
+```
+git clone https://github.com/nathaneltitane/ada.git
+```
+
+```
+bash ada/install.sh
+```
+
+**Use ↴**
+
+Start it inside the project directory you want to work on:
+
+```
+ada
+```
+
+**Learn ↴**
+
+Type `/help` once it runs, or read the [usage reference](docs/USAGE.md).
+
+---
+
+### Note:
+
+ADA needs Python 3.9 or newer, Git and Ollama. Commands it runs for you go through [Bubblewrap](https://github.com/containers/bubblewrap), without it ADA still reads and edits but refuses to run commands.
+
+---
+
+### Credits:
+
+ADA is written in [Python](https://www.python.org) and talks to [Ollama](https://ollama.com), with commands sandboxed by [Bubblewrap](https://github.com/containers/bubblewrap).
+
+ADA is related to [Terminal](https://github.com/nathaneltitane/terminal), shell scripts, templates, dotfiles and utilities, where the `ada --code` shell function opens it, and [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting library its installer uses.
+
+---
+
+### License:
+
+ADA is free software released under the GNU General Public License version 3 - see 'LICENSE.md'.
+
+Linux is a registered trademark of Linus Torvalds, who does not sponsor, authorize or endorse this project.
+
+---
+
+### Reports:
+
+[Submit bug report or feature request](https://github.com/nathaneltitane/ada/issues)
+
+---
+
+### Projects:
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/dextop?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=DEXTOP)](https://github.com/nathaneltitane/dextop)
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/frobulator?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=FROBULATOR)](https://github.com/nathaneltitane/frobulator)
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/l2cu?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=L²CU)](https://github.com/nathaneltitane/l2cu)
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/terminal?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=TERMINAL)](https://github.com/nathaneltitane/terminal)
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/mechablocks?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=MECHA%20//%20BLOCKS)](https://github.com/nathaneltitane/mechablocks)
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/studworx?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=STUDWORX)](https://github.com/nathaneltitane/studworx)
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/nathaneltitane?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=NATHANEL%20%2b%20TITANE)](https://github.com/nathaneltitane/nathaneltitane)
+
+[![GitHub Repo stars](https://img.shields.io/github/stars/nathaneltitane/pewpewprints?style=for-the-badge&logo=gnubash&logoColor=ffffff&label=PEW%21%20PEW%21%20PRINTS)](https://github.com/nathaneltitane/pewpewprints)
+
+---
+
+[![Donate](https://img.shields.io/badge/Paypal-2f343f.svg?style=for-the-badge&logo=paypal&label=Donate)](https://www.paypal.com/donate?hosted_button_id=ZW3CDCANHJCWJ)<br>
+Show your appreciation with a PayPal donation!
+
+---
+
+[![Star](https://img.shields.io/github/stars/nathaneltitane/ada.svg?style=for-the-badge&logo=github&label=Star&color=2f343f)](https://github.com/nathaneltitane/ada)<br>
+Useful? Star the repository - it helps others find it.

@@ -1,0 +1,11 @@
+# ada warm-up at login - loads the model so the first request is fast
+
+[Unit]
+Description=ADA model warm-up
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ada --warm-up
+
+[Install]
+WantedBy=default.target

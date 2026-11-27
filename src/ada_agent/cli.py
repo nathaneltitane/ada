@@ -1,0 +1,522 @@
+# command line and terminal output
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import sys
+import threading
+import time
+
+from . import __version__, config as module_configuration, permissions as module_permissions
+from .agent import Agent
+from .filesystem import OutsideRootsError, PathError, Workspace
+from .ollama import OllamaError
+from .session import SessionError, SessionStore
+from .stats import Stats
+from .tools import Tools
+
+# login warm-up waits this long for ollama
+
+SECONDS_OLLAMA_WAIT = 120
+SECONDS_OLLAMA_RETRY = 5
+
+HELP = """/help       this help
+/cd [dir]   switch to another directory (new session); a plain 'cd dir' works too
+/stats      statistics for the last request and the session
+/context    context occupancy (measured vs estimated)
+/reset      start a fresh session in this workspace
+/save       write the session now (autosaved after every step)
+/sessions   list sessions for this workspace
+/resume [id] resume latest (or given) session
+/model [m]  show or set the model for this run
+/config     effective configuration and file locations
+/exit       quit"""
+
+# slash commands for tab completion, taken from the help
+
+COMMANDS = [line.split()[0] for line in HELP.splitlines()] + ["/quit"]
+
+def command_complete(text, state):
+
+	# use to complete slash commands at the start of the line
+
+	import readline
+	line = readline.get_line_buffer()
+	if not line.startswith("/") or " " in line[:readline.get_begidx()]:
+		return None
+	matches = [command for command in COMMANDS if command.startswith(text)]
+	return matches[state] if state < len(matches) else None
+
+def completion_setup():
+
+	# use to bind tab to slash command completion
+
+	try:
+		import readline
+	except ImportError:
+		return
+	readline.set_completer(command_complete)
+
+	# keep the slash inside the word
+
+	readline.set_completer_delims(readline.get_completer_delims().replace("/", ""))
+	readline.parse_and_bind("tab: complete")
+	readline.parse_and_bind("set show-all-if-ambiguous on")
+
+# terminal interface
+
+class Terminal:
+	def __init__(self, configuration: dict, interactive: bool = True, approve: str = "ask"):
+
+		# use to set up the terminal
+
+		self.configuration, self.interactive, self.approve = configuration, interactive, approve
+		color = configuration.get("color", "auto")
+		self.color = color == "always" or (color == "auto" and sys.stdout.isatty() and "NO_COLOR" not in os.environ)
+		self._streaming = False
+
+	def _color(self, code: str, text: str) -> str:
+
+		# use to color text when allowed
+
+		return f"\033[{code}m{text}\033[0m" if self.color else text
+
+	def stream(self, text: str) -> None:
+
+		# use to print streamed text
+
+		self._streaming = True
+		sys.stdout.write(text)
+		sys.stdout.flush()
+
+	def stream_end(self) -> None:
+
+		# use to finish the streamed line
+
+		if self._streaming:
+			sys.stdout.write("\n")
+			sys.stdout.flush()
+			self._streaming = False
+
+	def information_show(self, text: str) -> None:
+
+		# use to print a status note
+
+		self.stream_end()
+		print(self._color("2", f"· {text}"), file=sys.stderr)
+
+	def tool_announce(self, summary: str) -> None:
+
+		# use to announce a tool call
+
+		if self.configuration["verbosity"] >= 1:
+			self.stream_end()
+			print(self._color("36", f"▸ {summary}"), file=sys.stderr, flush=True)
+
+	def result_show(self, raw: str, truncated: bool, seconds: float) -> None:
+
+		# use to show a tool result
+
+		value = self.configuration["verbosity"]
+		if value >= 3:
+			print(raw, file=sys.stderr)
+		elif value == 2:
+			first = raw.strip().replace("\n", " ⏎ ")
+			limit = self.configuration["preview_chars"]
+			more = f" … (+{len(raw) - limit} chars)" if len(first) > limit else ""
+			print(self._color("2", f"  {first[:limit]}{more}"), file=sys.stderr)
+		if value >= 1 and truncated:
+			print(self._color("33", f"  result truncated for the model ({len(raw)} chars > {self.configuration['tool_chars']})"), file=sys.stderr)
+
+	def denial_show(self, summary: str, reason: str) -> None:
+
+		# use to show a refused call
+
+		print(self._color("31", f"✗ {summary}: {reason}"), file=sys.stderr)
+
+	def approval_ask(self, summary: str, reason: str, diff: str) -> str:
+
+		# use to ask for approval
+
+		self.stream_end()
+		print(self._color("33", f"? {summary}"), file=sys.stderr)
+		print(self._color("2", f"  ({reason})"), file=sys.stderr)
+		if diff:
+			print("\n".join("  " + diff_line for diff_line in diff.splitlines()[:30]), file=sys.stderr)
+		if not self.interactive:
+			print(self._color("31", "  declined (non-interactive run)"), file=sys.stderr)
+			return "no"
+		try:
+			answer = input("  allow? [y]es / [n]o / [a]lways this exact call: ").strip().lower()
+		except (EOFError, KeyboardInterrupt):
+			return "no"
+		return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
+
+PATTERN_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+def question_ask(lines: list[str], prompt: str) -> str:
+
+	# use to ask a question whose lines come back after a terminal resize - before line editing loads, which keeps its own resize handler
+
+	text_block = "".join(f"{line}\n" for line in lines)
+	sys.stderr.write(text_block)
+	sys.stderr.flush()
+
+	def block_redraw(number: int, frame: object) -> None:
+
+		# rows the block takes at the new width, wrapped lines included
+
+		count_columns = max(1, shutil.get_terminal_size().columns)
+		count_rows = sum(max(1, -(-len(PATTERN_ESCAPE.sub("", line)) // count_columns)) for line in lines)
+		sequence_up = f"\x1b[{count_rows}A" if count_rows else ""
+		sys.stderr.write(f"\r{sequence_up}\x1b[J{text_block}{prompt}")
+		sys.stderr.flush()
+
+	is_redrawn = sys.stdin.isatty() and hasattr(signal, "SIGWINCH") and "readline" not in sys.modules
+	handler_previous = signal.signal(signal.SIGWINCH, block_redraw) if is_redrawn else None
+	try:
+		return input(prompt)
+	finally:
+		if is_redrawn:
+			signal.signal(signal.SIGWINCH, handler_previous if handler_previous is not None else signal.SIG_DFL)
+
+def trust_ask(path: str) -> bool:
+
+	# use to ask before trusting a directory
+
+	lines = [
+		f"  {path} is not in your trusted directories list.",
+		"  By adding it, ADA can read, search and edit everything inside it.",
+		"",
+	]
+	try:
+		answer = question_ask(lines, "  Add directory? [y]es / [n]o: ").strip().lower()
+	except (EOFError, KeyboardInterrupt):
+		return False
+	return answer in ("y", "yes")
+
+def parser_build() -> argparse.ArgumentParser:
+
+	# use to define the options
+
+	parser = argparse.ArgumentParser(prog="ada", description="ADA - local autonomous development agent")
+	parser.add_argument("--workspace", "-w", help="workspace directory (default: current directory)")
+	parser.add_argument("--model", "-m", help="Ollama model")
+	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help="resume the latest (or given) session")
+	parser.add_argument("--prompt", "-p", help="run one request non-interactively and exit")
+	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help="0 quiet .. 3 full tool results")
+	parser.add_argument("--json-stats", "-j", action="store_true", help="print request statistics as JSON on exit (with --prompt)")
+	parser.add_argument("--no-session", "-n", action="store_true", help="do not persist this run")
+	parser.add_argument("--warm-up", "-W", action="store_true", help="load the model for the latest session's directory and exit (login service)")
+	parser.add_argument("--migrate", "-M", action="store_true", help="import legacy ADA 0.1 session.json and exit")
+	parser.add_argument("--version", "-V", action="version", version=f"ada {__version__}")
+	return parser
+
+def error_report(message: str, code: int = 2) -> "int":
+
+	# use to print an error
+
+	print(f"ada: error: {message}", file=sys.stderr)
+	return code
+
+def model_warm_wait(agent: Agent, configuration: dict, path_workspace: str) -> int:
+
+	# use to warm up once ollama answers
+
+	time_limit = time.monotonic() + SECONDS_OLLAMA_WAIT
+	while True:
+		try:
+			seconds = agent.warm_up()
+		except OllamaError as error:
+
+			# only a missing service is worth waiting for
+
+			if not str(error).startswith("cannot reach") or time.monotonic() > time_limit:
+				return error_report(f"warm-up failed: {error}", 1)
+			time.sleep(SECONDS_OLLAMA_RETRY)
+			continue
+		print(f"ada: {configuration['model']} warmed up for {path_workspace} in {seconds:.1f} s")
+		return 0
+
+def main(argv: list[str] | None = None) -> int:
+
+	# use to run the command line
+
+	arguments = parser_build().parse_args(argv)
+
+	store = SessionStore(module_configuration.data_locate())
+	if arguments.migrate:
+		try:
+			id_session = store.legacy_migrate(os.getcwd())
+		except OSError as error:
+			return error_report(f"migration failed: {error}")
+		print(f"migrated legacy session to {id_session}" if id_session else "no legacy session to migrate")
+		return 0
+	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
+
+	is_interactive = arguments.prompt is None and not arguments.warm_up and sys.stdin.isatty()
+	errors_open = (module_configuration.ConfigError, PathError, module_permissions.PermissionError_)
+
+	def workspace_open(path: str) -> tuple:
+
+		# use to load everything for one directory
+
+		configuration, warnings = module_configuration.configuration_load(path if os.path.isdir(path) else None,
+										{"model": arguments.model, "verbosity": arguments.verbosity})
+		try:
+			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
+		except OutsideRootsError as error:
+			# the whole system is never trusted
+
+			if not is_interactive or error.path == os.sep or not trust_ask(error.path):
+				raise
+			module_configuration.root_add(error.path)
+			configuration["roots"].append(error.path)
+			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
+		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace)
+		system, system_source = module_configuration.prompt_load(configuration)
+		for warning in warnings:
+			print(f"ada: warning: {warning}", file=sys.stderr)
+		interface = Terminal(configuration, interactive=is_interactive)
+		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate()), policy, interface,
+					  f"{system}\nWorkspace: {workspace.root}")
+		return configuration, workspace, system_source, interface, agent
+
+	# the login warm-up takes the latest trusted directory, then the first root
+
+	list_candidates = [path_workspace]
+	if arguments.warm_up and not arguments.workspace:
+		try:
+			list_roots = module_configuration.configuration_load()[0]["roots"]
+		except module_configuration.ConfigError as error:
+			return error_report(str(error))
+		list_candidates = [item["workspace"] for item in store.sessions_list() if os.path.isdir(item["workspace"])] + list_roots + [path_workspace]
+	for path_candidate in list_candidates:
+		try:
+			configuration, workspace, system_source, interface, agent = workspace_open(path_candidate)
+			break
+		except errors_open as error:
+			error_last = error
+	else:
+		return error_report(str(error_last))
+	if arguments.warm_up:
+		return model_warm_wait(agent, configuration, workspace.root)
+	session = store.session_create(workspace.root, configuration["model"])
+	try:
+		if arguments.resume:
+			id_session = store.latest_find(workspace.root) if arguments.resume == "latest" else arguments.resume
+			if not id_session:
+				return error_report("no previous session for this workspace")
+			session = store.session_load(id_session, workspace.root)
+			agent.messages = session["messages"]
+			agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
+			if session.get("repairs"):
+				interface.information_show(f"repaired {session['repairs']} interrupted tool exchange(s)")
+	except SessionError as error:
+		return error_report(str(error))
+
+	def session_persist() -> None:
+
+		# use to save the session
+
+		if arguments.no_session:
+			return
+		session["messages"] = agent.messages
+		session["stats"] = agent.session_stats.dictionary_create()
+		session["model"] = configuration["model"]
+		try:
+			store.session_save(session)
+		except OSError as error:
+			interface.information_show(f"session not saved: {error}")
+
+	def model_warm() -> None:
+
+		# use to make the first request fast
+
+		seconds_countdown = configuration["warm_up_seconds"]
+		if not seconds_countdown or not sys.stdin.isatty() or not sys.stderr.isatty():
+			return
+		outcome: dict = {}
+		finished = threading.Event()
+
+		def warm_run() -> None:
+
+			# use to warm up in the background
+
+			try:
+				outcome["seconds"] = agent.warm_up()
+			except Exception as error:
+				outcome["error"] = error
+			finished.set()
+
+		threading.Thread(target=warm_run, daemon=True).start()
+		text_start = f"warming up {configuration['model']} (loading the model and reading the instructions)"
+		try:
+			while not finished.wait(0 if seconds_countdown == configuration["warm_up_seconds"] else 1):
+				text_left = f"{seconds_countdown} s" if seconds_countdown > 0 else "any moment now"
+				sys.stderr.write("\r\033[K" + interface._color("2", f"{text_start} · {text_left}"))
+				sys.stderr.flush()
+				seconds_countdown -= 1
+		except KeyboardInterrupt:
+			sys.stderr.write("\r\033[K" + interface._color("2", "warm-up skipped") + "\n")
+			return
+		sys.stderr.write("\r\033[K")
+		if "error" in outcome:
+			print(f"ada: warning: warm-up failed: {outcome['error']}", file=sys.stderr)
+			return
+		print(interface._color("2", f"ready in {outcome['seconds']:.1f} s"), file=sys.stderr)
+
+	def workspace_switch(text_path: str) -> None:
+
+		# use to move to another directory
+
+		nonlocal configuration, workspace, system_source, interface, agent, session
+		path = os.path.realpath(os.path.join(workspace.root, os.path.expanduser(text_path or "~")))
+		try:
+			opened = workspace_open(path)
+		except errors_open as error:
+			print(f"ada: {error}", file=sys.stderr)
+			return
+		session_persist()
+		configuration, workspace, system_source, interface, agent = opened
+		session = store.session_create(workspace.root, configuration["model"])
+		print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}")
+		model_warm()
+
+	def request_run(text: str) -> dict | None:
+
+		# use to run one request
+
+		try:
+			result = agent.turn_run(text)
+		except KeyboardInterrupt:
+			interface.stream_end()
+			print("\nada: interrupted", file=sys.stderr)
+			session_persist()
+			return None
+		except Exception as error:
+			from .ollama import OllamaError
+			interface.stream_end()
+
+			# keep history for retry
+
+			agent.messages = list(agent.messages)
+			print(f"ada: error: {error}" if isinstance(error, OllamaError) else f"ada: error: {type(error).__name__}: {error}", file=sys.stderr)
+			session_persist()
+			return None
+		interface.stream_end()
+		if result["stop"] != "done":
+			print(interface._color("33", f"ada: stopped: {result['stop']}"), file=sys.stderr)
+		session_persist()
+		if configuration["verbosity"] >= 1:
+			statistics = result["stats"]
+			print(interface._color("2", f"[{statistics.passes} passes, {statistics.tool_calls} tools, {statistics.generated_tokens} tok out, {statistics.elapsed_s:.1f}s total"
+							 f" (infer {statistics.load_s + statistics.prompt_eval_s + statistics.generation_s:.1f}s, tools {statistics.tool_s:.1f}s, approvals {statistics.approval_s:.1f}s)]"), file=sys.stderr)
+		return result
+
+	if arguments.prompt is not None:
+		result = request_run(arguments.prompt)
+		if arguments.json_stats and result:
+			print(json.dumps({"stop": result["stop"], "text": result["text"], "stats": result["stats"].dictionary_create(),
+							  "session_stats": agent.session_stats.dictionary_create()}))
+		return 0 if result and result["stop"] == "done" else 1
+
+	try:
+		# line editing and history
+
+		import readline  # noqa: F401
+	except ImportError:
+		pass
+	completion_setup()
+	print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}  (/help)")
+	if not arguments.resume:
+		model_warm()
+	while True:
+		try:
+			line = input("ada> ").strip()
+		except EOFError:
+			print()
+			break
+		except KeyboardInterrupt:
+			print()
+			continue
+		if not line:
+			continue
+
+		# a plain cd never reaches the model
+
+		try:
+			words = shlex.split(line)
+		except ValueError:
+			words = []
+		if words and words[0] == "cd" and len(words) <= 2:
+			workspace_switch(words[1] if len(words) == 2 else "")
+			continue
+		if line.startswith("/"):
+			command, _, rest = line.partition(" ")
+			rest = rest.strip()
+			if command in ("/exit", "/quit"):
+				break
+			elif command == "/help":
+				print(HELP)
+			elif command == "/cd":
+				workspace_switch(rest.strip("'\""))
+			elif command == "/stats":
+				if agent.last_turn:
+					print(agent.last_turn.summary_render(configuration["context"], "Last request:"))
+
+				# session shown once it differs
+
+				if not agent.last_turn or agent.session_stats.passes != agent.last_turn.passes:
+					print(agent.session_stats.summary_render(configuration["context"], "Session:"))
+			elif command == "/context":
+				estimate = agent.context.tokens_count(agent._messages_full())
+				statistics = agent.last_turn
+				measured = "" if not statistics or statistics.context_estimated else f"; last measured {statistics.latest_context_tokens}"
+				print(f"context ≈ {estimate} / {configuration['context']} tokens ({100 * estimate / configuration['context']:.0f}%, estimated{measured}); "
+					  f"prune at {int(configuration['prune_at'] * 100)}%; messages: {len(agent.messages)}")
+			elif command == "/reset":
+				session_persist()
+				agent.state_reset()
+				session = store.session_create(workspace.root, configuration["model"])
+				print(f"new session {session['id']}")
+			elif command == "/save":
+				session_persist()
+				print(f"saved {store.path_build(session['id'])}")
+			elif command == "/sessions":
+				for item in store.sessions_list(workspace.root)[:20]:
+					print(f"{item['id']}  {item['updated']}  {item['preview']}")
+			elif command == "/resume":
+				try:
+					id_session = rest or store.latest_find(workspace.root)
+					if not id_session:
+						raise SessionError("no previous session for this workspace")
+					session_persist()
+					session = store.session_load(id_session, workspace.root)
+					agent.messages = session["messages"]
+					agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
+					print(f"resumed {id_session} ({len(agent.messages)} messages)")
+				except SessionError as error:
+					print(f"ada: {error}")
+			elif command == "/model":
+				if rest:
+					configuration["model"] = rest
+				print(f"model: {configuration['model']}")
+			elif command == "/config":
+				print(f"config dir: {module_configuration.configuration_locate()}\ndata dir: {module_configuration.data_locate()}\nsystem prompt: {system_source}")
+				print(json.dumps({key: value for key, value in configuration.items() if key != "system"}, indent=1))
+			else:
+				print("unknown command; /help")
+			continue
+		request_run(line)
+	session_persist()
+	return 0
+
+if __name__ == "__main__":
+	sys.exit(main())

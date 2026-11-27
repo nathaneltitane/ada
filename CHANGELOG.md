@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.2.0
+Rewrite as a modular package (`src/ada_agent/`, stdlib only). Key changes from the 0.1 prototype:
+- New tools: project, list, glob, grep, git, verify; read gained ranges and line numbers; edit gained unique-match, atomic write,
+  mode/CRLF preservation and destructive-change detection; write never overwrites; shell takes an argv array.
+- Deterministic repository intelligence (qmake, CMake, Meson, Cargo, Python, Node, Go manifests) with ranked, evidence-backed entry points and a disk cache.
+- Bounded output everywhere; shell output keeps head and tail and reports omissions instead of discarding results.
+- Permission engine (allow/ask/deny with deterministic precedence and non-overridable hard denies); protected paths enforced in every tool and masked in the sandbox.
+- Bubblewrap hardening: cleared environment, no network, no home mount, read-only workspace by default, `.git` always read-only, secrets masked, fail closed.
+- Deterministic context pruning (stub old tool results, then digest old turns) that never breaks tool-call/result pairing; explicit exhaustion.
+- Cumulative per-request and session statistics; complete request timing; measured vs estimated labelling; cache metrics reported unavailable.
+- Workspace-aware atomic sessions, interrupted-request repair, legacy `session.json` migration.
+- External `system.md`, `permissions.json`, `ignore`; project config with restricted keys; concise errors instead of tracebacks.
+- Installer with backup, non-destructive config handling and migration; test suite (106 tests) and benchmark utility.
+
+Preserved from 0.1: native `/api/chat` streaming and structured tool calls, config keys, slash commands, `command ada` invocation, approvals, tool output limits.

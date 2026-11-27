@@ -1,0 +1,11 @@
+{
+	"model": "qwen3-coder:30b",
+	"context": 16384,
+	"output": 512,
+	"roots": [
+		"~/Projects",
+		"~/.local/bin"
+	],
+	"max_steps": 12,
+	"tool_chars": 3000
+}

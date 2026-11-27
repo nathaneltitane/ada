@@ -1,0 +1,45 @@
+import subprocess, sys, unittest
+from helpers import *  # noqa
+from test_agent import agent_make
+
+class DevTaskTests(unittest.TestCase):
+	def test_fix_defect_and_verify(self):
+
+		# use to check fix defect and verify
+
+		files = {"pkg/__init__.py": "", "pkg/calc.py": "def average(v):\n    return sum(v) / (len(v) + 1)\n",
+				 "test_calc.py": "import unittest\nfrom pkg.calc import average\nclass T(unittest.TestCase):\n    def test(self):\n        self.assertEqual(average([2,4,6]), 4)\n"}
+		with Environment(files, git=True) as environment:
+			before = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=environment.directory_workspace, capture_output=True).returncode
+			self.assertNotEqual(before, 0)
+			script = [chunks_call(("grep", {"pattern": "def average"})),
+					  chunks_call(("read", {"path": "pkg/calc.py"})),
+					  chunks_call(("edit", {"path": "pkg/calc.py", "old": "len(v) + 1", "new": "len(v)"})),
+					  chunks_call(("verify", {"name": "py_syntax"}), ("git", {"op": "diff"})),
+					  chunks_text("Fixed off-by-one in average().")]
+			agent, mock, interface = agent_make(environment, script)
+			result = agent.turn_run("fix average")
+			mock.close()
+			self.assertEqual(interface.asked, [])
+			self.assertEqual(subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=environment.directory_workspace, capture_output=True).returncode, 0)
+			tool = [message["content"] for message in agent.messages if message["role"] == "tool"]
+			self.assertIn("pkg/calc.py:1:", tool[0])
+			self.assertIn("edited pkg/calc.py: +1 -1", tool[2])
+			self.assertTrue(tool[3].startswith("PASS py_syntax"))
+			self.assertIn("-    return sum(v) / (len(v) + 1)", tool[4])
+			self.assertEqual(result["stats"].passes, 5)
+			self.assertEqual(result["stats"].tool_calls, 5)
+
+	def test_failed_verification_is_reported_as_failure(self):
+
+		# use to check failed verification
+
+		with Environment({"a.py": "x = 1\n"}) as environment:
+			script = [chunks_call(("edit", {"path": "a.py", "old": "x = 1", "new": "x = ("})), chunks_call(("verify", {"name": "py_syntax"})), chunks_text("broken")]
+			agent, mock, interface = agent_make(environment, script)
+			agent.turn_run("break it")
+			mock.close()
+			self.assertTrue([message["content"] for message in agent.messages if message["role"] == "tool"][1].startswith("FAIL py_syntax"))
+
+if __name__ == "__main__":
+	unittest.main()
