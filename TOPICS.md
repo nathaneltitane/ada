@@ -1,0 +1,15 @@
+ollama
+local-llm
+llm
+coding-agent
+coding-assistant
+agent
+python
+terminal
+cli
+linux
+bubblewrap
+sandbox
+offline
+privacy
+developer-tools
