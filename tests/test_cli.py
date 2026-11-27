@@ -192,6 +192,20 @@ class CliTests(unittest.TestCase):
 				self.assertIn(needle, result.stdout, needle)
 			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
 
+	def test_answer_lines_are_indented(self):
+		import io
+		from unittest import mock
+		from ada_agent.cli import Terminal
+		from ada_agent.messages import INDENT
+		terminal = Terminal({"color": "never"})
+		terminal.is_indented = True
+		with mock.patch("sys.stdout", new=io.StringIO()) as stream, mock.patch("shutil.get_terminal_size", return_value=os.terminal_size((20, 10))):
+			terminal.stream("first li")
+			terminal.stream("ne\n\n  code\n")
+			terminal.stream("one two three")
+			terminal.stream_end()
+		self.assertEqual(stream.getvalue(), f"{INDENT}first line\n\n{INDENT}  code\n{INDENT}one two\n{INDENT}three\n")
+
 	def test_tab_completes_slash_commands(self):
 
 		# use to check slash command completion

@@ -15,6 +15,7 @@
   - Completion: Tab completes slash commands, and '/' then Tab lists them all
   - Messages: one marker per kind, like frobulator's, and one wording pattern throughout
   - Prompt: '[  >  ]' in place of 'ada>'
+  - Answers: indented under the message text, and long lines wrap at word boundaries with the same indent
   - Resizing: the trusted directory question comes back whole after the window is resized
   - Warm-up: a 30 second countdown at start loads the model and reads the instructions, so the first request is fast
   - Warm-up at login: a service loads the model for your last directory as soon as you log in

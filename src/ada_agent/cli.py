@@ -117,6 +117,14 @@ class Terminal:
 		self.color = color == "always" or (color == "auto" and sys.stdout.isatty() and "NO_COLOR" not in os.environ)
 		self._streaming = False
 
+		# answers line up with the message text on a terminal - piped answers stay as they are
+
+		self.is_indented = sys.stdout.isatty()
+		self._line_start = True
+		self._column = 0
+		self._word = ""
+		self._spaces = ""
+
 	def _color(self, code: str, text: str) -> str:
 
 		# use to color text when allowed
@@ -127,15 +135,63 @@ class Terminal:
 
 		# use to print streamed text
 
-		self._streaming = True
+		if not self._streaming:
+			self._streaming = True
+			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
+		if self.is_indented:
+			text = self.text_indent(text)
 		sys.stdout.write(text)
 		sys.stdout.flush()
+
+	def text_indent(self, text: str) -> str:
+
+		# use to indent and word wrap answer lines - words wait until a space or line end shows they are whole
+
+		list_parts = []
+		for character in text:
+			if character == "\n":
+				list_parts.append(self.word_flush())
+				list_parts.append("\n")
+				self._line_start, self._column, self._spaces = True, 0, ""
+			elif character == " ":
+				list_parts.append(self.word_flush())
+				self._spaces += " "
+			else:
+				self._word += character
+		return "".join(list_parts)
+
+	def line_begin(self) -> str:
+
+		# use to put the indent at the start of an answer line
+
+		if not self._line_start:
+			return ""
+		self._line_start, self._column = False, len(INDENT)
+		return INDENT
+
+	def word_flush(self) -> str:
+
+		# use to write the waiting word - on a new indented line when it no longer fits, dropping the spaces before it
+
+		word, self._word = self._word, ""
+		if not word:
+			return ""
+		text = self.line_begin()
+		spaces, self._spaces = self._spaces, ""
+		if self._column > len(INDENT) and self._column + len(spaces) + len(word) > shutil.get_terminal_size().columns:
+			text += "\n" + INDENT
+			self._column = len(INDENT)
+			spaces = ""
+		self._column += len(spaces) + len(word)
+		return text + spaces + word
 
 	def stream_end(self) -> None:
 
 		# use to finish the streamed line
 
 		if self._streaming:
+			if self.is_indented:
+				sys.stdout.write(self.word_flush())
 			sys.stdout.write("\n")
 			sys.stdout.flush()
 			self._streaming = False
