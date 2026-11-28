@@ -9,7 +9,7 @@ def ada_run(environment, arguments, stdin=None, mock=None):
 
 	configuration = {"roots": [environment.root], "host": mock.url if mock else "http://127.0.0.1:1", "color": "never"}
 	json.dump(configuration, open(os.path.join(environment.directory_configuration, "config.json"), "w"))
-	env = {**os.environ, "ADA_CONFIG_DIR": environment.directory_configuration, "ADA_DATA_DIR": environment.datadir}
+	env = {**os.environ, "ADA_CONFIG_DIR": environment.directory_configuration, "ADA_DATA_DIR": environment.datadir, "COLUMNS": "400"}
 	return subprocess.run([sys.executable, ADA] + arguments, input=stdin, capture_output=True, text=True, env=env, timeout=60)
 
 def ada_run_terminal(environment, arguments, text_input, configuration_write=True):
@@ -192,6 +192,17 @@ class CliTests(unittest.TestCase):
 				self.assertIn(needle, result.stdout, needle)
 			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
 
+	def test_session_line_fills_the_width(self):
+
+		# use to check the session sits at the right edge and the path shortens first
+
+		from ada_agent.cli import header_build
+		for width in (100, 70, 40):
+			line = header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", width, False)
+			self.assertEqual(len(line), width)
+			self.assertTrue(line.endswith("─ [ 20261127-180902-demo-bcccf6 ]"))
+		self.assertIn("· …", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 70, False))
+
 	def test_answer_lines_are_indented(self):
 		import io
 		from unittest import mock
@@ -244,8 +255,8 @@ class CliTests(unittest.TestCase):
 			mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertEqual(mock.requests, [])
-			self.assertIn(f"{os.path.join(environment.root, 'other')} · session", result.stdout)
-			self.assertEqual(result.stdout.count(f"{environment.directory_workspace} · session"), 2)
+			self.assertIn(f"{os.path.join(environment.root, 'other')} ] ─", result.stdout)
+			self.assertEqual(result.stdout.count(f"{environment.directory_workspace} ] ─"), 2)
 			self.assertIn("nowhere-ada", result.stderr)
 
 	def test_warm_up_flag_uses_the_latest_folder(self):

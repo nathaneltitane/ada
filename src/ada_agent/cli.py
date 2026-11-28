@@ -70,6 +70,14 @@ def completion_setup():
 	readline.parse_and_bind("tab: complete")
 	readline.parse_and_bind("set show-all-if-ambiguous on")
 
+# session line pieces
+
+BRACKET_LEFT = "[ "
+BRACKET_RIGHT = " ]"
+GLYPH_RULE = "─"
+MARKER_CUT = "…"
+LENGTH_RULE_MINIMUM = 3
+
 def message_format(kind: str, text: str, is_color: bool) -> str:
 
 	# use to put a marker before a message - continuation lines line up with its text
@@ -78,6 +86,34 @@ def message_format(kind: str, text: str, is_color: bool) -> str:
 	if is_color:
 		marker = f"\033[{COLOR_MARKER}m{marker}\033[0m"
 	return f"{marker} " + text.replace("\n", "\n" + INDENT)
+
+def header_build(text_information: str, text_path: str, text_session: str, width: int, is_color: bool) -> str:
+
+	# use to build the session line - information left, session right, a rule between
+
+	color_start, color_end = (f"\033[{COLOR_MARKER}m", "\033[0m") if is_color else ("", "")
+	length_brackets = len(BRACKET_LEFT) + len(BRACKET_RIGHT)
+	text_part_session = f"{color_start}{BRACKET_LEFT}{color_end}{text_session}{color_start}{BRACKET_RIGHT}{color_end}"
+	room = width - 2 * length_brackets - len(text_session) - 2 - LENGTH_RULE_MINIMUM - len(text_information)
+
+	# narrow terminal - the start of the path goes first, then the whole left part
+
+	if len(text_path) > room:
+		text_path = MARKER_CUT + text_path[len(text_path) - room + len(MARKER_CUT):] if room > len(MARKER_CUT) else ""
+	if not text_path and room <= len(MARKER_CUT):
+		count_rule = max(LENGTH_RULE_MINIMUM, width - length_brackets - len(text_session) - 1)
+		return f"{color_start}{GLYPH_RULE * count_rule}{color_end} {text_part_session}"
+	text_left = text_information + text_path
+	count_rule = max(LENGTH_RULE_MINIMUM, width - 2 * length_brackets - len(text_left) - len(text_session) - 2)
+	return (f"{color_start}{BRACKET_LEFT}{color_end}{text_left}{color_start}{BRACKET_RIGHT} {GLYPH_RULE * count_rule}{color_end} "
+		f"{text_part_session}")
+
+def header_print(model: str, root: str, id_session: str, is_color: bool) -> None:
+
+	# use to print the session line across the terminal
+
+	width = shutil.get_terminal_size().columns
+	print(header_build(f"ADA {__version__} · {model} · ", root, id_session, width, is_color) + "\n")
 
 def color_check(stream) -> bool:
 
@@ -494,7 +530,7 @@ def main(argv: list[str] | None = None) -> int:
 		session_persist()
 		configuration, workspace, system_source, interface, agent = opened
 		session = store.session_create(workspace.root, configuration["model"])
-		print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}\n")
+		header_print(configuration["model"], workspace.root, session["id"], interface.color)
 		model_warm()
 
 	def request_run(text: str) -> dict | None:
@@ -553,7 +589,7 @@ def main(argv: list[str] | None = None) -> int:
 		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
-	print(f"ADA {__version__} · {configuration['model']} · {workspace.root} · session {session['id']}\n")
+	header_print(configuration["model"], workspace.root, session["id"], interface.color)
 	if not arguments.resume:
 		model_warm()
 	while True:

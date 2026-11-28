@@ -15,6 +15,7 @@
   - Completion: Tab completes slash commands, and '/' then Tab lists them all
   - Messages: one marker per kind, like frobulator's, and one wording pattern throughout
   - Prompt: '[  >  ]' in place of 'ada>', with a blank line under the session line
+  - Session line: the session sits at the right edge, joined by a rule like the header's, and the path shortens first in a narrow window
   - Answers: indented under the message text, and long lines wrap at word boundaries with the same indent
   - Resizing: the trusted directory question comes back whole after the window is resized
   - Warm-up: a 30 second countdown at start loads the model and reads the instructions, so the first request is fast
