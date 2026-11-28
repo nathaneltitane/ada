@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-11-27"
+version="2026-11-28"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -175,6 +175,7 @@ url_ollama="http://127.0.0.1:11434"
 package_bubblewrap="bubblewrap"
 name_service="ada-warm-up.service"
 name_target="default.target.wants"
+name_manual="ada.1"
 
 list_configuration=(
 	config.json
@@ -189,6 +190,7 @@ directory_home="${ADA_INSTALL_HOME:-${HOME}}"
 directory_source="${directory_script}"
 directory_source_library="${directory_source}/src/${name_library}"
 directory_source_configuration="${directory_source}/config"
+directory_source_documentation="${directory_source}/docs"
 directory_bin="${directory_home}/.local/bin"
 directory_share="${directory_home}/.local/share/ada"
 directory_library="${directory_share}/lib"
@@ -199,6 +201,7 @@ directory_cache="${directory_share}/cache"
 directory_configuration="${directory_home}/.config/ada"
 directory_service="${directory_home}/.config/systemd/user"
 directory_target="${directory_service}/${name_target}"
+directory_manual="${directory_home}/.local/share/man/man1"
 
 file_source_executable="${directory_source}/${name_executable}"
 file_executable="${directory_bin}/${name_executable}"
@@ -206,6 +209,8 @@ file_legacy="${directory_share}/${name_legacy}"
 file_source_service="${directory_source_configuration}/${name_service}"
 file_service="${directory_service}/${name_service}"
 file_service_link="${directory_target}/${name_service}"
+file_source_manual="${directory_source_documentation}/${name_manual}"
+file_manual="${directory_manual}/${name_manual}"
 
 path_library="${directory_library}/${name_library}"
 
@@ -424,6 +429,17 @@ service_install () {
 	frobulator.scs "Warm-up at login enabled" "[ ${file_service} ]"
 }
 
+manual_install () {
+
+	# man ada - found through the user's manual path
+
+	step_run mkdir --parents "${directory_manual}" || return
+
+	step_run cp -- "${file_source_manual}" "${file_manual}" || return
+
+	frobulator.scs "Manual installed" "[ man ${name_executable} ]"
+}
+
 trash_check () {
 
 	local path_trash
@@ -449,6 +465,7 @@ program_remove () {
 		"${file_service_link}"
 		"${file_service}"
 		"${file_executable}"
+		"${file_manual}"
 		"${directory_library}"
 	)
 
@@ -556,6 +573,9 @@ session_migrate
 frobulator.complete halt
 
 service_install
+frobulator.complete halt
+
+manual_install
 frobulator.complete halt
 
 frobulator.result "${script}"

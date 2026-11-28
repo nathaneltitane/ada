@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Manual page `docs/ada.1`: the installer puts it in `~/.local/share/man/man1/` for `man ada`, and uninstalling moves it to the trash.
 - Removal is hard-denied (`rm`, `rmdir`, `unlink`, `shred`, `find -delete`, `git rm`, `git clean`, `rsync --delete` and removals inside
   interpreter, `find -exec` and `xargs` commands); the new `trash` tool moves paths to the trash with `gio trash` and asks by default.
 - `--chat` (`-c`): the same interface without tools, workspace or system prompt; chat sessions are stored under their own `chat` key,

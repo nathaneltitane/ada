@@ -127,8 +127,8 @@ Uninstalling never deletes: everything goes through `gio trash` and can be resto
 Without `gio` it stops with an error instead.
 
 The installer is user-level (no root). It backs up an existing install to
-`~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada` and
-the library to `~/.local/share/ada/lib/`, installs missing config defaults to `~/.config/ada/`,
+`~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada`,
+the library to `~/.local/share/ada/lib/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing config defaults to `~/.config/ada/`,
 and never overwrites existing config (a changed default is saved beside yours as `<name>.default`).
 The previous library directory is moved into that backup, so removed modules never linger. A legacy `session.json` is copied (not moved) into `sessions/`. Your Bash `ada` function, Ollama and
 models are not touched.

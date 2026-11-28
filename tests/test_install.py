@@ -65,6 +65,10 @@ class InstallTests(unittest.TestCase):
 			self.assertEqual(os.readlink(path_link), "../ada-warm-up.service")
 			self.assertIn("ada --warm-up", open(path_link).read())
 
+			# manual page installed
+
+			self.assertIn(".TH ADA 1", open(os.path.join(home, ".local/share/man/man1/ada.1")).read())
+
 			# user customization survives a re-install
 
 			configuration = os.path.join(home, ".config/ada/config.json")
@@ -117,6 +121,8 @@ class InstallTests(unittest.TestCase):
 			self.assertTrue(os.path.isdir(os.path.join(directory_share, "sessions")))
 			self.assertIn("ada", os.listdir(directory_trash))
 			self.assertIn("lib", os.listdir(directory_trash))
+			self.assertIn("ada.1", os.listdir(directory_trash))
+			self.assertFalse(os.path.exists(os.path.join(home, ".local/share/man/man1/ada.1")))
 			self.assertIn("Kept your settings and sessions", result.stdout)
 
 			# purge moves the rest to the trash
@@ -127,7 +133,7 @@ class InstallTests(unittest.TestCase):
 			self.assertFalse(os.path.exists(directory_configuration))
 			self.assertFalse(os.path.exists(directory_share))
 			self.assertIn("Purged settings and sessions", result.stdout)
-			self.assertEqual(len(os.listdir(directory_trash)), 6, os.listdir(directory_trash))
+			self.assertEqual(len(os.listdir(directory_trash)), 7, os.listdir(directory_trash))
 
 if __name__ == "__main__":
 	unittest.main()

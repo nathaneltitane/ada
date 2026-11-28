@@ -1,0 +1,279 @@
+.TH ADA 1 "2026-11-28" "ADA 0.2.0" "User Commands"
+.SH NAME
+ada \- Local Autonomous Development Agent
+.SH SYNOPSIS
+.B ada
+.RB [ \-w
+.IR directory ]
+.RB [ \-m
+.IR model ]
+.RB [ \-c ]
+.RB [ \-t
+.RI [ true | false ]]
+.RB [ \-r
+.RI [ id ]]
+.RB [ \-p
+.IR request ]
+.RB [ \-v
+.IR 0..3 ]
+.RB [ \-j ]
+.RB [ \-n ]
+.RB [ \-W ]
+.RB [ \-M ]
+.RB [ \-V ]
+.RB [ \-h ]
+.RB [ \-\-setting
+.IR value " ...]"
+.RB [ \-\-root
+.IR directory ]
+.RB [ \-\-ignore
+.IR pattern ]
+.RB [ \-s ]
+.SH DESCRIPTION
+ADA is a small coding assistant for the terminal that runs on a local Ollama model, so your code never leaves your machine.
+It reads, searches and edits the project in the directory you start it in, and asks before anything risky.
+.PP
+Commands it runs for you go through Bubblewrap, in a sandbox without network.
+Without Bubblewrap, ADA still reads and edits, but refuses to run commands.
+ADA never deletes anything: files it removes go to the Trash.
+.PP
+Start it inside the project you want to work on and type what you need.
+Type
+.B /help
+for the list of commands.
+.SH OPTIONS
+.TP
+.BR \-w ", " \-\-workspace " \fIdirectory\fR"
+Work in this directory instead of the current one.
+.TP
+.BR \-m ", " \-\-model " \fImodel\fR"
+Use this Ollama model.
+.TP
+.BR \-c ", " \-\-chat
+Chat with the model in the same interface, without tools, a workspace or instructions.
+Chats keep their own sessions, apart from your projects.
+.TP
+.BR \-t ", " \-\-think " [\fItrue\fR|\fIfalse\fR]"
+Let a thinking model think before it answers, shown dimmed above the answer and never saved.
+.B \-\-think false
+turns thinking off.
+Without it, the model decides.
+.TP
+.BR \-r ", " \-\-resume " [\fIid\fR]"
+Resume the latest session for this directory, or the given one.
+.TP
+.BR \-p ", " \-\-prompt " \fIrequest\fR"
+Run one request without the interactive prompt, then exit.
+.TP
+.BR \-v ", " \-\-verbosity " \fI0..3\fR"
+How much of each tool step to show: 0 nothing, 1 one line (default), 2 a preview, 3 everything.
+.TP
+.BR \-j ", " \-\-json\-stats
+With
+.BR \-\-prompt ,
+print the request statistics as JSON on exit.
+.TP
+.BR \-n ", " \-\-no\-session
+Do not save this run.
+.TP
+.BR \-W ", " \-\-warm\-up
+Load the model for the directory of your latest session, then exit.
+The login service uses it so the first request is fast.
+.TP
+.BR \-M ", " \-\-migrate
+Carry over an old ADA 0.1 session, then exit.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.TP
+.BR \-h ", " \-\-help
+Show help and usage information.
+.SH PROFILE OPTIONS
+Any setting from
+.I config.json
+can be given as an option for one run, on top of your files.
+Values are checked like the files, and a bad one exits with code 2.
+.TP
+.BI \-\-context " number"
+Context window in tokens.
+.TP
+.BI \-\-output " number"
+Longest answer in tokens.
+.TP
+.BI \-\-temperature " decimal"
+Sampling temperature, 0 keeps answers steady.
+.TP
+.BI \-\-threads " number"
+Processor threads, 0 keeps the model's own.
+.TP
+.BI \-\-keep\-alive " duration"
+How long Ollama keeps the model loaded: seconds, a duration such as 10m or 1h30m, or \-1 for always.
+.TP
+.BI \-\-max\-steps " number"
+Most tool steps for one request.
+.TP
+.BI \-\-tool\-chars " number"
+Characters of each tool result the model reads.
+.TP
+.BI \-\-preview\-chars " number"
+Characters of each tool result shown at verbosity 2.
+.TP
+.BI \-\-warm\-up\-seconds " number"
+Warm-up countdown at start in seconds, 0 turns it off.
+.TP
+.BI \-\-host " address"
+Ollama address.
+.TP
+.BR \-\-color " \fIauto\fR|\fIalways\fR|\fInever\fR"
+Colored output.
+.TP
+.BR \-\-approvals " \fIgeneral\fR|\fIdirectory\fR"
+Where
+.B always
+answers count: in every directory, or only in the one they were given in.
+.TP
+.BI \-\-system " text"
+System prompt text.
+.TP
+.BI \-\-system\-file " file"
+System prompt file.
+.TP
+.BI \-\-prune\-at " decimal"
+Share of the context that starts shrinking older messages.
+.TP
+.BI \-\-prune\-to " decimal"
+Share of the context that shrinking aims for.
+.TP
+.BI \-\-shell\-timeout " number"
+Time limit for a command in seconds.
+.TP
+.BI \-\-shell\-output\-bytes " number"
+Command output kept, in bytes.
+.TP
+.BI \-\-search\-timeout " number"
+Time limit for a search in seconds.
+.TP
+.BI \-\-sandbox\-mask\-limit " number"
+Most protected paths the sandbox hides.
+.TP
+.BI \-\-request\-timeout " number"
+Time limit for a model request in seconds.
+.TP
+.BI \-\-root " directory"
+Trust one more directory for this run, repeatable.
+.TP
+.BI \-\-ignore " pattern"
+Ignore one more pattern for this run, repeatable.
+.TP
+.BR \-s ", " \-\-save
+Keep the model, thinking, verbosity and profile options given in your
+.IR config.json .
+.SH COMMANDS
+Inside ADA, these commands start with a slash.
+Tab completes them, and
+.B /
+then Tab lists them all.
+.TP
+.B /help
+Show the commands.
+.TP
+.BR /cd " [\fIdirectory\fR]"
+Switch directory and start a new session.
+A plain
+.B cd
+line does the same.
+.TP
+.B /stats
+Show statistics for the last request and the session.
+.TP
+.B /context
+Show how much of the context is used.
+.TP
+.B /reset
+Start a fresh session in this directory.
+.TP
+.B /save
+Save the session now; it also saves after every step.
+.TP
+.B /sessions
+List the sessions of this directory.
+.TP
+.BR /resume " [\fIid\fR]"
+Resume the latest or a given session.
+.TP
+.BR /model " [\fImodel\fR]"
+Show or set the model for this session.
+.TP
+.B /config
+Show the settings and file locations.
+.TP
+.B /exit
+End the session.
+.SH APPROVALS
+When ADA wants to do something risky, it asks first.
+Answer
+.B y
+for yes,
+.B n
+for no, or
+.B a
+for always, which stops it asking about that exact action in later sessions too.
+To be asked again, remove its line from
+.IR approvals.json .
+.SH TRUSTED DIRECTORIES
+ADA only works in the directories you trust.
+Starting it somewhere new asks to add that directory, and a yes keeps it trusted for good.
+.SH FILES
+.TP
+.I ~/.config/ada/config.json
+Your settings.
+Every setting is listed with its default and the values it accepts; remove the
+.B //
+in front of one to change it.
+.TP
+.I ~/.config/ada/permissions.json
+What ADA may do on its own, what it asks about, and what it refuses.
+.TP
+.I ~/.config/ada/approvals.json
+Your
+.B always
+answers.
+.TP
+.I ~/.config/ada/system.md
+The instructions the model gets.
+.TP
+.I ~/.config/ada/ignore
+Files and folders ADA leaves out of searches.
+.TP
+.I <project>/.ada/
+Settings for one project, on top of yours.
+.TP
+.I ~/.local/share/ada/sessions/
+Saved sessions, one per directory run.
+.SH ENVIRONMENT
+.TP
+.B ADA_CONFIG_DIR
+Use another settings directory.
+.TP
+.B ADA_DATA_DIR
+Use another directory for sessions, logs and cache.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+A one-request run did not finish, or something failed.
+.TP
+.B 2
+An option or setting was refused.
+.SH SEE ALSO
+.BR ollama (1),
+.BR bwrap (1),
+.BR gio (1)
+.PP
+https://github.com/nathaneltitane/ada
+.SH AUTHOR
+Nathanel Titane.
+.SH LICENSE
+ADA is free software released under the GNU General Public License version 3.
