@@ -6,7 +6,8 @@
 - `--think` (`-t`) sends Ollama's `think` option and streams the thinking dimmed before the answer; it is never stored.
 - A blank line (on stderr) before and after every response, and after the loading message; inside a response every block
   (approval, action, answer, summary) sits under its own blank line.
-- `a`lways approvals are kept in `approvals.json` in the settings folder, for every directory, so later sessions stop asking;
+- `a`lways approvals are kept in `approvals.json` in the settings folder, so later sessions stop asking; key `approvals`
+  (`--approvals`): `general` (default) counts them in every directory, `directory` only in the one they were given in;
   path checks (outside the trusted directory, protected files) still run first.
 - Profile options: one long option per configuration key (`--context`, `--threads`, `--keep-alive` and the rest), `--root` and
   `--ignore` for one run, checked like the files (exit code 2 when refused); `--save` (`-s`) keeps them in `config.json`.

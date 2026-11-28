@@ -432,8 +432,8 @@ def parser_build() -> argparse.ArgumentParser:
 	group_profile = parser.add_argument_group("profile", "settings for this run, on top of config.json; --save keeps them")
 	for key, (kind, text_help) in module_configuration.PROFILE_OPTIONS.items():
 		option = "--" + key.replace("_", "-")
-		if kind == "color":
-			group_profile.add_argument(option, choices=module_configuration.COLORS, help=text_help)
+		if kind in module_configuration.CHOICES:
+			group_profile.add_argument(option, choices=module_configuration.CHOICES[kind], help=text_help)
 		else:
 			group_profile.add_argument(option, type=PROFILE_TYPES[kind], metavar=kind.upper(), help=text_help)
 	group_profile.add_argument("--root", action="append", metavar="DIRECTORY", help="trust one more directory, repeatable")
@@ -566,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
 			module_configuration.root_add(error.path)
 			configuration["roots"].append(error.path)
 			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
-		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate())
+		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate(), configuration["approvals"])
 		system, system_source = module_configuration.prompt_load(configuration)
 		for warning in warnings:
 			message_print("warning", warning)

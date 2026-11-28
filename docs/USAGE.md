@@ -18,7 +18,7 @@ question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
---keep-alive --max-steps --tool-chars --preview-chars --warm-up-seconds --host --color --system --system-file --prune-at
+--keep-alive --max-steps --tool-chars --preview-chars --warm-up-seconds --host --color --approvals --system --system-file --prune-at
 --prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --request-timeout`, plus `--root DIR`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
@@ -36,7 +36,8 @@ At start and after `/cd`, ADA warms the model up with a countdown (`warm_up_seco
 Ctrl+C skips it), so the first request only reads your message. Skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
 `-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_chars`), 3 full tool results.
-Approval prompt: `y`es, `n`o, `a`lways (this exact call in any directory, kept in `~/.config/ada/approvals.json` for later sessions;
+Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
+`"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
 
 ## Tools (10, compact fixed schema, about 730 tokens estimated)
@@ -66,7 +67,7 @@ for it or anything inside it, no exits with an error. One-shot (`-p`) and piped 
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in config.json (0.1 compatible) > `system.md` > built-in.
 Existing 0.1 keys (`model context output roots max_steps tool_chars system`) are unchanged.
-New keys: `threads think host temperature keep_alive preview_chars verbosity color system_file shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
+New keys: `threads think host temperature keep_alive preview_chars verbosity color approvals system_file shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
 `threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model).
 `think` is `true`, `false` or `null` (the model decides).
 

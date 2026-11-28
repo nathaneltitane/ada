@@ -93,7 +93,7 @@ class ConfigTests(unittest.TestCase):
 		# use to check profile setting checks
 
 		with Environment() as environment:
-			for override in ({"color": "pink"}, {"keep_alive": "soon"}, {"threads": -1}, {"think": "yes"}, {"host": ""}):
+			for override in ({"color": "pink"}, {"approvals": "nowhere"}, {"keep_alive": "soon"}, {"threads": -1}, {"think": "yes"}, {"host": ""}):
 				with self.assertRaises(C.ConfigError, msg=override):
 					C.configuration_load(None, override)
 

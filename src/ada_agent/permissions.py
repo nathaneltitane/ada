@@ -73,40 +73,49 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 
 # approvals kept between sessions
 
-def approvals_read(path: str) -> list[str]:
+def approvals_read(path: str) -> dict:
 
-	# use to read the saved approvals - an unreadable file counts as none, older per-directory lists are merged in
+	# use to read the saved approvals - general calls count everywhere, workspace calls in their directory only, an unreadable file counts as none
 
+	data = {"version": 2, "calls": [], "workspaces": {}}
 	try:
 		with open(path, encoding="utf-8") as handle:
 			loaded = json.load(handle)
 	except (OSError, ValueError):
-		return []
+		return data
 	if not isinstance(loaded, dict):
-		return []
-	keys = loaded.get("calls") if isinstance(loaded.get("calls"), list) else []
-	workspaces = loaded.get("workspaces") if isinstance(loaded.get("workspaces"), dict) else {}
-	for keys_workspace in workspaces.values():
-		if isinstance(keys_workspace, list):
-			keys = keys + [key for key in keys_workspace if key not in keys]
-	return [key for key in keys if isinstance(key, str)]
+		return data
+	if isinstance(loaded.get("calls"), list):
+		data["calls"] = [key for key in loaded["calls"] if isinstance(key, str)]
+	if isinstance(loaded.get("workspaces"), dict):
+		data["workspaces"] = {root: [key for key in keys if isinstance(key, str)] for root, keys in loaded["workspaces"].items() if isinstance(keys, list)}
+	return data
 
 # permission policy
 
 class Policy:
-	def __init__(self, data: dict, workspace: Workspace, directory_configuration: str | None = None):
+	def __init__(self, data: dict, workspace: Workspace, directory_configuration: str | None = None, mode_approvals: str = "general"):
 
 		# use to set up the policy - approvals are saved only with a configuration directory
 
 		self.data = data
 		self.workspace = workspace
 		self.path_approvals = os.path.join(directory_configuration, "approvals.json") if directory_configuration else None
+		self.mode_approvals = mode_approvals
+
+	def _approvals_list(self, data: dict) -> list[str]:
+
+		# use to pick the list the mode reads and writes
+
+		if self.mode_approvals == "directory":
+			return data["workspaces"].setdefault(self.workspace.root, [])
+		return data["calls"]
 
 	def approvals_load(self) -> set[str]:
 
-		# use to load the calls always allowed - in every directory, path checks still apply first
+		# use to load the calls always allowed - path checks still apply first
 
-		return set(approvals_read(self.path_approvals)) if self.path_approvals else set()
+		return set(self._approvals_list(approvals_read(self.path_approvals))) if self.path_approvals else set()
 
 	def approval_save(self, key: str) -> None:
 
@@ -114,13 +123,15 @@ class Policy:
 
 		if not self.path_approvals:
 			return
-		keys = approvals_read(self.path_approvals)
+		data = approvals_read(self.path_approvals)
+		keys = self._approvals_list(data)
 		if key in keys:
 			return
+		keys.append(key)
 		os.makedirs(os.path.dirname(self.path_approvals), exist_ok=True)
 		path_temporary = f"{self.path_approvals}.{os.getpid()}.tmp"
 		with open(path_temporary, "w", encoding="utf-8") as handle:
-			json.dump({"version": 2, "calls": keys + [key]}, handle, indent="\t")
+			json.dump(data, handle, indent="\t")
 			handle.write("\n")
 		os.replace(path_temporary, self.path_approvals)
 

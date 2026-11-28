@@ -180,10 +180,17 @@ class AgentLoopTests(unittest.TestCase):
 			mock.close()
 			self.assertEqual(interface.asked, [])
 
-			# another directory keeps the same approvals
+			# general approvals count in another directory, directory approvals do not
 
+			workspace = environment.policy.workspace
 			environment.policy.workspace = type("Workspace", (), {"root": "/elsewhere"})()
 			self.assertEqual(len(environment.policy.approvals_load()), 1)
+			environment.policy.mode_approvals = "directory"
+			self.assertEqual(environment.policy.approvals_load(), set())
+			environment.policy.approval_save("call")
+			self.assertEqual(environment.policy.approvals_load(), {"call"})
+			environment.policy.workspace = workspace
+			self.assertEqual(environment.policy.approvals_load(), set())
 
 	def test_safe_ops_need_no_approval(self):
 

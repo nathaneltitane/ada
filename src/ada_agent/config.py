@@ -41,6 +41,9 @@ DEFAULTS: dict[str, Any] = {
 
 	"verbosity": 1,
 	"color": "auto",
+	# where always answers count: every directory or only the one they were given in
+
+	"approvals": "general",
 	# legacy inline system prompt
 
 	"system": "",
@@ -86,6 +89,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"warm_up_seconds": ("number", "warm-up countdown in seconds, 0 turns it off"),
 	"host": ("text", "Ollama address"),
 	"color": ("color", "colored output"),
+	"approvals": ("approvals", "where always answers count: general for every directory, directory for the one they were given in"),
 	"system": ("text", "system prompt text"),
 	"system_file": ("text", "system prompt file"),
 	"prune_at": ("decimal", "context share that starts pruning"),
@@ -101,6 +105,11 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 
 LIST_KEYS = ("roots", "ignore")
 COLORS = ("auto", "always", "never")
+APPROVALS = ("general", "directory")
+
+# settings that take one of a few words
+
+CHOICES = {"color": COLORS, "approvals": APPROVALS}
 PATTERN_SECONDS = re.compile(r"-?[0-9]+")
 PATTERN_DURATION = re.compile(r"(?=[0-9])([0-9]+h)?([0-9]+m)?([0-9]+(\.[0-9]+)?s)?")
 
@@ -176,6 +185,8 @@ def configuration_validate(configuration: dict) -> list[str]:
 		problems.append("'keep_alive' must be seconds, a duration such as 10m, or -1")
 	if configuration.get("color") not in COLORS:
 		problems.append("'color' must be " + ", ".join(COLORS))
+	if configuration.get("approvals") not in APPROVALS:
+		problems.append("'approvals' must be " + ", ".join(APPROVALS))
 	if not isinstance(configuration.get("host"), str) or not configuration["host"]:
 		problems.append("'host' must be an address")
 	if configuration.get("think") is not None and not isinstance(configuration["think"], bool):
