@@ -337,6 +337,22 @@ class AgentLoopTests(unittest.TestCase):
 			mock.close()
 			self.assertNotIn("secret reasoning", json.dumps(agent.messages))
 
+	def test_chat_agent_sends_no_tools_or_system(self):
+
+		# use to check an agent without tools only chats
+
+		with Environment() as environment:
+			mock = MockOllama([chunks_text(""), chunks_text("hello")])
+			environment.configuration.update({"host": mock.url})
+			agent = Agent(environment.configuration, None, None, StubInterface(), "")
+			agent.warm_up()
+			result = agent.turn_run("hi")
+			mock.close()
+			self.assertEqual(result["text"], "hello")
+			self.assertEqual(mock.requests[0]["messages"], [])
+			self.assertEqual(mock.requests[1]["tools"], [])
+			self.assertEqual(mock.requests[1]["messages"], [{"role": "user", "content": "hi"}])
+
 	def test_untrusted_tool_content_is_not_authorization(self):
 
 		# use to check untrusted content stays untrusted

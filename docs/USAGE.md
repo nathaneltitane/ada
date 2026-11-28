@@ -8,16 +8,21 @@ step, no background or auxiliary model calls.
 ## Use
 
 ```text
-command ada [-w DIR] [-m MODEL] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
+command ada [-w DIR] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
 ```
 
-Every flag has a long form: `--workspace --model --resume --prompt --verbosity --json-stats --no-session --warm-up --migrate --version --help`.
+Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-stats --no-session --warm-up --migrate --version --help`.
+`-c, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
+question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
+`-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
+thinking off. Without it the model decides.
 `-W, --warm-up` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
 systemd user service `ada-warm-up.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
 start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-warm-up`.
 
 Slash commands: `/help /cd [dir] /stats /context /reset /save /sessions /resume [id] /model [m] /config /exit`.
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
+A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd dir` (or a plain `cd dir` line) switches directory and starts a new session; it never goes to the model.
 At start and after `/cd`, ADA warms the model up with a countdown (`warm_up_seconds`, default 30, `0` turns it off;
 Ctrl+C skips it), so the first request only reads your message. Skipped with `--resume`, `-p` and piped input.

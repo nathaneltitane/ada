@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- `--chat` (`-c`): the same interface without tools, workspace or system prompt; chat sessions are stored under their own `chat` key,
+  the help, completion and statistics leave out the folder and tool parts.
+- `--think` (`-t`) sends Ollama's `think` option and streams the thinking dimmed before the answer; it is never stored.
+- A blank line (on stderr) before and after every response, and after the loading message.
+
 ## 0.2.0
 Rewrite as a modular package (`src/ada_agent/`, stdlib only). Key changes from the 0.1 prototype:
 - New tools: project, list, glob, grep, git, verify; read gained ranges and line numbers; edit gained unique-match, atomic write,

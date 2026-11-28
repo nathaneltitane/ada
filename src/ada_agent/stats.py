@@ -7,6 +7,10 @@ from dataclasses import dataclass, asdict
 
 NS = 1e-9
 
+# rows only tools fill
+
+ROWS_TOOLS = ("Tool calls", "Tool execution", "Approval waiting", "Truncated tool responses")
+
 # turn statistics
 
 @dataclass
@@ -75,9 +79,9 @@ class Stats:
 
 		return self.generated_tokens / self.generation_s if self.generation_s > 0 else None
 
-	def summary_render(self, context_limit: int, title: str = "") -> str:
+	def summary_render(self, context_limit: int, title: str = "", is_tools: bool = True) -> str:
 
-		# use to describe the statistics
+		# use to describe the statistics - a chat leaves out the tool rows
 
 		cached = "unavailable" if self.cached_tokens is None else str(self.cached_tokens)
 		processed = self.prompt_tokens - (self.cached_tokens or 0)
@@ -107,6 +111,8 @@ class Stats:
 			("Truncated tool responses", self.truncated_results),
 			("Context pruning events", self.prune_events),
 		]
+		if not is_tools:
+			rows = [row for row in rows if row[0] not in ROWS_TOOLS]
 		head = f"{title}\n" if title else ""
 		return head + "\n".join(f"  {row_name:<44}{row_value}" for row_name, row_value in rows)
 

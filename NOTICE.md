@@ -1,6 +1,15 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-11-28</summary>
+
+  - Chat: '--chat' talks to the model in the same interface as coding, only without tools, a workspace or instructions
+  - Thinking: '--think' shows a thinking model's reasoning dimmed above its answer, and '--think false' turns it off
+  - Spacing: a blank line now parts every prompt from its response, commands and directory switches included
+
+  </details>
+
+  <details>
   <summary>2026-11-27</summary>
 
   - ADA 0.2: a rewrite as a small Python package that only needs Python itself

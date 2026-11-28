@@ -39,9 +39,16 @@ HELP = """/help         show this help
 /config       settings and file locations
 /exit         end the session"""
 
+# chat sessions have no folder - the help leaves out the folder commands
+
+HELP_CHAT = "\n".join(line for line in HELP.splitlines() if not line.startswith("/cd ")).replace(" in this directory", "").replace(" of this directory", "")
+WORKSPACE_CHAT = "chat"
+
 # slash commands for tab completion, taken from the help
 
 COMMANDS = [line.split()[0] for line in HELP.splitlines()] + ["/quit"]
+COMMANDS_CHAT = [line.split()[0] for line in HELP_CHAT.splitlines()] + ["/quit"]
+commands_active = COMMANDS
 
 def command_complete(text, state):
 
@@ -51,13 +58,15 @@ def command_complete(text, state):
 	line = readline.get_line_buffer()
 	if not line.startswith("/") or " " in line[:readline.get_begidx()]:
 		return None
-	matches = [command for command in COMMANDS if command.startswith(text)]
+	matches = [command for command in commands_active if command.startswith(text)]
 	return matches[state] if state < len(matches) else None
 
-def completion_setup():
+def completion_setup(commands: list[str] = COMMANDS):
 
 	# use to bind tab to slash command completion
 
+	global commands_active
+	commands_active = commands
 	try:
 		import readline
 	except ImportError:
@@ -115,6 +124,14 @@ def header_print(model: str, root: str, id_session: str, is_color: bool) -> None
 	width = shutil.get_terminal_size().columns
 	print(header_build(f"ADA {__version__} · {model} · ", root, id_session, width, is_color) + "\n")
 
+def line_space() -> None:
+
+	# use to put a blank line between a prompt and what answers it - on the message stream, so piped answers stay clean
+
+	sys.stdout.flush()
+	sys.stderr.write("\n")
+	sys.stderr.flush()
+
 def color_check(stream) -> bool:
 
 	# use to check that a stream takes color
@@ -152,6 +169,7 @@ class Terminal:
 		color = configuration.get("color", "auto")
 		self.color = color == "always" or (color == "auto" and sys.stdout.isatty() and "NO_COLOR" not in os.environ)
 		self._streaming = False
+		self._thinking = False
 
 		# answers line up with the message text on a terminal - piped answers stay as they are
 
@@ -169,8 +187,12 @@ class Terminal:
 
 	def stream(self, text: str) -> None:
 
-		# use to print streamed text
+		# use to print streamed text - a blank line parts it from the thinking before it
 
+		if self._thinking:
+			self.thinking_end()
+			sys.stdout.write("\n\n")
+			self._streaming = False
 		if not self._streaming:
 			self._streaming = True
 			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
@@ -178,6 +200,30 @@ class Terminal:
 			text = self.text_indent(text)
 		sys.stdout.write(text)
 		sys.stdout.flush()
+
+	def thinking_stream(self, text: str) -> None:
+
+		# use to print streamed thinking, dimmed
+
+		if not self._thinking:
+			self.stream_end()
+			self._thinking, self._streaming = True, True
+			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
+		if self.is_indented:
+			text = self.text_indent(text)
+		if text:
+			sys.stdout.write(self._color("2", text))
+		sys.stdout.flush()
+
+	def thinking_end(self) -> None:
+
+		# use to write the last thinking word
+
+		if self.is_indented:
+			text_word = self.word_flush()
+			if text_word:
+				sys.stdout.write(self._color("2", text_word))
+		self._thinking = False
 
 	def text_indent(self, text: str) -> str:
 
@@ -225,9 +271,11 @@ class Terminal:
 
 		# use to finish the streamed line
 
+		if self._thinking:
+			self.thinking_end()
+		elif self._streaming and self.is_indented:
+			sys.stdout.write(self.word_flush())
 		if self._streaming:
-			if self.is_indented:
-				sys.stdout.write(self.word_flush())
 			sys.stdout.write("\n")
 			sys.stdout.flush()
 			self._streaming = False
@@ -344,6 +392,8 @@ def parser_build() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(prog="ada", description="ADA - local autonomous development agent")
 	parser.add_argument("--workspace", "-w", help="workspace directory (default: current directory)")
 	parser.add_argument("--model", "-m", help="Ollama model")
+	parser.add_argument("--chat", "-c", action="store_true", help="chat without tools or a workspace")
+	parser.add_argument("--think", "-t", nargs="?", const="true", choices=("true", "false"), help="let the model think before it answers, or turn thinking off")
 	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help="resume the latest (or given) session")
 	parser.add_argument("--prompt", "-p", help="run one request non-interactively and exit")
 	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help="0 quiet .. 3 full tool results")
@@ -402,12 +452,31 @@ def main(argv: list[str] | None = None) -> int:
 	is_interactive = arguments.prompt is None and not arguments.warm_up and sys.stdin.isatty()
 	errors_open = (module_configuration.ConfigError, PathError, module_permissions.PermissionError_)
 
+	def configuration_open(path: str | None) -> tuple:
+
+		# use to load the settings with the command line on top
+
+		configuration, warnings = module_configuration.configuration_load(path, {"model": arguments.model, "verbosity": arguments.verbosity})
+		if arguments.think:
+			configuration["think"] = arguments.think == "true"
+		return configuration, warnings
+
+	def chat_open() -> tuple:
+
+		# use to load everything for a chat - no folder, tools or instructions
+
+		configuration, warnings = configuration_open(None)
+		for warning in warnings:
+			message_print("warning", warning)
+		interface = Terminal(configuration, interactive=is_interactive)
+		agent = Agent(configuration, None, None, interface, "")
+		return configuration, None, "none in a chat", interface, agent
+
 	def workspace_open(path: str) -> tuple:
 
 		# use to load everything for one directory
 
-		configuration, warnings = module_configuration.configuration_load(path if os.path.isdir(path) else None,
-										{"model": arguments.model, "verbosity": arguments.verbosity})
+		configuration, warnings = configuration_open(path if os.path.isdir(path) else None)
 		try:
 			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
 		except OutsideRootsError as error:
@@ -430,12 +499,19 @@ def main(argv: list[str] | None = None) -> int:
 	# the login warm-up takes the latest trusted directory, then the first root
 
 	list_candidates = [path_workspace]
-	if arguments.warm_up and not arguments.workspace:
+	if arguments.chat:
+		list_candidates = []
+	elif arguments.warm_up and not arguments.workspace:
 		try:
 			list_roots = module_configuration.configuration_load()[0]["roots"]
 		except module_configuration.ConfigError as error:
 			return error_report(str(error))
 		list_candidates = [item["workspace"] for item in store.sessions_list() if os.path.isdir(item["workspace"])] + list_roots + [path_workspace]
+	if arguments.chat:
+		try:
+			configuration, workspace, system_source, interface, agent = chat_open()
+		except module_configuration.ConfigError as error:
+			return error_report(str(error))
 	for path_candidate in list_candidates:
 		try:
 			configuration, workspace, system_source, interface, agent = workspace_open(path_candidate)
@@ -443,16 +519,25 @@ def main(argv: list[str] | None = None) -> int:
 		except errors_open as error:
 			error_last = error
 	else:
-		return error_report(str(error_last))
+		if list_candidates:
+			return error_report(str(error_last))
+
+	def key_session() -> str:
+
+		# use to name what sessions belong to - the folder, or chats
+
+		return workspace.root if workspace else WORKSPACE_CHAT
+
+	text_place = "chat" if arguments.chat else "directory"
 	if arguments.warm_up:
-		return model_warm_wait(agent, configuration, workspace.root)
-	session = store.session_create(workspace.root, configuration["model"])
+		return model_warm_wait(agent, configuration, key_session())
+	session = store.session_create(key_session(), configuration["model"])
 	try:
 		if arguments.resume:
-			id_session = store.latest_find(workspace.root) if arguments.resume == "latest" else arguments.resume
+			id_session = store.latest_find(key_session()) if arguments.resume == "latest" else arguments.resume
 			if not id_session:
-				return error_report("Session not found: no earlier session in this directory.")
-			session = store.session_load(id_session, workspace.root)
+				return error_report(f"Session not found: no earlier session in this {text_place}.")
+			session = store.session_load(id_session, key_session())
 			agent.messages = session["messages"]
 			agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
 			if session.get("repairs"):
@@ -474,9 +559,9 @@ def main(argv: list[str] | None = None) -> int:
 		except OSError as error:
 			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
 
-	def model_warm() -> None:
+	def model_warm(is_spaced: bool = True) -> None:
 
-		# use to make the first request fast
+		# use to make the first request fast - a blank line follows its message
 
 		seconds_countdown = configuration["warm_up_seconds"]
 		if not seconds_countdown or not sys.stdin.isatty() or not sys.stderr.isatty():
@@ -495,7 +580,7 @@ def main(argv: list[str] | None = None) -> int:
 			finished.set()
 
 		threading.Thread(target=warm_run, daemon=True).start()
-		text_start = f"Loading {configuration['model']} and reading instructions"
+		text_start = f"Loading {configuration['model']}" if arguments.chat else f"Loading {configuration['model']} and reading instructions"
 		try:
 			while not finished.wait(0 if seconds_countdown == configuration["warm_up_seconds"] else 1):
 				text_left = count_build(seconds_countdown, "second", "seconds") if seconds_countdown > 0 else "any moment now"
@@ -505,6 +590,8 @@ def main(argv: list[str] | None = None) -> int:
 		except KeyboardInterrupt:
 			sys.stderr.write("\r\033[K")
 			interface.information_show("Loading skipped: the first answer may take longer.")
+			if is_spaced:
+				line_space()
 			return
 		sys.stderr.write("\r\033[K")
 		if "error" in outcome:
@@ -513,8 +600,12 @@ def main(argv: list[str] | None = None) -> int:
 
 			text_reason = detail_format(str(outcome["error"]).split(". ")[0]).replace(": ", ", ", 1)
 			interface.message_show("warning", f"Model not loaded ahead of time: {text_reason}. The first request tries again.")
+			if is_spaced:
+				line_space()
 			return
 		interface.information_show(f"Ready: {outcome['seconds']:.1f} seconds.")
+		if is_spaced:
+			line_space()
 
 	def workspace_switch(text_path: str) -> None:
 
@@ -531,7 +622,10 @@ def main(argv: list[str] | None = None) -> int:
 		configuration, workspace, system_source, interface, agent = opened
 		session = store.session_create(workspace.root, configuration["model"])
 		header_print(configuration["model"], workspace.root, session["id"], interface.color)
-		model_warm()
+
+		# the blank line after the response follows instead
+
+		model_warm(is_spaced=False)
 
 	def request_run(text: str) -> dict | None:
 
@@ -562,8 +656,11 @@ def main(argv: list[str] | None = None) -> int:
 		if configuration["verbosity"] >= 1:
 			statistics = result["stats"]
 			seconds_inference = statistics.load_s + statistics.prompt_eval_s + statistics.generation_s
-			interface.information_show(f"Done: {statistics.elapsed_s:.1f} seconds, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
-									   f" inference {seconds_inference:.1f} seconds, tools {statistics.tool_s:.1f} seconds, approvals {statistics.approval_s:.1f} seconds.")
+			if arguments.chat:
+				interface.information_show(f"Done: {statistics.elapsed_s:.1f} seconds, {statistics.generated_tokens:,} tokens out, inference {seconds_inference:.1f} seconds.")
+			else:
+				interface.information_show(f"Done: {statistics.elapsed_s:.1f} seconds, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
+										   f" inference {seconds_inference:.1f} seconds, tools {statistics.tool_s:.1f} seconds, approvals {statistics.approval_s:.1f} seconds.")
 		return result
 
 	if arguments.prompt is not None:
@@ -580,7 +677,7 @@ def main(argv: list[str] | None = None) -> int:
 		is_readline = True
 	except ImportError:
 		is_readline = False
-	completion_setup()
+	completion_setup(COMMANDS_CHAT if arguments.chat else COMMANDS)
 
 	# readline counts the prompt width without the color codes when they sit between \001 and \002
 
@@ -589,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
 		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
-	header_print(configuration["model"], workspace.root, session["id"], interface.color)
+	header_print(configuration["model"], key_session(), session["id"], interface.color)
 	if not arguments.resume:
 		model_warm()
 	while True:
@@ -604,77 +701,83 @@ def main(argv: list[str] | None = None) -> int:
 		if not line:
 			continue
 
-		# a plain cd never reaches the model
+		# a blank line before and after every response
 
+		line_space()
 		try:
-			words = shlex.split(line)
-		except ValueError:
-			words = []
-		if words and words[0] == "cd" and len(words) <= 2:
-			workspace_switch(words[1] if len(words) == 2 else "")
-			continue
-		if line.startswith("/"):
-			command, _, rest = line.partition(" ")
-			rest = rest.strip()
-			if command in ("/exit", "/quit"):
-				break
-			elif command == "/help":
-				print(HELP)
-			elif command == "/cd":
-				workspace_switch(rest.strip("'\""))
-			elif command == "/stats":
-				if agent.last_turn:
-					print(agent.last_turn.summary_render(configuration["context"], "Last request:"))
+			# a plain cd never reaches the model
 
-				# session shown once it differs
+			try:
+				words = shlex.split(line)
+			except ValueError:
+				words = []
+			if words and words[0] == "cd" and len(words) <= 2 and not arguments.chat:
+				workspace_switch(words[1] if len(words) == 2 else "")
+				continue
+			if line.startswith("/"):
+				command, _, rest = line.partition(" ")
+				rest = rest.strip()
+				if command in ("/exit", "/quit"):
+					break
+				elif command == "/help":
+					print(HELP_CHAT if arguments.chat else HELP)
+				elif command == "/cd" and not arguments.chat:
+					workspace_switch(rest.strip("'\""))
+				elif command == "/stats":
+					if agent.last_turn:
+						print(agent.last_turn.summary_render(configuration["context"], "Last request:", not arguments.chat))
 
-				if not agent.last_turn or agent.session_stats.passes != agent.last_turn.passes:
-					print(agent.session_stats.summary_render(configuration["context"], "Session:"))
-			elif command == "/context":
-				estimate = agent.context.tokens_count(agent._messages_full())
-				statistics = agent.last_turn
-				measured = "" if not statistics or statistics.context_estimated else f", {statistics.latest_context_tokens:,} at the last measure"
-				print(f"Context: about {estimate:,} of {configuration['context']:,} tokens used, {100 * estimate / configuration['context']:.0f}%{measured}.\n"
-					  f"Older messages are trimmed at {int(configuration['prune_at'] * 100)}%. Messages so far: {len(agent.messages)}.")
-			elif command == "/reset":
-				session_persist()
-				agent.state_reset()
-				session = store.session_create(workspace.root, configuration["model"])
-				interface.message_show("success", f"Session started: {session['id']}.", sys.stdout)
-			elif command == "/save":
-				session_persist()
-				interface.message_show("success", f"Session saved: {store.path_build(session['id'])}.", sys.stdout)
-			elif command == "/sessions":
-				list_sessions = store.sessions_list(workspace.root)[:20]
-				if not list_sessions:
-					print("No saved sessions in this directory yet.")
-				for item in list_sessions:
-					print(f"{item['id']}  {item['updated']}  {item['preview']}")
-			elif command == "/resume":
-				try:
-					id_session = rest or store.latest_find(workspace.root)
-					if not id_session:
-						raise SessionError("Session not found: no earlier session in this directory.")
+					# session shown once it differs
+
+					if not agent.last_turn or agent.session_stats.passes != agent.last_turn.passes:
+						print(agent.session_stats.summary_render(configuration["context"], "Session:", not arguments.chat))
+				elif command == "/context":
+					estimate = agent.context.tokens_count(agent._messages_full())
+					statistics = agent.last_turn
+					measured = "" if not statistics or statistics.context_estimated else f", {statistics.latest_context_tokens:,} at the last measure"
+					print(f"Context: about {estimate:,} of {configuration['context']:,} tokens used, {100 * estimate / configuration['context']:.0f}%{measured}.\n"
+						  f"Older messages are trimmed at {int(configuration['prune_at'] * 100)}%. Messages so far: {len(agent.messages)}.")
+				elif command == "/reset":
 					session_persist()
-					session = store.session_load(id_session, workspace.root)
-					agent.messages = session["messages"]
-					agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
-					interface.message_show("success", f"Session resumed: {id_session}, {len(agent.messages)} messages.", sys.stdout)
-				except SessionError as error:
-					interface.message_show("error", str(error))
-			elif command == "/model":
-				if rest:
-					configuration["model"] = rest
-					interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
+					agent.state_reset()
+					session = store.session_create(key_session(), configuration["model"])
+					interface.message_show("success", f"Session started: {session['id']}.", sys.stdout)
+				elif command == "/save":
+					session_persist()
+					interface.message_show("success", f"Session saved: {store.path_build(session['id'])}.", sys.stdout)
+				elif command == "/sessions":
+					list_sessions = store.sessions_list(key_session())[:20]
+					if not list_sessions:
+						print(f"No saved sessions in this {text_place} yet.")
+					for item in list_sessions:
+						print(f"{item['id']}  {item['updated']}  {item['preview']}")
+				elif command == "/resume":
+					try:
+						id_session = rest or store.latest_find(key_session())
+						if not id_session:
+							raise SessionError(f"Session not found: no earlier session in this {text_place}.")
+						session_persist()
+						session = store.session_load(id_session, key_session())
+						agent.messages = session["messages"]
+						agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
+						interface.message_show("success", f"Session resumed: {id_session}, {len(agent.messages)} messages.", sys.stdout)
+					except SessionError as error:
+						interface.message_show("error", str(error))
+				elif command == "/model":
+					if rest:
+						configuration["model"] = rest
+						interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
+					else:
+						print(f"Model: {configuration['model']}")
+				elif command == "/config":
+					print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
+					print(json.dumps({key: value for key, value in configuration.items() if key != "system"}, indent=1))
 				else:
-					print(f"Model: {configuration['model']}")
-			elif command == "/config":
-				print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
-				print(json.dumps({key: value for key, value in configuration.items() if key != "system"}, indent=1))
-			else:
-				interface.message_show("error", f"Not a command: {command}. Type '/help' to see them all.")
-			continue
-		request_run(line)
+					interface.message_show("error", f"Not a command: {command}. Type '/help' to see them all.")
+				continue
+			request_run(line)
+		finally:
+			line_space()
 	session_persist()
 	return 0
 

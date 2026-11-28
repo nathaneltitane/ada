@@ -192,6 +192,69 @@ class CliTests(unittest.TestCase):
 				self.assertIn(needle, result.stdout, needle)
 			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
 
+	def test_chat_has_no_tools_or_folder(self):
+
+		# use to check a chat sends no tools or instructions and keeps its own sessions
+
+		with Environment() as environment:
+			mock = MockOllama([chunks_text("hello"), chunks_text("moved")])
+			result = ada_run(environment, ["--chat", "-w", "/nowhere-ada"], stdin="hi\n/help\ncd ..\n/sessions\n/stats\n/exit\n", mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertNotIn("trusted directories", result.stderr)
+			self.assertEqual([request["tools"] for request in mock.requests], [[], []])
+			self.assertNotIn("system", [message["role"] for request in mock.requests for message in request["messages"]])
+			self.assertNotIn("think", mock.requests[0])
+
+			# a plain cd is only words in a chat
+
+			self.assertEqual(mock.requests[1]["messages"][-1]["content"], "cd ..")
+			self.assertIn("· chat ] ─", result.stdout)
+			self.assertNotIn("/cd", result.stdout)
+			self.assertIn("-chat-", result.stdout)
+			self.assertNotIn("Tool calls", result.stdout)
+			self.assertIn("[  i  ] Done:", result.stderr)
+			self.assertNotIn("tools", result.stderr)
+
+	def test_think_flag(self):
+
+		# use to check thinking is asked for, shown and turned off
+
+		with Environment() as environment:
+			chunk_thinking = {"message": {"role": "assistant", "content": "", "thinking": "pondering"}, "done": False}
+			mock = MockOllama([[chunk_thinking] + chunks_text("answer"), chunks_text("plain")])
+			result = ada_run(environment, ["--chat", "--think"], stdin="hi\n/exit\n", mock=mock)
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertTrue(mock.requests[0]["think"])
+			self.assertIn("pondering", result.stdout)
+			result = ada_run(environment, ["-w", environment.directory_workspace, "--think", "false"], stdin="hi\n/exit\n", mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIs(mock.requests[1]["think"], False)
+
+	def test_blank_lines_around_responses(self):
+
+		# use to check every response sits between blank lines
+
+		with Environment() as environment:
+			result = ada_run(environment, ["--chat"], stdin="/sessions\n/bogus\n/exit\n")
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertEqual(result.stderr, "\n" * 3 + "[  𐄂  ] Not a command: /bogus. Type '/help' to see them all.\n" + "\n" * 3)
+
+	def test_thinking_is_parted_from_the_answer(self):
+		import io
+		from unittest import mock
+		from ada_agent.cli import Terminal
+		from ada_agent.messages import INDENT
+		terminal = Terminal({"color": "never"})
+		terminal.is_indented = True
+		with mock.patch("sys.stdout", new=io.StringIO()) as stream, mock.patch("shutil.get_terminal_size", return_value=os.terminal_size((40, 10))):
+			terminal.thinking_stream("a thou")
+			terminal.thinking_stream("ght")
+			terminal.stream("the answer")
+			terminal.stream_end()
+		self.assertEqual(stream.getvalue(), f"{INDENT}a thought\n\n{INDENT}the answer\n")
+
 	def test_session_line_fills_the_width(self):
 
 		# use to check the session sits at the right edge and the path shortens first

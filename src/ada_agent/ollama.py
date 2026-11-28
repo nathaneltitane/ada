@@ -25,16 +25,23 @@ def messages_strip(messages: list[dict]) -> list[dict]:
 
 	return [{key: value for key, value in item.items() if not key.startswith("_")} for item in messages]
 
-def chat_request(configuration: dict, messages: list[dict], tools: list[dict], on_content: Callable[[str], None] | None = None) -> tuple[dict, dict]:
+def chat_request(configuration: dict, messages: list[dict], tools: list[dict], on_content: Callable[[str], None] | None = None,
+				 on_thinking: Callable[[str], None] | None = None) -> tuple[dict, dict]:
 
 	# use to stream one chat request
 
 	url = urllib.parse.urlparse(configuration["host"])
-	body = json.dumps({
+	request = {
 		"model": configuration["model"], "messages": messages_strip(messages), "tools": tools, "stream": True,
 		"keep_alive": configuration["keep_alive"],
 		"options": {"num_ctx": configuration["context"], "num_predict": configuration["output"], "temperature": configuration["temperature"]},
-	}, separators=(",", ":")).encode()
+	}
+
+	# thinking asked for or turned off - the model decides when left out
+
+	if configuration.get("think") is not None:
+		request["think"] = bool(configuration["think"])
+	body = json.dumps(request, separators=(",", ":")).encode()
 	conn_cls = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
 	connection = conn_cls(url.hostname, url.port or (443 if url.scheme == "https" else 80), timeout=configuration["request_timeout"])
 	content, calls, final = [], [], {}
@@ -75,8 +82,10 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 				if on_content:
 					on_content(message_chunk["content"])
 
-			# discard thinking output
+			# thinking is shown when asked for, never kept
 
+			if message_chunk.get("thinking") and on_thinking:
+				on_thinking(message_chunk["thinking"])
 			for call in message_chunk.get("tool_calls") or []:
 				calls.append(call)
 			if chunk.get("done"):

@@ -26,14 +26,15 @@ def text_clip(text: str, limit: int) -> tuple[str, bool]:
 # agent loop
 
 class Agent:
-	def __init__(self, configuration: dict, tools: Tools, policy: Policy, interface, system: str,
+	def __init__(self, configuration: dict, tools: Tools | None, policy: Policy | None, interface, system: str,
 				 chat: Callable = module_ollama.chat_request):
 
-		# use to set up the agent
+		# use to set up the agent - without tools it only chats
 
 		self.configuration, self.tools, self.policy, self.interface = configuration, tools, policy, interface
 		self.chat = chat
 		self.system = system
+		self.definitions = TOOLS if tools else []
 
 		# system message excluded
 
@@ -45,13 +46,15 @@ class Agent:
 		# prompt length of the previous pass
 
 		self.prompt_previous = 0
-		self.context = ContextManager(configuration["context"], configuration["output"], configuration["prune_at"], configuration["prune_to"], TOOLS)
+		self.context = ContextManager(configuration["context"], configuration["output"], configuration["prune_at"], configuration["prune_to"], self.definitions)
 		self.last_turn: Stats | None = None
 
 	def _messages_full(self) -> list[dict]:
 
-		# use to prepend the system prompt
+		# use to prepend the system prompt - a chat without instructions sends none
 
+		if not self.system:
+			return list(self.messages)
 		return [{"role": "system", "content": self.system}] + self.messages
 
 	def warm_up(self) -> float:
@@ -59,7 +62,7 @@ class Agent:
 		# use to load the model and cache the instructions
 
 		started = time.monotonic()
-		_, final = self.chat({**self.configuration, "output": 1}, self._messages_full()[:1], TOOLS, None)
+		_, final = self.chat({**self.configuration, "output": 1}, self._messages_full()[:1] if self.system else [], self.definitions, None)
 		self.prompt_previous = int(final.get("prompt_eval_count") or 0)
 		return time.monotonic() - started
 
@@ -90,14 +93,14 @@ class Agent:
 				pruned, exhausted = self.context.messages_prune(full)
 				if pruned:
 					self.prompt_previous = 0
-					self.messages = full[1:]
+					self.messages = full[1:] if self.system else full
 					turn.prune_events += 1
 					self.interface.information_show("Context trimmed: older tool results and turns made room.")
 				if exhausted:
 					stop = "the task no longer fits in the context. Narrow it down, or start fresh with '/reset'."
 					break
-				sent_estimate = tokens_estimate(full, TOOLS)
-				message, final = self.chat(self.configuration, full, TOOLS, self.interface.stream)
+				sent_estimate = tokens_estimate(full, self.definitions)
+				message, final = self.chat(self.configuration, full, self.definitions, self.interface.stream, getattr(self.interface, "thinking_stream", None))
 				turn.inference_add(final)
 				measured = int(final.get("prompt_eval_count") or 0)
 

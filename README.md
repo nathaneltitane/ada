@@ -57,7 +57,7 @@ ADA needs Python 3.9 or newer, Git and Ollama. Commands it runs for you go throu
 
 ADA is written in [Python](https://www.python.org) and talks to [Ollama](https://ollama.com), with commands sandboxed by [Bubblewrap](https://github.com/containers/bubblewrap).
 
-ADA is related to [Terminal](https://github.com/nathaneltitane/terminal), shell scripts, templates, dotfiles and utilities, where the `ada --code` shell function opens it, and [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting library its installer uses.
+ADA is related to [Terminal](https://github.com/nathaneltitane/terminal), shell scripts, templates, dotfiles and utilities, where the `ada` shell function opens it for chatting and `ada --code` for coding, and [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting library its installer uses.
 
 ---
 
