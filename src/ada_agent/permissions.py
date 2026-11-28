@@ -71,15 +71,59 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 		raise PermissionError_("Permissions invalid: 'autonomy' must be 'guided' or 'strict'.")
 	return data
 
+# approvals kept between sessions
+
+def approvals_read(path: str) -> dict:
+
+	# use to read the saved approvals - an unreadable file counts as none
+
+	try:
+		with open(path, encoding="utf-8") as handle:
+			loaded = json.load(handle)
+		if isinstance(loaded, dict) and isinstance(loaded.get("workspaces"), dict):
+			return loaded
+	except (OSError, ValueError):
+		pass
+	return {"version": 1, "workspaces": {}}
+
 # permission policy
 
 class Policy:
-	def __init__(self, data: dict, workspace: Workspace):
+	def __init__(self, data: dict, workspace: Workspace, directory_configuration: str | None = None):
 
-		# use to set up the policy
+		# use to set up the policy - approvals are saved only with a configuration directory
 
 		self.data = data
 		self.workspace = workspace
+		self.path_approvals = os.path.join(directory_configuration, "approvals.json") if directory_configuration else None
+
+	def approvals_load(self) -> set[str]:
+
+		# use to load the calls always allowed in this workspace
+
+		if not self.path_approvals:
+			return set()
+		keys = approvals_read(self.path_approvals)["workspaces"].get(self.workspace.root, [])
+		return {key for key in keys if isinstance(key, str)} if isinstance(keys, list) else set()
+
+	def approval_save(self, key: str) -> None:
+
+		# use to keep an always answer for later sessions - written whole, then swapped in
+
+		if not self.path_approvals:
+			return
+		data = approvals_read(self.path_approvals)
+		keys = data["workspaces"].get(self.workspace.root)
+		keys = keys if isinstance(keys, list) else []
+		if key in keys:
+			return
+		data["workspaces"][self.workspace.root] = keys + [key]
+		os.makedirs(os.path.dirname(self.path_approvals), exist_ok=True)
+		path_temporary = f"{self.path_approvals}.{os.getpid()}.tmp"
+		with open(path_temporary, "w", encoding="utf-8") as handle:
+			json.dump(data, handle, indent="\t")
+			handle.write("\n")
+		os.replace(path_temporary, self.path_approvals)
 
 	# -- helpers ------------------------------------------------------------
 

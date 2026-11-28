@@ -255,6 +255,24 @@ class CliTests(unittest.TestCase):
 			terminal.stream_end()
 		self.assertEqual(stream.getvalue(), f"{INDENT}a thought\n\n{INDENT}the answer\n")
 
+	def test_blocks_are_parted_by_blank_lines(self):
+
+		# use to check that the approval, the action, the answer and the summary each sit under a blank line
+
+		import io
+		from unittest import mock
+		from ada_agent.cli import Terminal
+		terminal = Terminal({"color": "never", "verbosity": 1}, interactive=True)
+		terminal.is_indented = False
+		output = io.StringIO()
+		with mock.patch("sys.stdout", new=output), mock.patch("sys.stderr", new=output), mock.patch("builtins.input", return_value="a"):
+			terminal.approval_ask("shell pwd", "arbitrary command", "")
+			terminal.tool_announce("shell pwd")
+			terminal.stream("the answer")
+			terminal.stream_end()
+			terminal.information_show("Done.")
+		self.assertEqual(output.getvalue(), "[  ?  ] shell pwd\n        Arbitrary command.\n\n[  ▷  ] shell pwd\n\nthe answer\n\n[  i  ] Done.\n")
+
 	def test_session_line_fills_the_width(self):
 
 		# use to check the session sits at the right edge and the path shortens first

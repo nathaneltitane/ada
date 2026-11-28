@@ -8,6 +8,7 @@ from typing import Callable
 
 from . import ollama as module_ollama
 from .context import ContextManager, tokens_estimate, messages_repair
+from .messages import detail_format
 from .permissions import ALLOW, ASK, DENY, Policy
 from .stats import Stats
 from .tools import TOOLS, Tools
@@ -40,7 +41,7 @@ class Agent:
 
 		self.messages: list[dict] = []
 		self.session_stats = Stats()
-		self.always: set[str] = set()
+		self.always: set[str] = policy.approvals_load() if policy else set()
 		self.is_changed = False
 
 		# prompt length of the previous pass
@@ -71,7 +72,7 @@ class Agent:
 		# use to start a fresh conversation
 
 		self.messages = []
-		self.always.clear()
+		self.always = self.policy.approvals_load() if self.policy else set()
 		self.prompt_previous = 0
 
 	# -- one user request ---------------------------------------------------
@@ -173,6 +174,10 @@ class Agent:
 			turn.approval_s += time.monotonic() - asked
 			if answer == "always" and reason != "potentially destructive change" and not (preflight["policy_args"] or {}).get("write"):
 				self.always.add(approval_key)
+				try:
+					self.policy.approval_save(approval_key)
+				except OSError as error:
+					self.interface.message_show("warning", f"Approval kept for this session only: {detail_format(error)}.")
 			elif answer not in ("yes", "always"):
 				self.interface.denial_show(preflight["summary"], "you declined it")
 				return "denied: user declined this operation. Do not retry it; ask the user or choose another approach."

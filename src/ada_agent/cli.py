@@ -171,6 +171,10 @@ class Terminal:
 		self._streaming = False
 		self._thinking = False
 
+		# true while a blank line already sits above the next block
+
+		self._is_spaced = True
+
 		# answers line up with the message text on a terminal - piped answers stay as they are
 
 		self.is_indented = sys.stdout.isatty()
@@ -178,6 +182,23 @@ class Terminal:
 		self._column = 0
 		self._word = ""
 		self._spaces = ""
+
+	def block_space(self) -> None:
+
+		# use to part a block from the one above it with a blank line - on the message stream, so piped answers stay clean
+
+		if not self._is_spaced:
+			sys.stdout.flush()
+			sys.stderr.write("\n")
+			sys.stderr.flush()
+		self._is_spaced = False
+
+	def line_space(self) -> None:
+
+		# use to write a blank line that the next block counts as its own
+
+		line_space()
+		self._is_spaced = True
 
 	def _color(self, code: str, text: str) -> str:
 
@@ -192,8 +213,9 @@ class Terminal:
 		if self._thinking:
 			self.thinking_end()
 			sys.stdout.write("\n\n")
-			self._streaming = False
+			self._streaming, self._is_spaced = False, True
 		if not self._streaming:
+			self.block_space()
 			self._streaming = True
 			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
 		if self.is_indented:
@@ -207,6 +229,7 @@ class Terminal:
 
 		if not self._thinking:
 			self.stream_end()
+			self.block_space()
 			self._thinking, self._streaming = True, True
 			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
 		if self.is_indented:
@@ -285,6 +308,7 @@ class Terminal:
 		# use to print a message with its marker
 
 		self.stream_end()
+		self.block_space()
 		print(message_format(kind, text, self.color), file=stream or sys.stderr, flush=True)
 
 	def information_show(self, text: str) -> None:
@@ -332,7 +356,7 @@ class Terminal:
 			self.message_show("warning", "Declined: no one to ask in a non-interactive run.")
 			return "no"
 		try:
-			answer = input(f"{INDENT}Allow? [y]es / [n]o / [a]lways for this exact call: ").strip().lower()
+			answer = input(f"{INDENT}Allow? [y]es / [n]o / [a]lways for this exact call here: ").strip().lower()
 		except (EOFError, KeyboardInterrupt):
 			return "no"
 		return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
@@ -542,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
 			module_configuration.root_add(error.path)
 			configuration["roots"].append(error.path)
 			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
-		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace)
+		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate())
 		system, system_source = module_configuration.prompt_load(configuration)
 		for warning in warnings:
 			message_print("warning", warning)
@@ -655,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
 			sys.stderr.write("\r\033[K")
 			interface.information_show("Loading skipped: the first answer may take longer.")
 			if is_spaced:
-				line_space()
+				interface.line_space()
 			return
 		sys.stderr.write("\r\033[K")
 		if "error" in outcome:
@@ -665,11 +689,11 @@ def main(argv: list[str] | None = None) -> int:
 			text_reason = detail_format(str(outcome["error"]).split(". ")[0]).replace(": ", ", ", 1)
 			interface.message_show("warning", f"Model not loaded ahead of time: {text_reason}. The first request tries again.")
 			if is_spaced:
-				line_space()
+				interface.line_space()
 			return
 		interface.information_show(f"Ready: {outcome['seconds']:.1f} seconds.")
 		if is_spaced:
-			line_space()
+			interface.line_space()
 
 	def workspace_switch(text_path: str) -> None:
 
@@ -699,7 +723,6 @@ def main(argv: list[str] | None = None) -> int:
 			result = agent.turn_run(text)
 		except KeyboardInterrupt:
 			interface.stream_end()
-			print(file=sys.stderr)
 			interface.message_show("warning", "Stopped: you pressed Ctrl+C. The conversation so far is kept.")
 			session_persist()
 			return None
@@ -767,7 +790,7 @@ def main(argv: list[str] | None = None) -> int:
 
 		# a blank line before and after every response
 
-		line_space()
+		interface.line_space()
 		try:
 			# a plain cd never reaches the model
 
@@ -841,7 +864,7 @@ def main(argv: list[str] | None = None) -> int:
 				continue
 			request_run(line)
 		finally:
-			line_space()
+			interface.line_space()
 	session_persist()
 	return 0
 

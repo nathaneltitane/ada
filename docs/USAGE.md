@@ -36,7 +36,8 @@ At start and after `/cd`, ADA warms the model up with a countdown (`warm_up_seco
 Ctrl+C skips it), so the first request only reads your message. Skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
 `-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_chars`), 3 full tool results.
-Approval prompt: `y`es, `n`o, `a`lways (this exact call, this session; never for writable or destructive operations).
+Approval prompt: `y`es, `n`o, `a`lways (this exact call in this directory, kept in `~/.config/ada/approvals.json` for later sessions;
+never for writable or destructive operations). Remove a line there to be asked again.
 
 ## Tools (10, compact fixed schema, about 730 tokens estimated)
 

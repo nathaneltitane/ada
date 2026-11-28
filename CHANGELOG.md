@@ -4,7 +4,9 @@
 - `--chat` (`-c`): the same interface without tools, workspace or system prompt; chat sessions are stored under their own `chat` key,
   the help, completion and statistics leave out the folder and tool parts.
 - `--think` (`-t`) sends Ollama's `think` option and streams the thinking dimmed before the answer; it is never stored.
-- A blank line (on stderr) before and after every response, and after the loading message.
+- A blank line (on stderr) before and after every response, and after the loading message; inside a response every block
+  (approval, action, answer, summary) sits under its own blank line.
+- `a`lways approvals are kept per directory in `approvals.json` in the settings folder, so later sessions stop asking.
 - Profile options: one long option per configuration key (`--context`, `--threads`, `--keep-alive` and the rest), `--root` and
   `--ignore` for one run, checked like the files (exit code 2 when refused); `--save` (`-s`) keeps them in `config.json`.
 - New keys `threads` (Ollama `num_thread`, 0 keeps the model's own) and `think`.

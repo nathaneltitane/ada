@@ -165,6 +165,26 @@ class AgentLoopTests(unittest.TestCase):
 			mock.close()
 			self.assertEqual(len(interface.asked), 2)
 
+	def test_always_kept_between_sessions(self):
+
+		# use to check an always answer is saved for the workspace and read back by the next session
+
+		with Environment({"a": "b"}) as environment:
+			environment.policy.path_approvals = os.path.join(environment.directory_configuration, "approvals.json")
+			agent, mock, interface = agent_make(environment, [chunks_call(("shell", {"argv": ["ls"]})), chunks_text("x")], StubInterface(["always"]))
+			agent.turn_run("go")
+			mock.close()
+			self.assertEqual(len(interface.asked), 1)
+			agent, mock, interface = agent_make(environment, [chunks_call(("shell", {"argv": ["ls"]})), chunks_text("x")], StubInterface([]))
+			agent.turn_run("go")
+			mock.close()
+			self.assertEqual(interface.asked, [])
+
+			# another workspace starts with nothing allowed
+
+			environment.policy.workspace = type("Workspace", (), {"root": "/elsewhere"})()
+			self.assertEqual(environment.policy.approvals_load(), set())
+
 	def test_safe_ops_need_no_approval(self):
 
 		# use to check safe ops need no approval
