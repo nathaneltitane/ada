@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- Memory: `~/.config/ada/memory/` keeps rules and facts between sessions, one topic per file with a header (`name`, `description`,
+  `kind`, optional `keywords`) and the index `MEMORY.md`, read into the instructions at start up to `memory_index_chars`. The new
+  `memory` tool lists, reads, saves (asks, shows the diff, rewrites the index line in the same step) and forgets (asks, moves the file
+  to the trash) topics. Matching topics are noted on each request, not in the instructions, so the prompt cache holds. `/memory`
+  shows the index, `/memory <topic>` edits or starts a topic in `VISUAL`/`EDITOR`; `install.sh` starts an empty index once.
+- Project instructions: `AGENTS.md` (`project_file`, empty turns it off) is read from the top of the workspace at start, on `/cd` and
+  `/reset`, up to `project_file_chars`; links are not followed. `/config` lists every instructions source read.
+- New keys and options `memory`, `memory_index_chars`, `project_file`, `project_file_chars`; `/reset` reads memory and the project file again.
 - Manual page `resources/documentation/ada.1`: the installer puts it in `~/.local/share/man/man1/` for `man ada`, and uninstalling moves it to the trash; `tests/test_manual.py` fails when an option, slash command or the version is missing from it.
 - Removal is hard-denied (`rm`, `rmdir`, `unlink`, `shred`, `find -delete`, `git rm`, `git clean`, `rsync --delete` and removals inside
   interpreter, `find -exec` and `xargs` commands); the new `trash` tool moves paths to the trash with `gio trash` and asks by default.

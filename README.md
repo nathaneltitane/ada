@@ -49,6 +49,14 @@ Type `/help` once it runs, open the manual with `man ada`, or read the [usage re
 
 ### What's New:
 
+**It remembers your rules ↴**
+
+Tell ADA how you like things done once, and it keeps that rule for every later session. It offers to save new rules when you correct it, and looks up the ones each request touches. Type `/memory` to see them.
+
+**Each project's own rules ↴**
+
+When a project has an `AGENTS.md` file, ADA reads it as it starts, so the rules written for that project apply right away.
+
 **Just chat ↴**
 
 Sometimes you only want to talk things through. `ada --chat` opens the same friendly window without touching any files, and keeps those chats apart from your projects.

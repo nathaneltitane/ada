@@ -26,5 +26,8 @@
 - `git` runs on the host with hooks, fsmonitor, pagers, external diff and textconv disabled. Filter drivers (`filter.*.clean`) configured in your own `.git/config` or global config could still
   run during `status`/`diff`; the agent cannot edit `.git`. `git commit` skips repository hooks by design.
 - Sessions on disk (0600) contain tool outputs, which may include source code. Protected files are never read by tools, so their contents are not persisted via tools.
+- The memory index and the project file (`AGENTS.md`) go into the instructions as the user's own words. A project file in a cloned repository
+  is read only when its directory is trusted, is never followed through a link and is cut at `project_file_chars`; read it before trusting a directory
+  you did not write. Memory topics live in the settings folder (`~/.config/ada/memory/`); the memory tool asks before saving or forgetting one, but when your home folder is a trusted directory the file tools can reach that folder like any other file.
 - Approval prompts show a summary; always read the argv before approving.
 - Not implemented: syntax highlighting, per-command network allowlists, resource (CPU/memory) cgroup limits for sandboxed commands.

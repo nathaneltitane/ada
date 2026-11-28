@@ -6,6 +6,7 @@ import json
 import time
 from typing import Callable
 
+from . import memory as module_memory
 from . import ollama as module_ollama
 from .context import ContextManager, tokens_estimate, messages_repair
 from .messages import detail_format
@@ -35,7 +36,7 @@ class Agent:
 		self.configuration, self.tools, self.policy, self.interface = configuration, tools, policy, interface
 		self.chat = chat
 		self.system = system
-		self.definitions = TOOLS if tools else []
+		self.definitions = [tool for tool in TOOLS if tool["function"]["name"] != "memory" or tools.directory_memory] if tools else []
 
 		# system message excluded
 
@@ -87,7 +88,11 @@ class Agent:
 		text = ""
 		seen: dict[str, int] = {}
 		self.is_changed = False
-		self.messages.append({"role": "user", "content": user_text})
+
+		# matching memory topics ride on the request, the instructions stay cached
+
+		hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory else ""
+		self.messages.append({"role": "user", "content": user_text + hint})
 		try:
 			for step in range(self.configuration["max_steps"]):
 				full = self._messages_full()

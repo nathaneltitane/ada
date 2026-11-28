@@ -155,6 +155,29 @@
 
 	// "system": "",
 
+	// ── memory and project instructions ──────────────────────────────────────
+
+	// memory: rules and facts kept between sessions in the memory folder next to this file (--memory)
+	// the index MEMORY.md is read at start, topics are read and saved with the memory tool or /memory
+	// range: true or false; false leaves out the index and the memory tool
+
+	// "memory": true,
+
+	// most characters of the memory index read at start; the rest is cut and marked (--memory-index-chars)
+	// range: 0 or more; 0 reads it whole, every 1000 characters takes about 300 tokens of the context
+
+	// "memory_index_chars": 2000,
+
+	// project instructions file read from the top of the workspace at start (--project-file)
+	// range: a file name such as AGENTS.md; empty turns it off
+
+	// "project_file": "AGENTS.md",
+
+	// most characters of the project instructions file read; the rest is cut and marked (--project-file-chars)
+	// range: 0 or more; 0 reads it whole
+
+	// "project_file_chars": 4000,
+
 	// ── shell sandbox ────────────────────────────────────────────────────────
 
 	// shell command time limit in seconds; a single command may ask for up to 600 (--shell-timeout)

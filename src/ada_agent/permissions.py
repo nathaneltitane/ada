@@ -18,6 +18,7 @@ BUILTIN_DEFAULTS = {
 	"write": ALLOW, "edit": ALLOW, "trash": ASK, "git.status": ALLOW, "git.diff": ALLOW, "git.log": ALLOW,
 	"git.commit": ASK, "shell": ASK, "shell.write": ASK, "verify": ASK, "verify.write": ASK,
 	"destructive": ASK, "verify.internal": ALLOW,
+	"memory.list": ALLOW, "memory.read": ALLOW, "memory.save": ASK, "memory.forget": ASK,
 }
 
 # defaults never loosened to allow
@@ -309,6 +310,12 @@ class Policy:
 
 				hits = [hit for hit in hits if hit != ALLOW]
 			return self._actions_combine(self._default_find(category), hits), "git"
+		if tool == "memory":
+			category = f"memory.{arguments.get('op')}"
+			if category not in BUILTIN_DEFAULTS:
+				return DENY, f"unsupported memory operation: {arguments.get('op')}"
+			reason = "changes your memory" if category in ("memory.save", "memory.forget") else "reads your memory"
+			return self._actions_combine(self._default_find(category), self._rules_match("memory", None, None)), reason
 		if tool == "trash":
 			paths = arguments.get("paths")
 			paths = paths if isinstance(paths, list) else []

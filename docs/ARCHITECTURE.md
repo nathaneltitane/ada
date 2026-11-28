@@ -6,7 +6,8 @@ ada (launcher) -> cli.py ──> agent.py ──> ollama.py (stdlib http.client,
                     │            ├──> permissions.py    (policy: hard denies, rules, defaults)
                     │            └──> tools.py ──> filesystem.py  (workspace, protected paths, ignore, Git-aware enumeration)
                     │                          ├─> project.py  (manifest parsing, entry-point ranking, cache)
-                    │                          └─> sandbox.py  (bwrap argv, masks, bounded runner)
+                    │                          ├─> sandbox.py  (bwrap argv, masks, bounded runner)
+                    │                          └─> memory.py   (memory topics, index, project file)
                     ├──> config.py  (defaults, precedence, validation)
                     ├──> session.py (atomic JSON sessions, migration)
                     └──> stats.py   (cumulative statistics)
@@ -22,10 +23,13 @@ Startup measured at about 0.06 s (`ada --version`).
 3. Loop guard: the third identical tool call in a turn is refused with an instruction to change approach.
 
 ## Prompt and cache design
-System prompt + workspace line (about 150 tokens estimated) + 10 tool schemas (about 730 tokens estimated). Static and ordered identically on every request,
+Rules + memory instructions and index (up to `memory_index_chars`, about 600 tokens at the default 2000) + project file (up to
+`project_file_chars`, about 1,150 tokens at the default 4000) + workspace line + 11 tool schemas (about 850 tokens estimated).
+Built once per session (again on `/cd` and `/reset`) and ordered identically on every request; a memory saved mid-session counts from the next one.
+Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no repository map, no per-turn metadata. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
-Initial overhead is an estimate (chars/3.5): about 875 tokens. Measure the real figure with `bench.py live` (benchmark A, `prompt_tokens_sum`).
+Initial overhead without memory or project file is an estimate (chars/3.5): about 1,120 tokens. Measure the real figure with `bench.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
 `estimate_tokens` (chars/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. Pruning order: (1) replace old tool

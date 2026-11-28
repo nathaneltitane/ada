@@ -62,6 +62,12 @@ DEFAULTS: dict[str, Any] = {
 
 	"prune_to": 0.55,
 	"request_timeout": 600,
+	# memory index and project instructions
+
+	"memory": True,
+	"memory_index_chars": 2000,
+	"project_file": "AGENTS.md",
+	"project_file_chars": 4000,
 	# named verify commands
 
 	"verify": {},
@@ -74,7 +80,8 @@ DEFAULTS: dict[str, Any] = {
 
 PROJECT_KEYS = {"model", "context", "output", "max_steps", "tool_chars", "system", "verify", "ignore", "temperature"}
 INT_KEYS = ("context", "output", "max_steps", "tool_chars", "preview_chars", "verbosity", "threads",
-			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "request_timeout", "warm_up_seconds")
+			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "request_timeout", "warm_up_seconds",
+			"memory_index_chars", "project_file_chars")
 
 # settings the command line sets, with their kind and help
 
@@ -93,6 +100,10 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"approvals": ("approvals", "where always answers count: general for every directory, directory for the one they were given in"),
 	"system": ("text", "system prompt text"),
 	"system_file": ("text", "system prompt file"),
+	"memory": ("boolean", "memory index and memory tool: true or false"),
+	"memory_index_chars": ("number", "most characters of the memory index read at start, 0 for no limit"),
+	"project_file": ("text", "project instructions file in the workspace, empty turns it off"),
+	"project_file_chars": ("number", "most characters of the project instructions file read, 0 for no limit"),
 	"prune_at": ("decimal", "context share that starts pruning"),
 	"prune_to": ("decimal", "context share pruning aims for"),
 	"shell_timeout": ("number", "shell command time limit in seconds"),
@@ -197,6 +208,11 @@ def configuration_validate(configuration: dict) -> list[str]:
 		problems.append("'think' must be true, false or null")
 	if not (0 < configuration.get("prune_to", 0) < configuration.get("prune_at", 0) <= 1):
 		problems.append("'prune_to' and 'prune_at' must follow 0 < prune_to < prune_at <= 1")
+	if not isinstance(configuration.get("memory"), bool):
+		problems.append("'memory' must be true or false")
+	project_file = configuration.get("project_file")
+	if not isinstance(project_file, str) or "/" in project_file or project_file in (".", ".."):
+		problems.append("'project_file' must be a file name in the workspace, or empty")
 	if not isinstance(configuration.get("verify"), dict):
 		problems.append("'verify' must be an object")
 	else:
@@ -281,6 +297,12 @@ def root_add(path: str) -> str:
 	# use to trust a directory for good
 
 	return configuration_save({"roots": [path]})
+
+def memory_locate() -> str:
+
+	# use to find the memory directory
+
+	return os.path.join(configuration_locate(), "memory")
 
 def prompt_load(configuration: dict) -> tuple[str, str]:
 

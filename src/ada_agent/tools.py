@@ -9,6 +9,7 @@ import re
 import subprocess
 import time
 
+from . import memory as module_memory
 from . import project as module_project
 from .filesystem import PROTECTED_DIRS, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, git_environment_create
 from .sandbox import bounded_run, sandboxed_run
@@ -35,6 +36,9 @@ TOOLS = [
 	_schema_function("git", "Git status/diff/log/commit.", {"op": {"type": "string", "enum": ["status", "diff", "log", "commit"]}, "path": _S, "n": _I, "staged": _B, "message": _S, "paths": {"type": "array", "items": _S}}, ["op"]),
 	_schema_function("shell", "Run argv in sandbox (no network).", {"argv": {"type": "array", "items": _S}, "write": _B, "timeout": _I}, ["argv"]),
 	_schema_function("verify", "Run a named check; no name = built-ins.", {"name": _S}),
+	_schema_function("memory", "User's saved rules: list, read, save, forget.",
+					 {"op": {"type": "string", "enum": ["list", "read", "save", "forget"]}, "name": _S, "description": _S,
+					  "kind": {"type": "string", "enum": ["user", "feedback", "project", "reference"]}, "keywords": _S, "content": _S}, ["op"]),
 ]
 TOOL_NAMES = [tool["function"]["name"] for tool in TOOLS]
 
@@ -57,11 +61,12 @@ def _boolean_parse(value) -> bool:
 # tool dispatcher
 
 class Tools:
-	def __init__(self, workspace: Workspace, configuration: dict, directory_data: str):
+	def __init__(self, workspace: Workspace, configuration: dict, directory_data: str, directory_memory: str | None = None):
 
-		# use to set up the tools
+		# use to set up the tools - memory stays off without its directory
 
 		self.workspace, self.configuration, self.directory_data = workspace, configuration, directory_data
+		self.directory_memory = directory_memory if configuration.get("memory") else None
 		self._identity = None
 
 	# -- dispatch -----------------------------------------------------------
@@ -87,6 +92,11 @@ class Tools:
 			elif name == "shell":
 				out["summary"] = ("shell[write] " if _boolean_parse(arguments.get("write")) else "shell ") + " ".join(map(str, arguments.get("argv") or []))[:200]
 				out["policy_args"] = {"argv": arguments.get("argv"), "write": _boolean_parse(arguments.get("write"))}
+			elif name == "memory":
+				out["summary"] = f"memory {arguments.get('op')} {arguments.get('name') or ''}".strip()
+				out["policy_args"] = {"op": arguments.get("op")}
+				if arguments.get("op") == "save" and self.directory_memory:
+					out["diff"] = self._memory_diff(arguments)
 			elif name == "verify":
 				entry = self._verify_find(arguments.get("name"))
 				if entry is None or entry.get("internal"):
@@ -498,6 +508,43 @@ class Tools:
 		timeout = _integer_clamp(arguments.get("timeout"), self.configuration["shell_timeout"], 1, 600)
 		result = sandboxed_run(self.workspace.root, argv, _boolean_parse(arguments.get("write")), timeout, self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"])
 		return _run_format(" ".join(argv)[:80], result)
+
+	# -- memory -------------------------------------------------------------
+
+	def _memory_diff(self, arguments: dict) -> str:
+
+		# use to show what a save changes
+
+		name = arguments.get("name")
+		try:
+			before = module_memory.topic_read(self.directory_memory, name)
+		except module_memory.MemoryError_:
+			before = ""
+		after = module_memory.topic_format(str(name), " ".join(str(arguments.get("description") or "").split()), str(arguments.get("kind") or ""),
+										   " ".join(str(arguments.get("keywords") or "").split()), str(arguments.get("content") or ""))
+		return "\n".join(list(difflib.unified_diff(before.splitlines(), after.splitlines(), "a", "b", lineterm="", n=1))[2:42])
+
+	def tool_memory(self, arguments: dict) -> str:
+
+		# use to list, read, save or forget a memory topic
+
+		if not self.directory_memory:
+			return "error: memory is turned off in the settings"
+		operation = arguments.get("op")
+		try:
+			if operation == "list":
+				topics = module_memory.topics_list(self.directory_memory)
+				return "\n".join(f"{topic['name']} [{topic['kind'] or '?'}]: {topic['description']}" for topic in topics) or "(no topics yet)"
+			if operation == "read":
+				return module_memory.topic_read(self.directory_memory, arguments.get("name"))
+			if operation == "save":
+				return module_memory.topic_save(self.directory_memory, arguments.get("name"), arguments.get("description"), arguments.get("kind"),
+												arguments.get("content"), arguments.get("keywords") or "")
+			if operation == "forget":
+				return module_memory.topic_forget(self.directory_memory, arguments.get("name"))
+		except module_memory.MemoryError_ as error:
+			return f"error: {error}"
+		return f"error: unsupported memory op {operation}"
 
 	# -- verify -------------------------------------------------------------
 

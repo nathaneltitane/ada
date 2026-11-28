@@ -51,7 +51,7 @@ class InstallTests(unittest.TestCase):
 			self.assertIn("old 0.1", open(os.path.join(home, ".local/share/ada/backup", backups[0], "ada")).read())
 			out = subprocess.run([path_ada, "--version"], capture_output=True, text=True, env={**os.environ, "HOME": home})
 			self.assertEqual(out.stdout.strip(), "ada 0.2.0", out.stderr)
-			for name in ("config.json", "system.md", "permissions.json", "ignore"):
+			for name in ("config.json", "system.md", "permissions.json", "ignore", "memory/MEMORY.md"):
 				self.assertTrue(os.path.exists(os.path.join(home, ".config/ada", name)), name)
 			sessions = os.listdir(os.path.join(home, ".local/share/ada/sessions"))
 			self.assertTrue(any(session.startswith("legacy-") for session in sessions), result.stdout)
@@ -73,7 +73,11 @@ class InstallTests(unittest.TestCase):
 
 			configuration = os.path.join(home, ".config/ada/config.json")
 			open(configuration, "w").write('{"model": "custom:1"}')
+			file_index = os.path.join(home, ".config/ada/memory/MEMORY.md")
+			open(file_index, "w").write("- [mine](mine.md): kept\n")
 			result = installer_run(home)
+			self.assertEqual(open(file_index).read(), "- [mine](mine.md): kept\n")
+			self.assertFalse(os.path.exists(file_index + ".default"))
 			self.assertEqual(open(configuration).read(), '{"model": "custom:1"}')
 			self.assertTrue(os.path.exists(configuration + ".default"))
 			self.assertIn("Kept your config.json", result.stdout)

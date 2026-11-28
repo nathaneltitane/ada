@@ -138,6 +138,18 @@ System prompt text.
 .BI \-\-system\-file " file"
 System prompt file.
 .TP
+.BR \-\-memory " \fItrue\fR|\fIfalse\fR"
+Memory on or off: the memory index read at start and the memory tool.
+.TP
+.BI \-\-memory\-index\-chars " number"
+Most characters of the memory index read at start, 0 for no limit.
+.TP
+.BI \-\-project\-file " name"
+Project instructions file read from the top of the workspace, empty turns it off.
+.TP
+.BI \-\-project\-file\-chars " number"
+Most characters of the project instructions file read, 0 for no limit.
+.TP
 .BI \-\-prune\-at " decimal"
 Share of the context that starts shrinking older messages.
 .TP
@@ -205,10 +217,29 @@ Resume the latest or a given session.
 Show or set the model for this session.
 .TP
 .B /config
-Show the settings and file locations.
+Show the settings, file locations and the instructions read.
+.TP
+.BR /memory " [\fItopic\fR]"
+Show the memory index, or open a topic in your editor
+.RB ( VISUAL
+or
+.BR EDITOR );
+a new name starts a new topic.
+Changes count from the next session or
+.BR /reset .
 .TP
 .B /exit
 End the session.
+.SH MEMORY
+ADA keeps your rules and facts between sessions, one topic per file, in its memory folder.
+The index lists every topic in one line and is read at the start of each session;
+ADA opens a topic when a request touches it, and notes the topics whose words match your request.
+When you correct it or state a lasting rule, ADA offers to save it, and asks first.
+Forgotten topics go to the Trash.
+.PP
+ADA also reads the project instructions file,
+.I AGENTS.md
+by default, from the top of the directory you work in.
 .SH APPROVALS
 When ADA wants to do something risky, it asks first.
 Answer
@@ -242,8 +273,16 @@ answers.
 .I ~/.config/ada/system.md
 The instructions the model gets.
 .TP
+.I ~/.config/ada/memory/
+Your memory: the index
+.I MEMORY.md
+and one file per topic.
+.TP
 .I ~/.config/ada/ignore
 Files and folders ADA leaves out of searches.
+.TP
+.I <project>/AGENTS.md
+Project instructions, read at start.
 .TP
 .I <project>/.ada/
 Settings for one project, on top of yours.

@@ -18,7 +18,8 @@ question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
---keep-alive --max-steps --tool-chars --preview-chars --warm-up-seconds --host --color --approvals --system --system-file --prune-at
+--keep-alive --max-steps --tool-chars --preview-chars --warm-up-seconds --host --color --approvals --system --system-file --memory
+--memory-index-chars --project-file --project-file-chars --prune-at
 --prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --request-timeout`, plus `--root DIR`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
@@ -28,7 +29,7 @@ grow without duplicates, the system root is refused.
 systemd user service `ada-warm-up.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
 start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-warm-up`.
 
-Slash commands: `/help /cd [dir] /stats /context /reset /save /sessions /resume [id] /model [m] /config /exit`.
+Slash commands: `/help /cd [dir] /stats /context /reset /save /sessions /resume [id] /model [m] /config /memory [topic] /exit`.
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd dir` (or a plain `cd dir` line) switches directory and starts a new session; it never goes to the model.
@@ -40,7 +41,7 @@ Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
 
-## Tools (10, compact fixed schema, about 730 tokens estimated)
+## Tools (11, compact fixed schema, about 850 tokens estimated)
 
 | Tool | Purpose | Default policy |
 |---|---|---|
@@ -53,10 +54,31 @@ never for writable or destructive operations). Remove a line there to be asked a
 | git | status, diff, log (hooks/pagers/external diff disabled), commit with named paths | allow / commit asks / push denied |
 | shell | argv array in Bubblewrap, no network, workspace read-only unless `write` | ask |
 | verify | named validations; `py_syntax` and `git_diff` built in; PASS only on exit code 0 | built-ins allow, others ask |
+| memory | list, read, save or forget a memory topic; a save shows its diff, forget moves the file to the trash | list / read allow, save / forget ask |
+
+## Memory and project instructions
+
+The instructions the model gets are built in a fixed order, so the prompt cache holds across requests: the rules
+(`system.md` or the built-in text), the memory index, the project instructions file, then the workspace line.
+
+Memory lives in `~/.config/ada/memory/`. `MEMORY.md` is the index, one line per topic (`- [name](name.md): description`),
+read at the start of every session up to `memory_index_chars` (default 2000, `0` reads it whole). Each topic is its own file
+with a short header (`name`, `description`, `kind`: user, feedback, project or reference, optional `keywords`) and the rule
+below it. The `memory` tool reads topics on demand and saves a topic together with its index line, so they never drift apart;
+lines you wrote by hand stay where they are. Before each request ADA compares its words with every topic's name, description and
+keywords, and adds a short "Memory topics that may apply" note to the request when some match, so a rule is found even when its
+index line does not mention it. The note goes on the request, never into the instructions.
+`/memory` shows the index; `/memory <topic>` opens a topic in `VISUAL` or `EDITOR`, a new name starts from a template that is
+kept only once changed. Changes made outside a request count from the next session or `/reset`. `"memory": false` leaves out the
+index, the note and the tool.
+
+The project instructions file (`project_file`, default `AGENTS.md`, empty turns it off) is read from the top of the workspace at
+start, after `/cd` and on `/reset`, up to `project_file_chars` (default 4000, `0` reads it whole). A linked file is not followed.
+`/config` lists every instructions source that was read.
 
 ## Configuration
 
-Files (`~/.config/ada/`): `config.json`, `system.md`, `permissions.json`, `ignore`.
+Files (`~/.config/ada/`): `config.json`, `system.md`, `permissions.json`, `ignore`, `memory/`.
 `config.json` and `permissions.json` list every setting with its built-in default as a `//` comment, with what it does,
 its option and the values it accepts; remove the `//` to change one. Comments and trailing commas are accepted in both
 files, in `approvals.json` and in the project `.ada/` files. `--save` and trusting a directory rewrite only the changed
@@ -73,7 +95,7 @@ for it or anything inside it, no exits with an error. One-shot (`-p`) and piped 
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in config.json (0.1 compatible) > `system.md` > built-in.
 Existing 0.1 keys (`model context output roots max_steps tool_chars system`) are unchanged.
-New keys: `threads think host temperature keep_alive preview_chars verbosity color approvals system_file shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
+New keys: `threads think host temperature keep_alive preview_chars verbosity color approvals system_file memory memory_index_chars project_file project_file_chars shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
 `threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model).
 `think` is `true`, `false` or `null` (the model decides).
 
@@ -104,7 +126,7 @@ the agent read are on disk), stats. Not persisted: system prompt, model reasonin
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s tests          # 131 tests; bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s tests          # 156 tests; bubblewrap tests skip without it
 python3 benchmarks/bench.py offline                      # deterministic tools, no model
 python3 benchmarks/bench.py live --repo /path/to/repository --cold   # A-F against your Ollama
 ```

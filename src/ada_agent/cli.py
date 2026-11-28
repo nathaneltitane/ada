@@ -9,11 +9,12 @@ import re
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import threading
 import time
 
-from . import __version__, config as module_configuration, permissions as module_permissions
+from . import __version__, config as module_configuration, memory as module_memory, permissions as module_permissions
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import COLOR_MARKER, INDENT, detail_format, marker_build
@@ -37,11 +38,12 @@ HELP = """/help         show this help
 /resume [id]  resume the latest or a given session
 /model [m]    show or set the model for this session
 /config       settings and file locations
+/memory [t]   show the memory index, or edit topic t in your editor
 /exit         end the session"""
 
 # chat sessions have no folder - the help leaves out the folder commands
 
-HELP_CHAT = "\n".join(line for line in HELP.splitlines() if not line.startswith("/cd ")).replace(" in this directory", "").replace(" of this directory", "")
+HELP_CHAT = "\n".join(line for line in HELP.splitlines() if not line.startswith(("/cd ", "/memory "))).replace(" in this directory", "").replace(" of this directory", "")
 WORKSPACE_CHAT = "chat"
 
 # slash commands for tab completion, taken from the help
@@ -450,7 +452,67 @@ def keep_alive_type(text: str):
 		raise argparse.ArgumentTypeError(f"not seconds, a duration such as 10m, or -1: '{text}'")
 	return value
 
-PROFILE_TYPES = {"number": int, "decimal": float, "text": str, "duration": keep_alive_type}
+def boolean_type(text: str) -> bool:
+
+	# use to read true or false
+
+	if text.lower() in ("true", "on", "yes"):
+		return True
+	if text.lower() in ("false", "off", "no"):
+		return False
+	raise argparse.ArgumentTypeError(f"not true or false: '{text}'")
+
+PROFILE_TYPES = {"number": int, "decimal": float, "text": str, "duration": keep_alive_type, "boolean": boolean_type}
+
+def instructions_load(configuration: dict, root: str) -> tuple[str, str, list[str]]:
+
+	# use to build the instructions - rules, memory index, project file, workspace
+
+	system, system_source = module_configuration.prompt_load(configuration)
+	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate(), root)
+	return text, system_source, sources
+
+TEMPLATE_TOPIC = "Write the rule or fact here.\n\n**Why:** the reason, in the user's words when there are some."
+
+def memory_edit(name: str, interface) -> None:
+
+	# use to edit or create a topic in the user's editor
+
+	directory = module_configuration.memory_locate()
+	try:
+		module_memory.name_check(name)
+	except module_memory.MemoryError_ as error:
+		interface.message_show("error", f"Topic not opened: {error}.")
+		return
+	editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "")
+	if not editor or not shutil.which(editor[0]):
+		interface.message_show("error", "Topic not opened: no editor set. Set VISUAL or EDITOR, or edit the file directly.")
+		return
+	path = os.path.join(directory, name + ".md")
+	if os.path.isfile(path):
+		subprocess.run(editor + [path])
+		module_memory.index_sync(directory, name)
+		interface.message_show("success", f"Topic saved: {path}. It counts from the next session or '/reset'.", sys.stdout)
+		return
+
+	# a new topic starts as a draft in the cache, moved in only once changed
+
+	directory_draft = os.path.join(module_configuration.data_locate(), "cache")
+	path_draft = os.path.join(directory_draft, "memory-draft.md")
+	template = module_memory.topic_format(name, "one line saying what this topic covers", "feedback", "", TEMPLATE_TOPIC)
+	os.makedirs(directory_draft, exist_ok=True)
+	with open(path_draft, "w", encoding="utf-8") as handle:
+		handle.write(template)
+	subprocess.run(editor + [path_draft])
+	with open(path_draft, encoding="utf-8") as handle:
+		text = handle.read()
+	if text == template or not text.strip():
+		interface.information_show("Topic not created: the template was left unchanged.")
+		return
+	os.makedirs(directory, exist_ok=True)
+	os.replace(path_draft, path)
+	module_memory.index_sync(directory, name)
+	interface.message_show("success", f"Topic created: {path}. It counts from the next session or '/reset'.", sys.stdout)
 
 def overrides_collect(arguments: argparse.Namespace) -> dict:
 
@@ -567,13 +629,12 @@ def main(argv: list[str] | None = None) -> int:
 			configuration["roots"].append(error.path)
 			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
 		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate(), configuration["approvals"])
-		system, system_source = module_configuration.prompt_load(configuration)
+		system, system_source, sources = instructions_load(configuration, workspace.root)
 		for warning in warnings:
 			message_print("warning", warning)
 		interface = Terminal(configuration, interactive=is_interactive)
-		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate()), policy, interface,
-					  f"{system}\nWorkspace: {workspace.root}")
-		return configuration, workspace, system_source, interface, agent
+		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate(), module_configuration.memory_locate()), policy, interface, system)
+		return configuration, workspace, ", ".join([system_source] + sources), interface, agent
 
 	# the login warm-up takes the latest trusted directory, then the first root
 
@@ -827,6 +888,15 @@ def main(argv: list[str] | None = None) -> int:
 				elif command == "/reset":
 					session_persist()
 					agent.state_reset()
+
+					# memory and project file read again
+
+					if workspace:
+						try:
+							agent.system, system_base, sources = instructions_load(configuration, workspace.root)
+							system_source = ", ".join([system_base] + sources)
+						except module_configuration.ConfigError as error:
+							interface.message_show("warning", f"Instructions kept: {error}")
 					session = store.session_create(key_session(), configuration["model"])
 					interface.message_show("success", f"Session started: {session['id']}.", sys.stdout)
 				elif command == "/save":
@@ -856,6 +926,14 @@ def main(argv: list[str] | None = None) -> int:
 						interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
 					else:
 						print(f"Model: {configuration['model']}")
+				elif command == "/memory" and not arguments.chat:
+					if rest:
+						memory_edit(rest, interface)
+					else:
+						directory_memory = module_configuration.memory_locate()
+						index, _ = module_memory.index_read(directory_memory, 0)
+						state = "on" if configuration["memory"] else "off"
+						print(f"Memory ({state}): {directory_memory}\n\n{index or '(empty: ADA saves topics as you correct it, or type /memory <topic>)'}")
 				elif command == "/config":
 					print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
 					print(json.dumps({key: value for key, value in configuration.items() if key != "system"}, indent=1))

@@ -176,6 +176,8 @@ package_bubblewrap="bubblewrap"
 name_service="ada-warm-up.service"
 name_target="default.target.wants"
 name_manual="ada.1"
+name_memory="memory"
+name_index="MEMORY.md"
 
 list_configuration=(
 	config.json
@@ -199,6 +201,7 @@ directory_sessions="${directory_share}/sessions"
 directory_logs="${directory_share}/logs"
 directory_cache="${directory_share}/cache"
 directory_configuration="${directory_home}/.config/ada"
+directory_memory="${directory_configuration}/${name_memory}"
 directory_service="${directory_home}/.config/systemd/user"
 directory_target="${directory_service}/${name_target}"
 directory_manual="${directory_home}/.local/share/man/man1"
@@ -211,6 +214,8 @@ file_service="${directory_service}/${name_service}"
 file_service_link="${directory_target}/${name_service}"
 file_source_manual="${directory_source_documentation}/${name_manual}"
 file_manual="${directory_manual}/${name_manual}"
+file_source_index="${directory_source_configuration}/${name_memory}/${name_index}"
+file_index="${directory_memory}/${name_index}"
 
 path_library="${directory_library}/${name_library}"
 
@@ -378,6 +383,20 @@ configuration_install () {
 			frobulator.inf "Kept your ${name_file} - new default saved beside it" "[ ${name_file}${extension_default} ]"
 		fi
 	done
+}
+
+memory_install () {
+
+	# memory index added once - never replaced
+
+	step_run mkdir --parents "${directory_memory}" || return
+
+	if [ ! -e "${file_index}" ]
+	then
+		step_run cp -- "${file_source_index}" "${file_index}" || return
+
+		frobulator.inf "Memory index started" "[ ${file_index} ]"
+	fi
 }
 
 data_secure () {
@@ -564,6 +583,9 @@ library_install
 frobulator.complete halt
 
 configuration_install
+frobulator.complete halt
+
+memory_install
 frobulator.complete halt
 
 data_secure

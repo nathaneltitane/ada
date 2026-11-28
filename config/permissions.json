@@ -114,6 +114,24 @@
 
 		// "verify.write": "ask",
 
+		// ── memory ───────────────────────────────────────────────────────────
+
+		// list memory topics
+
+		// "memory.list": "allow",
+
+		// read a memory topic
+
+		// "memory.read": "allow",
+
+		// save or update a memory topic
+
+		// "memory.save": "ask",
+
+		// move a memory topic to the trash
+
+		// "memory.forget": "ask",
+
 	},
 
 	// ── rules ────────────────────────────────────────────────────────────────
