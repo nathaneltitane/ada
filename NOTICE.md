@@ -18,6 +18,7 @@
   - Logo: the panel's critter on the open hexagon, like the other projects' logos
   - Session line: the session sits at the right edge, joined by a rule like the header's, and the path shortens first in a narrow window
   - Answers: indented under the message text, and long lines wrap at word boundaries with the same indent
+  - Times: written in full seconds, and the loading countdown ends with '...'
   - Resizing: the trusted directory question comes back whole after the window is resized
   - Warm-up: a 30 second countdown at start loads the model and reads the instructions, so the first request is fast
   - Warm-up at login: a service loads the model for your last directory as soon as you log in

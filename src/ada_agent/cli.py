@@ -377,7 +377,7 @@ def model_warm_wait(agent: Agent, configuration: dict, path_workspace: str) -> i
 				return error_report(str(error), 1)
 			time.sleep(SECONDS_OLLAMA_RETRY)
 			continue
-		message_print("information", f"Loaded {configuration['model']} for {path_workspace}: {seconds:.1f} s.", sys.stdout)
+		message_print("information", f"Loaded {configuration['model']} for {path_workspace}: {seconds:.1f} seconds.", sys.stdout)
 		return 0
 
 def main(argv: list[str] | None = None) -> int:
@@ -498,8 +498,8 @@ def main(argv: list[str] | None = None) -> int:
 		text_start = f"Loading {configuration['model']} and reading instructions"
 		try:
 			while not finished.wait(0 if seconds_countdown == configuration["warm_up_seconds"] else 1):
-				text_left = f"{seconds_countdown} s" if seconds_countdown > 0 else "any moment now"
-				sys.stderr.write("\r\033[K" + message_format("information", f"{text_start}: {text_left}.", interface.color))
+				text_left = count_build(seconds_countdown, "second", "seconds") if seconds_countdown > 0 else "any moment now"
+				sys.stderr.write("\r\033[K" + message_format("information", f"{text_start}: {text_left}...", interface.color))
 				sys.stderr.flush()
 				seconds_countdown -= 1
 		except KeyboardInterrupt:
@@ -514,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
 			text_reason = detail_format(str(outcome["error"]).split(". ")[0]).replace(": ", ", ", 1)
 			interface.message_show("warning", f"Model not loaded ahead of time: {text_reason}. The first request tries again.")
 			return
-		interface.information_show(f"Ready: {outcome['seconds']:.1f} s.")
+		interface.information_show(f"Ready: {outcome['seconds']:.1f} seconds.")
 
 	def workspace_switch(text_path: str) -> None:
 
@@ -562,8 +562,8 @@ def main(argv: list[str] | None = None) -> int:
 		if configuration["verbosity"] >= 1:
 			statistics = result["stats"]
 			seconds_inference = statistics.load_s + statistics.prompt_eval_s + statistics.generation_s
-			interface.information_show(f"Done: {statistics.elapsed_s:.1f} s, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
-									   f" inference {seconds_inference:.1f} s, tools {statistics.tool_s:.1f} s, approvals {statistics.approval_s:.1f} s.")
+			interface.information_show(f"Done: {statistics.elapsed_s:.1f} seconds, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
+									   f" inference {seconds_inference:.1f} seconds, tools {statistics.tool_s:.1f} seconds, approvals {statistics.approval_s:.1f} seconds.")
 		return result
 
 	if arguments.prompt is not None:
