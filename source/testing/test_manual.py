@@ -2,7 +2,7 @@ import os, re, unittest
 from helpers import *  # noqa
 from ada_agent import __version__, cli
 
-FILE_MANUAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "resources", "documentation", "ada.1")
+FILE_MANUAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "resources", "documentation", "ada.1")
 
 def manual_read():
 

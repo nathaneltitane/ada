@@ -2,7 +2,7 @@ import json, os, subprocess, sys, unittest
 from helpers import *  # noqa
 from ada_agent import jsonc
 
-ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ada")
+ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ada")
 
 def ada_run(environment, arguments, stdin=None, mock=None):
 

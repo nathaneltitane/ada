@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Directories use full words: the package is in `source/ada_agent/`, tests in `source/testing/`, documentation in `resources/documentation/`,
+  default settings in `resources/configuration/`. ADA installs into `~/.local/share/ada/library/`; the installer moves an older `lib/` into the backup.
 - Memory: `~/.config/ada/memory/` keeps rules and facts between sessions, one topic per file with a header (`name`, `description`,
   `kind`, optional `keywords`) and the index `MEMORY.md`, read into the instructions at start up to `memory_index_chars`. The new
   `memory` tool lists, reads, saves (asks, shows the diff, rewrites the index line in the same step) and forgets (asks, moves the file

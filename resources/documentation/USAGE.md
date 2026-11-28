@@ -126,15 +126,15 @@ the agent read are on disk), stats. Not persisted: system prompt, model reasonin
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s tests          # 156 tests; bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s source/testing          # 156 tests; bubblewrap tests skip without it
 python3 benchmarks/bench.py offline                      # deterministic tools, no model
 python3 benchmarks/bench.py live --repo /path/to/repository --cold   # A-F against your Ollama
 ```
 
 `live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.
-Results are written to `benchmarks/results/`. See `docs/RESULTS.md` for what was and was not run.
+Results are written to `benchmarks/results/`. See `resources/documentation/RESULTS.md` for what was and was not run.
 
-More: `README.md`, `NOTICE.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/RESEARCH.md`, `docs/RESULTS.md`, `CHANGELOG.md`.
+More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`, `RESULTS.md` (all in `resources/documentation/`), `CHANGELOG.md`.
 
 ## Install details
 
@@ -150,7 +150,7 @@ Without `gio` it stops with an error instead.
 
 The installer is user-level (no root). It backs up an existing install to
 `~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada`,
-the library to `~/.local/share/ada/lib/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing config defaults to `~/.config/ada/`,
+the library to `~/.local/share/ada/library/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing config defaults to `~/.config/ada/`,
 and never overwrites existing config (a changed default is saved beside yours as `<name>.default`).
 The previous library directory is moved into that backup, so removed modules never linger. A legacy `session.json` is copied (not moved) into `sessions/`. Your Bash `ada` function, Ollama and
 models are not touched.

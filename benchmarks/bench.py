@@ -17,7 +17,7 @@ temporary fixtures; D is read-only and verifies the repository is unchanged afte
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADA = os.path.join(ROOT, "ada")
-sys.path.insert(0, os.path.join(ROOT, "src"))
+sys.path.insert(0, os.path.join(ROOT, "source"))
 
 def ada_run(path_workspace, prompt, env, extra=(), timeout=900):
 
@@ -71,7 +71,7 @@ def environment_make(temporary, roots, rules=(), verify=None, model=None):
 	json.dump({"version": 1, "autonomy": "guided", "defaults": {}, "rules": list(rules)}, open(os.path.join(directory_configuration, "permissions.json"), "w"))
 	for name in ("system.md", "ignore"):
 		source = os.path.join(os.path.expanduser("~/.config/ada"), name)
-		shutil.copy(source if os.path.exists(source) else os.path.join(ROOT, "config", name), os.path.join(directory_configuration, name))
+		shutil.copy(source if os.path.exists(source) else os.path.join(ROOT, "resources", "configuration", name), os.path.join(directory_configuration, name))
 	return {**os.environ, "ADA_CONFIG_DIR": directory_configuration, "ADA_DATA_DIR": os.path.join(temporary, "data")}
 
 def git_run(cwd, *arguments):
@@ -93,7 +93,7 @@ def benchmark_offline(arguments):
 	t0 = time.monotonic()
 	subprocess.run([sys.executable, ADA, "--version"], capture_output=True)
 	out["startup_s"] = round(time.monotonic() - t0, 3)
-	system = open(os.path.join(ROOT, "config", "system.md")).read() + "\nWorkspace: /home/user/projects/example"
+	system = open(os.path.join(ROOT, "resources", "configuration", "system.md")).read() + "\nWorkspace: /home/user/projects/example"
 	out["initial_prompt_tokens_estimated"] = context.tokens_estimate([{"role": "system", "content": system}], T.TOOLS)
 	out["tool_schema_chars"] = len(json.dumps(T.TOOLS, separators=(",", ":")))
 	with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:

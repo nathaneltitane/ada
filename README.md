@@ -43,7 +43,7 @@ ada
 
 **Learn ↴**
 
-Type `/help` once it runs, open the manual with `man ada`, or read the [usage reference](docs/USAGE.md).
+Type `/help` once it runs, open the manual with `man ada`, or read the [usage reference](resources/documentation/USAGE.md).
 
 ---
 

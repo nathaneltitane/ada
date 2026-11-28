@@ -1,6 +1,6 @@
 import os, py_compile, tempfile, unittest
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 class SyntaxTests(unittest.TestCase):
 	def test_all_python_sources_compile(self):
@@ -8,7 +8,7 @@ class SyntaxTests(unittest.TestCase):
 		# use to check all python sources compile
 
 		targets = [os.path.join(ROOT, "ada")]
-		for base in ("src", "tests", "benchmarks"):
+		for base in ("source", "benchmarks"):
 			for dirpath, _, names in os.walk(os.path.join(ROOT, base)):
 				targets += [os.path.join(dirpath, name) for name in names if name.endswith(".py")]
 		with tempfile.TemporaryDirectory() as temporary:
@@ -23,18 +23,18 @@ class SyntaxTests(unittest.TestCase):
 		import json
 		from helpers import module_configuration, module_permissions
 		from ada_agent import jsonc
-		configuration = jsonc.text_parse(open(os.path.join(ROOT, "config", "config.json")).read())
+		configuration = jsonc.text_parse(open(os.path.join(ROOT, "resources", "configuration", "config.json")).read())
 		merged = {**module_configuration.DEFAULTS, **configuration}
 		self.assertEqual(module_configuration.configuration_validate(merged), [])
-		permissions = jsonc.text_parse(open(os.path.join(ROOT, "config", "permissions.json")).read())
+		permissions = jsonc.text_parse(open(os.path.join(ROOT, "resources", "configuration", "permissions.json")).read())
 		self.assertEqual(set(permissions["defaults"]) - set(module_permissions.BUILTIN_DEFAULTS), set())
 
 		# every setting is listed as a commented default with its built-in value
 
-		text_configuration = open(os.path.join(ROOT, "config", "config.json")).read()
+		text_configuration = open(os.path.join(ROOT, "resources", "configuration", "config.json")).read()
 		for key, value in module_configuration.DEFAULTS.items():
 			self.assertIn(f'// "{key}": ', text_configuration, key)
-		text_permissions = open(os.path.join(ROOT, "config", "permissions.json")).read()
+		text_permissions = open(os.path.join(ROOT, "resources", "configuration", "permissions.json")).read()
 		for key, value in module_permissions.BUILTIN_DEFAULTS.items():
 			if key != "verify.internal":
 				self.assertIn(f'// "{key}": "{value}",', text_permissions, key)

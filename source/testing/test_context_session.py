@@ -133,7 +133,7 @@ class ContextTests(unittest.TestCase):
 
 		# use to check tool schema budget
 
-		total = tokens_estimate([{"role": "system", "content": open(os.path.join(os.path.dirname(__file__), "..", "config", "system.md")).read() + "\nWorkspace: /home/user/projects/example"}], TOOLS)
+		total = tokens_estimate([{"role": "system", "content": open(os.path.join(os.path.dirname(__file__), "..", "..", "resources", "configuration", "system.md")).read() + "\nWorkspace: /home/user/projects/example"}], TOOLS)
 		self.assertLess(total, 1200, f"initial overhead estimate {total}")
 
 class SessionTests(unittest.TestCase):

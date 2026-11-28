@@ -1,6 +1,6 @@
 import json, os, shutil, subprocess, tempfile, unittest, hashlib
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 FROBULATOR = os.path.expanduser("~/.local/bin/frobulator")
 
 def installer_run(home, *arguments):
@@ -34,7 +34,7 @@ class InstallTests(unittest.TestCase):
 			open(os.path.join(home, ".bashrc"), "w").write("ada() { echo mine; }\n")
 			hash_bashrc = hashlib.sha1(open(os.path.join(home, ".bashrc"), "rb").read()).hexdigest()
 			open(os.path.join(home, ".local/bin/ada"), "w").write("#!/usr/bin/env python3\nprint('old 0.1')\n")
-			os.makedirs(os.path.join(home, ".local/share/ada"))
+			os.makedirs(os.path.join(home, ".local/share/ada/lib/ada_agent"))
 			json.dump({"messages": [{"role": "user", "content": "legacy"}]}, open(os.path.join(home, ".local/share/ada/session.json"), "w"))
 			result = installer_run(home, "--dry-run")
 			self.assertEqual(result.returncode, 0, result.stderr)
@@ -49,6 +49,12 @@ class InstallTests(unittest.TestCase):
 			backups = os.listdir(os.path.join(home, ".local/share/ada/backup"))
 			self.assertEqual(len(backups), 1)
 			self.assertIn("old 0.1", open(os.path.join(home, ".local/share/ada/backup", backups[0], "ada")).read())
+
+			# library folder of older versions moved aside
+
+			self.assertTrue(os.path.isdir(os.path.join(home, ".local/share/ada/backup", backups[0], "lib", "ada_agent")))
+			self.assertFalse(os.path.exists(os.path.join(home, ".local/share/ada/lib")))
+			self.assertTrue(os.path.isdir(os.path.join(home, ".local/share/ada/library/ada_agent")))
 			out = subprocess.run([path_ada, "--version"], capture_output=True, text=True, env={**os.environ, "HOME": home})
 			self.assertEqual(out.stdout.strip(), "ada 0.2.0", out.stderr)
 			for name in ("config.json", "system.md", "permissions.json", "ignore", "memory/MEMORY.md"):
@@ -92,7 +98,7 @@ class InstallTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as home:
 			home_make(home)
 			path_ada = os.path.join(home, ".local/bin/ada")
-			directory_library = os.path.join(home, ".local/share/ada/lib")
+			directory_library = os.path.join(home, ".local/share/ada/library")
 			directory_configuration = os.path.join(home, ".config/ada")
 			directory_share = os.path.join(home, ".local/share/ada")
 			directory_trash = os.path.join(home, ".local/share/Trash/files")
@@ -124,7 +130,7 @@ class InstallTests(unittest.TestCase):
 			self.assertTrue(os.path.exists(os.path.join(directory_configuration, "config.json")))
 			self.assertTrue(os.path.isdir(os.path.join(directory_share, "sessions")))
 			self.assertIn("ada", os.listdir(directory_trash))
-			self.assertIn("lib", os.listdir(directory_trash))
+			self.assertIn("library", os.listdir(directory_trash))
 			self.assertIn("ada.1", os.listdir(directory_trash))
 			self.assertFalse(os.path.exists(os.path.join(home, ".local/share/man/man1/ada.1")))
 			self.assertIn("Kept your settings and sessions", result.stdout)

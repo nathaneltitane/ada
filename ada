@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""ADA launcher. Finds the ada_agent package next to the repo (src/) or in the installed lib."""
+"""ADA launcher. Finds the ada_agent package next to the repository (source/) or in the installed library."""
 import os
 import sys
 
 here = os.path.dirname(os.path.realpath(__file__))
 for candidate in (os.environ.get("ADA_LIB", ""),
-				  os.path.join(here, "src"),
-				  os.path.join(here, "..", "share", "ada", "lib")):
+				  os.path.join(here, "source"),
+				  os.path.join(here, "..", "share", "ada", "library")):
 	if candidate and os.path.isdir(os.path.join(candidate, "ada_agent")):
 		sys.path.insert(0, os.path.realpath(candidate))
 		break

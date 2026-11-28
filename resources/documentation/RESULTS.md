@@ -3,7 +3,7 @@
 Built and tested in a cloud sandbox: Linux x86_64, 2 vCPU, Python 3.13, git present, **no bubblewrap, no Ollama, no network, no StudWorx checkout,
 and no copy of the 0.1 `ada` source**. Anything needing those was not run. Nothing below is a model-quality or NUC-speed measurement.
 
-## Automated tests (`python3 -W ignore -m unittest discover -s tests`)
+## Automated tests (`python3 -W ignore -m unittest discover -s source/testing`)
 106 tests: 101 passed, 0 failed, 5 skipped (the real-Bubblewrap tests). Re-run on your machine, where the skips should execute.
 
 | Spec item | Status |

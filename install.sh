@@ -190,12 +190,13 @@ frobulator.locate
 
 directory_home="${ADA_INSTALL_HOME:-${HOME}}"
 directory_source="${directory_script}"
-directory_source_library="${directory_source}/src/${name_library}"
-directory_source_configuration="${directory_source}/config"
+directory_source_library="${directory_source}/source/${name_library}"
+directory_source_configuration="${directory_source}/resources/configuration"
 directory_source_documentation="${directory_source}/resources/documentation"
 directory_bin="${directory_home}/.local/bin"
 directory_share="${directory_home}/.local/share/ada"
-directory_library="${directory_share}/lib"
+directory_library="${directory_share}/library"
+directory_library_legacy="${directory_share}/lib"
 directory_backup="${directory_share}/backup/${stamp_backup}"
 directory_sessions="${directory_share}/sessions"
 directory_logs="${directory_share}/logs"
@@ -307,7 +308,9 @@ installation_backup () {
 
 	# keep the previous installation
 
-	if [ -e "${file_executable}" ] || [ -d "${path_library}" ]
+	if [ -e "${file_executable}" ] ||
+	   [ -d "${path_library}" ] ||
+	   [ -d "${directory_library_legacy}" ]
 	then
 		step_run mkdir --parents "${directory_backup}" || return
 
@@ -321,6 +324,13 @@ installation_backup () {
 		if [ -d "${path_library}" ]
 		then
 			step_run mv -- "${path_library}" "${directory_backup}/${name_library}" || return
+		fi
+
+		# library folder of older versions
+
+		if [ -d "${directory_library_legacy}" ]
+		then
+			step_run mv -- "${directory_library_legacy}" "${directory_backup}/lib" || return
 		fi
 
 		frobulator.inf "Backed up previous installation" "[ ${directory_backup} ]"
