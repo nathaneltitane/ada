@@ -413,7 +413,7 @@ def parser_build() -> argparse.ArgumentParser:
 
 	# use to define the options
 
-	parser = argparse.ArgumentParser(prog="ada", description="ADA - local autonomous development agent")
+	parser = argparse.ArgumentParser(prog="ada", description="ADA - Local Autonomous Development Agent")
 	parser.add_argument("--workspace", "-w", help="workspace directory (default: current directory)")
 	parser.add_argument("--model", "-m", help="Ollama model")
 	parser.add_argument("--chat", "-c", action="store_true", help="chat without tools or a workspace")

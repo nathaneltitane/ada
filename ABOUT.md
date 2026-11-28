@@ -1,1 +1,1 @@
-ADA - Local autonomous development agent - YOUR CODE NEVER LEAVES YOUR MACHINE.
+ADA - Local Autonomous Development Agent - YOUR CODE, YOUR MACHINE.
