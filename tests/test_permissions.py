@@ -24,6 +24,24 @@ class PermissionTests(unittest.TestCase):
 			self.assertEqual(decide("verify", {"internal": True})[0], ALLOW)
 			self.assertEqual(decide("rm", {})[0], DENY)
 
+	def test_removal_denied_trash_asks(self):
+
+		# use to check that removals are refused even when allowed and that the trash asks
+
+		rules = [{"action": "allow", "tool": "*"}]
+		with Environment({"a": "b"}, permissions_override={"rules": rules}) as environment:
+			decide = environment.policy.action_decide
+			for argv in (["rm", "a"], ["/bin/rm", "-rf", "a"], ["rmdir", "d"], ["unlink", "a"], ["shred", "a"], ["find", ".", "-delete"],
+						 ["find", ".", "-exec", "rm", "{}", ";"], ["xargs", "rm"], ["git", "rm", "a"], ["git", "clean", "-fd"], ["gio", "remove", "a"],
+						 ["rsync", "-a", "--delete", "a/", "b/"], ["mv", "a", "/dev/null"], ["bash", "-c", "rm a"], ["sh", "-c", "ls; rm -f a"],
+						 ["python3", "-c", "import os; os.remove('a')"], ["python3", "-c", "import shutil; shutil.rmtree('d')"]):
+				self.assertEqual(decide("shell", {"argv": argv})[0], DENY, argv)
+				self.assertEqual(decide("shell", {"argv": argv, "write": True})[0], DENY, argv)
+			self.assertEqual(decide("shell", {"argv": ["grep", "-r", "rm", "."]})[0], ALLOW)
+			self.assertEqual(decide("shell", {"argv": ["ls", "rmdir-notes"]})[0], ALLOW)
+		with Environment({"a": "b"}) as environment:
+			self.assertEqual(environment.policy.action_decide("trash", {"paths": ["a"]})[0], ASK)
+
 	def test_hard_denies_not_overridable(self):
 
 		# use to check hard denies not overridable
@@ -87,7 +105,7 @@ class PermissionTests(unittest.TestCase):
 
 		rules = [{"action": "allow", "tool": "shell", "argv": ["bash"]}, {"action": "allow", "tool": "shell", "argv": ["python3"]}]
 		with Environment({"a": "b"}, permissions_override={"rules": rules}) as environment:
-			for argv in (["bash", "-c", "ls"], ["python3", "-c", "print(1)"], ["env", "ls"], ["find", ".", "-exec", "rm", "{}", ";"]):
+			for argv in (["bash", "-c", "ls"], ["python3", "-c", "print(1)"], ["env", "ls"], ["find", ".", "-exec", "cat", "{}", ";"]):
 				self.assertEqual(environment.policy.action_decide("shell", {"argv": argv})[0], ASK, argv)
 			self.assertEqual(environment.policy.action_decide("shell", {"argv": ["python3", "script.py"]})[0], ALLOW)
 

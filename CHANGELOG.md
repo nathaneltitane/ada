@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Removal is hard-denied (`rm`, `rmdir`, `unlink`, `shred`, `find -delete`, `git rm`, `git clean`, `rsync --delete` and removals inside
+  interpreter, `find -exec` and `xargs` commands); the new `trash` tool moves paths to the trash with `gio trash` and asks by default.
 - `--chat` (`-c`): the same interface without tools, workspace or system prompt; chat sessions are stored under their own `chat` key,
   the help, completion and statistics leave out the folder and tool parts.
 - `--think` (`-t`) sends Ollama's `think` option and streams the thinking dimmed before the answer; it is never stored.

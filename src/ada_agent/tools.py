@@ -31,6 +31,7 @@ TOOLS = [
 	_schema_function("read", "Read numbered lines.", {"path": _S, "start": _I, "lines": _I}, ["path"]),
 	_schema_function("edit", "Replace one exact occurrence.", {"path": _S, "old": _S, "new": _S}, ["path", "old", "new"]),
 	_schema_function("write", "Create a new file.", {"path": _S, "content": _S}, ["path", "content"]),
+	_schema_function("trash", "Move paths to the trash; the only removal.", {"paths": {"type": "array", "items": _S}}, ["paths"]),
 	_schema_function("git", "Git status/diff/log/commit.", {"op": {"type": "string", "enum": ["status", "diff", "log", "commit"]}, "path": _S, "n": _I, "staged": _B, "message": _S, "paths": {"type": "array", "items": _S}}, ["op"]),
 	_schema_function("shell", "Run argv in sandbox (no network).", {"argv": {"type": "array", "items": _S}, "write": _B, "timeout": _I}, ["argv"]),
 	_schema_function("verify", "Run a named check; no name = built-ins.", {"name": _S}),
@@ -78,6 +79,9 @@ class Tools:
 				out.update(self._edit_plan(arguments, preview=True))
 			elif name == "write":
 				out["summary"] = f"write {arguments.get('path')} ({len(arguments.get('content') or '')} chars)"
+			elif name == "trash":
+				paths = arguments.get("paths")
+				out["summary"] = "trash " + (" ".join(map(str, paths))[:200] if isinstance(paths, list) else "?")
 			elif name == "git":
 				out["summary"] = f"git {arguments.get('op')}" + (f" {arguments['message'][:50]!r}" if arguments.get("message") else "")
 			elif name == "shell":
@@ -386,6 +390,35 @@ class Tools:
 			except OSError:
 				pass
 		return f"created {self.workspace.path_relativize(path)} ({len(content.splitlines())} lines)"
+
+	# -- trash --------------------------------------------------------------
+
+	def tool_trash(self, arguments: dict) -> str:
+
+		# use to move files to the trash - recoverable, never a permanent deletion
+
+		paths = arguments.get("paths")
+		if isinstance(paths, str):
+			paths = [paths]
+		if not (isinstance(paths, list) and paths and all(isinstance(path_item, str) for path_item in paths)):
+			return "error: paths must be a non-empty list of strings"
+		list_targets = []
+		for path_item in paths:
+			path_real = self.workspace.path_resolve(path_item)
+			if path_real == self.workspace.root:
+				return "error: the workspace itself cannot be trashed"
+
+			# a link goes to the trash itself, not what it points to
+
+			path_lexical = os.path.normpath(path_item if os.path.isabs(path_item) else os.path.join(self.workspace.root, path_item))
+			list_targets.append(path_lexical if os.path.islink(path_lexical) else path_real)
+		try:
+			result = subprocess.run(["gio", "trash", "--"] + list_targets, capture_output=True, text=True, timeout=60)
+		except FileNotFoundError:
+			return "error: gio is not installed, so nothing can be trashed; ask the user to remove the files"
+		if result.returncode != 0:
+			return "error: trash failed: " + (result.stderr or result.stdout).strip()[:300]
+		return "trashed " + ", ".join(self.workspace.path_relativize(target) for target in list_targets)
 
 	# -- git ----------------------------------------------------------------
 

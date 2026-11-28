@@ -19,6 +19,27 @@ class FilesystemTests(unittest.TestCase):
 			self.assertIn("escapes", environment.tools.tool_run("write", {"path": "dirlink/new.txt", "content": "x"}))
 			self.assertFalse(os.path.exists(os.path.join(environment.root, "new.txt")))
 
+	def test_trash_moves_with_gio_and_guards_paths(self):
+
+		# use to check that the trash tool sends checked paths to gio and refuses the workspace, protected and outside paths
+
+		from unittest import mock
+		with Environment({"a.txt": "hi\n", "d/b.txt": "x"}, git=True) as environment:
+			calls = []
+
+			def run_fake(argv, **keywords):
+				calls.append(argv)
+				return mock.Mock(returncode=0, stdout="", stderr="")
+
+			with mock.patch("ada_agent.tools.subprocess.run", side_effect=run_fake):
+				self.assertEqual(environment.tools.tool_run("trash", {"paths": ["a.txt", "d"]}), "trashed a.txt, d")
+				self.assertIn("workspace itself", environment.tools.tool_run("trash", {"paths": ["."]}))
+				self.assertIn("protected", environment.tools.tool_run("trash", {"paths": [".git"]}))
+				self.assertIn("escapes", environment.tools.tool_run("trash", {"paths": ["../../cfg"]}))
+				self.assertIn("not found", environment.tools.tool_run("trash", {"paths": ["missing"]}))
+				self.assertIn("non-empty list", environment.tools.tool_run("trash", {"paths": []}))
+			self.assertEqual(calls, [["gio", "trash", "--", environment.path_join("a.txt"), environment.path_join("d")]])
+
 	def test_workspace_must_be_inside_roots(self):
 
 		# use to check workspace must be inside roots

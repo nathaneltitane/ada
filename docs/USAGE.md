@@ -49,6 +49,7 @@ never for writable or destructive operations). Remove a line there to be asked a
 | read | numbered line ranges, explicit truncation, binary rejected | allow |
 | edit | one exact, unique match; atomic; keeps mode and CRLF; diff reported | allow (ask if destructive) |
 | write | new files only | allow |
+| trash | moves files or folders to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused | ask |
 | git | status, diff, log (hooks/pagers/external diff disabled), commit with named paths | allow / commit asks / push denied |
 | shell | argv array in Bubblewrap, no network, workspace read-only unless `write` | ask |
 | verify | named validations; `py_syntax` and `git_diff` built in; PASS only on exit code 0 | built-ins allow, others ask |

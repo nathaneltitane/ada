@@ -134,7 +134,7 @@ class ContextTests(unittest.TestCase):
 		# use to check tool schema budget
 
 		total = tokens_estimate([{"role": "system", "content": open(os.path.join(os.path.dirname(__file__), "..", "config", "system.md")).read() + "\nWorkspace: /home/user/projects/example"}], TOOLS)
-		self.assertLess(total, 1000, f"initial overhead estimate {total}")
+		self.assertLess(total, 1050, f"initial overhead estimate {total}")
 
 class SessionTests(unittest.TestCase):
 	def test_atomic_roundtrip_permissions(self):

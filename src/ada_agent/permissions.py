@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 
 from .filesystem import Workspace, protected_check
 from .messages import detail_format
@@ -13,7 +14,7 @@ _ORDER = {ALLOW: 0, ASK: 1, DENY: 2}
 
 BUILTIN_DEFAULTS = {
 	"project": ALLOW, "list": ALLOW, "glob": ALLOW, "grep": ALLOW, "read": ALLOW,
-	"write": ALLOW, "edit": ALLOW, "git.status": ALLOW, "git.diff": ALLOW, "git.log": ALLOW,
+	"write": ALLOW, "edit": ALLOW, "trash": ASK, "git.status": ALLOW, "git.diff": ALLOW, "git.log": ALLOW,
 	"git.commit": ASK, "shell": ASK, "shell.write": ASK, "verify": ASK, "verify.write": ASK,
 	"destructive": ASK, "verify.internal": ALLOW,
 }
@@ -26,6 +27,12 @@ DENIED_EXECUTABLES = {
 	"sudo", "su", "doas", "pkexec", "chroot", "nsenter", "unshare", "mount", "umount",
 	"curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "ftp", "telnet",
 }
+# removal commands - files only ever go to the trash
+
+DELETING_EXECUTABLES = {"rm", "rmdir", "unlink", "shred", "srm", "wipe", "trash-empty", "trash-rm"}
+DELETING_SUBCOMMANDS = {"git": {"rm", "clean"}, "gio": {"remove", "rm"}}
+DELETING_FLAGS = {"-delete", "--delete", "--delete-before", "--delete-during", "--delete-after", "--delete-excluded", "--remove-source-files", "--empty"}
+PATTERN_DELETING = re.compile(r"(^|[\s;&|(`'\"/])(rm|rmdir|unlink|shred|srm|wipe)(\s|$|[;&|)`'\"])|os\.(remove|unlink|rmdir|removedirs)|shutil\.rmtree|\.unlink\(|\.rmdir\(|fs\.(rm|unlink|rmdir)|File\.delete|-delete\b|git\s+(rm|clean)\b")
 INTERPRETERS = {"sh", "bash", "dash", "zsh", "fish", "ksh", "python", "python3", "perl", "ruby", "node", "env", "xargs", "eval", "busybox"}
 INTERPRETER_FLAGS = {"-c", "-e", "-E", "--eval", "-exec", "-execdir", "-x"}
 SYSTEM_READ_PREFIXES = ("/usr", "/bin", "/lib", "/lib64", "/sbin", "/dev/null", "/tmp", "/proc/self")
@@ -201,14 +208,24 @@ class Policy:
 			return DENY, f"'{executable}' is not permitted (privilege escalation / network)"
 		if executable == "git" and "push" in argv[1:]:
 			return DENY, "git push is denied"
+		if executable in DELETING_EXECUTABLES or set(argv[1:]) & DELETING_SUBCOMMANDS.get(executable, set()) or set(argv[1:]) & DELETING_FLAGS:
+			return DENY, "removal is denied; use the trash tool"
+		if executable in ("mv", "cp", "install", "ln") and "/dev/null" in argv[1:]:
+			return DENY, "removal is denied; use the trash tool"
+
+		# commands run by interpreters, find and xargs are read for removals too
+
+		if executable in INTERPRETERS or executable == "find":
+			if any(os.path.basename(argument) in DELETING_EXECUTABLES for argument in argv[1:]) or any(PATTERN_DELETING.search(argument) for argument in argv[1:]):
+				return DENY, "removal is denied; use the trash tool"
 		for token in argv[1:] if executable != "git" else argv[1:]:
 			bad = self._token_path_check(token)
 			if bad:
 				return DENY, bad
 		if executable in INTERPRETERS and (executable == "env" or any(argument in INTERPRETER_FLAGS for argument in argv[1:])):
 			return ASK, "it runs a command interpreter"
-		if executable in ("find",) and any(argument in ("-exec", "-execdir", "-delete", "-ok") for argument in argv):
-			return ASK, "find can execute or delete"
+		if executable in ("find",) and any(argument in ("-exec", "-execdir", "-ok", "-okdir") for argument in argv):
+			return ASK, "find can execute commands"
 		return None
 
 	def _token_path_check(self, token: str) -> str | None:
@@ -284,6 +301,11 @@ class Policy:
 
 				hits = [hit for hit in hits if hit != ALLOW]
 			return self._actions_combine(self._default_find(category), hits), "git"
+		if tool == "trash":
+			paths = arguments.get("paths")
+			paths = paths if isinstance(paths, list) else []
+			hits = [hit for path_item in paths if isinstance(path_item, str) for hit in self._rules_match(tool, None, path_item)]
+			return self._actions_combine(self._default_find(tool), hits), "moves files to the trash"
 		if tool in ("write", "edit"):
 			path = arguments.get("path") or ""
 			path_relative = path
