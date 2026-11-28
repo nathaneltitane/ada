@@ -1,24 +1,159 @@
+// ADA permissions: permissions.json in ~/.config/ada (or $ADA_CONFIG_DIR)
+
+// Lines starting with // are comments and are ignored.
+// Every setting is listed with its built-in default, commented out.
+// To change one, remove the // in front of it and edit the value.
+// Lines without // are your own values and win over the defaults.
+
+// Every action is one of: allow runs without asking, ask asks first, deny refuses.
+// Order, strictest first: refusals built into ADA, then matching rules, then defaults.
+// <workspace>/.ada/permissions.json may add rules too, but only ask or deny ones.
+// "Always" answers to a question are kept in approvals.json next to this file.
+
+// Built into ADA and never loosened by this file:
+// removal is refused (rm, rmdir, unlink, shred, git rm, git clean, gio remove, find -delete and the like); the trash tool is the only removal
+// git push, sudo and other ways to gain rights, and network tools such as curl, wget and ssh are refused
+// protected files (keys, credentials, .env, and .git, .ssh, .ada folders) are refused, and so is anything outside the trusted directories
+// git.commit, shell.write, verify.write and destructive never run without asking: allow is read as ask
+
 {
+	// ── file format ──────────────────────────────────────────────────────────
+
+	// format version of this file; leave it as it is
+
 	"version": 1,
-	"autonomy": "guided",
+
+	// ── autonomy ─────────────────────────────────────────────────────────────
+
+	// how freely ADA changes files
+	// range: guided follows the defaults below, strict asks before every write and edit whatever they say
+
+	// "autonomy": "guided",
+
+	// ── defaults ─────────────────────────────────────────────────────────────
+
+	// action for each kind of tool call when no rule matches
+	// range: allow, ask or deny
+
 	"defaults": {
-		"project": "allow",
-		"list": "allow",
-		"glob": "allow",
-		"grep": "allow",
-		"read": "allow",
-		"write": "allow",
-		"edit": "allow",
-		"trash": "ask",
-		"git.status": "allow",
-		"git.diff": "allow",
-		"git.log": "allow",
-		"git.commit": "ask",
-		"shell": "ask",
-		"shell.write": "ask",
-		"verify": "ask",
-		"verify.write": "ask",
-		"destructive": "ask"
+		// ── reading ──────────────────────────────────────────────────────────
+
+		// project summary: languages, build files, layout
+
+		// "project": "allow",
+
+		// list a directory
+
+		// "list": "allow",
+
+		// find files by name pattern
+
+		// "glob": "allow",
+
+		// search inside files
+
+		// "grep": "allow",
+
+		// read a file
+
+		// "read": "allow",
+
+		// ── changing files ───────────────────────────────────────────────────
+
+		// create or replace a file
+
+		// "write": "allow",
+
+		// change part of a file
+
+		// "edit": "allow",
+
+		// move files to the trash, the only removal
+
+		// "trash": "ask",
+
+		// a write or edit that empties a file, removes 20 lines or more, or removes over half of it; never runs without asking
+
+		// "destructive": "ask",
+
+		// ── git ──────────────────────────────────────────────────────────────
+
+		// git status
+
+		// "git.status": "allow",
+
+		// git diff
+
+		// "git.diff": "allow",
+
+		// git log
+
+		// "git.log": "allow",
+
+		// git commit; never runs without asking
+
+		// "git.commit": "ask",
+
+		// ── shell ────────────────────────────────────────────────────────────
+
+		// a command in the read-only sandbox
+
+		// "shell": "ask",
+
+		// a command allowed to change files in the workspace; never runs without asking
+
+		// "shell.write": "ask",
+
+		// ── verify ───────────────────────────────────────────────────────────
+
+		// a check named in the verify setting of config.json
+
+		// "verify": "ask",
+
+		// a check marked "write": true; never runs without asking
+
+		// "verify.write": "ask",
+
 	},
-	"rules": []
+
+	// ── rules ────────────────────────────────────────────────────────────────
+
+	// exceptions to the defaults, each with an action, a tool, and argv words or a path glob
+	// the strictest matching rule wins; a rule never loosens the refusals built into ADA
+	// example, allow one exact command prefix: argv words match from the start:
+	// {
+	// 	"action": "allow",
+	// 	"tool": "shell",
+	// 	"argv": [
+	// 		"git",
+	// 		"branch"
+	// 	]
+	// },
+	// example, allow a named check without asking:
+	// {
+	// 	"action": "allow",
+	// 	"tool": "verify",
+	// 	"argv": [
+	// 		"python3",
+	// 		"-B",
+	// 		"-m",
+	// 		"unittest",
+	// 		"-q"
+	// 	]
+	// },
+	// example, ask before changing files that match a glob; a pattern without / matches the file name anywhere:
+	// {
+	// 	"action": "ask",
+	// 	"tool": "write",
+	// 	"path": "docs/*.md"
+	// },
+	// example, refuse editing lock files; "tool": "*" would match every tool:
+	// {
+	// 	"action": "deny",
+	// 	"tool": "edit",
+	// 	"path": "*.lock"
+	// },
+
+	// "rules": [],
+
 }

@@ -1,5 +1,6 @@
 import json, os, subprocess, sys, unittest
 from helpers import *  # noqa
+from ada_agent import jsonc
 
 ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ada")
 
@@ -35,7 +36,7 @@ def roots_read(environment):
 
 	# use to read the saved roots
 
-	return json.load(open(os.path.join(environment.directory_configuration, "config.json")))["roots"]
+	return jsonc.text_parse(open(os.path.join(environment.directory_configuration, "config.json")).read())["roots"]
 
 class TrustTests(unittest.TestCase):
 	def test_yes_trusts_the_folder_for_good(self):
@@ -49,7 +50,7 @@ class TrustTests(unittest.TestCase):
 			self.assertEqual(code, 0, err)
 			self.assertIn("trusted directories list", err)
 			self.assertEqual(roots_read(environment), [environment.root, path_outside])
-			saved = json.load(open(os.path.join(environment.directory_configuration, "config.json")))
+			saved = jsonc.text_parse(open(os.path.join(environment.directory_configuration, "config.json")).read())
 			self.assertEqual(saved["host"], "http://127.0.0.1:1")
 
 			# trusted directories never ask again
@@ -415,7 +416,7 @@ class ProfileTests(unittest.TestCase):
 			mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn("Settings saved", result.stderr)
-			saved = json.load(open(os.path.join(environment.directory_configuration, "config.json")))
+			saved = jsonc.text_parse(open(os.path.join(environment.directory_configuration, "config.json")).read())
 			self.assertEqual(saved["context"], 4096)
 			self.assertEqual(saved["keep_alive"], 300)
 			self.assertIs(saved["think"], False)

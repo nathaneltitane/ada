@@ -14,6 +14,10 @@
 - Profile options: one long option per configuration key (`--context`, `--threads`, `--keep-alive` and the rest), `--root` and
   `--ignore` for one run, checked like the files (exit code 2 when refused); `--save` (`-s`) keeps them in `config.json`.
 - New keys `threads` (Ollama `num_thread`, 0 keeps the model's own) and `think`.
+- `config.json` and `permissions.json` ship commented: every setting with its default, option and accepted range as a `//` comment,
+  grouped under section frames; comments and trailing commas are read in every settings file, and `--save` or trusting a
+  directory keeps them. `approvals.json` carries a short header that ADA keeps on every rewrite.
+- `output`, `shell_timeout`, `request_timeout` and `search_timeout` refuse 0.
 
 ## 0.2.0
 Rewrite as a modular package (`src/ada_agent/`, stdlib only). Key changes from the 0.1 prototype:

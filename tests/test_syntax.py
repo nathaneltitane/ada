@@ -22,12 +22,28 @@ class SyntaxTests(unittest.TestCase):
 
 		import json
 		from helpers import module_configuration, module_permissions
-		configuration = json.load(open(os.path.join(ROOT, "config", "config.json")))
+		from ada_agent import jsonc
+		configuration = jsonc.text_parse(open(os.path.join(ROOT, "config", "config.json")).read())
 		merged = {**module_configuration.DEFAULTS, **configuration}
 		self.assertEqual(module_configuration.configuration_validate(merged), [])
-		permissions = json.load(open(os.path.join(ROOT, "config", "permissions.json")))
-		self.assertEqual(permissions["defaults"]["shell"], "ask")
+		permissions = jsonc.text_parse(open(os.path.join(ROOT, "config", "permissions.json")).read())
 		self.assertEqual(set(permissions["defaults"]) - set(module_permissions.BUILTIN_DEFAULTS), set())
+
+		# every setting is listed as a commented default with its built-in value
+
+		text_configuration = open(os.path.join(ROOT, "config", "config.json")).read()
+		for key, value in module_configuration.DEFAULTS.items():
+			self.assertIn(f'// "{key}": ', text_configuration, key)
+		text_permissions = open(os.path.join(ROOT, "config", "permissions.json")).read()
+		for key, value in module_permissions.BUILTIN_DEFAULTS.items():
+			if key != "verify.internal":
+				self.assertIn(f'// "{key}": "{value}",', text_permissions, key)
+
+		# frame lines end at column 80
+
+		for line in (text_configuration + text_permissions).splitlines():
+			if "──" in line:
+				self.assertEqual(len(line.expandtabs(4)), 80, line)
 
 if __name__ == "__main__":
 	unittest.main()

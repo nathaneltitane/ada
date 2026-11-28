@@ -6,6 +6,7 @@ import json
 import os
 import re
 
+from . import jsonc as module_jsonc
 from .filesystem import Workspace, protected_check
 from .messages import detail_format
 
@@ -50,7 +51,7 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 	path = os.path.join(directory_configuration, "permissions.json")
 	try:
 		with open(path, encoding="utf-8") as handle:
-			loaded = json.load(handle)
+			loaded = module_jsonc.text_parse(handle.read())
 		if not isinstance(loaded, dict):
 			raise ValueError("it must hold a JSON object")
 		data.update(loaded)
@@ -65,7 +66,7 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 		proj = os.path.join(workspace_root, ".ada", "permissions.json")
 		try:
 			with open(proj, encoding="utf-8") as handle:
-				extra = json.load(handle)
+				extra = module_jsonc.text_parse(handle.read())
 			for rule in extra.get("rules", []):
 				if isinstance(rule, dict) and rule.get("action") in (ASK, DENY):
 					data["rules"].append(rule)
@@ -80,6 +81,14 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 
 # approvals kept between sessions
 
+APPROVALS_HEADER = (
+	"// ADA approvals: written by ADA each time you answer \"always\"\n"
+	"// \"calls\" count in every directory, \"workspaces\" only in the directory they name.\n"
+	"// The approvals setting in config.json picks the list that is read: general or directory.\n"
+	"// Delete a line to be asked again; ADA rewrites this file and keeps these lines.\n"
+	"\n"
+)
+
 def approvals_read(path: str) -> dict:
 
 	# use to read the saved approvals - general calls count everywhere, workspace calls in their directory only, an unreadable file counts as none
@@ -87,7 +96,7 @@ def approvals_read(path: str) -> dict:
 	data = {"version": 2, "calls": [], "workspaces": {}}
 	try:
 		with open(path, encoding="utf-8") as handle:
-			loaded = json.load(handle)
+			loaded = module_jsonc.text_parse(handle.read())
 	except (OSError, ValueError):
 		return data
 	if not isinstance(loaded, dict):
@@ -138,8 +147,7 @@ class Policy:
 		os.makedirs(os.path.dirname(self.path_approvals), exist_ok=True)
 		path_temporary = f"{self.path_approvals}.{os.getpid()}.tmp"
 		with open(path_temporary, "w", encoding="utf-8") as handle:
-			json.dump(data, handle, indent="\t")
-			handle.write("\n")
+			handle.write(APPROVALS_HEADER + json.dumps(data, indent="\t", ensure_ascii=False) + "\n")
 		os.replace(path_temporary, self.path_approvals)
 
 	# -- helpers ------------------------------------------------------------

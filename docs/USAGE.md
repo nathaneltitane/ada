@@ -57,6 +57,11 @@ never for writable or destructive operations). Remove a line there to be asked a
 ## Configuration
 
 Files (`~/.config/ada/`): `config.json`, `system.md`, `permissions.json`, `ignore`.
+`config.json` and `permissions.json` list every setting with its built-in default as a `//` comment, with what it does,
+its option and the values it accepts; remove the `//` to change one. Comments and trailing commas are accepted in both
+files, in `approvals.json` and in the project `.ada/` files. `--save` and trusting a directory rewrite only the changed
+values and keep every comment; a value with no line yet goes under its commented default. Counts and time limits
+`output`, `shell_timeout`, `request_timeout` and `search_timeout` must be at least 1.
 Precedence, lowest to highest: built-in defaults, `config.json`, `<workspace>/.ada/config.json`
 (only model, context, output, max_steps, tool_chars, temperature, system, verify, ignore), CLI flags.
 Project config can never change `roots` or sandbox limits, and project `permissions.json` can only add

@@ -1,11 +1,192 @@
+// ADA settings: config.json in ~/.config/ada (or $ADA_CONFIG_DIR)
+
+// Lines starting with // are comments and are ignored.
+// Every setting is listed with its built-in default, commented out.
+// To change one, remove the // in front of it and edit the value.
+// Lines without // are your own values and win over the defaults.
+// "range" gives the values ADA accepts; ADA refuses to start and names the setting when one is out of range.
+
+// Order, lowest to highest: built-in defaults, this file, <workspace>/.ada/config.json (only settings marked "project"), command line options.
+// Command line options last for one run; add --save to keep them here.
+
 {
-	"model": "qwen3-coder:30b",
-	"context": 16384,
-	"output": 512,
+	// ── model ────────────────────────────────────────────────────────────────
+
+	// Ollama model to run (--model, project)
+	// range: any model name from "ollama list"
+
+	// "model": "qwen3-coder:30b",
+
+	// Ollama address (--host)
+	// range: any http address; Ollama listens on http://127.0.0.1:11434 unless told otherwise
+
+	// "host": "http://127.0.0.1:11434",
+
+	// context window in tokens: how much of the conversation the model sees at once (--context, project)
+	// range: 512 or more, up to the model's own limit (Qwen3-Coder: 262144); each step up takes more memory
+
+	// "context": 16384,
+
+	// longest answer in tokens (--output, project)
+	// range: 1 or more; 512 fits most answers, 2048 for long files, keep it well under context
+
+	// "output": 512,
+
+	// sampling temperature: how much answers vary between tries (--temperature, project)
+	// range: 0 or more, usually 0 to 2; 0 always picks the likeliest word, 0.1 to 0.3 suits code, 0.7 and up gets inventive
+
+	// "temperature": 0.1,
+
+	// thinking before answering (--think)
+	// range: true, false, or null to let the model decide
+
+	// "think": null,
+
+	// ── memory and processor ─────────────────────────────────────────────────
+
+	// how long Ollama keeps the model loaded after a request (--keep-alive)
+	// range: -1 forever, 0 unloads at once, seconds such as 600, or a duration such as 10m or 1h30m
+
+	// "keep_alive": -1,
+
+	// processor threads (--threads)
+	// range: 0 or more; 0 keeps the model's own, best at the number of physical cores
+
+	// "threads": 0,
+
+	// warm-up countdown in seconds at start, while the model loads (--warm-up-seconds)
+	// range: 0 or more; 0 turns the warm-up off
+
+	// "warm_up_seconds": 30,
+
+	// model request time limit in seconds (--request-timeout)
+	// range: 1 or more; a slow machine with a large context needs more
+
+	// "request_timeout": 600,
+
+	// ── directories ──────────────────────────────────────────────────────────
+
+	// trusted directories: ADA only works inside these and asks before adding one (--root adds one for a run)
+	// range: a list of full directory paths; ~ is expanded
+
+	// "roots": [],
+
 	"roots": [
 		"~/Projects",
 		"~/.local/bin"
 	],
-	"max_steps": 12,
-	"tool_chars": 3000
+
+	// extra ignore patterns on top of the ignore file next to this one (--ignore adds one for a run, project)
+	// range: a list of patterns; "name/" is a directory anywhere, anything else is a file glob such as *.log
+	// example:
+	// "ignore": [
+	// 	"logs/",
+	// 	"*.log"
+	// ],
+
+	// "ignore": [],
+
+	// ── approvals ────────────────────────────────────────────────────────────
+
+	// where "always" answers count (--approvals)
+	// saved in approvals.json next to this file; delete a line there to be asked again
+	// what asks, allows or is refused is set in permissions.json
+	// range: general for every directory, directory for the one they were given in
+
+	// "approvals": "general",
+
+	// ── requests and tools ───────────────────────────────────────────────────
+
+	// most tool steps for one request before ADA stops and reports (--max-steps, project)
+	// range: 1 or more; 12 suits most requests, 20 to 30 for long tasks
+
+	// "max_steps": 12,
+
+	// characters of each tool result the model reads; the rest is cut and marked (--tool-chars, project)
+	// range: 0 or more; larger values fill the context faster
+
+	// "tool_chars": 3000,
+
+	// named checks for the verify tool (project)
+	// range: names, each with an argv list of words and "write": true when the check changes files
+	// example:
+	// "verify": {
+	// 	"unit": {
+	// 		"argv": [
+	// 			"python3",
+	// 			"-B",
+	// 			"-m",
+	// 			"unittest",
+	// 			"-q"
+	// 		],
+	// 		"write": false
+	// 	}
+	// },
+
+	// "verify": {},
+
+	// ── display ──────────────────────────────────────────────────────────────
+
+	// how much ADA shows while it works (--verbosity)
+	// range: 0 quiet, 1 actions, 2 actions with result previews, 3 full results
+
+	// "verbosity": 1,
+
+	// characters of each tool result shown at verbosity 2 (--preview-chars)
+	// range: 0 or more
+
+	// "preview_chars": 160,
+
+	// colored output (--color)
+	// range: auto colors a terminal only, always, never; the NO_COLOR variable also turns auto off
+
+	// "color": "auto",
+
+	// ── instructions ─────────────────────────────────────────────────────────
+
+	// instructions file for the model (--system-file)
+	// system.md is sent to the model word for word, so it holds no comments
+	// range: a file path; empty uses system.md next to this file, then the built-in text
+
+	// "system_file": "",
+
+	// instructions as text, used when no system_file is set; kept for ADA 0.1 (--system, project)
+	// range: any text; empty falls back to system.md
+
+	// "system": "",
+
+	// ── shell sandbox ────────────────────────────────────────────────────────
+
+	// shell command time limit in seconds; a single command may ask for up to 600 (--shell-timeout)
+	// range: 1 or more
+
+	// "shell_timeout": 60,
+
+	// shell output kept in bytes; the start and the end are kept, the middle is cut (--shell-output-bytes)
+	// range: 0 or more
+
+	// "shell_output_bytes": 200000,
+
+	// most entries scanned for protected files to mask; larger directories make the shell refuse to run (--sandbox-mask-limit)
+	// range: 0 or more; raise it for very large directories, at the cost of a slower start for each command
+
+	// "sandbox_mask_limit": 50000,
+
+	// search time limit in seconds for glob and grep (--search-timeout)
+	// range: 1 or more
+
+	// "search_timeout": 8,
+
+	// ── context pruning ──────────────────────────────────────────────────────
+
+	// share of the context that starts pruning old steps (--prune-at)
+	// range: above prune_to, up to 1; 0.80 prunes once the context is 80 % full
+
+	// "prune_at": 0.80,
+
+	// share of the context pruning brings it back down to (--prune-to)
+	// range: above 0, below prune_at; 0.55 frees the context down to 55 %
+
+	// "prune_to": 0.55,
+
 }

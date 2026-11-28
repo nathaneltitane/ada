@@ -7,6 +7,7 @@ import os
 import re
 from typing import Any
 
+from . import jsonc as module_jsonc
 from .messages import detail_format
 
 
@@ -136,7 +137,7 @@ def _json_load(path: str) -> dict:
 
 	try:
 		with open(path, encoding="utf-8") as handle:
-			value = json.load(handle)
+			value = module_jsonc.text_parse(handle.read())
 	except FileNotFoundError:
 		return {}
 	except (OSError, ValueError) as error:
@@ -174,6 +175,9 @@ def configuration_validate(configuration: dict) -> list[str]:
 		problems.append("'context' must be at least 512")
 	if isinstance(configuration.get("max_steps"), int) and configuration["max_steps"] < 1:
 		problems.append("'max_steps' must be at least 1")
+	for key in ("output", "shell_timeout", "request_timeout", "search_timeout"):
+		if isinstance(configuration.get(key), int) and not isinstance(configuration[key], bool) and configuration[key] < 1:
+			problems.append(f"'{key}' must be at least 1")
 	if not isinstance(configuration.get("model"), str) or not configuration["model"]:
 		problems.append("'model' must be a name")
 	roots = configuration.get("roots")
@@ -237,6 +241,13 @@ def configuration_save(values: dict) -> str:
 	file_configuration = os.path.join(configuration_locate(), "config.json")
 	file_temporary = file_configuration + ".tmp"
 	configuration = _json_load(file_configuration)
+	try:
+		with open(file_configuration, encoding="utf-8") as handle:
+			text = handle.read()
+	except FileNotFoundError:
+		text = "{\n}\n"
+	except OSError as error:
+		raise ConfigError(f"Settings unreadable: {file_configuration}, {detail_format(error)}.")
 	for key, value in values.items():
 
 		# list settings grow, the rest are replaced
@@ -248,17 +259,18 @@ def configuration_save(values: dict) -> str:
 			for item in value:
 				if item not in items:
 					items.append(item)
-			configuration[key] = items
-		else:
-			configuration[key] = value
+			value = items
+
+		# only the changed value is rewritten, comments stay
+
+		text = module_jsonc.value_set(text, key, value)
 	os.makedirs(configuration_locate(), exist_ok=True)
 
 	# replaced whole so a crash keeps the old file
 
 	try:
 		with open(file_temporary, "w", encoding="utf-8") as handle:
-			json.dump(configuration, handle, indent="\t", ensure_ascii=False)
-			handle.write("\n")
+			handle.write(text)
 		os.replace(file_temporary, file_configuration)
 	except OSError as error:
 		raise ConfigError(f"Settings not saved: {file_configuration}, {detail_format(error)}.")

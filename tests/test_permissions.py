@@ -24,6 +24,19 @@ class PermissionTests(unittest.TestCase):
 			self.assertEqual(decide("verify", {"internal": True})[0], ALLOW)
 			self.assertEqual(decide("rm", {})[0], DENY)
 
+	def test_approvals_header_kept(self):
+
+		# use to check the approvals file keeps its header across rewrites
+
+		with Environment() as environment:
+			environment.policy.path_approvals = os.path.join(environment.directory_configuration, "approvals.json")
+			environment.policy.approval_save("one")
+			environment.policy.approval_save("two")
+			text = open(environment.policy.path_approvals).read()
+			self.assertTrue(text.startswith(P.APPROVALS_HEADER))
+			self.assertEqual(text.count(P.APPROVALS_HEADER), 1)
+			self.assertEqual(environment.policy.approvals_load(), {"one", "two"})
+
 	def test_removal_denied_trash_asks(self):
 
 		# use to check that removals are refused even when allowed and that the trash asks

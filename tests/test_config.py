@@ -1,6 +1,7 @@
 import json, os, unittest
 from helpers import *  # noqa
 from ada_agent import config as C
+from ada_agent import jsonc
 
 class ConfigTests(unittest.TestCase):
 	def test_legacy_config_compatible(self):
@@ -106,8 +107,48 @@ class ConfigTests(unittest.TestCase):
 			with open(file_configuration, "w") as handle:
 				json.dump({"roots": ["/a"], "context": 1024}, handle)
 			C.configuration_save({"roots": ["/a", "/b"], "context": 2048, "threads": 4})
-			saved = json.load(open(file_configuration))
+			saved = jsonc.text_parse(open(file_configuration).read())
 			self.assertEqual(saved, {"roots": ["/a", "/b"], "context": 2048, "threads": 4})
+
+	def test_comments_and_trailing_commas_read(self):
+
+		# use to check commented settings files load
+
+		with Environment() as environment:
+			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
+				handle.write('// header\n{\n\t// "context": 16384,\n\n\t"context": 4096,\n\t"model": "a // not a comment",\n\t"roots": ["/x",],\n}\n')
+			configuration, _ = C.configuration_load(None)
+			self.assertEqual(configuration["context"], 4096)
+			self.assertEqual(configuration["model"], "a // not a comment")
+			self.assertEqual(configuration["roots"], ["/x"])
+
+	def test_save_keeps_comments(self):
+
+		# use to check saving changes only the saved values
+
+		with Environment() as environment:
+			file_configuration = os.path.join(environment.directory_configuration, "config.json")
+			text = '// header\n\n{\n\t// "roots": [],\n\n\t"roots": [\n\t\t"/a"\n\t],\n\n\t// "model": "m",\n\n\t"model": "a"\n\n\t// "context": 16384,\n\n}\n'
+			with open(file_configuration, "w") as handle:
+				handle.write(text)
+			C.configuration_save({"context": 4096})
+			C.root_add("/b")
+			C.configuration_save({"threads": 2})
+			saved = open(file_configuration).read()
+			self.assertEqual(jsonc.text_parse(saved), {"model": "a", "context": 4096, "roots": ["/a", "/b"], "threads": 2})
+			self.assertIn('// "context": 16384,\n\n\t"context": 4096,', saved)
+			self.assertIn('"model": "a",', saved)
+			self.assertTrue(saved.startswith("// header\n"))
+			self.assertIn('\t"threads": 2,\n}', saved)
+
+	def test_lower_limits(self):
+
+		# use to check counts and time limits refuse 0
+
+		with Environment():
+			for key in ("output", "shell_timeout", "request_timeout", "search_timeout"):
+				with self.assertRaises(C.ConfigError, msg=key):
+					C.configuration_load(None, {key: 0})
 
 if __name__ == "__main__":
 	unittest.main()
