@@ -47,6 +47,38 @@ Type `/help` once it runs, or read the [usage reference](docs/USAGE.md).
 
 ---
 
+### What's New:
+
+**Just chat ↴**
+
+Sometimes you only want to talk things through. `ada --chat` opens the same friendly window without touching any files, and keeps those chats apart from your projects.
+
+**Watch it think ↴**
+
+With `ada --think`, a thinking model shows its reasoning in dim text before it answers, so you can see how it got there. `--think false` keeps it quiet.
+
+**Nothing gets deleted ↴**
+
+ADA can no longer erase files. When something has to go, it moves it to the Trash and asks you first, so you can always get it back.
+
+**It remembers your yes ↴**
+
+Answer `a` (always) to a question and ADA stops asking about that exact thing, even in later sessions. Change your mind by removing the line from `approvals.json`.
+
+**Settings that explain themselves ↴**
+
+Every setting sits in `config.json` with its default, what it does and the values it takes, right next to it. Remove the `//` in front of one to change it.
+
+**Try a setting for one run ↴**
+
+Any setting can also be given as an option, like `--context 32768` or `--threads 4`, just for this run. Add `--save` to keep it.
+
+**Easier on the eyes ↴**
+
+A blank line now sits between every question and its answer, so long sessions are easier to follow.
+
+---
+
 ### Note:
 
 ADA needs Python 3.9 or newer, Git and Ollama. Commands it runs for you go through [Bubblewrap](https://github.com/containers/bubblewrap), without it ADA still reads and edits but refuses to run commands.

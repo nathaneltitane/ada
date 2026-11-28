@@ -6,6 +6,10 @@
   - Chat: '--chat' talks to the model in the same interface as coding, only without tools, a workspace or instructions
   - Thinking: '--think' shows a thinking model's reasoning dimmed above its answer, and '--think false' turns it off
   - Spacing: a blank line now parts every prompt from its response, commands and directory switches included
+  - Trash: ADA can no longer delete anything, a new trash tool moves files to the Trash and asks first
+  - Approvals: answering 'always' is remembered in later sessions, in every directory or only the one it was given in
+  - Options: every setting has its own option for one run, and '--save' keeps it
+  - Settings: 'config.json' and 'permissions.json' explain every setting with its default and accepted values
 
   </details>
 
