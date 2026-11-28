@@ -9,6 +9,7 @@ step, no background or auxiliary model calls.
 
 ```text
 command ada [-w DIR] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
+          [--setting VALUE ...] [--root DIR] [--ignore PATTERN] [-s]
 ```
 
 Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-stats --no-session --warm-up --migrate --version --help`.
@@ -16,6 +17,13 @@ Every flag has a long form: `--workspace --model --chat --think --resume --promp
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Without it the model decides.
+Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
+--keep-alive --max-steps --tool-chars --preview-chars --warm-up-seconds --host --color --system --system-file --prune-at
+--prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --request-timeout`, plus `--root DIR`
+(trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
+with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
+`-s, --save` keeps the model, thinking, verbosity and profile options given in your own `config.json`; `roots` and `ignore`
+grow without duplicates, the system root is refused.
 `-W, --warm-up` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
 systemd user service `ada-warm-up.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
 start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-warm-up`.
@@ -57,7 +65,9 @@ for it or anything inside it, no exits with an error. One-shot (`-p`) and piped 
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in config.json (0.1 compatible) > `system.md` > built-in.
 Existing 0.1 keys (`model context output roots max_steps tool_chars system`) are unchanged.
-New keys: `host temperature keep_alive preview_chars verbosity color system_file shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
+New keys: `threads think host temperature keep_alive preview_chars verbosity color system_file shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
+`threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model).
+`think` is `true`, `false` or `null` (the model decides).
 
 `permissions.json`: `defaults` per category, plus `rules` of `{"action": "allow|ask|deny", "tool": "shell", "argv": ["git","status"]}`
 (argv prefix, exact tokens) or `"path": "glob"` for edit/write/read. Precedence: hard denies (code) > matching deny > ask > allow > defaults.
@@ -86,7 +96,7 @@ the agent read are on disk), stats. Not persisted: system prompt, model reasonin
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s tests          # 106 tests; bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s tests          # 131 tests; bubblewrap tests skip without it
 python3 benchmarks/bench.py offline                      # deterministic tools, no model
 python3 benchmarks/bench.py live --repo /path/to/repository --cold   # A-F against your Ollama
 ```

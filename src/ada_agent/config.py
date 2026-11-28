@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 
 from .messages import detail_format
@@ -16,6 +17,14 @@ DEFAULTS: dict[str, Any] = {
 	"output": 512,
 	"temperature": 0.1,
 	"keep_alive": -1,
+
+	# processor threads, 0 keeps the model's own
+
+	"threads": 0,
+
+	# thinking on or off, null lets the model decide
+
+	"think": None,
 	"roots": [],
 	"max_steps": 12,
 
@@ -60,8 +69,40 @@ DEFAULTS: dict[str, Any] = {
 # keys a project may set
 
 PROJECT_KEYS = {"model", "context", "output", "max_steps", "tool_chars", "system", "verify", "ignore", "temperature"}
-INT_KEYS = ("context", "output", "max_steps", "tool_chars", "preview_chars", "verbosity",
+INT_KEYS = ("context", "output", "max_steps", "tool_chars", "preview_chars", "verbosity", "threads",
 			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "request_timeout", "warm_up_seconds")
+
+# settings the command line sets, with their kind and help
+
+PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
+	"context": ("number", "context window in tokens"),
+	"output": ("number", "longest answer in tokens"),
+	"temperature": ("decimal", "sampling temperature, 0 keeps answers steady"),
+	"threads": ("number", "processor threads, 0 keeps the model's own"),
+	"keep_alive": ("duration", "how long Ollama keeps the model loaded: seconds, a duration such as 10m, or -1 for always"),
+	"max_steps": ("number", "most tool steps for one request"),
+	"tool_chars": ("number", "characters of each tool result the model reads"),
+	"preview_chars": ("number", "characters of each tool result shown at verbosity 2"),
+	"warm_up_seconds": ("number", "warm-up countdown in seconds, 0 turns it off"),
+	"host": ("text", "Ollama address"),
+	"color": ("color", "colored output"),
+	"system": ("text", "system prompt text"),
+	"system_file": ("text", "system prompt file"),
+	"prune_at": ("decimal", "context share that starts pruning"),
+	"prune_to": ("decimal", "context share pruning aims for"),
+	"shell_timeout": ("number", "shell command time limit in seconds"),
+	"shell_output_bytes": ("number", "shell output kept in bytes"),
+	"search_timeout": ("number", "search time limit in seconds"),
+	"sandbox_mask_limit": ("number", "most protected paths the sandbox masks"),
+	"request_timeout": ("number", "model request time limit in seconds"),
+}
+
+# list settings the command line adds to
+
+LIST_KEYS = ("roots", "ignore")
+COLORS = ("auto", "always", "never")
+PATTERN_SECONDS = re.compile(r"-?[0-9]+")
+PATTERN_DURATION = re.compile(r"(?=[0-9])([0-9]+h)?([0-9]+m)?([0-9]+(\.[0-9]+)?s)?")
 
 # configuration failure
 
@@ -95,6 +136,22 @@ def _json_load(path: str) -> dict:
 		raise ConfigError(f"Settings invalid: {path} must hold a JSON object.")
 	return value
 
+def keep_alive_parse(value: Any) -> int | str | None:
+
+	# use to read a keep-alive value, none when invalid
+
+	if isinstance(value, bool):
+		return None
+	if isinstance(value, int):
+		return value
+	if not isinstance(value, str):
+		return None
+	if PATTERN_SECONDS.fullmatch(value):
+		return int(value)
+	if PATTERN_DURATION.fullmatch(value) and value[-1] in "hms":
+		return value
+	return None
+
 def configuration_validate(configuration: dict) -> list[str]:
 
 	# use to list configuration problems
@@ -115,6 +172,14 @@ def configuration_validate(configuration: dict) -> list[str]:
 		problems.append("'roots' must be a list of directories")
 	if not isinstance(configuration.get("temperature"), (int, float)):
 		problems.append("'temperature' must be a number")
+	if keep_alive_parse(configuration.get("keep_alive")) is None:
+		problems.append("'keep_alive' must be seconds, a duration such as 10m, or -1")
+	if configuration.get("color") not in COLORS:
+		problems.append("'color' must be " + ", ".join(COLORS))
+	if not isinstance(configuration.get("host"), str) or not configuration["host"]:
+		problems.append("'host' must be an address")
+	if configuration.get("think") is not None and not isinstance(configuration["think"], bool):
+		problems.append("'think' must be true, false or null")
 	if not (0 < configuration.get("prune_to", 0) < configuration.get("prune_at", 0) <= 1):
 		problems.append("'prune_to' and 'prune_at' must follow 0 < prune_to < prune_at <= 1")
 	if not isinstance(configuration.get("verify"), dict):
@@ -154,19 +219,27 @@ def configuration_load(workspace: str | None = None, overrides: dict | None = No
 		raise ConfigError("Settings invalid: " + ", ".join(problems) + ".")
 	return configuration, warnings
 
-def root_add(path: str) -> str:
+def configuration_save(values: dict) -> str:
 
-	# use to trust a directory for good
+	# use to keep settings in the user's own file
 
 	file_configuration = os.path.join(configuration_locate(), "config.json")
 	file_temporary = file_configuration + ".tmp"
 	configuration = _json_load(file_configuration)
-	roots = configuration.get("roots", list(DEFAULTS["roots"]))
-	if not isinstance(roots, list):
-		raise ConfigError("Settings invalid: 'roots' must be a list of directories.")
-	if path not in roots:
-		roots.append(path)
-	configuration["roots"] = roots
+	for key, value in values.items():
+
+		# list settings grow, the rest are replaced
+
+		if key in LIST_KEYS:
+			items = configuration.get(key, list(DEFAULTS[key]))
+			if not isinstance(items, list):
+				raise ConfigError(f"Settings invalid: '{key}' must be a list.")
+			for item in value:
+				if item not in items:
+					items.append(item)
+			configuration[key] = items
+		else:
+			configuration[key] = value
 	os.makedirs(configuration_locate(), exist_ok=True)
 
 	# replaced whole so a crash keeps the old file
@@ -179,6 +252,12 @@ def root_add(path: str) -> str:
 	except OSError as error:
 		raise ConfigError(f"Settings not saved: {file_configuration}, {detail_format(error)}.")
 	return file_configuration
+
+def root_add(path: str) -> str:
+
+	# use to trust a directory for good
+
+	return configuration_save({"roots": [path]})
 
 def prompt_load(configuration: dict) -> tuple[str, str]:
 

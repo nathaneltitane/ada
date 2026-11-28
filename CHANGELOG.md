@@ -5,6 +5,9 @@
   the help, completion and statistics leave out the folder and tool parts.
 - `--think` (`-t`) sends Ollama's `think` option and streams the thinking dimmed before the answer; it is never stored.
 - A blank line (on stderr) before and after every response, and after the loading message.
+- Profile options: one long option per configuration key (`--context`, `--threads`, `--keep-alive` and the rest), `--root` and
+  `--ignore` for one run, checked like the files (exit code 2 when refused); `--save` (`-s`) keeps them in `config.json`.
+- New keys `threads` (Ollama `num_thread`, 0 keeps the model's own) and `think`.
 
 ## 0.2.0
 Rewrite as a modular package (`src/ada_agent/`, stdlib only). Key changes from the 0.1 prototype:

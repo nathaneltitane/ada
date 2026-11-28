@@ -402,7 +402,53 @@ def parser_build() -> argparse.ArgumentParser:
 	parser.add_argument("--warm-up", "-W", action="store_true", help="load the model for the latest session's directory and exit (login service)")
 	parser.add_argument("--migrate", "-M", action="store_true", help="import legacy ADA 0.1 session.json and exit")
 	parser.add_argument("--version", "-V", action="version", version=f"ada {__version__}")
+
+	# one option per setting, this run only unless saved
+
+	group_profile = parser.add_argument_group("profile", "settings for this run, on top of config.json; --save keeps them")
+	for key, (kind, text_help) in module_configuration.PROFILE_OPTIONS.items():
+		option = "--" + key.replace("_", "-")
+		if kind == "color":
+			group_profile.add_argument(option, choices=module_configuration.COLORS, help=text_help)
+		else:
+			group_profile.add_argument(option, type=PROFILE_TYPES[kind], metavar=kind.upper(), help=text_help)
+	group_profile.add_argument("--root", action="append", metavar="DIRECTORY", help="trust one more directory, repeatable")
+	group_profile.add_argument("--ignore", action="append", metavar="PATTERN", help="ignore one more pattern, repeatable")
+	group_profile.add_argument("--save", "-s", action="store_true", help="keep the model, thinking, verbosity and profile settings given in config.json")
 	return parser
+
+def keep_alive_type(text: str):
+
+	# use to check a keep-alive value
+
+	value = module_configuration.keep_alive_parse(text)
+	if value is None:
+		raise argparse.ArgumentTypeError(f"not seconds, a duration such as 10m, or -1: '{text}'")
+	return value
+
+PROFILE_TYPES = {"number": int, "decimal": float, "text": str, "duration": keep_alive_type}
+
+def overrides_collect(arguments: argparse.Namespace) -> dict:
+
+	# use to gather the settings given on the command line
+
+	overrides = {key: getattr(arguments, key) for key in module_configuration.PROFILE_OPTIONS}
+	overrides["model"] = arguments.model
+	overrides["verbosity"] = arguments.verbosity
+	if arguments.think:
+		overrides["think"] = arguments.think == "true"
+	return {key: value for key, value in overrides.items() if value is not None}
+
+def lists_collect(arguments: argparse.Namespace) -> dict:
+
+	# use to gather the directories and patterns added
+
+	lists = {}
+	if arguments.root:
+		lists["roots"] = [os.path.realpath(os.path.expanduser(root)) for root in arguments.root]
+	if arguments.ignore:
+		lists["ignore"] = list(arguments.ignore)
+	return lists
 
 def error_report(message: str, code: int = 2) -> "int":
 
@@ -435,6 +481,15 @@ def main(argv: list[str] | None = None) -> int:
 	# use to run the command line
 
 	arguments = parser_build().parse_args(argv)
+	overrides = overrides_collect(arguments)
+	lists = lists_collect(arguments)
+
+	# the whole system is never trusted
+
+	if os.sep in lists.get("roots", []):
+		return error_report("Directory refused: the system root is never trusted.")
+	if arguments.save and not overrides and not lists:
+		return error_report("Nothing to save: give the settings to keep with --save.")
 
 	store = SessionStore(module_configuration.data_locate())
 	if arguments.migrate:
@@ -456,9 +511,9 @@ def main(argv: list[str] | None = None) -> int:
 
 		# use to load the settings with the command line on top
 
-		configuration, warnings = module_configuration.configuration_load(path, {"model": arguments.model, "verbosity": arguments.verbosity})
-		if arguments.think:
-			configuration["think"] = arguments.think == "true"
+		configuration, warnings = module_configuration.configuration_load(path, overrides)
+		for key, items in lists.items():
+			configuration[key] = configuration[key] + [item for item in items if item not in configuration[key]]
 		return configuration, warnings
 
 	def chat_open() -> tuple:
@@ -521,6 +576,15 @@ def main(argv: list[str] | None = None) -> int:
 	else:
 		if list_candidates:
 			return error_report(str(error_last))
+
+	# checked by the run above before it is kept
+
+	if arguments.save:
+		try:
+			file_saved = module_configuration.configuration_save({**overrides, **lists})
+		except module_configuration.ConfigError as error:
+			return error_report(str(error))
+		message_print("success", f"Settings saved: {file_saved}.")
 
 	def key_session() -> str:
 

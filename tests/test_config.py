@@ -77,5 +77,37 @@ class ConfigTests(unittest.TestCase):
 			configuration["system_file"] = path_alternate
 			self.assertEqual(C.prompt_load(configuration)[0], "explicit")
 
+	def test_keep_alive_values(self):
+
+		# use to check keep-alive values
+
+		self.assertEqual(C.keep_alive_parse("-1"), -1)
+		self.assertEqual(C.keep_alive_parse("300"), 300)
+		self.assertEqual(C.keep_alive_parse("1h30m"), "1h30m")
+		self.assertEqual(C.keep_alive_parse("1.5s"), "1.5s")
+		for value in ("", "m", "10x", "10m5", True, None):
+			self.assertIsNone(C.keep_alive_parse(value), value)
+
+	def test_profile_validation(self):
+
+		# use to check profile setting checks
+
+		with Environment() as environment:
+			for override in ({"color": "pink"}, {"keep_alive": "soon"}, {"threads": -1}, {"think": "yes"}, {"host": ""}):
+				with self.assertRaises(C.ConfigError, msg=override):
+					C.configuration_load(None, override)
+
+	def test_save_merges_lists(self):
+
+		# use to check saving grows lists
+
+		with Environment() as environment:
+			file_configuration = os.path.join(environment.directory_configuration, "config.json")
+			with open(file_configuration, "w") as handle:
+				json.dump({"roots": ["/a"], "context": 1024}, handle)
+			C.configuration_save({"roots": ["/a", "/b"], "context": 2048, "threads": 4})
+			saved = json.load(open(file_configuration))
+			self.assertEqual(saved, {"roots": ["/a", "/b"], "context": 2048, "threads": 4})
+
 if __name__ == "__main__":
 	unittest.main()

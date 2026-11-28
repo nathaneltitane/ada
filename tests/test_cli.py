@@ -363,5 +363,72 @@ class CliTests(unittest.TestCase):
 			self.assertIn("Old session moved", result.stdout)
 			self.assertTrue(os.path.exists(os.path.join(environment.datadir, "session.json")))
 
+class ProfileTests(unittest.TestCase):
+	def test_profile_options_reach_ollama(self):
+
+		# use to check profile options are sent
+
+		with Environment() as environment:
+			mock = MockOllama([chunks_text("one"), chunks_text("two")])
+			arguments = ["-w", environment.directory_workspace, "-p", "hi", "--context", "4096", "--output", "99",
+						 "--temperature", "0.5", "--threads", "3", "--keep-alive", "10m"]
+			result = ada_run(environment, arguments, mock=mock)
+			self.assertEqual(result.returncode, 0, result.stderr)
+			request = mock.requests[0]
+			self.assertEqual(request["options"], {"num_ctx": 4096, "num_predict": 99, "temperature": 0.5, "num_thread": 3})
+			self.assertEqual(request["keep_alive"], "10m")
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"], mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertNotIn("num_thread", mock.requests[1]["options"])
+			self.assertEqual(mock.requests[1]["keep_alive"], -1)
+
+	def test_save_keeps_profile(self):
+
+		# use to check saved settings stay
+
+		with Environment() as environment:
+			directory_extra = os.path.join(environment.root, "extra")
+			os.makedirs(directory_extra)
+			mock = MockOllama([chunks_text("one")])
+			arguments = ["-w", environment.directory_workspace, "-p", "hi", "--context", "4096", "--keep-alive", "300",
+						 "--think", "false", "--root", directory_extra, "--ignore", "build/", "--save"]
+			result = ada_run(environment, arguments, mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn("Settings saved", result.stderr)
+			saved = json.load(open(os.path.join(environment.directory_configuration, "config.json")))
+			self.assertEqual(saved["context"], 4096)
+			self.assertEqual(saved["keep_alive"], 300)
+			self.assertIs(saved["think"], False)
+			self.assertEqual(saved["roots"], [environment.root, directory_extra])
+			self.assertEqual(saved["ignore"], ["build/"])
+			self.assertNotIn("output", saved)
+
+	def test_root_option_trusts_for_one_run(self):
+
+		# use to check an added root is trusted
+
+		with Environment() as environment:
+			directory_outside = os.path.join(os.path.dirname(environment.root), "outside")
+			os.makedirs(directory_outside)
+			mock = MockOllama([chunks_text("one")])
+			result = ada_run(environment, ["-w", directory_outside, "-p", "hi"], mock=mock)
+			self.assertNotEqual(result.returncode, 0)
+			result = ada_run(environment, ["-w", directory_outside, "-p", "hi", "--root", directory_outside], mock=mock)
+			mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertEqual(roots_read(environment), [environment.root])
+
+	def test_bad_profile_values_refused(self):
+
+		# use to check bad values are refused
+
+		with Environment() as environment:
+			for arguments in (["--keep-alive", "10x"], ["--context", "big"], ["--color", "pink"], ["--context", "100"], ["--root", "/"], ["--save"]):
+				result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"] + arguments)
+				self.assertEqual(result.returncode, 2, arguments)
+				self.assertNotIn("Traceback", result.stderr)
+
 if __name__ == "__main__":
 	unittest.main()

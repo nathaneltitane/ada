@@ -37,6 +37,11 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 		"options": {"num_ctx": configuration["context"], "num_predict": configuration["output"], "temperature": configuration["temperature"]},
 	}
 
+	# threads only when set - the model keeps its own otherwise
+
+	if configuration.get("threads"):
+		request["options"]["num_thread"] = configuration["threads"]
+
 	# thinking asked for or turned off - the model decides when left out
 
 	if configuration.get("think") is not None:
