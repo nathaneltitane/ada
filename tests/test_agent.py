@@ -180,10 +180,10 @@ class AgentLoopTests(unittest.TestCase):
 			mock.close()
 			self.assertEqual(interface.asked, [])
 
-			# another workspace starts with nothing allowed
+			# another directory keeps the same approvals
 
 			environment.policy.workspace = type("Workspace", (), {"root": "/elsewhere"})()
-			self.assertEqual(environment.policy.approvals_load(), set())
+			self.assertEqual(len(environment.policy.approvals_load()), 1)
 
 	def test_safe_ops_need_no_approval(self):
 

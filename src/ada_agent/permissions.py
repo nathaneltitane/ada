@@ -73,18 +73,23 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 
 # approvals kept between sessions
 
-def approvals_read(path: str) -> dict:
+def approvals_read(path: str) -> list[str]:
 
-	# use to read the saved approvals - an unreadable file counts as none
+	# use to read the saved approvals - an unreadable file counts as none, older per-directory lists are merged in
 
 	try:
 		with open(path, encoding="utf-8") as handle:
 			loaded = json.load(handle)
-		if isinstance(loaded, dict) and isinstance(loaded.get("workspaces"), dict):
-			return loaded
 	except (OSError, ValueError):
-		pass
-	return {"version": 1, "workspaces": {}}
+		return []
+	if not isinstance(loaded, dict):
+		return []
+	keys = loaded.get("calls") if isinstance(loaded.get("calls"), list) else []
+	workspaces = loaded.get("workspaces") if isinstance(loaded.get("workspaces"), dict) else {}
+	for keys_workspace in workspaces.values():
+		if isinstance(keys_workspace, list):
+			keys = keys + [key for key in keys_workspace if key not in keys]
+	return [key for key in keys if isinstance(key, str)]
 
 # permission policy
 
@@ -99,12 +104,9 @@ class Policy:
 
 	def approvals_load(self) -> set[str]:
 
-		# use to load the calls always allowed in this workspace
+		# use to load the calls always allowed - in every directory, path checks still apply first
 
-		if not self.path_approvals:
-			return set()
-		keys = approvals_read(self.path_approvals)["workspaces"].get(self.workspace.root, [])
-		return {key for key in keys if isinstance(key, str)} if isinstance(keys, list) else set()
+		return set(approvals_read(self.path_approvals)) if self.path_approvals else set()
 
 	def approval_save(self, key: str) -> None:
 
@@ -112,16 +114,13 @@ class Policy:
 
 		if not self.path_approvals:
 			return
-		data = approvals_read(self.path_approvals)
-		keys = data["workspaces"].get(self.workspace.root)
-		keys = keys if isinstance(keys, list) else []
+		keys = approvals_read(self.path_approvals)
 		if key in keys:
 			return
-		data["workspaces"][self.workspace.root] = keys + [key]
 		os.makedirs(os.path.dirname(self.path_approvals), exist_ok=True)
 		path_temporary = f"{self.path_approvals}.{os.getpid()}.tmp"
 		with open(path_temporary, "w", encoding="utf-8") as handle:
-			json.dump(data, handle, indent="\t")
+			json.dump({"version": 2, "calls": keys + [key]}, handle, indent="\t")
 			handle.write("\n")
 		os.replace(path_temporary, self.path_approvals)
 

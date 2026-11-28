@@ -356,7 +356,7 @@ class Terminal:
 			self.message_show("warning", "Declined: no one to ask in a non-interactive run.")
 			return "no"
 		try:
-			answer = input(f"{INDENT}Allow? [y]es / [n]o / [a]lways for this exact call here: ").strip().lower()
+			answer = input(f"{INDENT}Allow? [y]es / [n]o / [a]lways for this exact call: ").strip().lower()
 		except (EOFError, KeyboardInterrupt):
 			return "no"
 		return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
