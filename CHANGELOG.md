@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
+- Protected locations: ADA's settings and data folders and the new `protected_paths` list (shell startup files, `~/.config/autostart`,
+  `~/.config/systemd`, `~/.config/claude`, `~/.config/ollama`, `~/.gitconfig`) stay readable but are refused by `edit`, `write`
+  and `trash`, and are mounted read-only in writable sandbox runs. Before, a trusted home folder let ADA edit its own `permissions.json`.
+- Removal detection: `truncate`, `dd of=` and `mv`/`cp`/`install` to a target outside the workspace are refused; `git checkout -- …`,
+  work-tree `git restore`, `git reset --hard`, `git stash drop`/`clear` and `git switch -f` always ask and are never saved as "always";
+  `sed -i`, `perl -i` and interpreter commands with a `>` redirect ask with a reason that says so.
+- Git commands are judged by their subcommand only: `git log --grep push` is no longer refused as a push.
+- Edits apply the plan that was approved, checked against a SHA-256 of the file taken at approval.
+- `read`, `edit` and `write` open files through held parent directories with `O_NOFOLLOW`; reading a hard-linked file asks first.
+- Resource caps: sandboxed commands run in a systemd user scope with `sandbox_memory_mb` (4096) and `sandbox_processes` (256),
+  falling back to a per-process memory limit; new options `--sandbox-memory-mb` and `--sandbox-processes`.
 - Directories use full words: the package is in `source/ada_agent/`, tests in `source/testing/`, documentation in `resources/documentation/`,
   default settings in `resources/configuration/`. ADA installs into `~/.local/share/ada/library/`; the installer moves an older `lib/` into the backup.
 - Memory: `~/.config/ada/memory/` keeps rules and facts between sessions, one topic per file with a header (`name`, `description`,
@@ -11,7 +22,7 @@
 - Project instructions: `AGENTS.md` (`project_file`, empty turns it off) is read from the top of the workspace at start, on `/cd` and
   `/reset`, up to `project_file_chars`; links are not followed. `/config` lists every instructions source read.
 - New keys and options `memory`, `memory_index_chars`, `project_file`, `project_file_chars`; `/reset` reads memory and the project file again.
-- Manual page `resources/documentation/ada.1`: the installer puts it in `~/.local/share/man/man1/` for `man ada`, and uninstalling moves it to the trash; `tests/test_manual.py` fails when an option, slash command or the version is missing from it.
+- Manual page `resources/documentation/ada.1`: the installer puts it in `~/.local/share/man/man1/` for `man ada`, and uninstalling moves it to the trash; `source/testing/test_manual.py` fails when an option, slash command or the version is missing from it.
 - Removal is hard-denied (`rm`, `rmdir`, `unlink`, `shred`, `find -delete`, `git rm`, `git clean`, `rsync --delete` and removals inside
   interpreter, `find -exec` and `xargs` commands); the new `trash` tool moves paths to the trash with `gio trash` and asks by default.
 - `--chat` (`-c`): the same interface without tools, workspace or system prompt; chat sessions are stored under their own `chat` key,

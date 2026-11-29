@@ -619,15 +619,24 @@ def main(argv: list[str] | None = None) -> int:
 
 		configuration, warnings = configuration_open(path if os.path.isdir(path) else None)
 		try:
-			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
+
+			# pass the protected paths
+
+			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"],
+								  module_configuration.paths_protected_list(configuration))
 		except OutsideRootsError as error:
+
 			# the whole system is never trusted
 
 			if not is_interactive or error.path == os.sep or not trust_ask(error.path):
 				raise
 			module_configuration.root_add(error.path)
 			configuration["roots"].append(error.path)
-			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"])
+
+			# retry with the new root
+
+			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"],
+								  module_configuration.paths_protected_list(configuration))
 		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate(), configuration["approvals"])
 		system, system_source, sources = instructions_load(configuration, workspace.root)
 		for warning in warnings:

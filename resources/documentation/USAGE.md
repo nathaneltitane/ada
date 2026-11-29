@@ -20,7 +20,7 @@ thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
 --keep-alive --max-steps --tool-chars --preview-chars --warm-up-seconds --host --color --approvals --system --system-file --memory
 --memory-index-chars --project-file --project-file-chars --prune-at
---prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --request-timeout`, plus `--root DIR`
+--prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-mb --sandbox-processes --request-timeout`, plus `--root DIR`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
 `-s, --save` keeps the model, thinking, verbosity and profile options given in your own `config.json`; `roots` and `ignore`
@@ -47,8 +47,8 @@ never for writable or destructive operations). Remove a line there to be asked a
 |---|---|---|
 | project | languages, build manifests, ranked entry points with evidence, verify names (cached) | allow |
 | list / glob / grep | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored dirs | allow |
-| read | numbered line ranges, explicit truncation, binary rejected | allow |
-| edit | one exact, unique match; atomic; keeps mode and CRLF; diff reported | allow (ask if destructive) |
+| read | numbered line ranges, explicit truncation, binary rejected; a file with more than one hard link asks first | allow |
+| edit | one exact, unique match; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
 | write | new files only | allow |
 | trash | moves files or folders to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused | ask |
 | git | status, diff, log (hooks/pagers/external diff disabled), commit with named paths | allow / commit asks / push denied |
@@ -86,8 +86,16 @@ values and keep every comment; a value with no line yet goes under its commented
 `output`, `shell_timeout`, `request_timeout` and `search_timeout` must be at least 1.
 Precedence, lowest to highest: built-in defaults, `config.json`, `<workspace>/.ada/config.json`
 (only model, context, output, max_steps, tool_chars, temperature, system, verify, ignore), CLI flags.
-Project config can never change `roots` or sandbox limits, and project `permissions.json` can only add
+Project config can never change `roots`, `protected_paths` or sandbox limits, and project `permissions.json` can only add
 `ask`/`deny` rules.
+
+Protected paths: `protected_paths` lists files and directories no tool may change (shell startup files, `~/.config/autostart`,
+`~/.config/systemd`, `~/.config/claude`, `~/.config/ollama`, `~/.gitconfig` by default); ADA's own settings and data folders are
+always added. They stay readable, but `edit`, `write` and `trash` refuse them, and writable shell and verify commands see them read only.
+Links count under both names. This keeps a trusted home folder from reaching ADA's own `permissions.json` and `approvals.json`.
+
+Resource caps: every sandboxed command runs in a systemd user scope with `sandbox_memory_mb` (default 4096) and `sandbox_processes`
+(default 256); `0` turns a cap off. Without a systemd user session each process gets its own memory limit instead and there is no process cap.
 
 Trusted directories: `roots` lists the directories ADA may work in. Starting ADA in a directory outside them asks
 `Add directory? [y]es / [n]o`; yes adds the directory to `roots` in your own `config.json` and never asks again
@@ -95,7 +103,7 @@ for it or anything inside it, no exits with an error. One-shot (`-p`) and piped 
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in config.json (0.1 compatible) > `system.md` > built-in.
 Existing 0.1 keys (`model context output roots max_steps tool_chars system`) are unchanged.
-New keys: `threads think host temperature keep_alive preview_chars verbosity color approvals system_file memory memory_index_chars project_file project_file_chars shell_timeout shell_output_bytes search_timeout sandbox_mask_limit prune_at prune_to request_timeout verify ignore`.
+New keys: `threads think host temperature keep_alive preview_chars verbosity color approvals system_file memory memory_index_chars project_file project_file_chars shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_mb sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
 `threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model).
 `think` is `true`, `false` or `null` (the model decides).
 
@@ -126,7 +134,7 @@ the agent read are on disk), stats. Not persisted: system prompt, model reasonin
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 156 tests; bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s source/testing          # 178 tests; bubblewrap tests skip without it
 python3 benchmarks/bench.py offline                      # deterministic tools, no model
 python3 benchmarks/bench.py live --repo /path/to/repository --cold   # A-F against your Ollama
 ```

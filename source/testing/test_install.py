@@ -56,7 +56,7 @@ class InstallTests(unittest.TestCase):
 			self.assertFalse(os.path.exists(os.path.join(home, ".local/share/ada/lib")))
 			self.assertTrue(os.path.isdir(os.path.join(home, ".local/share/ada/library/ada_agent")))
 			out = subprocess.run([path_ada, "--version"], capture_output=True, text=True, env={**os.environ, "HOME": home})
-			self.assertEqual(out.stdout.strip(), "ada 0.2.0", out.stderr)
+			self.assertEqual(out.stdout.strip(), "ada 0.2.1", out.stderr)
 			for name in ("config.json", "system.md", "permissions.json", "ignore", "memory/MEMORY.md"):
 				self.assertTrue(os.path.exists(os.path.join(home, ".config/ada", name)), name)
 			sessions = os.listdir(os.path.join(home, ".local/share/ada/sessions"))

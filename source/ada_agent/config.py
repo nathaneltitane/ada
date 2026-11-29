@@ -55,6 +55,22 @@ DEFAULTS: dict[str, Any] = {
 	"shell_output_bytes": 200_000,
 	"search_timeout": 8,
 	"sandbox_mask_limit": 50_000,
+
+	# sandbox memory cap in megabytes
+
+	"sandbox_memory_mb": 4096,
+
+	# sandbox process cap
+
+	"sandbox_processes": 256,
+
+	# paths tools never change
+
+	"protected_paths": [
+		"~/.bashrc", "~/.bash_profile", "~/.bash_aliases", "~/.bash_logout", "~/.profile", "~/.zshrc",
+		"~/.config/autostart", "~/.config/systemd", "~/.config/claude", "~/.config/ollama", "~/.gitconfig",
+	],
+
 	# context share that starts pruning
 
 	"prune_at": 0.80,
@@ -80,7 +96,7 @@ DEFAULTS: dict[str, Any] = {
 
 PROJECT_KEYS = {"model", "context", "output", "max_steps", "tool_chars", "system", "verify", "ignore", "temperature"}
 INT_KEYS = ("context", "output", "max_steps", "tool_chars", "preview_chars", "verbosity", "threads",
-			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "request_timeout", "warm_up_seconds",
+			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_mb", "sandbox_processes", "request_timeout", "warm_up_seconds",
 			"memory_index_chars", "project_file_chars")
 
 # settings the command line sets, with their kind and help
@@ -110,12 +126,14 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"shell_output_bytes": ("number", "shell output kept in bytes"),
 	"search_timeout": ("number", "search time limit in seconds"),
 	"sandbox_mask_limit": ("number", "most protected paths the sandbox masks"),
+	"sandbox_memory_mb": ("number", "memory cap for each sandboxed command in megabytes, 0 turns it off"),
+	"sandbox_processes": ("number", "process cap for each sandboxed command, 0 turns it off"),
 	"request_timeout": ("number", "model request time limit in seconds"),
 }
 
 # list settings the command line adds to
 
-LIST_KEYS = ("roots", "ignore")
+LIST_KEYS = ("roots", "ignore", "protected_paths")
 COLORS = ("auto", "always", "never")
 APPROVALS = ("general", "directory")
 
@@ -141,6 +159,39 @@ def data_locate() -> str:
 	# use to find the data directory
 
 	return os.environ.get("ADA_DATA_DIR") or os.path.join(os.path.expanduser("~"), ".local", "share", "ada")
+
+def paths_protected_list(configuration: dict) -> list[str]:
+
+	# use to list protected paths
+
+	# gather configured paths
+
+	list_paths = [configuration_locate(), data_locate()] + [path for path in configuration.get("protected_paths", []) if isinstance(path, str) and path]
+
+	# collect expanded paths
+
+	list_expanded = []
+
+	# walk every path
+
+	for path in list_paths:
+
+		# resolve to absolute form
+
+		path_expanded = os.path.normpath(os.path.abspath(os.path.expanduser(path)))
+
+		# keep lexical and real forms
+
+		for path_item in (path_expanded, os.path.realpath(path_expanded)):
+
+			# skip duplicate paths
+
+			if path_item not in list_expanded:
+				list_expanded.append(path_item)
+
+	# return the full list
+
+	return list_expanded
 
 def _json_load(path: str) -> dict:
 
@@ -194,6 +245,12 @@ def configuration_validate(configuration: dict) -> list[str]:
 	roots = configuration.get("roots")
 	if not isinstance(roots, list) or not all(isinstance(root, str) for root in roots):
 		problems.append("'roots' must be a list of directories")
+
+	# check protected path list
+
+	protected = configuration.get("protected_paths")
+	if not isinstance(protected, list) or not all(isinstance(path, str) and path for path in protected):
+		problems.append("'protected_paths' must be a list of files and directories")
 	if not isinstance(configuration.get("temperature"), (int, float)):
 		problems.append("'temperature' must be a number")
 	if keep_alive_parse(configuration.get("keep_alive")) is None:

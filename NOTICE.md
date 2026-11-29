@@ -1,6 +1,16 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-11-29</summary>
+
+  - Protected paths: ADA can read but never change its own settings, your shell startup files and other listed paths, even in a trusted home folder
+  - Safer commands: emptying a file, moving files out of the workspace or discarding uncommitted Git changes is refused or always asks
+  - Approved edits: the change you approve is exactly the change written, and it is refused if the file changed while you looked
+  - Resource caps: each sandboxed command gets a memory and process cap, so one runaway build cannot freeze the machine
+
+  </details>
+
+  <details>
   <summary>2026-11-28</summary>
 
   - Chat: '--chat' talks to the model in the same interface as coding, only without tools, a workspace or instructions

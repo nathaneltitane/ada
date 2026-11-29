@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import resource
 import selectors
 import signal
 import subprocess
@@ -13,14 +14,17 @@ from .filesystem import DEFAULT_EXCLUDES, PROTECTED_DIRS, protected_check
 HARD_DRAIN_CAP = 64 * 1024 * 1024
 _sandbox_state: dict = {}
 
-def bounded_run(argv: list[str], cwd: str, env: dict, timeout: float, max_bytes: int, tail_bytes: int = 4000) -> dict:
+def bounded_run(argv: list[str], cwd: str, env: dict, timeout: float, max_bytes: int, tail_bytes: int = 4000, preexec=None) -> dict:
 
 	# use to run a process with limits
 
 	start = time.monotonic()
 	try:
+
+		# start with optional limits
+
 		process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-								stderr=subprocess.STDOUT, start_new_session=True)
+								stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=preexec)
 	except OSError as error:
 		return {"returncode": None, "output": "", "error": f"cannot start {argv[0]}: {error}", "timed_out": False,
 				"omitted": 0, "duration": 0.0}
@@ -132,7 +136,106 @@ def masks_find(root: str, limit: int) -> tuple[list[str], list[str], bool]:
 			break
 	return files, directories, truncated
 
-def bubblewrap_argv_build(root: str, write: bool, argv: list[str], mask_files: list[str], directories_mask: list[str]) -> list[str]:
+def scope_environment_create() -> dict:
+
+	# use to build scope environment
+
+	# start with a minimal path
+
+	env = {"PATH": "/usr/bin:/bin"}
+
+	# pass session variables
+
+	for name in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
+
+		# copy when present
+
+		if os.environ.get(name):
+			env[name] = os.environ[name]
+
+	# return the environment
+
+	return env
+
+def scope_check() -> bool:
+
+	# use to check resource scopes
+
+	# reuse the cached answer
+
+	if "scope" in _sandbox_state:
+		return _sandbox_state["scope"]
+	try:
+
+		# try a throwaway scope
+
+		out = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "-p", "TasksMax=8", "--", "/usr/bin/true"],
+							 capture_output=True, timeout=10, env=scope_environment_create())
+
+		# success means it works
+
+		result = out.returncode == 0
+	except (OSError, subprocess.SubprocessError):
+
+		# treat errors as unavailable
+
+		result = False
+
+	# cache the answer
+
+	_sandbox_state["scope"] = result
+	return result
+
+def limits_apply(memory_mb: int, processes: int) -> tuple[list[str], object]:
+
+	# use to cap memory and processes
+
+	# nothing to limit
+
+	if memory_mb <= 0 and processes <= 0:
+		return [], None
+
+	# prefer a systemd scope
+
+	if scope_check():
+
+		# build the scope command
+
+		prefix = ["systemd-run", "--user", "--scope", "--quiet", "--collect"]
+
+		# add the memory cap
+
+		if memory_mb > 0:
+			prefix += ["-p", f"MemoryMax={memory_mb}M"]
+
+		# add the process cap
+
+		if processes > 0:
+			prefix += ["-p", f"TasksMax={processes}"]
+
+		# run through the scope
+
+		return prefix + ["--"], None
+
+	# fall back to process limits
+
+	if memory_mb <= 0:
+		return [], None
+
+	def limits_set():
+
+		# use to cap child memory
+
+		# cap address space
+
+		resource.setrlimit(resource.RLIMIT_AS, (memory_mb * 1024 * 1024, memory_mb * 1024 * 1024))
+
+	# apply the cap in the child
+
+	return [], limits_set
+
+def bubblewrap_argv_build(root: str, write: bool, argv: list[str], mask_files: list[str], directories_mask: list[str],
+						  paths_readonly: list[str] | None = None) -> list[str]:
 
 	# use to build the bubblewrap command
 
@@ -164,10 +267,27 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], mask_files: l
 		command += ["--tmpfs", path]
 	for path in mask_files:
 		command += ["--ro-bind", "/dev/null", path]
+
+	# protected locations stay read only
+
+	if write:
+
+		# visit each protected path
+
+		for path in paths_readonly or []:
+
+			# bind only existing paths
+
+			if os.path.exists(path):
+
+				# bind it read only
+
+				command += ["--ro-bind", path, path]
 	command += ["--chdir", root, "--"] + list(argv)
 	return command
 
-def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, max_bytes: int, mask_limit: int) -> dict:
+def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, max_bytes: int, mask_limit: int,
+				  paths_readonly: list[str] | None = None, memory_mb: int = 0, processes: int = 0) -> dict:
 
 	# use to run argv in the sandbox
 
@@ -180,5 +300,19 @@ def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, max_b
 		return {"returncode": None, "output": "", "error": "workspace too large to mask protected files safely; "
 				f"raise sandbox_mask_limit (now {mask_limit}) or narrow the workspace", "timed_out": False,
 				"omitted": 0, "duration": 0.0}
-	command = bubblewrap_argv_build(root, write, argv, files, directories)
-	return bounded_run(command, "/", {"PATH": "/usr/bin:/bin"}, timeout, max_bytes)
+
+	# build the sandbox command
+
+	command = bubblewrap_argv_build(root, write, argv, files, directories, paths_readonly)
+
+	# choose the resource limits
+
+	prefix, preexec = limits_apply(memory_mb, processes)
+
+	# pick the environment
+
+	env = scope_environment_create() if prefix else {"PATH": "/usr/bin:/bin"}
+
+	# run with limits applied
+
+	return bounded_run(prefix + command, "/", env, timeout, max_bytes, preexec=preexec)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ast
 import difflib
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -11,7 +13,8 @@ import time
 
 from . import memory as module_memory
 from . import project as module_project
-from .filesystem import PROTECTED_DIRS, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, git_environment_create
+from .filesystem import PROTECTED_DIRS, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, directory_open, file_open, git_environment_create
+from .permissions import argv_destructive
 from .sandbox import bounded_run, sandboxed_run
 
 # stable schemas for prompt cache
@@ -69,6 +72,19 @@ class Tools:
 		self.directory_memory = directory_memory if configuration.get("memory") else None
 		self._identity = None
 
+		# approved edit plans
+
+		self._plans_pending: dict[str, dict] = {}
+
+	def _limits_build(self) -> dict:
+
+		# use to gather sandbox limits
+
+		# return paths and caps
+
+		return {"paths_readonly": self.workspace.protected_inside_list(), "memory_mb": int(self.configuration.get("sandbox_memory_mb") or 0),
+				"processes": int(self.configuration.get("sandbox_processes") or 0)}
+
 	# -- dispatch -----------------------------------------------------------
 
 	def call_preflight(self, name: str, arguments: dict) -> dict:
@@ -79,9 +95,36 @@ class Tools:
 		try:
 			if name in ("read", "list", "glob", "grep"):
 				out["summary"] = f"{name} {arguments.get('path') or arguments.get('pattern') or '.'}"
+
+				# hard links ask first
+
+				if name == "read":
+
+					# resolve the read path
+
+					path_read = self.workspace.path_resolve(arguments.get("path"))
+
+					# flag linked files
+
+					if os.path.isfile(path_read) and os.stat(path_read).st_nlink > 1:
+
+						# ask before reading
+
+						out["caution"] = "the file is linked elsewhere and may expose another file"
 			elif name == "edit":
 				out["summary"] = f"edit {arguments.get('path')}"
-				out.update(self._edit_plan(arguments, preview=True))
+
+				# plan the edit
+
+				plan = self._edit_plan(arguments, preview=True)
+
+				# share only public fields
+
+				out.update({key: value for key, value in plan.items() if not key.startswith("_")})
+
+				# remember the plan
+
+				self._plans_pending = {self._plan_key(arguments): plan}
 			elif name == "write":
 				out["summary"] = f"write {arguments.get('path')} ({len(arguments.get('content') or '')} chars)"
 			elif name == "trash":
@@ -92,6 +135,15 @@ class Tools:
 			elif name == "shell":
 				out["summary"] = ("shell[write] " if _boolean_parse(arguments.get("write")) else "shell ") + " ".join(map(str, arguments.get("argv") or []))[:200]
 				out["policy_args"] = {"argv": arguments.get("argv"), "write": _boolean_parse(arguments.get("write"))}
+
+				# check for discarding commands
+
+				reason_destructive = argv_destructive(arguments.get("argv"))
+
+				# flag destructive commands
+
+				if reason_destructive:
+					out["destructive"], out["destructive_reason"] = True, reason_destructive
 			elif name == "memory":
 				out["summary"] = f"memory {arguments.get('op')} {arguments.get('name') or ''}".strip()
 				out["policy_args"] = {"op": arguments.get("op")}
@@ -297,7 +349,10 @@ class Tools:
 			return f"error: file too large ({_size_format(size)}); use grep"
 		start, count = _integer_clamp(arguments.get("start"), 1, 1, 10**9), _integer_clamp(arguments.get("lines"), 200, 1, 400)
 		out, total = [], 0
-		with open(path, encoding="utf-8", errors="replace") as handle:
+
+		# open without following links
+
+		with os.fdopen(file_open(self.workspace.root, path), encoding="utf-8", errors="replace") as handle:
 			for total, line in enumerate(handle, 1):
 				if start <= total < start + count:
 					text = line.rstrip("\r\n")
@@ -322,7 +377,10 @@ class Tools:
 			raise PathError("old and new must be strings; old must be non-empty")
 		if not os.path.isfile(path) or binary_check(path):
 			raise PathError("not an editable text file")
-		with open(path, "rb") as handle:
+
+		# open without following links
+
+		with os.fdopen(file_open(self.workspace.root, path), "rb") as handle:
 			raw = handle.read()
 
 		# decode errors become results
@@ -345,18 +403,62 @@ class Tools:
 		removed = max(0, len(old.splitlines()) - len(new.splitlines()))
 		destructive = new.strip() == "" or removed >= 20 or (len(before) >= 10 and removed * 2 > len(before))
 		diff = "\n".join(list(difflib.unified_diff(before, after, "a", "b", lineterm="", n=1))[2:42])
-		return {"destructive": destructive, "diff": diff, "_path": path, "_updated": updated, "_stat": os.stat(path)}
+
+		# include the content digest
+
+		return {"destructive": destructive, "diff": diff, "_path": path, "_updated": updated, "_digest": hashlib.sha256(raw).hexdigest()}
+
+	@staticmethod
+	def _plan_key(arguments: dict) -> str:
+
+		# use to key an approved plan
+
+		# key on sorted arguments
+
+		return json.dumps(arguments, sort_keys=True, default=str)
 
 	def tool_edit(self, arguments: dict) -> str:
 
-		# use to replace text in a file
+		# use to apply an approved edit
 
-		plan = self._edit_plan(arguments)
-		path, st = plan["_path"], plan["_stat"]
-		now = os.stat(path)
-		if (now.st_mtime_ns, now.st_size) != (st.st_mtime_ns, st.st_size):
-			return "error: file changed during edit; re-read it"
-		_file_replace(path, plan["_updated"].encode("utf-8"), now.st_mode & 0o7777)
+		# reuse the approved plan
+
+		plan = self._plans_pending.pop(self._plan_key(arguments), None) or self._edit_plan(arguments)
+
+		# drop stale plans
+
+		self._plans_pending = {}
+		path = plan["_path"]
+
+		# refuse protected paths
+
+		refusal = self.workspace.change_check(path)
+		if refusal:
+
+			# report the refusal
+
+			return f"error: {refusal}; change it yourself outside ADA"
+
+		# reread the current file
+
+		with os.fdopen(file_open(self.workspace.root, path), "rb") as handle:
+			raw = handle.read()
+
+			# keep the file mode
+
+			mode = os.fstat(handle.fileno()).st_mode & 0o7777
+
+		# compare against approved digest
+
+		if hashlib.sha256(raw).hexdigest() != plan["_digest"]:
+
+			# report the stale plan
+
+			return f"error: {self.workspace.path_relativize(path)} changed while waiting for approval; read it again"
+
+		# replace the file atomically
+
+		_file_replace(self.workspace.root, path, plan["_updated"].encode("utf-8"), mode)
 		added = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("+") and not diff_line.startswith("+++"))
 		dropped = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("-") and not diff_line.startswith("---"))
 		return f"edited {self.workspace.path_relativize(path)}: +{added} -{dropped} lines\n{plan['diff']}"
@@ -373,6 +475,15 @@ class Tools:
 		if len(content.encode("utf-8")) > 1_000_000:
 			return "error: content over 1 MB"
 		path = self.workspace.path_resolve(arguments.get("path"), must_exist=False)
+
+		# refuse protected paths
+
+		refusal = self.workspace.change_check(path)
+		if refusal:
+
+			# report the refusal
+
+			return f"error: {refusal}; change it yourself outside ADA"
 		if os.path.lexists(path):
 			return f"error: {self.workspace.path_relativize(path)} exists; use edit (write never overwrites)"
 		parent = os.path.dirname(path)
@@ -381,24 +492,48 @@ class Tools:
 		os.makedirs(parent, exist_ok=True)
 		if not Workspace.inside_check(os.path.realpath(parent), self.workspace.root):
 			return "error: path escapes workspace"
-		path_temporary = os.path.join(parent, f".ada-{os.getpid()}-{int(time.time() * 1000)}.tmp")
-		descriptor = os.open(path_temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+
+		# write through the held parent
+
+		descriptor_parent = directory_open(self.workspace.root, parent)
+
+		# name the temporary file
+
+		name_temporary = f".ada-{os.getpid()}-{int(time.time() * 1000)}.tmp"
 		try:
+
+			# create it beside the target
+
+			descriptor = os.open(name_temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=descriptor_parent)
+
+			# write and sync the content
+
 			with os.fdopen(descriptor, "wb") as handle:
 				handle.write(content.encode("utf-8"))
 				handle.flush()
 				os.fsync(handle.fileno())
 			try:
+
 				# link fails if target appeared
 
-				os.link(path_temporary, path)
+				os.link(name_temporary, os.path.basename(path), src_dir_fd=descriptor_parent, dst_dir_fd=descriptor_parent, follow_symlinks=False)
 			except FileExistsError:
+
+				# refuse to overwrite
+
 				return f"error: {self.workspace.path_relativize(path)} appeared concurrently; not overwritten"
 		finally:
 			try:
-				os.unlink(path_temporary)
+
+				# drop the temporary file
+
+				os.unlink(name_temporary, dir_fd=descriptor_parent)
 			except OSError:
 				pass
+
+			# release the held parent
+
+			os.close(descriptor_parent)
 		return f"created {self.workspace.path_relativize(path)} ({len(content.splitlines())} lines)"
 
 	# -- trash --------------------------------------------------------------
@@ -417,6 +552,15 @@ class Tools:
 			path_real = self.workspace.path_resolve(path_item)
 			if path_real == self.workspace.root:
 				return "error: the workspace itself cannot be trashed"
+
+			# refuse protected paths
+
+			refusal = self.workspace.change_check(path_item)
+			if refusal:
+
+				# report the refusal
+
+				return f"error: {refusal}; change it yourself outside ADA"
 
 			# a link goes to the trash itself, not what it points to
 
@@ -506,7 +650,11 @@ class Tools:
 		if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
 			return "error: argv must be a non-empty list of strings"
 		timeout = _integer_clamp(arguments.get("timeout"), self.configuration["shell_timeout"], 1, 600)
-		result = sandboxed_run(self.workspace.root, argv, _boolean_parse(arguments.get("write")), timeout, self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"])
+
+		# run in the sandbox
+
+		result = sandboxed_run(self.workspace.root, argv, _boolean_parse(arguments.get("write")), timeout, self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"],
+							**self._limits_build())
 		return _run_format(" ".join(argv)[:80], result)
 
 	# -- memory -------------------------------------------------------------
@@ -581,8 +729,11 @@ class Tools:
 			return f"error: unknown verify name {name!r}; available: {', '.join(names)}"
 		if entry.get("internal"):
 			return self._verify_internal_run(name)
+
+		# run the check sandboxed
+
 		result = sandboxed_run(self.workspace.root, entry["argv"], bool(entry.get("write")), max(self.configuration["shell_timeout"], 120),
-							self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"])
+							self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"], **self._limits_build())
 		if result["error"]:
 			return f"FAIL {name}: could not run: {result['error']}"
 		ok = result["returncode"] == 0 and not result["timed_out"]
@@ -663,23 +814,51 @@ def _run_format(label: str, result: dict, show_exit: bool = True) -> str:
 		head = f"exit={result['returncode']} " + head
 	return (head + "\n" + body).strip() or "(no output)"
 
-def _file_replace(path: str, data: bytes, mode: int) -> None:
+def _file_replace(root: str, path: str, data: bytes, mode: int) -> None:
 
 	# use to replace a file atomically
 
-	directory = os.path.dirname(path)
-	path_temporary = os.path.join(directory, f".ada-{os.getpid()}-{int(time.time() * 1000)}.tmp")
-	descriptor = os.open(path_temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+	# hold the parent open
+
+	descriptor_parent = directory_open(root, os.path.dirname(path))
+
+	# name the temporary file
+
+	name_temporary = f".ada-{os.getpid()}-{int(time.time() * 1000)}.tmp"
 	try:
+
+		# create it beside the target
+
+		descriptor = os.open(name_temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=descriptor_parent)
+
+		# write and sync the data
+
 		with os.fdopen(descriptor, "wb") as handle:
 			handle.write(data)
 			handle.flush()
 			os.fsync(handle.fileno())
-		os.chmod(path_temporary, mode)
-		os.replace(path_temporary, path)
+
+			# set the final mode
+
+			os.fchmod(handle.fileno(), mode)
+
+		# swap it into place
+
+		os.replace(name_temporary, os.path.basename(path), src_dir_fd=descriptor_parent, dst_dir_fd=descriptor_parent)
 	except BaseException:
 		try:
-			os.unlink(path_temporary)
+
+			# drop the temporary file
+
+			os.unlink(name_temporary, dir_fd=descriptor_parent)
 		except OSError:
 			pass
+
+		# pass the failure on
+
 		raise
+	finally:
+
+		# release the held parent
+
+		os.close(descriptor_parent)

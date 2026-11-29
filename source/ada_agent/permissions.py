@@ -39,6 +39,110 @@ INTERPRETERS = {"sh", "bash", "dash", "zsh", "fish", "ksh", "python", "python3",
 INTERPRETER_FLAGS = {"-c", "-e", "-E", "--eval", "-exec", "-execdir", "-x"}
 SYSTEM_READ_PREFIXES = ("/usr", "/bin", "/lib", "/lib64", "/sbin", "/dev/null", "/tmp", "/proc/self")
 
+# git options taking a value
+
+GIT_OPTIONS_VALUED = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
+
+# in-place rewrites and redirects
+
+PATTERN_IN_PLACE = re.compile(r"^(-[A-Za-z]*i|--in-place)")
+PATTERN_REDIRECT = re.compile(r"(?<![>&0-9])[0-9]?>(?![>&])\|?\s*(?!/dev/null\b)\S")
+
+def git_subcommand_find(argv: list) -> tuple[str, list]:
+
+	# use to find the subcommand
+
+	# skip the executable name
+
+	index = 1
+
+	# walk the arguments
+
+	while index < len(argv):
+		argument = argv[index]
+
+		# skip options with values
+
+		if argument in GIT_OPTIONS_VALUED:
+			index += 2
+			continue
+
+		# skip plain flags
+
+		if argument.startswith("-"):
+			index += 1
+			continue
+
+		# first word is the subcommand
+
+		return argument, list(argv[index + 1:])
+
+	# report no subcommand
+
+	return "", []
+
+def argv_destructive(argv) -> str | None:
+
+	# use to spot discarding commands
+
+	# ignore malformed commands
+
+	if not isinstance(argv, list) or not argv or not all(isinstance(argument, str) for argument in argv):
+		return None
+
+	# only git is checked
+
+	if os.path.basename(argv[0]) != "git":
+		return None
+
+	# find the subcommand
+
+	subcommand, arguments = git_subcommand_find(argv)
+
+	# checkout can discard work
+
+	if subcommand == "checkout" and ("--" in arguments or "." in arguments or set(arguments) & {"-f", "--force"}):
+
+		# report the reason
+
+		return "it discards uncommitted changes"
+
+	# restore can discard work
+
+	if subcommand == "restore" and ("--staged" not in arguments and "-S" not in arguments or set(arguments) & {"--worktree", "-W"}):
+
+		# report the reason
+
+		return "it discards uncommitted changes"
+
+	# hard reset discards work
+
+	if subcommand == "reset" and "--hard" in arguments:
+
+		# report the reason
+
+		return "it discards uncommitted changes"
+
+	# dropping stashes loses work
+
+	if subcommand == "stash" and arguments[:1] in (["drop"], ["clear"]):
+
+		# report the reason
+
+		return "it discards stashed changes"
+
+	# forced switch discards work
+
+	if subcommand == "switch" and set(arguments) & {"-f", "--force", "--discard-changes"}:
+
+		# report the reason
+
+		return "it discards uncommitted changes"
+
+	# anything else is fine
+
+	return None
+
 # permission failure
 
 class PermissionError_(Exception):
@@ -215,12 +319,70 @@ class Policy:
 		executable = os.path.basename(argv[0])
 		if executable in DENIED_EXECUTABLES:
 			return DENY, f"'{executable}' is not permitted (privilege escalation / network)"
-		if executable == "git" and "push" in argv[1:]:
+
+		# find the git subcommand
+
+		subcommand = git_subcommand_find(argv)[0] if executable == "git" else ""
+
+		# refuse git push
+
+		if subcommand == "push":
+
+			# report the denial
+
 			return DENY, "git push is denied"
-		if executable in DELETING_EXECUTABLES or set(argv[1:]) & DELETING_SUBCOMMANDS.get(executable, set()) or set(argv[1:]) & DELETING_FLAGS:
+
+		# git deletes by subcommand
+
+		if executable == "git":
+			is_deleting = subcommand in DELETING_SUBCOMMANDS["git"]
+		else:
+
+			# others delete by argument
+
+			is_deleting = bool(set(argv[1:]) & DELETING_SUBCOMMANDS.get(executable, set()))
+
+		# refuse any removal
+
+		if executable in DELETING_EXECUTABLES or is_deleting or set(argv[1:]) & DELETING_FLAGS:
+
+			# point to the trash tool
+
 			return DENY, "removal is denied; use the trash tool"
 		if executable in ("mv", "cp", "install", "ln") and "/dev/null" in argv[1:]:
 			return DENY, "removal is denied; use the trash tool"
+
+		# emptying files counts as removal
+
+		if executable == "truncate" or executable == "dd" and any(argument.startswith("of=") for argument in argv[1:]):
+
+			# point to edit or trash
+
+			return DENY, "emptying or overwriting files is denied; use the edit or trash tool"
+
+		# targets outside the workspace
+
+		if executable in ("mv", "cp", "install"):
+
+			# find the destination
+
+			target = self._target_find(argv)
+
+			# check destination is inside
+
+			if target and not Workspace.inside_check(os.path.realpath(os.path.join(self.workspace.root, target)), self.workspace.root):
+
+				# moves out lose files
+
+				if executable == "mv":
+
+					# refuse the move
+
+					return DENY, "moving files out of the workspace loses them; use the trash tool"
+
+				# refuse the copy
+
+				return DENY, "copies outside the workspace are lost when the command ends; copy inside it"
 
 		# commands run by interpreters, find and xargs are read for removals too
 
@@ -232,10 +394,76 @@ class Policy:
 			if bad:
 				return DENY, bad
 		if executable in INTERPRETERS and (executable == "env" or any(argument in INTERPRETER_FLAGS for argument in argv[1:])):
+
+			# redirects may overwrite files
+
+			if any(PATTERN_REDIRECT.search(argument) for argument in argv[1:]):
+
+				# ask about overwrites
+
+				return ASK, "it runs a command interpreter and may overwrite files"
 			return ASK, "it runs a command interpreter"
+
+		# in place rewrites ask
+
+		if executable in ("sed", "perl") and any(PATTERN_IN_PLACE.match(argument) for argument in argv[1:]):
+
+			# ask about rewrites
+
+			return ASK, "it rewrites files in place"
 		if executable in ("find",) and any(argument in ("-exec", "-execdir", "-ok", "-okdir") for argument in argv):
 			return ASK, "find can execute commands"
 		return None
+
+	@staticmethod
+	def _target_find(argv: list) -> str | None:
+
+		# use to find the copy target
+
+		# collect positional words
+
+		list_words = []
+
+		# skip the command name
+
+		index = 1
+
+		# walk the arguments
+
+		while index < len(argv):
+			argument = argv[index]
+
+			# explicit target flag
+
+			if argument in ("-t", "--target-directory"):
+
+				# use the next argument
+
+				return argv[index + 1] if index + 1 < len(argv) else None
+
+			# explicit target value
+
+			if argument.startswith("--target-directory="):
+
+				# use the value
+
+				return argument.split("=", 1)[1]
+
+			# everything after is positional
+
+			if argument == "--":
+				list_words += argv[index + 1:]
+				break
+
+			# keep positional words
+
+			if not argument.startswith("-"):
+				list_words.append(argument)
+			index += 1
+
+		# last word is the target
+
+		return list_words[-1] if len(list_words) >= 2 else None
 
 	def _token_path_check(self, token: str) -> str | None:
 
@@ -319,10 +547,38 @@ class Policy:
 		if tool == "trash":
 			paths = arguments.get("paths")
 			paths = paths if isinstance(paths, list) else []
+
+			# check each trashed path
+
+			for path_item in paths:
+
+				# look for protected targets
+
+				refusal = self.workspace.change_check(path_item) if isinstance(path_item, str) and path_item else None
+
+				# refuse protected paths
+
+				if refusal:
+
+					# report the refusal
+
+					return DENY, f"{refusal}; change it yourself outside ADA"
 			hits = [hit for path_item in paths if isinstance(path_item, str) for hit in self._rules_match(tool, None, path_item)]
 			return self._actions_combine(self._default_find(tool), hits), "moves files to the trash"
 		if tool in ("write", "edit"):
 			path = arguments.get("path") or ""
+
+			# look for protected target
+
+			refusal = self.workspace.change_check(path) if isinstance(path, str) and path else None
+
+			# refuse protected paths
+
+			if refusal:
+
+				# report the refusal
+
+				return DENY, f"{refusal}; change it yourself outside ADA"
 			path_relative = path
 			try:
 				path_relative = self.workspace.path_relativize(self.workspace.path_resolve(path, must_exist=(tool == "edit")))

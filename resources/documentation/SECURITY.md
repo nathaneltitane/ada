@@ -6,16 +6,20 @@
 | Filesystem scope | Workspace must be inside configured `roots` (realpath). All tools resolve paths with `realpath` and reject escapes, including via symlinked files or directories. |
 | Protected paths | `.git/`, `.ssh`, `.aws`, `.gnupg`, `.kube`, `.ada/`, `.env*` (except `.env.example/.sample/.template`), `*.pem`, `*.key`, `id_*`, `.netrc`, `.npmrc`, `.pypirc`, credentials/secrets files, `git-credentials`, `git-token`, `.credentials.json`: rejected by read/edit/write/list/grep/glob/git; masked inside the sandbox. |
 | Shell | Bubblewrap `--unshare-all` (network, pid, ipc, uts), `--clearenv`, `--die-with-parent`, `--new-session`, no home mount, `/usr` and system dirs read-only, fresh `/tmp`, workspace read-only unless `write=true` (always asks), `.git` read-only even when writable and `.git/config` masked. No bwrap or failed self-check: refuses to run (no unsandboxed fallback). |
-| Execution limits | Wall-time timeout, bounded memory (head+tail capture), process-group kill on every exit path. |
+| Execution limits | Wall-time timeout, bounded output (head+tail capture), process-group kill on every exit path; a systemd user scope caps memory (`sandbox_memory_mb`, 4096) and processes (`sandbox_processes`, 256), with a per-process memory limit when systemd is missing. |
+| Protected locations | ADA's settings and data folders and `protected_paths` (shell startup files, autostart, systemd user units, `.config/claude`, `.config/ollama`, `.gitconfig`) can be read but never changed: edit, write and trash refuse them, writable sandbox runs mount them read-only. Compared under their real and link names. |
 | Network | None inside the sandbox; `curl wget nc ssh scp ...` and `git push` are hard-denied before the sandbox. |
 | Privilege | `sudo su doas pkexec chroot nsenter mount ...` hard-denied. |
-| Removal | Nothing is ever deleted: `rm rmdir unlink shred srm wipe`, `find -delete`, `git rm`, `git clean`, `gio remove`, `rsync --delete`, moves to `/dev/null` and removals inside interpreter, `find -exec` and `xargs` commands are hard-denied, read-only or writable. The `trash` tool is the only removal: it moves paths to the trash with `gio trash` and asks by default. |
+| Removal | Nothing is ever deleted: `rm rmdir unlink shred srm wipe`, `truncate`, `dd of=`, `find -delete`, `git rm`, `git clean`, `gio remove`, `rsync --delete`, moves to `/dev/null`, `mv`/`cp`/`install` to a target outside the workspace (the sandbox `/tmp` is thrown away) and removals inside interpreter, `find -exec` and `xargs` commands are hard-denied, read-only or writable. The `trash` tool is the only removal: it moves paths to the trash with `gio trash` and asks by default. |
+| Discarding changes | `git checkout -- …`/`.`/`-f`, `git restore` of the work tree, `git reset --hard`, `git stash drop`/`clear` and `git switch -f` always ask as destructive and are never saved as "always". `sed -i`/`perl -i` and interpreter commands with a `>` redirect ask with a reason that says so. Git subcommands are read from the subcommand position only. |
+| Approved edits | The edit the user approves is the edit applied: the plan and a SHA-256 of the file are kept from the approval, and the edit is refused when the file changed in between. |
 | Permissions | Hard denies are code and cannot be configured away; deny beats ask beats allow; project config can only tighten; model text is never authorization; tool/file content is data. |
 
 ## Known limitations (read these)
-- **Python file tools run on the host, not in the sandbox.** They validate with `realpath` and use `O_NOFOLLOW`/atomic replace, but a race
-  where a parent directory is swapped for a symlink between check and use is not fully closed. A hard link inside the workspace to a file elsewhere is not detected.
-  Moving file tools into a helper process under bwrap is future work, not done.
+- **Python file tools run on the host, not in the sandbox.** `read`, `edit` and `write` open every directory from the workspace root down with
+  `O_NOFOLLOW` and work through the held parent, so a directory or file swapped for a link between check and use is refused. `list`, `glob`, `grep`
+  and `trash` still resolve by path. Reading a file with more than one hard link asks first, since the other link may be outside the workspace;
+  `grep` does not check hard links. Edits replace the file atomically, which breaks a hard link instead of writing through it.
 - A read-only workspace is not confidentiality: everything readable in the workspace is readable by approved commands. Protected files are masked only if found by a bounded scan
   (`sandbox_mask_limit`, default 50,000 entries; larger workspaces make the shell refuse to run). Files created during a command are not masked. Directories in the default excludes
   (`node_modules`, `build` ...) are not scanned for secrets.
@@ -28,6 +32,6 @@
 - Sessions on disk (0600) contain tool outputs, which may include source code. Protected files are never read by tools, so their contents are not persisted via tools.
 - The memory index and the project file (`AGENTS.md`) go into the instructions as the user's own words. A project file in a cloned repository
   is read only when its directory is trusted, is never followed through a link and is cut at `project_file_chars`; read it before trusting a directory
-  you did not write. Memory topics live in the settings folder (`~/.config/ada/memory/`); the memory tool asks before saving or forgetting one, but when your home folder is a trusted directory the file tools can reach that folder like any other file.
+  you did not write. Memory topics live in the settings folder (`~/.config/ada/memory/`); the memory tool asks before saving or forgetting one, and the file tools can read that folder but never change it, even when your home folder is a trusted directory.
 - Approval prompts show a summary; always read the argv before approving.
-- Not implemented: syntax highlighting, per-command network allowlists, resource (CPU/memory) cgroup limits for sandboxed commands.
+- Not implemented: syntax highlighting, per-command network allowlists, processor time caps beyond the wall-time timeout.

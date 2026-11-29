@@ -57,7 +57,8 @@ class Environment:
 		if git:
 			git_initialize(self.directory_workspace)
 		self.configuration, _ = module_configuration.configuration_load(None, {"roots": [self.root], **(configuration_override or {})})
-		self.workspace = Workspace(self.directory_workspace, self.configuration["roots"], self.directory_configuration)
+		self.workspace = Workspace(self.directory_workspace, self.configuration["roots"], self.directory_configuration,
+								   paths_protected=module_configuration.paths_protected_list(self.configuration))
 		data = {"version": 1, "autonomy": "guided", "defaults": {}, "rules": []}
 		data.update(permissions_override or {})
 		self.policy = module_permissions.Policy(data, self.workspace)
@@ -80,6 +81,13 @@ class Environment:
 		# use to join a workspace path
 
 		return os.path.join(self.directory_workspace, path_relative)
+
+def environment_protect(environment, paths_relative: list) -> None:
+
+	# use to protect workspace paths
+
+	environment.configuration["protected_paths"] = [environment.path_join(path_relative) for path_relative in paths_relative]
+	environment.workspace.paths_protected = module_configuration.paths_protected_list(environment.configuration)
 
 # scripted ollama chat server
 

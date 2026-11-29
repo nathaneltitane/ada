@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import fnmatch
 import os
 import re
@@ -149,7 +150,8 @@ def ignore_load(directory_configuration: str, extra: list[str], workspace: str |
 # workspace root and paths
 
 class Workspace:
-	def __init__(self, root: str, allowed_roots: list[str], directory_ignore: str, extra_ignore: list[str] | None = None):
+	def __init__(self, root: str, allowed_roots: list[str], directory_ignore: str, extra_ignore: list[str] | None = None,
+				 paths_protected: list[str] | None = None):
 
 		# use to open a workspace inside the roots
 
@@ -161,6 +163,10 @@ class Workspace:
 		self.root = real
 		self.is_git = self._git_detect()
 		self.ignore = ignore_load(directory_ignore, extra_ignore or [], real, use_gitignore=not self.is_git)
+
+		# store protected paths
+
+		self.paths_protected = list(paths_protected or [])
 
 	@staticmethod
 	def inside_check(path: str, root: str) -> bool:
@@ -208,6 +214,59 @@ class Workspace:
 		if not allow_protected and protected_check(lexical):
 			raise PathError(f"protected path: {lexical}")
 		return real
+
+	def change_check(self, path: str) -> str | None:
+
+		# use to refuse protected changes
+
+		# normalise against the root
+
+		path_lexical = os.path.normpath(path if os.path.isabs(path) else os.path.join(self.root, path))
+
+		# check lexical and real forms
+
+		for path_item in (path_lexical, os.path.realpath(path_lexical)):
+
+			# visit each protected path
+
+			for path_protected in self.paths_protected:
+
+				# refuse paths inside protected
+
+				if self.inside_check(path_item, path_protected):
+
+					# report the refusal
+
+					return f"protected path: {path_item}"
+
+		# allow unprotected paths
+
+		return None
+
+	def protected_inside_list(self) -> list[str]:
+
+		# use to list protected paths here
+
+		# collect matching paths
+
+		list_inside = []
+
+		# visit each protected path
+
+		for path_protected in self.paths_protected:
+
+			# resolve the real path
+
+			path_real = os.path.realpath(path_protected)
+
+			# keep existing paths inside
+
+			if self.inside_check(path_real, self.root) and path_real != self.root and os.path.exists(path_real) and path_real not in list_inside:
+				list_inside.append(path_real)
+
+		# return the matches
+
+		return list_inside
 
 	# -- enumeration --------------------------------------------------------
 
@@ -291,6 +350,91 @@ class Workspace:
 						continue
 					yield path_relative, False
 			stack.extend(reversed(subdirectories))
+
+def directory_open(root: str, path_directory: str) -> int:
+
+	# use to open directories safely
+
+	# find path below root
+
+	path_relative = os.path.relpath(path_directory, root)
+
+	# root needs no steps
+
+	if path_relative == ".":
+		parts = []
+	elif path_relative.startswith(".."):
+
+		# refuse paths outside root
+
+		raise PathError(f"path escapes workspace: {path_directory}")
+	else:
+
+		# split into directory names
+
+		parts = path_relative.split(os.sep)
+
+	# open the root directory
+
+	descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+	try:
+
+		# step into each directory
+
+		for part in parts:
+
+			# open child without links
+
+			descriptor_next = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
+
+			# release the parent
+
+			os.close(descriptor)
+
+			# advance to the child
+
+			descriptor = descriptor_next
+	except OSError as error:
+
+		# release on failure
+
+		os.close(descriptor)
+
+		# refuse a changed path
+
+		raise PathError(f"path changed during the call: {path_directory}") from error
+
+	# return the held directory
+
+	return descriptor
+
+def file_open(root: str, path: str, flags: int = os.O_RDONLY, mode: int = 0o644) -> int:
+
+	# use to open a file without following links
+
+	# hold the parent open
+
+	descriptor_directory = directory_open(root, os.path.dirname(path))
+	try:
+
+		# open without following links
+
+		return os.open(os.path.basename(path), flags | os.O_NOFOLLOW, mode, dir_fd=descriptor_directory)
+	except OSError as error:
+
+		# detect a swapped link
+
+		if error.errno == errno.ELOOP:
+
+			# refuse a changed path
+
+			raise PathError(f"path changed during the call: {path}") from error
+
+		# pass other errors on
+
+		raise
+	finally:
+		os.close(descriptor_directory)
 
 def git_environment_create() -> dict:
 

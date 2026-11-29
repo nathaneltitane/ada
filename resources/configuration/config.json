@@ -195,6 +195,37 @@
 
 	// "sandbox_mask_limit": 50000,
 
+	// memory cap in megabytes for each sandboxed command, so one runaway build cannot freeze the machine (--sandbox-memory-mb)
+	// a systemd user scope caps the whole command; without systemd each process gets its own memory limit
+	// range: 0 or more; 0 turns the cap off
+
+	// "sandbox_memory_mb": 4096,
+
+	// process cap for each sandboxed command, needs a systemd user scope (--sandbox-processes)
+	// range: 0 or more; 0 turns the cap off
+
+	// "sandbox_processes": 256,
+
+	// ── protected paths ──────────────────────────────────────────────────────
+
+	// files and directories no tool may change: edit, write and trash refuse them and writable commands see them read only
+	// ADA's own settings and data folders are always protected on top of this list; reading stays allowed
+	// range: a list of file and directory paths; ~ is expanded, links count under both names
+
+	// "protected_paths": [
+	// 	"~/.bashrc",
+	// 	"~/.bash_profile",
+	// 	"~/.bash_aliases",
+	// 	"~/.bash_logout",
+	// 	"~/.profile",
+	// 	"~/.zshrc",
+	// 	"~/.config/autostart",
+	// 	"~/.config/systemd",
+	// 	"~/.config/claude",
+	// 	"~/.config/ollama",
+	// 	"~/.gitconfig"
+	// ],
+
 	// search time limit in seconds for glob and grep (--search-timeout)
 	// range: 1 or more
 

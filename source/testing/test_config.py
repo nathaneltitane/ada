@@ -150,5 +150,37 @@ class ConfigTests(unittest.TestCase):
 				with self.assertRaises(C.ConfigError, msg=key):
 					C.configuration_load(None, {key: 0})
 
+	def test_protected_paths_and_caps_validated(self):
+
+		# use to check protection and caps validated
+
+		with Environment():
+
+			# protected paths must be strings
+
+			for value in ("~/.bashrc", [1], [""]):
+				with self.assertRaises(C.ConfigError, msg=repr(value)):
+					C.configuration_load(None, {"protected_paths": value})
+
+			# caps refuse negatives
+
+			for key in ("sandbox_memory_mb", "sandbox_processes"):
+				with self.assertRaises(C.ConfigError, msg=key):
+					C.configuration_load(None, {key: -1})
+
+	def test_configuration_directory_protected(self):
+
+		# use to check configuration directory protected
+
+		with Environment() as environment:
+
+			# list holds the configuration directory
+
+			self.assertIn(C.configuration_locate(), C.paths_protected_list(environment.configuration))
+
+			# list holds it without settings
+
+			self.assertIn(C.configuration_locate(), C.paths_protected_list({"protected_paths": []}))
+
 if __name__ == "__main__":
 	unittest.main()

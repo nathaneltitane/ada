@@ -167,8 +167,24 @@ class Agent:
 			return "error: nothing was changed in this request; the built-in checks run only after an edit, write or shell change. Answer instead."
 		preflight = self.tools.call_preflight(name, arguments)
 		action, reason = self.policy.action_decide(preflight["policy_tool"], preflight["policy_args"])
-		if action == ALLOW and preflight.get("destructive"):
-			action, reason = self.policy._default_find("destructive"), "potentially destructive change"
+
+		# destructive calls always ask
+
+		is_destructive = bool(preflight.get("destructive"))
+		if is_destructive and action != DENY:
+
+			# deny or ask by default
+
+			action = DENY if self.policy._default_find("destructive") == DENY else ASK
+
+			# prefer the specific reason
+
+			reason = preflight.get("destructive_reason") or "potentially destructive change"
+		elif action == ALLOW and preflight.get("caution"):
+
+			# caution forces an ask
+
+			action, reason = ASK, preflight["caution"]
 		approval_key = key
 		if action == DENY:
 			self.interface.denial_show(preflight["summary"], reason)
@@ -177,7 +193,10 @@ class Agent:
 			asked = time.monotonic()
 			answer = self.interface.approval_ask(preflight["summary"], reason, preflight.get("diff", ""))
 			turn.approval_s += time.monotonic() - asked
-			if answer == "always" and reason != "potentially destructive change" and not (preflight["policy_args"] or {}).get("write"):
+
+			# remember only safe approvals
+
+			if answer == "always" and not is_destructive and not (preflight["policy_args"] or {}).get("write"):
 				self.always.add(approval_key)
 				try:
 					self.policy.approval_save(approval_key)

@@ -1,4 +1,4 @@
-.TH ADA 1 "2026-11-28" "ADA 0.2.0" "User Commands"
+.TH ADA 1 "2026-11-29" "ADA 0.2.1" "User Commands"
 .SH NAME
 ada \- Local Autonomous Development Agent
 .SH SYNOPSIS
@@ -168,6 +168,12 @@ Time limit for a search in seconds.
 .BI \-\-sandbox\-mask\-limit " number"
 Most protected paths the sandbox hides.
 .TP
+.BI \-\-sandbox\-memory\-mb " number"
+Memory cap in megabytes for each sandboxed command, 0 turns it off.
+.TP
+.BI \-\-sandbox\-processes " number"
+Process cap for each sandboxed command, 0 turns it off.
+.TP
 .BI \-\-request\-timeout " number"
 Time limit for a model request in seconds.
 .TP
@@ -254,6 +260,13 @@ To be asked again, remove its line from
 .SH TRUSTED DIRECTORIES
 ADA only works in the directories you trust.
 Starting it somewhere new asks to add that directory, and a yes keeps it trusted for good.
+.SH PROTECTED PATHS
+ADA never changes its own settings and data folders, or the files and directories in
+.B protected_paths
+in
+.IR config.json :
+shell startup files, autostart and systemd user folders, other agents' settings and the global Git settings by default.
+ADA can still read them, but edits, new files and trash calls are refused, and writable commands see them read only.
 .SH FILES
 .TP
 .I ~/.config/ada/config.json

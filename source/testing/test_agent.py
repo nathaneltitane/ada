@@ -405,5 +405,55 @@ class ClipTests(unittest.TestCase):
 		self.assertLessEqual(len(out), 1100)
 		self.assertEqual(text_clip("short", 1000), ("short", False))
 
+class ApprovalFlowTests(unittest.TestCase):
+	def test_destructive_shell_asks_and_never_saved(self):
+
+		# use to check destructive shell asks
+
+		with Environment({"a.txt": "x"}, git=True) as environment:
+
+			# keep approvals in the configuration directory
+
+			environment.policy.path_approvals = os.path.join(environment.directory_configuration, "approvals.json")
+
+			# script a hard reset
+
+			script = [chunks_call(("shell", {"argv": ["git", "reset", "--hard"]})), chunks_text("done")]
+			agent, mock, interface = agent_make(environment, script, StubInterface(["always"]))
+			agent.turn_run("reset")
+			mock.close()
+
+			# the interface was asked with the reason
+
+			self.assertEqual(len(interface.asked), 1)
+			self.assertEqual(interface.asked[0][1], "it discards uncommitted changes")
+
+			# always is not kept
+
+			self.assertEqual(agent.always, set())
+			self.assertFalse(os.path.exists(environment.policy.path_approvals))
+
+	def test_hard_linked_read_asks(self):
+
+		# use to check hard linked read asks
+
+		with Environment({"a.txt": "x\n"}) as environment:
+
+			# link a second name
+
+			os.link(environment.path_join("a.txt"), environment.path_join("b.txt"))
+
+			# script a read
+
+			script = [chunks_call(("read", {"path": "a.txt"})), chunks_text("done")]
+			agent, mock, interface = agent_make(environment, script, StubInterface(["no"]))
+			agent.turn_run("read")
+			mock.close()
+
+			# the caution reason was shown
+
+			self.assertEqual(len(interface.asked), 1)
+			self.assertEqual(interface.asked[0][1], "the file is linked elsewhere and may expose another file")
+
 if __name__ == "__main__":
 	unittest.main()

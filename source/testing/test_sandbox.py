@@ -170,5 +170,89 @@ class RealSandboxTests(unittest.TestCase):
 			out = environment.tools.tool_run("shell", {"argv": ["sleep", "30"], "timeout": 2})
 			self.assertIn("TIMED OUT", out)
 
+class ResourceLimitTests(unittest.TestCase):
+	def setUp(self):
+
+		# use to keep the sandbox state
+
+		self.state_saved = dict(S._sandbox_state)
+
+	def tearDown(self):
+
+		# use to restore the sandbox state
+
+		S._sandbox_state.clear()
+		S._sandbox_state.update(self.state_saved)
+
+	def test_limits_off_when_zero(self):
+
+		# use to check zero limits off
+
+		self.assertEqual(S.limits_apply(0, 0), ([], None))
+
+	def test_limits_with_scope(self):
+
+		# use to check scope limits prefix
+
+		# force a working scope
+
+		S._sandbox_state["scope"] = True
+
+		# prefix holds both caps
+
+		prefix, preexec = S.limits_apply(512, 32)
+		self.assertIsNone(preexec)
+		self.assertIn("MemoryMax=512M", prefix)
+		self.assertIn("TasksMax=32", prefix)
+		self.assertEqual(prefix[-1], "--")
+
+	def test_limits_without_scope(self):
+
+		# use to check fallback limits
+
+		# force a missing scope
+
+		S._sandbox_state["scope"] = False
+
+		# fallback is a callable
+
+		prefix, preexec = S.limits_apply(512, 32)
+		self.assertEqual(prefix, [])
+		self.assertTrue(callable(preexec))
+
+	def test_readonly_paths_bound(self):
+
+		# use to check readonly path binds
+
+		with Environment({"keep.txt": "x"}) as environment:
+			path = environment.path_join("keep.txt")
+
+			# writable run adds the bind
+
+			command = S.bubblewrap_argv_build(environment.directory_workspace, True, ["sh"], [], [], paths_readonly=[path])
+			position = command.index("--ro-bind", command.index("--bind"))
+			self.assertEqual(command[position:position + 3], ["--ro-bind", path, path])
+
+			# readonly run adds none
+
+			command = S.bubblewrap_argv_build(environment.directory_workspace, False, ["sh"], [], [], paths_readonly=[path])
+			self.assertNotIn(["--ro-bind", path, path], [command[index:index + 3] for index in range(len(command) - 2)])
+
+	@unittest.skipUnless(HAVE_BWRAP and S.scope_check(), "bubblewrap or scope not available")
+	def test_memory_cap_enforced(self):
+
+		# use to check memory cap enforced
+
+		with Environment({"a": "b"}) as environment:
+
+			# allocate more than the cap
+
+			result = S.sandboxed_run(environment.directory_workspace, ["python3", "-c", "x = bytearray(300 * 1024 * 1024); print(len(x))"],
+									 False, 30, 10000, 1000, memory_mb=128)
+
+			# the command must fail
+
+			self.assertNotEqual(result["returncode"], 0, result)
+
 if __name__ == "__main__":
 	unittest.main()

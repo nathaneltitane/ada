@@ -159,5 +159,143 @@ class PermissionTests(unittest.TestCase):
 			with self.assertRaises(P.PermissionError_):
 				P.permissions_load(environment.directory_configuration)
 
+class ProtectedPathTests(unittest.TestCase):
+	def test_protected_changes_denied(self):
+
+		# use to check protected changes denied
+
+		with Environment({"keep.txt": "x", "guarded/inner.txt": "x", "other.txt": "x"}) as environment:
+
+			# protect a file and a directory
+
+			environment_protect(environment, ["keep.txt", "guarded"])
+			decide = environment.policy.action_decide
+
+			# changes must be denied
+
+			for tool, arguments in (("edit", {"path": "keep.txt"}), ("write", {"path": "keep.txt"}), ("trash", {"paths": ["keep.txt"]}),
+									("edit", {"path": "guarded/inner.txt"}), ("write", {"path": "guarded/new.txt"}), ("trash", {"paths": ["guarded"]})):
+				verdict = decide(tool, arguments)
+				self.assertEqual(verdict[0], DENY, (tool, arguments))
+				self.assertIn("protected path", verdict[1])
+
+			# reads stay allowed
+
+			self.assertEqual(decide("read", {"path": "keep.txt"})[0], ALLOW)
+			self.assertEqual(decide("read", {"path": "guarded/inner.txt"})[0], ALLOW)
+
+			# unprotected files stay editable
+
+			self.assertEqual(decide("edit", {"path": "other.txt"})[0], ALLOW)
+
+	def test_symlink_to_protected_denied(self):
+
+		# use to check symlink to protected denied
+
+		with Environment({"keep.txt": "x"}) as environment:
+
+			# protect a file and link it
+
+			environment_protect(environment, ["keep.txt"])
+			os.symlink(environment.path_join("keep.txt"), environment.path_join("link.txt"))
+
+			# the link must be denied
+
+			verdict = environment.policy.action_decide("edit", {"path": "link.txt"})
+			self.assertEqual(verdict[0], DENY)
+			self.assertIn("protected path", verdict[1])
+			self.assertEqual(environment.policy.action_decide("trash", {"paths": ["link.txt"]})[0], DENY)
+
+class RemovalDetectionTests(unittest.TestCase):
+	def test_emptying_commands_denied(self):
+
+		# use to check emptying commands denied
+
+		with Environment({"a": "x"}) as environment:
+
+			# truncate and dd must be denied
+
+			for argv in (["truncate", "-s", "0", "a"], ["dd", "if=/dev/zero", "of=a"]):
+				self.assertEqual(environment.policy.action_decide("shell", {"argv": argv})[0], DENY, argv)
+
+	def test_targets_outside_workspace_denied(self):
+
+		# use to check outside targets denied
+
+		with Environment({"a": "x"}) as environment:
+			decide = environment.policy.action_decide
+
+			# moves and copies out must be denied
+
+			for argv in (["mv", "a", "/tmp/x"], ["cp", "a", "/tmp/x"], ["install", "a", "/tmp/x"], ["mv", "-t", "/tmp/x", "a"],
+						 ["cp", "--target-directory=/tmp/x", "a"]):
+				self.assertEqual(decide("shell", {"argv": argv})[0], DENY, argv)
+
+			# moves inside must ask
+
+			self.assertEqual(decide("shell", {"argv": ["mv", "a", "b"]})[0], ASK)
+			self.assertEqual(decide("shell", {"argv": ["cp", "a", "b"]})[0], ASK)
+
+	def test_git_destructive_detected(self):
+
+		# use to check git destructive detected
+
+		# destructive commands give a reason
+
+		for argv in (["git", "checkout", "--", "a"], ["git", "checkout", "."], ["git", "restore", "a"], ["git", "reset", "--hard"],
+					 ["git", "stash", "drop"], ["git", "switch", "-f", "main"]):
+			self.assertIsNotNone(P.argv_destructive(argv), argv)
+
+		# safe commands give none
+
+		for argv in (["git", "restore", "--staged", "a"], ["git", "checkout", "main"], ["git", "status"]):
+			self.assertIsNone(P.argv_destructive(argv), argv)
+
+	def test_in_place_and_interpreter_reasons(self):
+
+		# use to check in place reasons
+
+		with Environment({"a": "x"}) as environment:
+			judge = environment.policy.argv_judge
+
+			# in place rewrites ask
+
+			self.assertEqual(judge(["sed", "-i", "s/a/b/", "a"]), (ASK, "it rewrites files in place"))
+			self.assertEqual(judge(["perl", "-pi", "s/a/b/", "a"]), (ASK, "it rewrites files in place"))
+
+			# redirects may overwrite
+
+			verdict = judge(["bash", "-c", "echo x > a"])
+			self.assertEqual(verdict[0], ASK)
+			self.assertIn("may overwrite files", verdict[1])
+
+			# null redirects stay plain
+
+			self.assertEqual(judge(["bash", "-c", "echo x > /dev/null"]), (ASK, "it runs a command interpreter"))
+
+	def test_git_push_and_removal_checks(self):
+
+		# use to check git push checks
+
+		with Environment({"a": "x"}, git=True) as environment:
+			judge = environment.policy.argv_judge
+
+			# a grep for push is fine
+
+			self.assertIsNone(judge(["git", "log", "--grep", "push"]))
+
+			# options before push are seen
+
+			self.assertEqual(judge(["git", "-C", ".", "push"])[0], DENY)
+			self.assertEqual(judge(["git", "-c", "a=b", "push"])[0], DENY)
+
+			# a grep for rm is no removal
+
+			self.assertIsNone(judge(["git", "log", "--grep", "rm"]))
+
+			# git rm is removal
+
+			self.assertEqual(judge(["git", "rm", "x"])[0], DENY)
+
 if __name__ == "__main__":
 	unittest.main()

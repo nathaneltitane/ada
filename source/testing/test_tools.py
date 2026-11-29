@@ -1,6 +1,6 @@
 import os, stat, unittest
 from helpers import *  # noqa
-from ada_agent.filesystem import PathError, protected_check, Workspace
+from ada_agent.filesystem import PathError, file_open, protected_check, Workspace
 
 class FilesystemTests(unittest.TestCase):
 	def test_boundary_and_symlink_escape(self):
@@ -293,6 +293,137 @@ class VerifyTests(unittest.TestCase):
 			else:
 				self.assertFalse(out.startswith("PASS"))
 				self.assertIn("sandbox unavailable", out)
+
+class ProtectedToolTests(unittest.TestCase):
+	def test_protected_paths_refused_by_tools(self):
+
+		# use to check tools refuse protected paths
+
+		with Environment({"keep.txt": "x\n", "guarded/inner.txt": "x\n"}) as environment:
+
+			# protect a file and a directory
+
+			environment_protect(environment, ["keep.txt", "guarded"])
+			run = environment.tools.tool_run
+
+			# edit must be refused
+
+			self.assertTrue(run("edit", {"path": "keep.txt", "old": "x", "new": "y"}).startswith("error: protected path"))
+			self.assertTrue(run("edit", {"path": "guarded/inner.txt", "old": "x", "new": "y"}).startswith("error: protected path"))
+
+			# write must be refused
+
+			self.assertTrue(run("write", {"path": "guarded/new.txt", "content": "x"}).startswith("error: protected path"))
+			self.assertFalse(os.path.exists(environment.path_join("guarded/new.txt")))
+
+			# trash must be refused
+
+			self.assertTrue(run("trash", {"paths": ["keep.txt"]}).startswith("error: protected path"))
+			self.assertTrue(run("trash", {"paths": ["guarded"]}).startswith("error: protected path"))
+
+			# files keep their content
+
+			self.assertEqual(open(environment.path_join("keep.txt")).read(), "x\n")
+			self.assertEqual(open(environment.path_join("guarded/inner.txt")).read(), "x\n")
+
+	def test_symlink_to_protected_refused(self):
+
+		# use to check symlink to protected refused
+
+		with Environment({"keep.txt": "x\n"}) as environment:
+
+			# protect a file and link it
+
+			environment_protect(environment, ["keep.txt"])
+			os.symlink(environment.path_join("keep.txt"), environment.path_join("link.txt"))
+
+			# edit through the link must be refused
+
+			out = environment.tools.tool_run("edit", {"path": "link.txt", "old": "x", "new": "y"})
+			self.assertTrue(out.startswith("error: protected path"), out)
+
+			# file keeps its content
+
+			self.assertEqual(open(environment.path_join("keep.txt")).read(), "x\n")
+
+	def test_protected_inside_list(self):
+
+		# use to check protected inside list
+
+		with Environment({"keep.txt": "x", "guarded/inner.txt": "x"}) as environment:
+
+			# protect inside and outside paths
+
+			environment_protect(environment, ["keep.txt", "guarded"])
+			environment.workspace.paths_protected.append(os.path.join(environment.root, "outside.txt"))
+			open(os.path.join(environment.root, "outside.txt"), "w").write("x")
+
+			# only inside paths are listed
+
+			listed = environment.workspace.protected_inside_list()
+			self.assertEqual(sorted(listed), sorted([environment.path_join("keep.txt"), environment.path_join("guarded")]))
+
+class ApprovedDiffTests(unittest.TestCase):
+	def test_edit_applies_when_unchanged(self):
+
+		# use to check unchanged edit applies
+
+		with Environment({"a.txt": "one\n"}) as environment:
+			arguments = {"path": "a.txt", "old": "one", "new": "two"}
+
+			# approve then run
+
+			environment.tools.call_preflight("edit", arguments)
+			self.assertTrue(environment.tools.tool_run("edit", arguments).startswith("edited"))
+
+			# file holds the edit
+
+			self.assertEqual(open(environment.path_join("a.txt")).read(), "two\n")
+
+	def test_edit_refused_when_changed(self):
+
+		# use to check changed edit refused
+
+		with Environment({"a.txt": "one\n"}) as environment:
+			arguments = {"path": "a.txt", "old": "one", "new": "two"}
+
+			# approve the plan
+
+			environment.tools.call_preflight("edit", arguments)
+
+			# change the file outside
+
+			open(environment.path_join("a.txt"), "w").write("one\nthree\n")
+
+			# edit must be refused
+
+			out = environment.tools.tool_run("edit", arguments)
+			self.assertIn("changed while waiting for approval", out)
+
+			# file keeps outside change
+
+			self.assertEqual(open(environment.path_join("a.txt")).read(), "one\nthree\n")
+
+class LinkSafeOpenTests(unittest.TestCase):
+	def test_file_open_refuses_linked_parent(self):
+
+		# use to check linked parent refused
+
+		with Environment({"real/a.txt": "x"}) as environment:
+
+			# link a directory
+
+			os.symlink(environment.path_join("real"), environment.path_join("alias"))
+
+			# plain open works
+
+			descriptor = file_open(environment.directory_workspace, environment.path_join("real/a.txt"))
+			os.close(descriptor)
+
+			# linked parent must raise
+
+			with self.assertRaises(PathError):
+				file_open(environment.directory_workspace, environment.path_join("alias/a.txt"))
 
 if __name__ == "__main__":
 	unittest.main()
