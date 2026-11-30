@@ -18,6 +18,8 @@
   re-indented in the file's own style. `replace_all` changes every occurrence, and `edits` takes several replacements, all or none.
 - `write` may replace a file read first: it always asks, shows the diff, writes exactly what was approved, keeps the file mode, and is
   marked destructive when it removes most of the file.
+- Memory and process caps use a systemd scope only when the user's systemd has the memory and pids controllers; elsewhere the
+  address-space limit applies, where a scope used to accept the caps and ignore them. The live benchmark reads commented settings.
 - `benchmarks/bench.py` is now `benchmarks/benchmark.py`, and its `--repo` option is `--repository`.
 - Documentation: ADA's `temperature` wins over the model file's own; `top_p`, `top_k` and the rest still come from the model file.
 

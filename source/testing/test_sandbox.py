@@ -254,5 +254,21 @@ class ResourceLimitTests(unittest.TestCase):
 
 			self.assertNotEqual(result["returncode"], 0, result)
 
+	@unittest.skipUnless(HAVE_BWRAP, "bubblewrap not available")
+	def test_memory_cap_without_scope(self):
+
+		# use to check the address space fallback caps memory
+
+		state_saved = dict(module_sandbox._sandbox_state)
+		module_sandbox._sandbox_state["scope"] = False
+		try:
+			with Environment({"a": "b"}) as environment:
+				result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "x = bytearray(300 * 1024 * 1024); print(len(x))"],
+										 False, 30, 10000, 1000, memory_mb=128)
+				self.assertNotEqual(result["returncode"], 0, result)
+		finally:
+			module_sandbox._sandbox_state.clear()
+			module_sandbox._sandbox_state.update(state_saved)
+
 if __name__ == "__main__":
 	unittest.main()

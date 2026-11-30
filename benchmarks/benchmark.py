@@ -56,12 +56,17 @@ def environment_make(temporary, roots, rules=(), verify=None, model=None):
 
 	# use to build an isolated environment
 
-	directory_configuration = os.path.join(temporary, "cfg")
+	from ada_agent import config as module_configuration, jsonc as module_jsonc
+	directory_configuration = os.path.join(temporary, "configuration")
 	os.makedirs(directory_configuration, exist_ok=True)
 	base = {}
-	configuration_user = os.path.join(os.path.expanduser("~/.config/ada"), "config.json")
+
+	# the user's settings file may hold comments
+
+	directory_user = module_configuration.configuration_locate()
+	configuration_user = os.path.join(directory_user, "config.json")
 	if os.path.exists(configuration_user):
-		base = json.load(open(configuration_user))
+		base = module_jsonc.text_parse(open(configuration_user).read())
 	base["roots"] = list(roots) + base.get("roots", [])
 	if verify:
 		base["verify"] = verify
@@ -70,7 +75,7 @@ def environment_make(temporary, roots, rules=(), verify=None, model=None):
 	json.dump(base, open(os.path.join(directory_configuration, "config.json"), "w"))
 	json.dump({"version": 1, "autonomy": "guided", "defaults": {}, "rules": list(rules)}, open(os.path.join(directory_configuration, "permissions.json"), "w"))
 	for name in ("system.md", "ignore"):
-		source = os.path.join(os.path.expanduser("~/.config/ada"), name)
+		source = os.path.join(directory_user, name)
 		shutil.copy(source if os.path.exists(source) else os.path.join(ROOT, "resources", "configuration", name), os.path.join(directory_configuration, name))
 	return {**os.environ, "ADA_CONFIG_DIR": directory_configuration, "ADA_DATA_DIR": os.path.join(temporary, "data")}
 
@@ -182,7 +187,7 @@ def benchmark_live(arguments):
 		git_run(directory_development, "add", "-A")
 		git_run(directory_development, "commit", "-qm", "init")
 		command_verify = ["python3", "-B", "-m", "unittest", "-q"]
-		environment_scenario_e = environment_make(temporary + "/e", [temporary], rules=[{"action": "allow", "tool": "verify", "argv": command_verify}], verify={"unit": {"argv": command_verify}}, model=arguments.model)
+		environment_scenario_e = environment_make(os.path.join(temporary, "scenario_e"), [temporary], rules=[{"action": "allow", "tool": "verify", "argv": command_verify}], verify={"unit": {"argv": command_verify}}, model=arguments.model)
 		result = result_summarize(ada_run(directory_development, "average() in package/calculator.py returns wrong values and test_calculator.py fails. Investigate, fix the defect with a targeted edit, run the verify tool with name 'unit', and report what you changed and the result.", environment_scenario_e, ["--no-session"]))
 		check = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=directory_development, capture_output=True, text=True)
 		result["independent_test_pass"] = check.returncode == 0
@@ -198,7 +203,7 @@ def benchmark_live(arguments):
 		git_run(directory_endurance, "init", "-q")
 		git_run(directory_endurance, "add", "-A")
 		git_run(directory_endurance, "commit", "-qm", "init")
-		environment_scenario_f = environment_make(temporary + "/f", [temporary], model=arguments.model)
+		environment_scenario_f = environment_make(os.path.join(temporary, "scenario_f"), [temporary], model=arguments.model)
 		steps = []
 		for index in range(8):
 			extra = ["--resume"] if index else []

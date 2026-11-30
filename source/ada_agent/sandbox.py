@@ -157,6 +157,22 @@ def scope_environment_create() -> dict:
 
 	return env
 
+def controllers_delegated() -> bool:
+
+	# use to check memory and process control reach user scopes
+
+	identifier = os.getuid()
+	path = f"/sys/fs/cgroup/user.slice/user-{identifier}.slice/user@{identifier}.service/cgroup.controllers"
+	try:
+		with open(path) as handle:
+			controllers = handle.read().split()
+	except OSError:
+
+		# no unified hierarchy means no scope caps
+
+		return False
+	return "memory" in controllers and "pids" in controllers
+
 def scope_check() -> bool:
 
 	# use to check resource scopes
@@ -165,6 +181,12 @@ def scope_check() -> bool:
 
 	if "scope" in _sandbox_state:
 		return _sandbox_state["scope"]
+
+	# a scope without delegated controllers ignores its caps
+
+	if not controllers_delegated():
+		_sandbox_state["scope"] = False
+		return False
 	try:
 
 		# try a throwaway scope
