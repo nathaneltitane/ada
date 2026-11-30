@@ -389,6 +389,18 @@ class VerifyTests(unittest.TestCase):
 				self.assertFalse(output.startswith("PASS"))
 				self.assertIn("sandbox unavailable", output)
 
+	def test_command_output_shows_workspace_paths_relative(self):
+
+		# use to check absolute workspace paths are shortened
+
+		script = "import os; print(os.path.join(os.getcwd(), 'inventory', 'test_stock.py') + ', line 6')"
+		with Environment({"first.py": "value=1\n"}, configuration_override={"verify": {"check": {"argv": ["python3", "-c", script]}}}) as environment:
+			if not __import__("ada_agent.sandbox", fromlist=["sandbox_check"]).sandbox_check()[0]:
+				self.skipTest("sandbox unavailable")
+			output = environment.tools.tool_run("verify", {"name": "check"})
+			self.assertIn("\ninventory/test_stock.py, line 6", output)
+			self.assertNotIn(environment.tools.workspace.root, output)
+
 class ProtectedToolTests(unittest.TestCase):
 	def test_protected_paths_refused_by_tools(self):
 

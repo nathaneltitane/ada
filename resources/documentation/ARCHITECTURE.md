@@ -15,11 +15,11 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     ├──> session.py        (atomic JSON sessions)
                     └──> statistics.py     (cumulative statistics)
 ```
-About 8,200 lines of source (plus about 4,500 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
+About 8,800 lines of source (plus about 4,900 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
 Startup measured at about 0.12 s (`ada --version`).
 
 ## Request flow
-1. `turn_run` appends the user message. Each step: prune if the calibrated estimate exceeds `prune_at`; one streaming `/api/chat` call;
+1. `turn_run` appends the user message. Each step: prune if the count (last measured prompt plus an estimate of what was added) exceeds `prune_at`; one streaming `/api/chat` call;
    append the assistant message; for each structured tool call: `call_preflight` (summary, destructive flag, policy arguments) -> `Policy.action_decide` ->
    (ask) -> run -> clip for the model -> append the tool message. Arguments that are not a JSON object come back as an error quoting them.
    Tool calls written in the answer text (`<tool_call>` JSON, `<function=…>` blocks, or a bare JSON call) are read and run; an unreadable one
@@ -51,13 +51,24 @@ no date, no per-turn metadata; the repository map is not rebuilt between request
 Initial overhead without memory or project file is an estimate (characters/3.5): about 2,650 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
-`tokens_estimate` (characters/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. `prune_at` and `prune_to` are shares
+Ollama has no tokenize endpoint, but every answer reports the exact size of the prompt it read (`prompt_eval_count`, cached tokens
+included). `ContextManager.measure_record` keeps the latest measured prompt and, from the preload, the instructions with the tool schemas;
+`tokens_count` takes the longest of the two that still starts the conversation and estimates only the messages added since
+(characters/3.5 times a learned ratio). The ratio is seeded from the first measured prompt and then learned from how much the prompt grew
+between two measures, weighed over the session (`SEED_WEIGHT`, growth under 100 estimated tokens ignored, kept within 0.5 to 2), so it
+follows the conversation's text rather than the JSON schemas. `/model` forgets the calibration; helpers start from their parent's ratios.
+With no measure left (pruning changed an older message and no preload ran), the instructions use the first ratio and the conversation the
+learned one. `prune_at` and `prune_to` are shares
 of the prompt budget (context minus `output`), the same limit the hard stop uses. Pruning order: (1) replace old tool
 results (all but the last two, and the latest `plan`) with a one-line stub, (2) drop whole old turns, putting a digest of earlier user requests at the top of the kept request, so user and assistant messages keep alternating, (3) stub more of
-the current turn's results. The current user request is never touched. Assistant tool-call messages are never separated from their results.
+the current turn's results. Each stub keeps the facts of its result in one line (`result_fact`, kept as `_fact`): the tool and its target,
+the verdict (the `read` range, grep and test counts, `PASS`/`FAIL` of every check, the changed files of a diff, the exit code), the cause of a
+failure (an exception, compiler or pytest `E` line), the test tally and up to four `file:line` places, made relative to the workspace.
+The digest of dropped turns lists each request with the facts of its results and the first line of its answer, newest lines first within
+2000 characters. The current user request is never touched. Assistant tool-call messages are never separated from their results.
 If it still does not fit, the turn stops with an explicit "context exhausted" message.
-Note: if Ollama's `prompt_eval_count` excludes cached prompt tokens, measured counts can be lower than the true prompt size; ADA then
-reports the figure as estimated instead of trusting it.
+Note: an Ollama whose `prompt_eval_count` leaves out cached prompt tokens reports far less than the prompt; a count under 60% of the
+expected one is not learned from, and the figure is reported as estimated.
 
 ## Repository intelligence
 `project` enumerates files (Git index when available, else a bounded walk honoring ignore rules), parses root and nested manifests, scans source

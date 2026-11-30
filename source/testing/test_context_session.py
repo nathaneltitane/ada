@@ -1,6 +1,6 @@
 import json, os, stat, unittest
 from helpers import *  # noqa
-from ada_agent.context import ContextManager, tokens_estimate, messages_repair, messages_validate
+from ada_agent.context import ContextManager, tokens_estimate, messages_repair, messages_validate, result_fact, DIGEST_CHARACTERS, SEED_WEIGHT
 from ada_agent.session import SessionStore, SessionError, PATTERN_ID_SAFE
 from ada_agent.tools import TOOLS
 
@@ -118,6 +118,117 @@ class ContextTests(unittest.TestCase):
 		self.assertAlmostEqual(manager.ratio, 2.0, places=1)
 		manager.ratio_calibrate(messages, estimate * 100)
 		self.assertEqual(manager.ratio, 2.0)
+
+	def test_measured_prompt_anchors_the_count(self):
+
+		# use to check counts start from the last measured prompt
+
+		manager = self.manager_make()
+		messages = [{"role": "system", "content": "s" * 3500}, {"role": "user", "content": "task"}]
+		manager.measure_record(messages, TOOLS, 2000)
+		self.assertEqual(manager.tokens_count(messages), 2000)
+
+		# only what was added is estimated
+
+		messages_grown = messages + exchange_build(1, 3500)
+		growth = tokens_estimate(messages_grown[2:])
+		self.assertEqual(manager.tokens_count(messages_grown), 2000 + int(growth * manager.ratio))
+
+		# the measured growth teaches the ratio, weighed against the seed
+
+		ratio_seed = manager.ratio
+		manager.measure_record(messages_grown, TOOLS, 2000 + growth // 2)
+		ratio_expected = (ratio_seed * SEED_WEIGHT + growth // 2) / (SEED_WEIGHT + growth)
+		self.assertAlmostEqual(manager.ratio, ratio_expected, places=6)
+		self.assertEqual(manager.tokens_count(messages_grown), 2000 + growth // 2)
+
+		# other tools or a changed message leave the anchor
+
+		self.assertNotEqual(manager.tokens_count(messages_grown, []), 2000 + growth // 2)
+		messages_changed = [messages_grown[0], {"role": "user", "content": "other"}] + messages_grown[2:]
+		self.assertNotEqual(manager.tokens_count(messages_changed), 2000 + growth // 2)
+
+	def test_small_growth_and_reset(self):
+
+		# use to check tiny growth teaches nothing and a new model forgets
+
+		manager = self.manager_make()
+		messages = [{"role": "system", "content": "s" * 3500}, {"role": "user", "content": "task"}]
+		manager.measure_record(messages, TOOLS, 2000)
+		ratio_seed = manager.ratio
+		manager.measure_record(messages + [{"role": "assistant", "content": "ok"}], TOOLS, 2010)
+		self.assertEqual(manager.ratio, ratio_seed)
+		manager.calibration_reset()
+		self.assertEqual((manager.ratio, manager.ratio_instructions, manager.measure_latest, manager.measure_base), (1.0, 1.0, None, None))
+
+	def test_measured_instructions_survive_pruning(self):
+
+		# use to check the instructions stay exact after pruning
+
+		manager = self.manager_make()
+		system = {"role": "system", "content": "s" * 7000}
+		manager.measure_record([system], TOOLS, 2600)
+		messages = [dict(system), {"role": "user", "content": "task"}] + exchange_build(1, 3500)
+		manager.measure_record(messages, TOOLS, 4000)
+
+		# a stubbed result breaks the latest anchor, the base still holds
+
+		messages[3] = {**messages[3], "content": "[pruned]"}
+		self.assertEqual(manager.tokens_count(messages), 2600 + int(tokens_estimate(messages[1:]) * manager.ratio))
+
+		# with nothing measured the two ratios apply apart
+
+		manager.calibration_reset()
+		manager.ratio_instructions, manager.ratio = 0.5, 1.5
+		self.assertEqual(manager.tokens_count(messages), int(tokens_estimate(messages[:1], TOOLS) * 0.5 + tokens_estimate(messages[1:]) * 1.5))
+
+	def test_result_facts(self):
+
+		# use to check pruned results keep their key facts
+
+		self.assertEqual(result_fact("read", {"path": "calc.py"}, "1→def add(a, b):\n2→\treturn a - b\n[lines 1-2 of 90] more available, continue with start=3"), "read calc.py: lines 1-2 of 90")
+		self.assertEqual(result_fact("read", {"path": "nope.py"}, "error: not found: nope.py"), "read nope.py: error: not found: nope.py")
+		self.assertEqual(result_fact("grep", {"pattern": "def "}, "2 matches in 2 files (scanned 9)\na.py:1: def a():\nb.py:4: def b():"),
+						 "grep def: 2 matches in 2 files (scanned 9); at a.py:1, b.py:4")
+		text_failed = ("PASS py_syntax (2 files parsed)\nFAIL (exit 1) unit in 0.1s\n=====\nTraceback (most recent call last):\n  File \"/work/test_calc.py\", line 5, in test_add\n"
+					   "AssertionError: -1 != 3\n-----\nRan 1 test in 0.0s\nFAILED (failures=1)")
+		self.assertEqual(result_fact("verify", {}, text_failed, "/work"), "verify: PASS py_syntax, FAIL unit; AssertionError: -1 != 3; FAILED (failures=1); at test_calc.py:5")
+		self.assertEqual(result_fact("shell", {"command": "pytest -q"}, "exit=1 3.0s\n..F\nE       assert 1 == 2\ntests/test_m.py:7: AssertionError\n==== 1 failed, 2 passed in 0.1s ===="),
+						 "shell pytest -q: exit=1 3.0s; E assert 1 == 2; 1 failed, 2 passed in 0.1s; at tests/test_m.py:7")
+		self.assertEqual(result_fact("git", {"operation": "diff"}, "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x = 1\n+x = 2"), "git diff: 1 file (+1 -1): a.py")
+		self.assertEqual(result_fact("glob", {"pattern": "*.py"}, "a.py\nb.py\nc.py\nd.py"), "glob *.py: 4 entries: a.py, b.py, c.py, …")
+		self.assertEqual(result_fact("shell", {"command": "ls"}, "exit=0 0.1s\nerror_log.txt\nmain.py"), "shell ls: exit=0 0.1s (+2 lines)")
+
+	def test_pruned_results_and_dropped_turns_keep_facts(self):
+
+		# use to check stubs and digests carry the facts
+
+		messages = [{"role": "system", "content": "system prompt"}]
+		for turn in range(40):
+			messages += [{"role": "user", "content": f"task {turn}"},
+						 {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "verify", "arguments": json.dumps({"name": "unit"})}}]},
+						 {"role": "tool", "tool_name": "verify", "content": f"FAIL (exit 1) unit in 0.1s\nsource/m{turn}.py:{turn + 1}: ValueError: bad {turn}\n" + "x" * 3000},
+						 {"role": "assistant", "content": f"Fixed m{turn}.py.\nDetails follow."}]
+		pruned, exhausted = self.manager_make().messages_prune(messages)
+		self.assertTrue(pruned and not exhausted)
+		self.assertEqual(messages_validate(messages), [])
+		digest = [message for message in messages if message.get("_digest_text")][0]["_digest_text"]
+		self.assertLessEqual(len(digest), DIGEST_CHARACTERS)
+		self.assertIn("  verify unit: FAIL (exit 1) unit in 0.1s; source/m38.py:39: ValueError: bad 38\n", digest)
+		self.assertIn("  answer: Fixed m38.py.", digest)
+		self.assertTrue(digest.splitlines()[0].startswith(("- task", "  verify", "  answer")))
+		self.assertNotIn("task 0\n", digest + "\n")
+
+		# a stub of the current turn keeps its fact
+
+		messages = [{"role": "system", "content": "system prompt"}, {"role": "user", "content": "big task"}]
+		for index in range(10):
+			messages += exchange_build(index, 3500)
+		self.manager_make().messages_prune(messages)
+		stubs = [message for message in messages if message.get("_pruned")]
+		self.assertTrue(stubs)
+		self.assertEqual(stubs[0]["_fact"], "read file_0: 1 lines")
+		self.assertTrue(stubs[0]["content"].startswith("[pruned 3509 characters, call again to see it] read file_0"))
 
 	def test_validate_and_repair(self):
 

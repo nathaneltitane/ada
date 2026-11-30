@@ -23,6 +23,9 @@
   - Smarter method: the model explores, plans, edits, checks and reports in that order, and keeps its reasoning for the whole request
   - Checked changes: a change made without running a check gets a reminder, and ADA says so when it still went unchecked
   - Folder rules: an AGENTS.md or CLAUDE.md in a subfolder applies as soon as the model works there
+  - Exact context size: ADA counts the conversation from the size Ollama measured, so trimming starts at the right moment
+  - Trimmed results remember: a tool result taken out of the context leaves a line with its file, lines, verdict and errors behind
+  - Shorter paths: command and test output name files relative to your project
 
   </details>
 

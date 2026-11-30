@@ -10,7 +10,7 @@ from typing import Callable
 
 from . import memory as module_memory
 from . import ollama as module_ollama
-from .context import ContextManager, tokens_estimate, messages_repair
+from .context import ContextManager, messages_repair
 from .messages import detail_format
 from .permissions import ALLOW, ASK, DENY, Policy
 from .statistics import Statistics
@@ -204,6 +204,7 @@ class Agent:
 
 		self.prompt_previous = 0
 		self.context = ContextManager(configuration["context"], configuration["output"], configuration["prune_at"], configuration["prune_to"], self.definitions)
+		self.context.root = os.path.realpath(tools.workspace.root) if tools else ""
 		self.last_turn: Statistics | None = None
 		self.last_turn_live: Statistics | None = None
 
@@ -224,8 +225,13 @@ class Agent:
 		# use to load the model and cache the instructions
 
 		time_started = time.monotonic()
-		_, chunk_final = self.chat({**self.configuration, "output": 1}, self._messages_full()[:1] if self.system else [], self.definitions, None)
+		messages_base = self._messages_full()[:1] if self.system else []
+		_, chunk_final = self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)
 		self.prompt_previous = int(chunk_final.get("prompt_eval_count") or 0)
+
+		# the exact size of the instructions calibrates counts
+
+		self.context.measure_record(messages_base, self.definitions, self.prompt_previous)
 		return time.monotonic() - time_started
 
 	def note_add(self, text: str, **fields) -> None:
@@ -416,7 +422,7 @@ class Agent:
 
 		# use to send one pass and keep its counts
 
-		estimate_sent = tokens_estimate(messages_full, definitions)
+		estimate_sent = self.context.tokens_count(messages_full, definitions)
 		message, chunk_final = self.chat(self.configuration, messages_full, definitions, self.interface.stream, getattr(self.interface, "thinking_stream", None))
 		turn.inference_add(chunk_final)
 		count_measured = int(chunk_final.get("prompt_eval_count") or 0)
@@ -426,13 +432,16 @@ class Agent:
 		if count_measured and self.prompt_previous:
 			turn.cache_add(min(self.prompt_previous, count_measured))
 		self.prompt_previous = count_measured
+
+		# a count far below the estimate left out cached tokens
+
 		if count_measured and count_measured >= 0.6 * estimate_sent:
-			self.context.ratio_calibrate(messages_full, count_measured)
+			self.context.measure_record(messages_full, definitions, count_measured)
 		else:
 
 			# mark the counts as estimated
 
-			turn.latest_context_tokens = int(estimate_sent * self.context.ratio) + int(chunk_final.get("eval_count") or 0)
+			turn.latest_context_tokens = estimate_sent + int(chunk_final.get("eval_count") or 0)
 			turn.context_estimated = True
 		self.messages.append(message)
 		return message, chunk_final
@@ -564,6 +573,7 @@ class Agent:
 		helper = Agent(configuration_helper, tools_helper, self.policy, HelperInterface(self.interface), SYSTEM_HELPER, self.chat)
 		helper.definitions = [tool for tool in tools_helper.definitions_available() if tool["function"]["name"] in TOOLS_HELPER]
 		helper.context.tools = helper.definitions
+		helper.context.calibration_copy(self.context)
 		helper.is_helper = True
 
 		# the helper's work counts toward this turn

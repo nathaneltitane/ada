@@ -966,6 +966,7 @@ def main(argv: list[str] | None = None) -> int:
 						# zero context follows the model
 
 						agent.context.limit = module_ollama.context_resolve(configuration)
+						agent.context.calibration_reset()
 						interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
 					else:
 						print(f"Model: {configuration['model']}")

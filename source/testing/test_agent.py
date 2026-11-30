@@ -325,6 +325,35 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(result["statistics"].cached_tokens, 900)
 			self.assertEqual(result["statistics"].passes, 1)
 
+	def test_preload_and_passes_calibrate_counts(self):
+
+		# use to check measured prompts drive the token count
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("", count_prompt=900, count_generated=1), chunks_text("hi", count_prompt=950, count_generated=2)])
+			agent.preload()
+			self.assertEqual(agent.context.measure_base[2], 900)
+			self.assertNotEqual(agent.context.ratio_instructions, 1.0)
+			agent.turn_run("hello")
+			server_mock.close()
+
+			# the sent prompt counts exactly, the reply is estimated
+
+			messages_sent = agent._messages_full()[:-1]
+			self.assertEqual(agent.context.tokens_count(messages_sent), 950)
+			self.assertGreater(agent.context.tokens_count(agent._messages_full()), 950)
+
+	def test_cached_count_is_not_learned(self):
+
+		# use to check a count missing cached tokens stays an estimate
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("hi", count_prompt=3, count_generated=2)])
+			result = agent.turn_run("hello")
+			server_mock.close()
+			self.assertIsNone(agent.context.measure_latest)
+			self.assertTrue(result["statistics"].context_estimated)
+
 	def test_estimated_versus_measured_context_labels(self):
 
 		# use to check context labels

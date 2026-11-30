@@ -1124,7 +1124,7 @@ class Tools:
 
 		result = sandboxed_run(self.workspace.root, argv, _boolean_parse(arguments.get("write")), timeout, self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"],
 							directory_working=directory_working, environment=self._shell_environment, is_separated=True, **self._limits_build())
-		output = _run_format(label, result)
+		output = _root_shorten(_run_format(label, result), self.workspace.root)
 
 		# say where it ran
 
@@ -1148,7 +1148,7 @@ class Tools:
 		body = result["output"].rstrip("\n") or "(no new output)"
 		if result["errors"].strip():
 			body += "\n[standard error]\n" + result["errors"].rstrip("\n")
-		return f"job {number} {status} after {result['duration']:.0f}s: {result['label']}\n{body}"
+		return f"job {number} {status} after {result['duration']:.0f}s: {result['label']}\n{_root_shorten(body, self.workspace.root)}"
 
 	# -- plan ---------------------------------------------------------------
 
@@ -1343,7 +1343,7 @@ class Tools:
 			return f"FAIL {name}: could not run: {result['error']}"
 		is_passed = result["returncode"] == 0 and not result["timed_out"]
 		status = "PASS" if is_passed else ("FAIL (timeout)" if result["timed_out"] else f"FAIL (exit {result['returncode']})")
-		return f"{status} {name} in {result['duration']:.1f}s\n{_tail_keep(result['output'], 1500)}"
+		return f"{status} {name} in {result['duration']:.1f}s\n{_tail_keep(_root_shorten(result['output'], self.workspace.root), 1500)}"
 
 	def _verify_internal_run(self, name: str) -> str:
 
@@ -1561,6 +1561,17 @@ def _tail_keep(text: str, limit: int) -> str:
 	# use to keep the last lines
 
 	return text if len(text) <= limit else "[... earlier output omitted ...]\n" + text[-limit:]
+
+def _root_shorten(text: str, root: str) -> str:
+
+	# use to show workspace paths relative to it
+
+	if not root or root == os.sep:
+		return text
+
+	# the root itself becomes a dot
+
+	return re.sub(re.escape(root.rstrip(os.sep)) + r"(?:/|(?![\w.-]))", lambda match: "" if match.group(0).endswith(os.sep) else ".", text)
 
 def _run_format(label: str, result: dict, show_exit: bool = True) -> str:
 

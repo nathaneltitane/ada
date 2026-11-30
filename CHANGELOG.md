@@ -40,9 +40,19 @@
   apply to `list`, `glob`, `grep` and `project`; ADA's own `ignore` patterns win over them. `glob` no longer drops the dot of `.github`.
 - The sandbox's protected-file scan keeps each folder's modification time and reads again only folders that changed (changes from the last
   2 seconds are never trusted); the limit still refuses to run when a workspace is too large.
-- 239 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
+- Token counts start from the exact prompt size Ollama measured on the last answer (cached tokens included; Ollama has no tokenize endpoint)
+  and estimate only the messages added since. The preload measures the instructions with the tool schemas, which stay exact after pruning.
+  The characters-per-token ratio is learned from how much the prompt grew between answers, over the whole session, instead of from the whole
+  prompt, which the JSON schemas skewed; `/model` starts the calibration again and helpers start from their parent's.
+- Pruned tool results keep their facts in one line instead of the first line of output: `read calc.py: lines 1-200 of 500`,
+  `verify: PASS py_syntax, FAIL unit; AssertionError: -1 != 3; FAILED (failures=1); at test_calc.py:5`, `git diff: 2 files (+5 -3): a.py, b.py`.
+  The digest of dropped requests now lists, under each request, the facts of its results and the first line of its answer, within 2000 characters.
+- Command, job and check output shows paths inside the workspace relative to it, so a traceback names `inventory/test_stock.py` instead of a long
+  absolute path the model misread in a live run.
+- 247 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
   plan pruning, ask, helpers, web parsing and address checks, a scripted vision model and a scripted language server, kept reasoning,
-  check reminders, empty answers, nested and fallback project instructions, per-line indentation, refusal summaries, closed plans, note edits, edits without a change, checks after a change.
+  check reminders, empty answers, nested and fallback project instructions, per-line indentation, refusal summaries, closed plans, note edits, edits without a change, checks after a change,
+  measured counts, small growth, counts after pruning, result facts, kept facts and digests, relative paths in command output.
 - Warm-up renamed preload everywhere: `--preload`/`-P` (was `--warm-up`/`-W`), setting `preload_seconds`, login service `ada-preload.service`.
 - Removed the ADA 0.1 carry-over: `--migrate`/`-M`, the installer's session step and older `lib` folder handling, the `stats` session field.
 - Instructions rewritten around a work method (explore, plan, edit, check, report), reasoning rules (know what a call should show, base claims

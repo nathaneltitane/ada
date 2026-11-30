@@ -47,39 +47,75 @@ Type `/help` once it runs, open the manual with `man ada`, or read the [usage re
 
 ---
 
-### What's New:
+### What It Does:
 
-**It plans ahead ↴**
+**Works on its own, step by step ↴**
 
-For longer jobs ADA writes a short task list and ticks items off as it goes, so you can see where it stands.
+Ask for a change and ADA looks around your project, makes a short plan, edits the files, runs your checks and tells you what it did. For longer jobs you can watch it tick items off its list.
 
-**It asks when it should ↴**
+**Checks its own work ↴**
 
-When only you can decide, ADA stops and asks, with numbered answers to pick from, instead of guessing.
+After changing code, ADA runs your tests before it says it is done. If it skips them, it tells you plainly that the change was not checked.
 
-**Helpers for big searches ↴**
+**Asks before anything risky ↴**
 
-A wide search can go to a helper that works in its own space and comes back with a short report, so the main conversation stays clear.
+Reading is free, but writing, running commands and committing follow rules you set. You see the exact change before you say yes, and that exact change is what gets written.
 
-**Long jobs in the background ↴**
+**Nothing gets deleted ↴**
 
-Builds, servers and test runs can keep going in the background while ADA carries on, and it checks on them when it needs to.
+ADA can never erase files. When something has to go, it moves it to the Trash and asks you first, so you can always get it back. Commands that would quietly wipe a file count as deleting too.
 
-**Command lines that make sense ↴**
+**Keeps its hands off its own rules ↴**
 
-ADA can run a whole command line with pipes in one go, after one question. A folder or setting it picks stays put for the next command, and errors show apart from the normal output.
+ADA cannot change its own settings, your shell startup files or other tools' settings, even inside a folder you trust.
 
-**Sharper search ↴**
+**Runs commands in a box ↴**
 
-Searches show the lines around each match, can list just the files or count matches, and get faster when ripgrep is installed.
+Commands run in a sandbox that only sees your project, with limits on memory and processes, so one runaway build cannot freeze your machine.
 
 **Knows its way around your code ↴**
 
 ADA keeps an index of your project, so it can jump to where something is defined, find every place it is used and start each session with a short map of the files that matter most.
 
+**Sharper search ↴**
+
+Searches show the lines around each match, can list just the files or count matches, and get faster when ripgrep is installed.
+
 **More from Git ↴**
 
 ADA can look at a past commit, see who changed a line, compare against another branch and read a file's history with its changes.
+
+**Command lines that make sense ↴**
+
+ADA can run a whole command line with pipes in one go, after one question. A folder it moves into stays put for the next command, and errors show apart from the normal output.
+
+**Long jobs in the background ↴**
+
+Builds, servers and test runs can keep going in the background while ADA carries on, and it checks on them when it needs to.
+
+**Helpers for big searches ↴**
+
+A wide search can go to a helper that works in its own space and comes back with a short report, so the main conversation stays clear.
+
+**It asks when it should ↴**
+
+When only you can decide, ADA stops and asks, with numbered answers to pick from, instead of guessing.
+
+**Follows your project's notes ↴**
+
+ADA reads the `AGENTS.md` (or `CLAUDE.md`) notes of your project, and the ones in each folder it walks into.
+
+**It remembers your rules ↴**
+
+Tell ADA how you like things done once, and it keeps that rule for every later session. Type `/memory` to see them.
+
+**A long memory on a small budget ↴**
+
+A local model can only keep so much in mind. ADA measures exactly how full that space is, and when old results have to go, it keeps a one-line note of what each one said, such as the file, the line or the test result.
+
+**Steady with slow local models ↴**
+
+ADA retries when Ollama hiccups, catches tool calls the model wrote as plain text, tells the model when its request was malformed and stops repeating a call that keeps failing.
 
 **Finds mistakes without running code ↴**
 
@@ -92,14 +128,6 @@ Point ADA at a vision model and it can describe screenshots and diagrams in your
 **Reads the web, when you allow it ↴**
 
 Turn on `web` and ADA can search and read public pages, asking you each time. It stays off until you do.
-
-**It remembers your rules ↴**
-
-Tell ADA how you like things done once, and it keeps that rule for every later session. Type `/memory` to see them.
-
-**Nothing gets deleted ↴**
-
-ADA can never erase files. When something has to go, it moves it to the Trash and asks you first, so you can always get it back.
 
 ---
 

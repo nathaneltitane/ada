@@ -186,7 +186,7 @@ class ShellSandboxTests(unittest.TestCase):
 			output = environment.tools.tool_run("shell", {"command": "cat sub/a.txt | grep -c a"})
 			self.assertIn("2", output)
 			output = environment.tools.tool_run("shell", {"argv": ["pwd"], "directory": "sub", "environment": {"GREETING": "hello"}})
-			self.assertIn(environment.path_join("sub"), output)
+			self.assertIn("\nsub", output)
 			output = environment.tools.tool_run("shell", {"command": "echo $GREETING; ls"})
 			self.assertIn("hello", output)
 			self.assertIn("a.txt", output)
@@ -197,6 +197,7 @@ class ShellSandboxTests(unittest.TestCase):
 			self.assertIn("exit=3", output)
 			self.assertLess(output.index("normal"), output.index("[standard error]"))
 			self.assertLess(output.index("[standard error]"), output.index("broken"))
+			self.assertEqual(environment.tools.tool_run("shell", {"argv": ["pwd"]}).splitlines()[-1], ".")
 
 	def test_background_jobs(self):
 
