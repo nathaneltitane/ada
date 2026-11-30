@@ -26,6 +26,14 @@ INDENT = " " * (len(MARKER_FORMAT.format("i")) + 1)
 
 COLOR_MARKER = "38;5;141"
 
+# statistic value color, the teal of the launcher panel
+
+COLOR_VALUE = "38;5;80"
+
+# separator between statistic items
+
+SEPARATOR_VALUES = " · "
+
 # errno prefix of an error text
 
 PATTERN_ERRNO = re.compile(r"^\[Errno -?\d+\]\s*")

@@ -1,6 +1,12 @@
 # Changelog
 
 ## 2026-11-30
+- Chat preload sends one token instead of an empty message list: the empty list returned at once, so "Ready: 0.0 seconds" showed while the
+  login preload was still warming the model and the first answer then queued for 47 seconds. The preload now waits its turn and times it.
+- Statistics: "Waiting for the model" (elapsed time outside inference, tools and approvals) and "Bytes per token" (prompt bytes over measured
+  prompt tokens, new field `prompt_bytes`). The Done line is dot separated with values in the launcher panel's teal (`COLOR_VALUE`), names
+  the wait from 1 second on and adds bytes per token. The dot is `SEPARATOR_VALUES`, used by the header too.
+- `/stats` and `/info` run `/statistics`, `/config` runs `/configuration`, and any unique start of a command runs it.
 - `--preload` short letter is now `-l` (load), was `-P`.
 - A missing path names what the model likely meant: the same path with leading folders dropped (`workspace/token.txt`, `/token.txt` give
   `token.txt`), or else up to 3 files with the same name in the workspace, skipping ignored folders and never naming protected files. A small

@@ -31,6 +31,7 @@ systemd user service `ada-preload.service` (Ollama keeps the model loaded with `
 start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
 
 Slash commands: `/help /cd [directory] /statistics /context /reset /save /sessions /resume [id] /model [model] /configuration /memory [topic] /exit`.
+`/stats` and `/info` run `/statistics`, `/config` runs `/configuration`, and any unique start of a command runs it (`/sess` is `/sessions`).
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
@@ -172,8 +173,13 @@ Example allowing the test runner without prompts:
 `/statistics` shows per-request and cumulative figures: passes, tool calls, prompt tokens sent (sum over passes), cached tokens
 (estimated: Ollama reuses the unchanged start of the previous prompt, so each pass counts the smaller of the two prompt lengths unless
 pruning happened in between), prompt tokens actually processed, latest context (measured when Ollama reports it, else labelled estimated),
-generated tokens, load / prompt-eval / generation / tool / approval-wait / total time, reading and generation rates, truncated results,
-pruning events. The session block is left out while it matches the last request.
+generated tokens, load / prompt-eval / generation / tool / approval-wait / model-wait / total time, reading and generation rates, prompt
+bytes per token, truncated results, pruning events. The session block is left out while it matches the last request. Waiting for the
+model is the time outside inference, tools and approvals, mostly a request queued behind another one (Ollama runs one at a time).
+
+After each request the Done line gives the same figures in short, dot separated, values in teal when color is on:
+`Done · 47.2 seconds · 10 tokens out · inference 1.3 seconds · waiting for the model 45.9 seconds · 3.1 bytes per token`. The wait
+shows from 1 second on.
 
 ## Sessions
 

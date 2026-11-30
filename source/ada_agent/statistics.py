@@ -21,6 +21,10 @@ class Statistics:
 	# prompt tokens over all passes
 
 	prompt_tokens: int = 0
+
+	# prompt bytes over all passes
+
+	prompt_bytes: int = 0
 	generated_tokens: int = 0
 
 	# none when unreported
@@ -40,11 +44,13 @@ class Statistics:
 	latest_context_tokens: int = 0
 	context_estimated: bool = False
 
-	def inference_add(self, chunk_final: dict) -> None:
+	def inference_add(self, chunk_final: dict, count_bytes: int = 0) -> None:
 
 		# use to add one inference pass
 
 		self.passes += 1
+		if chunk_final.get("prompt_eval_count"):
+			self.prompt_bytes += count_bytes
 		self.prompt_tokens += int(chunk_final.get("prompt_eval_count") or 0)
 		self.generated_tokens += int(chunk_final.get("eval_count") or 0)
 		self.load_seconds += (chunk_final.get("load_duration") or 0) * SECONDS_PER_NANOSECOND
@@ -79,6 +85,19 @@ class Statistics:
 
 		return self.generated_tokens / self.generation_seconds if self.generation_seconds > 0 else None
 
+	def bytes_compute(self) -> float | None:
+
+		# use to compute prompt bytes per token
+
+		return self.prompt_bytes / self.prompt_tokens if self.prompt_bytes and self.prompt_tokens else None
+
+	def waiting_compute(self) -> float:
+
+		# use to compute time spent waiting for the model
+
+		seconds_inference = self.load_seconds + self.prompt_evaluation_seconds + self.generation_seconds
+		return max(0.0, self.elapsed_seconds - seconds_inference - self.tool_seconds - self.approval_seconds)
+
 	def summary_render(self, context_limit: int, title: str = "", is_tools: bool = True) -> str:
 
 		# use to describe the statistics
@@ -87,6 +106,7 @@ class Statistics:
 		count_processed = self.prompt_tokens - (self.cached_tokens or 0)
 		rate_prompt = count_processed / self.prompt_evaluation_seconds if self.prompt_evaluation_seconds > 0 else None
 		rate_generation = self.rate_compute()
+		rate_bytes = self.bytes_compute()
 		percent_utilization = 100.0 * self.latest_context_tokens / context_limit if context_limit else 0.0
 		text_kind = "estimated" if self.context_estimated else "measured"
 		seconds_inference = self.load_seconds + self.prompt_evaluation_seconds + self.generation_seconds
@@ -105,9 +125,11 @@ class Statistics:
 			("Inference total", f"{seconds_inference:.2f} seconds"),
 			("Tool execution", f"{self.tool_seconds:.2f} seconds"),
 			("Approval waiting", f"{self.approval_seconds:.2f} seconds"),
+			("Waiting for the model", f"{self.waiting_compute():.2f} seconds"),
 			("Total elapsed", f"{self.elapsed_seconds:.2f} seconds"),
 			("Reading rate", "not measured" if rate_prompt is None else f"{rate_prompt:.1f} tokens/s"),
 			("Generation rate", "not measured" if rate_generation is None else f"{rate_generation:.1f} tokens/s"),
+			("Bytes per token", "not measured" if rate_bytes is None else f"{rate_bytes:.1f}"),
 			("Truncated tool responses", self.truncated_results),
 			("Context pruning events", self.prune_events),
 		]

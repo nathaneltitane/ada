@@ -18,7 +18,7 @@ from . import __version__, configuration as module_configuration, memory as modu
 from . import symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
-from .messages import COLOR_MARKER, INDENT, detail_format, marker_build
+from .messages import COLOR_MARKER, COLOR_VALUE, INDENT, SEPARATOR_VALUES, detail_format, marker_build
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .session import SessionError, SessionStore
@@ -30,16 +30,20 @@ from .tools import Tools
 SECONDS_OLLAMA_WAIT = 120
 SECONDS_OLLAMA_RETRY = 5
 
+# shortest model wait the done line names
+
+SECONDS_WAITING_SHOWN = 1.0
+
 HELP = """/help            show this help
 /cd [directory]  switch directory and start a new session, a plain 'cd directory' works too
-/statistics      statistics for the last request and the session
+/statistics      statistics for the last request and the session, also /stats or /info
 /context         context use, measured and estimated
 /reset           start a fresh session in this directory
 /save            save the session now, it also saves after every step
 /sessions        list the sessions of this directory
 /resume [id]     resume the latest or a given session
 /model [model]   show or set the model for this session
-/configuration   settings and file locations
+/configuration   settings and file locations, also /config
 /memory [topic]  show the memory index, or edit a topic in your editor
 /exit            end the session"""
 
@@ -51,6 +55,10 @@ WORKSPACE_CHAT = "chat"
 # commands for tab completion
 
 COMMANDS = [line.split()[0] for line in HELP.splitlines()] + ["/quit"]
+
+# short names people type
+
+ALIASES = {"/stats": "/statistics", "/info": "/statistics", "/config": "/configuration"}
 COMMANDS_CHAT = [line.split()[0] for line in HELP_CHAT.splitlines()] + ["/quit"]
 commands_active = COMMANDS
 
@@ -126,7 +134,7 @@ def header_print(model: str, root: str, id_session: str, is_color: bool) -> None
 	# use to print the session line across the terminal
 
 	width = shutil.get_terminal_size().columns
-	print(header_build(f"ADA {__version__} · {model} · ", root, id_session, width, is_color) + "\n")
+	print(header_build(f"ADA {__version__}{SEPARATOR_VALUES}{model}{SEPARATOR_VALUES}", root, id_session, width, is_color) + "\n")
 
 def line_space() -> None:
 
@@ -157,6 +165,16 @@ def message_print(kind: str, text: str, stream=None) -> None:
 
 	stream = stream or sys.stderr
 	print(message_format(kind, text, color_check(stream)), file=stream, flush=True)
+
+def command_expand(command: str, commands: list[str]) -> str:
+
+	# use to expand a unique short command, /stats runs /statistics
+
+	command = ALIASES.get(command, command)
+	if command in commands:
+		return command
+	matches = [name_command for name_command in commands if name_command.startswith(command)]
+	return matches[0] if len(matches) == 1 else command
 
 def count_build(count: int, singular: str, plural: str) -> str:
 
@@ -948,11 +966,22 @@ def main(argv: list[str] | None = None) -> int:
 		if configuration["verbosity"] >= 1:
 			statistics = result["statistics"]
 			seconds_inference = statistics.load_seconds + statistics.prompt_evaluation_seconds + statistics.generation_seconds
-			if arguments.chat:
-				interface.information_show(f"Done: {statistics.elapsed_seconds:.1f} seconds, {statistics.generated_tokens:,} tokens out, inference {seconds_inference:.1f} seconds.")
-			else:
-				interface.information_show(f"Done: {statistics.elapsed_seconds:.1f} seconds, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
-										   f" inference {seconds_inference:.1f} seconds, tools {statistics.tool_seconds:.1f} seconds, approvals {statistics.approval_seconds:.1f} seconds.")
+			list_items = [f"{statistics.elapsed_seconds:.1f} seconds"]
+			if not arguments.chat:
+				list_items += [count_build(statistics.passes, "pass", "passes"), count_build(statistics.tool_calls, "tool", "tools")]
+			list_items += [f"{statistics.generated_tokens:,} tokens out", f"inference {seconds_inference:.1f} seconds"]
+			if not arguments.chat:
+				list_items += [f"tools {statistics.tool_seconds:.1f} seconds", f"approvals {statistics.approval_seconds:.1f} seconds"]
+
+			# a busy model shows its wait
+
+			seconds_waiting = statistics.waiting_compute()
+			if seconds_waiting >= SECONDS_WAITING_SHOWN:
+				list_items.append(f"waiting for the model {seconds_waiting:.1f} seconds")
+			rate_bytes = statistics.bytes_compute()
+			if rate_bytes is not None:
+				list_items.append(f"{rate_bytes:.1f} bytes per token")
+			interface.information_show("Done" + "".join(SEPARATOR_VALUES + interface._color(COLOR_VALUE, text_item) for text_item in list_items))
 		return result
 
 	if arguments.prompt is not None:
@@ -1009,6 +1038,7 @@ def main(argv: list[str] | None = None) -> int:
 			if line_input.startswith("/"):
 				command, _, text_rest = line_input.partition(" ")
 				text_rest = text_rest.strip()
+				command = command_expand(command, COMMANDS_CHAT if arguments.chat else COMMANDS)
 				if command in ("/exit", "/quit"):
 					break
 				elif command == "/help":

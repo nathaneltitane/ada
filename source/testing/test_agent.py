@@ -1,6 +1,7 @@
 import json, os, unittest
 from helpers import *  # noqa
-from ada_agent.agent import Agent, text_clip
+from ada_agent.agent import Agent, text_clip, MESSAGE_PRELOAD
+from ada_agent.statistics import Statistics
 from ada_agent import ollama as module_ollama
 from ada_agent.context import messages_validate
 
@@ -329,6 +330,29 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(result["statistics"].cached_tokens, 900)
 			self.assertEqual(result["statistics"].passes, 1)
 
+	def test_waiting_is_time_outside_inference(self):
+
+		# use to check a busy model's wait is counted
+
+		statistics = Statistics(load_seconds=0.5, prompt_evaluation_seconds=0.5, generation_seconds=1.0, tool_seconds=2.0, approval_seconds=1.0, elapsed_seconds=50.0)
+		self.assertAlmostEqual(statistics.waiting_compute(), 45.0)
+		self.assertIn("Waiting for the model", statistics.summary_render(8192))
+		self.assertEqual(Statistics(generation_seconds=2.0, elapsed_seconds=1.0).waiting_compute(), 0.0)
+
+	def test_bytes_per_token_follow_the_prompt(self):
+
+		# use to check prompt bytes per measured token
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("hi", count_prompt=10, count_generated=2)])
+			result = agent.turn_run("hello")
+			server_mock.close()
+			statistics = result["statistics"]
+			self.assertGreater(statistics.prompt_bytes, 0)
+			self.assertAlmostEqual(statistics.bytes_compute(), statistics.prompt_bytes / 10)
+			self.assertIn("Bytes per token", statistics.summary_render(8192))
+		self.assertIsNone(Statistics().bytes_compute())
+
 	def test_preload_and_passes_calibrate_counts(self):
 
 		# use to check measured prompts drive the token count
@@ -549,7 +573,8 @@ class AgentLoopTests(unittest.TestCase):
 			result = agent.turn_run("hi")
 			server_mock.close()
 			self.assertEqual(result["text"], "hello")
-			self.assertEqual(server_mock.requests[0]["messages"], [])
+			self.assertEqual(server_mock.requests[0]["messages"], [MESSAGE_PRELOAD])
+			self.assertEqual(server_mock.requests[0]["options"]["num_predict"], 1)
 			self.assertEqual(server_mock.requests[1]["tools"], [])
 			self.assertEqual(server_mock.requests[1]["messages"], [{"role": "user", "content": "hi"}])
 

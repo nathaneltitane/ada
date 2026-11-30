@@ -220,7 +220,11 @@ A plain
 line does the same.
 .TP
 .B /statistics
-Show statistics for the last request and the session.
+Show statistics for the last request and the session, including the time spent waiting for the model and the prompt bytes per token.
+.B /stats
+and
+.B /info
+do the same.
 .TP
 .B /context
 Show how much of the context is used.
@@ -244,6 +248,9 @@ A model that is not installed is refused, and so is one given with
 .TP
 .B /configuration
 Show the settings, file locations and the instructions read.
+.B /config
+does the same.
+Any unique start of a command runs it.
 .TP
 .BR /memory " [\fItopic\fR]"
 Show the memory index, or open a topic in your editor

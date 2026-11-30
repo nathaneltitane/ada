@@ -3,6 +3,11 @@
   <details open>
   <summary>2026-11-30</summary>
 
+  - Honest start: Ready waits until the model can answer, also when the login preload is still warming it
+  - Waiting shown: the Done line and /statistics say how long a request waited for a busy model
+  - Bytes per token: how many bytes of prompt each token holds, in the Done line and /statistics
+  - Readable Done line: dot separated, with the numbers in teal
+  - Short commands: /stats, /info and /config work, and so does any unique start of a command
   - Wrong path, right file: when the model asks for a file that is not there, ADA names the file it most likely meant instead of a bare "not found", and a read that is only off by its leading folders reads the right file and says so
   - Styled answers: headings, bold, lists, quotes and code blocks with colored keywords, text and comments, right in the terminal
   - Full diff on request: when a change is longer than what is shown, d shows all of it before you answer

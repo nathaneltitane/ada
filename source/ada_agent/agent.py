@@ -16,6 +16,17 @@ from .permissions import ALLOW, ASK, DENY, Policy
 from .statistics import Statistics
 from .tools import TOOLS_HELPER, Tools
 
+def bytes_count(messages: list[dict], definitions: list[dict]) -> int:
+
+	# use to measure the bytes of a sent prompt
+
+	count_bytes = len(json.dumps(definitions, ensure_ascii=False).encode()) if definitions else 0
+	for message in messages:
+		count_bytes += len(str(message.get("content") or "").encode())
+		if message.get("tool_calls"):
+			count_bytes += len(json.dumps(message["tool_calls"], ensure_ascii=False).encode())
+	return count_bytes
+
 def text_clip(text: str, limit: int) -> tuple[str, bool]:
 
 	# use to keep the start and end of a text
@@ -58,6 +69,10 @@ REMINDERS_CHECK = 1
 # retries for an empty answer
 
 RETRIES_EMPTY = 1
+
+# chat preload, one token waits for a busy model
+
+MESSAGE_PRELOAD = {"role": "user", "content": "."}
 
 # tools whose path may hold nested instructions
 
@@ -229,8 +244,10 @@ class Agent:
 		# use to load the model and cache the instructions
 
 		time_started = time.monotonic()
-		messages_base = self._messages_full()[:1] if self.system else []
+		messages_base = self._messages_full()[:1] if self.system else [MESSAGE_PRELOAD]
 		_, chunk_final = self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)
+		if not self.system:
+			return time.monotonic() - time_started
 		self.prompt_previous = int(chunk_final.get("prompt_eval_count") or 0)
 
 		# the exact size of the instructions calibrates counts
@@ -428,7 +445,7 @@ class Agent:
 
 		estimate_sent = self.context.tokens_count(messages_full, definitions)
 		message, chunk_final = self.chat(self.configuration, messages_full, definitions, self.interface.stream, getattr(self.interface, "thinking_stream", None))
-		turn.inference_add(chunk_final)
+		turn.inference_add(chunk_final, bytes_count(messages_full, definitions))
 		count_measured = int(chunk_final.get("prompt_eval_count") or 0)
 
 		# count tokens read from the cache

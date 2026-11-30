@@ -200,6 +200,19 @@ class CommandLineTests(unittest.TestCase):
 			self.assertIn("Installed: foo:1, qwen3-coder:30b", result.stdout)
 			self.assertIn("Model not found: bar:2, installed are foo:1, qwen3-coder:30b.", result.stderr)
 
+	def test_short_commands_expand(self):
+
+		# use to check a unique short form runs the command
+
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_text("hello", count_prompt=500, count_generated=3)])
+			result = ada_run(environment, ["--chat", "-w", "/nowhere-ada"], stdin="hi\n/stats\n/info\n/config\n/s\n/exit\n", server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn("Inference passes", result.stdout)
+			self.assertIn("Settings folder:", result.stdout)
+			self.assertIn("Not a command: /s.", result.stderr)
+
 	def test_chat_has_no_tools_or_folder(self):
 
 		# use to check chat sends no tools
@@ -221,7 +234,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertNotIn("/cd", result.stdout)
 			self.assertIn("-chat-", result.stdout)
 			self.assertNotIn("Tool calls", result.stdout)
-			self.assertIn("[  i  ] Done:", result.stderr)
+			self.assertIn("[  i  ] Done · ", result.stderr)
 			self.assertNotIn("tools", result.stderr)
 
 	def test_think_flag(self):
