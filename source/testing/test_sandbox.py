@@ -1,4 +1,4 @@
-import os, sys, time, unittest
+import os, subprocess, sys, time, unittest
 from helpers import *  # noqa
 from ada_agent import sandbox as module_sandbox
 
@@ -203,6 +203,7 @@ class ResourceLimitTests(unittest.TestCase):
 		prefix, preexec = module_sandbox.limits_apply(512, 32)
 		self.assertIsNone(preexec)
 		self.assertIn("MemoryMax=512M", prefix)
+		self.assertIn("MemorySwapMax=0", prefix)
 		self.assertIn("TasksMax=32", prefix)
 		self.assertEqual(prefix[-1], "--")
 
@@ -250,9 +251,13 @@ class ResourceLimitTests(unittest.TestCase):
 			result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "x = bytearray(300 * 1024 * 1024); print(len(x))"],
 									 False, 30, 10000, 1000, memory_mb=128)
 
-			# the command must fail
+			# the command must fail - swap and scope limits explain a pass
 
-			self.assertNotEqual(result["returncode"], 0, result)
+			swap = [line for line in open("/proc/meminfo") if line.startswith("SwapTotal")]
+			probe = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=128M", "-p", "MemorySwapMax=0", "--",
+									"sh", "-c", "cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.max /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.swap.max"],
+								   capture_output=True, text=True)
+			self.assertNotEqual(result["returncode"], 0, f"{result} {swap} scope limits: {probe.stdout.split()} {probe.stderr.strip()}")
 
 	@unittest.skipUnless(HAVE_BWRAP, "bubblewrap not available")
 	def test_memory_cap_without_scope(self):
