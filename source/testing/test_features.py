@@ -396,14 +396,18 @@ class ImageTests(unittest.TestCase):
 			server_mock.close()
 			self.assertIn("only png", environment.tools.tool_run("image", {"path": "notes.txt"}))
 
-@unittest.skipUnless(BUBBLEWRAP_AVAILABLE, "bubblewrap not available in this environment")
+# system python, which the sandbox mounts
+
+PYTHON_SYSTEM = shutil.which("python3", path="/usr/bin:/bin")
+
+@unittest.skipUnless(BUBBLEWRAP_AVAILABLE and PYTHON_SYSTEM, "bubblewrap or system python not available in this environment")
 class DiagnosticsTests(unittest.TestCase):
 	def test_language_server_reports(self):
 
 		# use to check diagnostics from a server
 
 		with Environment({"server_fake.py": SERVER_FAKE, "code.py": "good = 1\nbad = 2\n", "clean.py": "fine = 1\n", "notes.xyz": "text\n"}) as environment:
-			environment.configuration["language_servers"] = {".py": [sys.executable, environment.path_join("server_fake.py")]}
+			environment.configuration["language_servers"] = {".py": [PYTHON_SYSTEM, environment.path_join("server_fake.py")]}
 			self.assertIn("diagnostics", {tool["function"]["name"] for tool in environment.tools.definitions_available()})
 			output = environment.tools.tool_run("diagnostics", {"path": "code.py"})
 			self.assertIn("1 error", output)
