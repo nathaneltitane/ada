@@ -208,7 +208,7 @@ def benchmark_live(arguments):
 		for index in range(8):
 			arguments_extra = ["--resume"] if index else []
 			steps.append(result_summarize(ada_run(directory_endurance, f"Read module_{index}/core.py lines 1-120 and tell me the value function_{index}_3 adds. Be concise.", environment_scenario_f, arguments_extra)))
-		directory_sessions = os.path.join(directory_temporary, "f", "data", "sessions")
+		directory_sessions = os.path.join(directory_temporary, "scenario_endurance", "data", "sessions")
 		history_valid = None
 		if os.path.isdir(directory_sessions):
 			from ada_agent.context import messages_validate

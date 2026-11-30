@@ -2,17 +2,38 @@
 
 from __future__ import annotations
 
+import atexit
 import os
 import resource
 import selectors
+import shutil
 import signal
 import subprocess
+import tempfile
 import time
 
 from .filesystem import DEFAULT_EXCLUDES, PROTECTED_DIRECTORIES, protected_check
 
 HARD_DRAIN_CAP = 64 * 1024 * 1024
 _sandbox_state: dict = {}
+
+def file_empty_path() -> str:
+
+	# use to get an empty read-only file for masks
+
+	# bubblewrap binds without devices, so /dev/null would read as permission denied
+
+	path_empty = _sandbox_state.get("file_empty")
+	if path_empty and os.path.isfile(path_empty):
+		return path_empty
+	directory_mask = tempfile.mkdtemp(prefix="ada-mask-")
+	atexit.register(shutil.rmtree, directory_mask, True)
+	path_empty = os.path.join(directory_mask, "empty")
+	with open(path_empty, "w"):
+		pass
+	os.chmod(path_empty, 0o444)
+	_sandbox_state["file_empty"] = path_empty
+	return path_empty
 
 def bounded_run(argv: list[str], directory_working: str, environment: dict, timeout: float, bytes_maximum: int, bytes_tail: int = 4000, function_preexecute=None) -> dict:
 
@@ -262,11 +283,11 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: l
 		if os.path.exists(file_configuration):
 			# hide remotes and credential helpers
 
-			command += ["--ro-bind", "/dev/null", file_configuration]
+			command += ["--ro-bind", file_empty_path(), file_configuration]
 	for path_directory in directories_mask:
 		command += ["--tmpfs", path_directory]
 	for path_file in files_mask:
-		command += ["--ro-bind", "/dev/null", path_file]
+		command += ["--ro-bind", file_empty_path(), path_file]
 
 	# protected locations stay read only
 

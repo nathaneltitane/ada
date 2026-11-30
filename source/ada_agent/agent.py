@@ -387,6 +387,12 @@ class Agent:
 					self.interface.message_show("warning", f"Approval kept for this session only: {detail_format(error)}.")
 			elif answer not in ("yes", "always"):
 				self.interface.denial_show(preflight["summary"], "you declined it")
+
+				# say why when no one can approve
+
+				if not getattr(self.interface, "interactive", True):
+					return ("denied: no one can approve operations in this unattended run, so anything that asks is refused. "
+							"Continue with tools that need no approval: run tests and checks with the verify tool and a check that project lists.")
 				return "denied: user declined this operation. Do not retry it; ask the user or choose another approach."
 		self.interface.tool_announce(preflight["summary"])
 		time_began = time.monotonic()

@@ -153,6 +153,18 @@ class RealSandboxTests(unittest.TestCase):
 			self.assertNotIn("TOKEN=abc", output)
 			self.assertNotIn("leak", output)
 
+	def test_git_reads_and_masks_read_empty(self):
+
+		# use to check git works with its configuration masked
+
+		with Environment({".env": "TOKEN=abc", "file": "content"}, git=True) as environment:
+			output = environment.tools.tool_run("shell", {"argv": ["git", "status", "--short"]})
+			self.assertIn("exit=0", output)
+			self.assertNotIn("Permission denied", output)
+			output = environment.tools.tool_run("shell", {"argv": ["cat", ".env", ".git/config"]})
+			self.assertIn("exit=0", output)
+			self.assertNotIn("TOKEN=abc", output)
+
 	def test_git_directory_not_writable_even_with_write(self):
 
 		# use to check git directory protection

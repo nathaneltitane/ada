@@ -531,6 +531,9 @@ class ApprovalFlowTests(unittest.TestCase):
 			self.assertIn("needs approval", result["stop"])
 			self.assertIn("shell ls", result["stop"])
 			self.assertEqual(result["statistics"].passes, 2)
+			messages_tool = [message["content"] for message in agent.messages if message["role"] == "tool"]
+			self.assertIn("no one can approve", messages_tool[0])
+			self.assertIn("verify tool", messages_tool[0])
 
 	def test_failing_target_blocked(self):
 

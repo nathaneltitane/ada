@@ -1,38 +1,46 @@
-# Results: what was run, and what was not
+# Results: what was run, and what it showed
 
-Built and tested in a cloud sandbox: Linux x86_64, 2 vCPU, Python 3.13, git present, **no Bubblewrap, no Ollama, no network, no StudWorx checkout,
-and no copy of the 0.1 `ada` source**. Anything needing those was not run. Nothing below is a model-quality or NUC-speed measurement.
+Measured on 2026-11-29 on the machine ADA is built for: Intel Core i7-8809G (4 cores, 8 threads), 31 GB of memory, no swap,
+Radeon RX Vega M, Debian with Python 3.11, Bubblewrap 0.8.0 and Ollama. The model is `ada`: qwen3-coder 30B (Q4_K_M) with a 32,768 token context.
+Raw files stay on the machine that ran them (`benchmarks/results/` is not in the repository): `live-20261129-233526.json` and `offline-20261129-233555.json`.
 
 ## Automated tests (`python3 -W ignore -m unittest discover -s source/testing`)
-106 tests: 101 passed, 0 failed, 5 skipped (the real-Bubblewrap tests). Re-run on your machine, where the skips should execute.
+193 tests: all pass, 1 skipped (the test for a machine without Bubblewrap). The real-Bubblewrap tests run here: start-up and read-only
+workspace, network isolation, hidden secrets, home and environment, `git` working with its configuration masked, `.git` read-only even with
+write access, timeouts and output caps, and the memory and process caps in a systemd scope.
 
-| Spec item | Status |
-|---|---|
-| Python syntax, configuration validation, 0.1 configuration compatibility | Passed |
-| Deterministic project identification; mixed-language; primary against auxiliary application | Passed (synthetic fixtures, including a Qt/qmake repository shaped like the StudWorx description) |
-| Bounded list / glob / grep; ignore rules; Git-aware; non-Git | Passed |
-| Protected paths; symlink escape; filesystem boundary | Passed |
-| Sandbox initialization; network isolation; secret masking; `.git` read-only | **Not run** (needs Bubblewrap). Argv construction and fail-closed refusal: passed |
-| Safe command authorization; destructive-operation approval | Passed (policy and agent-loop tests) |
-| File creation; targeted edit; atomic writes; truncation | Passed |
-| Command timeout; subprocess cleanup (including background children) | Passed (bounded runner exercised without Bubblewrap) |
-| Context pruning; valid tool-call sequences; session persistence/recovery/migration | Passed |
-| Ollama streaming; structured tool calls; multiple calls; tool error recovery | Passed **against a scripted mock server**, not a real Ollama |
-| Complete request timing; cumulative statistics | Passed (mock) |
-| Installer: backup, no overwrite, migration, Bash function untouched | Passed |
-| Cold / warm inference benchmarks (A, B); Git inspection (C) | **Not run** (needs Ollama + bubblewrap) |
-| StudWorx entry-point benchmark without hints (D) | **Not run.** Deterministic `project` ranking passes on a synthetic repository; whether the model then reports the right file is unmeasured |
-| Controlled development task (E), context endurance (F) | Plumbing passed with a scripted model; **not run with the real model** |
+## Live benchmarks (`benchmarks/benchmark.py live --model ada --repository /media/internal/Git/studworx`)
+Every request is a real `ada -p … --json-statistics` run. Seconds are wall clock for the complete request.
 
-## Measured here (`benchmarks/benchmark.py offline`, 2 vCPU sandbox, 20,000-file synthetic Git repository)
-Startup 0.06 s. `project` cold 0.38 s, cached ~0 s. `list` 1 millisecond. `glob **/*.cpp` 0.06 s. `grep` over all 20,000 files 0.5 s.
-Raw file: `benchmarks/results/offline-*.json`.
+| Benchmark | Result | Seconds | Passes / tool calls | Prompt tokens |
+|---|---|---|---|---|
+| A: first request, model in memory, prompt not cached | "OK" | 342.5 | 1 / 0 | 2,188 |
+| B: same request again | "OK" | 1.2 | 1 / 0 | 2,188 |
+| C: `git status --short` through the shell tool | correct, clean repository | 66.8 | 2 / 1 | 4,445 |
+| D: StudWorx entry point, no hints, read only | `source/application/sw_main.cpp`, repository unchanged | 632.5 | 2 / 1 | 6,369 |
+| E: fix a bug in `average()`, run the `unit` check | fix correct, check not run | 876.1 | 9 / 9 | 23,891 |
+| F: 8 resumed requests in one session | 8 of 8 correct, history valid, no pruning | 250 to 290 each (first 553) | 2 / 1 each | context grew to 10,865 |
 
-## Estimated, not measured
-Initial prompt overhead: about 1,640 tokens by a characters/3.5 estimate (system 209 + tools 1,434), against the 1,000 target and ADA 0.1's measured 603 (4 tools).
-The real number depends on Qwen's tokenizer and chat template; benchmark A reports it as `prompt_tokens_sum`. If it exceeds 1,000, shorten `system.md` or tool descriptions.
-ADA 0.2 is expected to be above 0.1's 603 because it exposes 12 tools instead of 4.
+- **Prompt overhead:** 2,188 real tokens for the system prompt, instructions and 12 tool schemas, against 1,643 estimated at 3.5 characters per token.
+  The estimate is calibrated on the first answer, so pruning works from the real figure.
+- **Prompt cache works:** B answered in 1.2 seconds after A's 342. In E, 20,778 of 23,891 prompt tokens came from the cache.
+- **The model's speed is the limit, not ADA:** tool time was at most 0.23 seconds per request. This machine evaluates prompts at about
+  5 to 6 tokens a second (most of the model runs on the processor), so every new 1,000 tokens of tool results costs about 3 minutes.
+- **E, the development task:** the model found the bug and made the right one-line edit (the test suite passes independently afterwards), but called
+  `verify` with the detected `pytest` check instead of the configured `unit` check the request named. `pytest` needed approval, and with
+  no one to approve, the run stopped after two refusals with "needs approval for shell python3 test_calculator.py, verify pytest".
 
-## To produce the real numbers
-`python3 benchmarks/benchmark.py live --repository /path/to/repository --cold` (needs Ollama and Bubblewrap). Compare complete-request `wall_seconds`
-(not final-pass timings) against the 0.1 and OpenCode figures in the spec, which only cover the final pass or are not strictly comparable.
+## Found by the live runs and fixed
+An earlier run the same day, before these fixes, failed C and E:
+- **C:** every `git` command in the sandbox failed with "Permission denied" on `.git/config`. Bubblewrap mounts binds without devices, so a file
+  masked with `/dev/null` cannot be opened. Masks are now an empty read-only file; `.env` files and other masked files read as empty too.
+- **E:** the model ran the tests through `shell`, was told "user declined" twice and the run stopped without an edit. A refused call in a run
+  with no one to approve now says so and points to the `verify` tool; in the second run the model made the fix.
+- **F:** the benchmark looked for its session in the wrong folder, so `history_valid` was never reported. It is now, and the history is valid.
+
+## Measured without the model (`benchmarks/benchmark.py offline`, 20,000-file synthetic Git repository)
+Start-up 0.12 s. `project` cold 1.13 s, cached 0.001 s. `list` 0.006 s. `glob **/*.cpp` 0.15 s. `grep` over every file 1.6 s.
+
+## Still open
+- E shows that the model does not always pick the check the request names; item 25's detected checks sit beside the configured ones.
+- Speed on this machine is set by prompt evaluation. Shorter tool output and fewer re-reads matter more than any change to ADA's own code.

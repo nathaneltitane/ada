@@ -12,8 +12,8 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     ├──> session.py        (atomic JSON sessions, migration)
                     └──> statistics.py     (cumulative statistics)
 ```
-About 5,900 lines of source (plus about 3,700 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
-Startup measured at about 0.06 s (`ada --version`).
+About 5,900 lines of source (plus about 3,800 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
+Startup measured at about 0.12 s (`ada --version`).
 
 ## Request flow
 1. `turn_run` appends the user message. Each step: prune if the calibrated estimate exceeds `prune_at`; one streaming `/api/chat` call;

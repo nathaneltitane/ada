@@ -20,6 +20,11 @@
   marked destructive when it removes most of the file.
 - The memory cap's systemd scope also sets `MemorySwapMax=0`, so swap does not count as room under the cap. The live benchmark reads commented settings.
 - `benchmarks/bench.py` is now `benchmarks/benchmark.py`, and its `--repo` option is `--repository`.
+- Sandbox masks (`.git/config`, `.env` and other protected files) are an empty read-only file instead of `/dev/null`: Bubblewrap mounts binds
+  without devices, so `/dev/null` read as "Permission denied" and every `git` command in the sandbox failed. Found by the live benchmark C.
+- In a run with no one to approve, a refused call tells the model so and points it to the `verify` tool, instead of "user declined".
+- The live benchmark F reads its session from the right folder, so `history_valid` is reported.
+- 193 tests (1 skipped when Bubblewrap is installed); benchmarks A to F run live, results in `resources/documentation/RESULTS.md`.
 - Documentation: ADA's `temperature` wins over the model file's own; `top_p`, `top_k` and the rest still come from the model file.
 - Date versions like StudWorx: the version is the release date (`__version__`, `ada.1`), moved with `tools/ada-version --date` and bumped by the same
   script as the pre-push hook; CI publishes one GitHub release per date with `ada-<date>.tar.gz` and the `NOTICE.md` entry as notes (`RELEASES.md`).
