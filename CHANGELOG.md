@@ -3,7 +3,11 @@
 ## 2026-11-30
 - A missing path names what the model likely meant: the same path with leading folders dropped (`workspace/token.txt`, `/token.txt` give
   `token.txt`), or else up to 3 files with the same name in the workspace, skipping ignored folders and never naming protected files. A small
-  model in the CI smoke check had stopped at a bare "not found". The smoke report now lists each call's arguments and the start of its result.
+  model in the CI smoke check had stopped at a bare "not found". `read` goes one step further: when the path with leading folders (or its
+  leading slash) dropped is a file in the workspace, it reads that file with a note saying so, since a small model asked for
+  `/tmp/<parent>/token.txt` three times and stopped even with the hint. Only missing paths are corrected; paths outside the workspace and
+  protected paths are refused as before, and changing tools keep the hint only. The smoke report now lists each call's arguments and the start
+  of its result.
 - Answers are styled as they stream when color is on (`render.py`): headings without their marks, bold, inline code, bullets as `•`, quotes as `│`,
   and fenced code blocks highlighted by language (keywords, strings, numbers, comments with `#`, `//` or `--`); code lines are not wrapped and
   markers left open end with the line. Reasoning and color off stay plain. `--color always` styles, indents and wraps piped answers too.

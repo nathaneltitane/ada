@@ -3,7 +3,7 @@
   <details open>
   <summary>2026-11-30</summary>
 
-  - Wrong path, right file: when the model asks for a file that is not there, ADA names the file it most likely meant instead of a bare "not found"
+  - Wrong path, right file: when the model asks for a file that is not there, ADA names the file it most likely meant instead of a bare "not found", and a read that is only off by its leading folders reads the right file and says so
   - Styled answers: headings, bold, lists, quotes and code blocks with colored keywords, text and comments, right in the terminal
   - Full diff on request: when a change is longer than what is shown, d shows all of it before you answer
   - Edit before applying: e opens the proposed file in your editor, and your version is what gets written

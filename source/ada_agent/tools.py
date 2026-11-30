@@ -669,7 +669,16 @@ class Tools:
 
 		# use to read a file range
 
-		path = self.workspace.path_resolve(arguments.get("path"))
+		try:
+			path = self.workspace.path_resolve(arguments.get("path"))
+		except PathError as error:
+
+			# a missing path off by its leading folders reads the one match
+
+			path_corrected = self.workspace.path_correct(arguments.get("path")) if str(error).startswith("not found") else None
+			if not path_corrected:
+				raise
+			return f"note: {arguments.get('path')} is not there, so this is {path_corrected}; paths are relative to the workspace folder\n" + self.tool_read({**arguments, "path": path_corrected})
 		if not os.path.isfile(path):
 			return f"error: not a regular file: {arguments.get('path')}"
 		size_bytes = os.path.getsize(path)

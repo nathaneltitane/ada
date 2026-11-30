@@ -379,6 +379,22 @@ class Workspace:
 			return f"not found: {path}"
 		return f"not found: {path}; did you mean {' or '.join(suggestions)}? Paths are relative to the workspace folder"
 
+	def path_correct(self, path: str) -> str | None:
+
+		# use to find the path with leading folders dropped, longest first
+
+		text_path = str(path).replace("\\", "/")
+		parts = [name_part for name_part in text_path.split("/") if name_part and name_part != "."]
+
+		# an absolute path may just lose its leading slash
+
+		for index_part in range(0 if text_path.startswith("/") else 1, len(parts)):
+			path_relative = "/".join(parts[index_part:])
+			path_candidate = os.path.join(self.root, path_relative)
+			if os.path.lexists(path_candidate) and self.inside_check(os.path.realpath(path_candidate), self.root) and not protected_check(path_relative):
+				return path_relative
+		return None
+
 	def paths_suggest(self, path: str) -> list[str]:
 
 		# use to find existing paths close to a missing one
@@ -389,11 +405,9 @@ class Workspace:
 
 		# the same path with leading folders dropped
 
-		for index_part in range(1, len(parts)):
-			path_relative = "/".join(parts[index_part:])
-			path_candidate = os.path.join(self.root, path_relative)
-			if os.path.lexists(path_candidate) and self.inside_check(os.path.realpath(path_candidate), self.root) and not protected_check(path_relative):
-				return [path_relative]
+		path_corrected = self.path_correct(path)
+		if path_corrected:
+			return [path_corrected]
 
 		# the same name elsewhere in the workspace
 

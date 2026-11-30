@@ -562,10 +562,32 @@ class MissingPathTests(unittest.TestCase):
 		# use to check a near path is named
 
 		with Environment({"token.txt": "x\n", "source/deep/main.py": ""}) as environment:
-			output = environment.tools.tool_run("read", {"path": "workspace/token.txt"})
+			output = environment.tools.tool_run("edit", {"path": "workspace/token.txt", "old": "x", "new": "y"})
 			self.assertIn("not found: workspace/token.txt; did you mean token.txt?", output)
-			self.assertIn("did you mean token.txt?", environment.tools.tool_run("read", {"path": "/token.txt"}))
 			self.assertIn("did you mean source/deep/main.py?", environment.tools.tool_run("read", {"path": "src/main.py"}))
+
+	def test_read_takes_the_one_tail_match(self):
+
+		# use to check a read off by leading folders still reads
+
+		with Environment({"token.txt": "x\n"}) as environment:
+			for path_wrong in ("/tmp/parent/token.txt", "workspace/token.txt", "/token.txt"):
+				output = environment.tools.tool_run("read", {"path": path_wrong})
+				self.assertIn(f"note: {path_wrong} is not there, so this is token.txt", output)
+				self.assertIn("1→x", output)
+
+			# paths that exist outside are never redirected
+
+			path_outside = os.path.join(environment.directory_root, "token.txt")
+			with open(path_outside, "w") as handle:
+				handle.write("outside\n")
+			output = environment.tools.tool_run("read", {"path": path_outside})
+			self.assertIn("escapes workspace", output)
+			self.assertNotIn("1→x", output)
+
+			# edit trusts the corrected read
+
+			self.assertNotIn("error", environment.tools.tool_run("edit", {"path": "token.txt", "old": "x", "new": "y"}))
 
 	def test_unknown_name_stays_plain(self):
 
