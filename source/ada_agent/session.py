@@ -87,11 +87,6 @@ class SessionStore:
 		if session.get("workspace") != workspace:
 			raise SessionError(f"Session belongs elsewhere: {session.get('workspace')}.")
 		session.setdefault("messages", [])
-
-		# read the legacy statistics field
-
-		if "stats" in session:
-			session.setdefault("statistics", session.pop("stats"))
 		session["repairs"] = messages_repair(session["messages"])
 		return session
 
@@ -132,27 +127,3 @@ class SessionStore:
 
 		return {"version": 2, "id": id_create(workspace), "workspace": workspace, "model": model,
 				"created": time.strftime("%Y-%m-%dT%H:%M:%S"), "messages": [], "statistics": {}}
-
-	def legacy_migrate(self, workspace_default: str) -> str | None:
-
-		# use to copy the legacy session file
-
-		path_legacy = os.path.join(self.directory_data, "session.json")
-		if not os.path.exists(path_legacy):
-			return None
-		try:
-			with open(path_legacy, encoding="utf-8") as handle:
-				data_legacy = json.load(handle)
-		except (OSError, ValueError):
-			return None
-		messages = data_legacy if isinstance(data_legacy, list) else data_legacy.get("messages") if isinstance(data_legacy, dict) else None
-		if not isinstance(messages, list):
-			return None
-		messages = [message for message in messages if isinstance(message, dict) and message.get("role") in ("user", "assistant", "tool")]
-		workspace = (data_legacy.get("workspace") if isinstance(data_legacy, dict) else None) or workspace_default
-		session = self.session_create(os.path.realpath(workspace), (data_legacy.get("model") if isinstance(data_legacy, dict) else "") or "")
-		session["id"] = "legacy-" + session["id"]
-		session["messages"] = messages
-		messages_repair(session["messages"])
-		self.session_save(session)
-		return session["id"]

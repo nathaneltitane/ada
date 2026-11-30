@@ -305,13 +305,13 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertIn("nothing was changed", server_mock.requests[1]["messages"][-1]["content"])
 			self.assertTrue(agent.is_changed is False)
 
-	def test_warm_up_primes_the_cache(self):
+	def test_preload_primes_the_cache(self):
 
-		# use to check warm up seeds the cache
+		# use to check preload seeds the cache
 
 		with Environment() as environment:
 			agent, server_mock, interface = agent_make(environment, [chunks_text("", count_prompt=900, count_generated=1), chunks_text("hi", count_prompt=950, count_generated=2)])
-			agent.warm_up()
+			agent.preload()
 			result = agent.turn_run("hello")
 			server_mock.close()
 			self.assertEqual(server_mock.requests[0]["options"]["num_predict"], 1)
@@ -390,7 +390,7 @@ class AgentLoopTests(unittest.TestCase):
 			server_mock = MockOllama([chunks_text(""), chunks_text("hello")])
 			environment.configuration.update({"host": server_mock.url})
 			agent = Agent(environment.configuration, None, None, StubInterface(), "")
-			agent.warm_up()
+			agent.preload()
 			result = agent.turn_run("hi")
 			server_mock.close()
 			self.assertEqual(result["text"], "hello")

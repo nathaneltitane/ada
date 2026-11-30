@@ -12,7 +12,7 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     │                                  ├─> web.py         (public page fetch, search results, html to text)
                     │                                  └─> memory.py      (memory topics, index, project file)
                     ├──> configuration.py  (defaults, precedence, validation)
-                    ├──> session.py        (atomic JSON sessions, migration)
+                    ├──> session.py        (atomic JSON sessions)
                     └──> statistics.py     (cumulative statistics)
 ```
 About 8,200 lines of source (plus about 4,500 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.

@@ -1,0 +1,11 @@
+# ada preload at login - loads the model so the first request is fast
+
+[Unit]
+Description=ADA model preload
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ada --preload
+
+[Install]
+WantedBy=default.target

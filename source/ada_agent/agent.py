@@ -194,7 +194,7 @@ class Agent:
 			return list(self.messages)
 		return [{"role": "system", "content": self.system}] + self.messages
 
-	def warm_up(self) -> float:
+	def preload(self) -> float:
 
 		# use to load the model and cache the instructions
 

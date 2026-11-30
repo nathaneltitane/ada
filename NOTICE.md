@@ -68,7 +68,7 @@
   - Tools: project, list, glob, grep, read, edit, write, git, shell and verify, each with clear limits on what they return
   - Safety: every action is allowed, asked about or refused by rules you can change, and commands run in a sandbox without network
   - Context: long sessions shrink older tool results first, then older turns, so the current task always fits
-  - Sessions: saved per project directory and resumable, and an old 0.1 session is carried over on install
+  - Sessions: saved per project directory and resumable
   - Installer: keeps your settings, backs up the previous version, and shows every step first with '--dry-run'
   - Uninstall: '--uninstall' moves the program to the Trash and keeps your settings, '--purge' takes those too
   - Trusted directories: starting in a new directory asks to add it to your trusted directories list, and a yes keeps it there for good
@@ -81,8 +81,8 @@
   - Answers: indented under the message text, and long lines wrap at word boundaries with the same indent
   - Times: written in full seconds, and the loading countdown ends with '...'
   - Resizing: the trusted directory question comes back whole after the window is resized
-  - Warm-up: a 30 second countdown at start loads the model and reads the instructions, so the first request is fast
-  - Warm-up at login: a service loads the model for your last directory as soon as you log in
+  - Preload: a 30 second countdown at start loads the model and reads the instructions, so the first request is fast
+  - Preload at login: a service loads the model for your last directory as soon as you log in
   - Flags: every option has a short and a long form
   - Checks: the built-in checks only run after something was changed
   - Statistics: cached tokens are estimated, so the figures show what was really processed

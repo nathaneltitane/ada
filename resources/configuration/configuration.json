@@ -57,10 +57,10 @@
 
 	// "threads": 0,
 
-	// warm-up countdown in seconds at start, while the model loads (--warm-up-seconds)
-	// range: 0 or more; 0 turns the warm-up off
+	// preload countdown in seconds at start, while the model loads (--preload-seconds)
+	// range: 0 or more; 0 turns the preload off
 
-	// "warm_up_seconds": 30,
+	// "preload_seconds": 30,
 
 	// model request time limit in seconds (--request-timeout)
 	// range: 1 or more; a slow machine with a large context needs more
@@ -153,7 +153,7 @@
 
 	// "system_file": "",
 
-	// instructions as text, used when no system_file is set; kept for ADA 0.1 (--system, project)
+	// instructions as text, used when no system_file is set (--system, project)
 	// range: any text; empty falls back to system.md
 
 	// "system": "",

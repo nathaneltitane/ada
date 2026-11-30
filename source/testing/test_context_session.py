@@ -233,24 +233,5 @@ class SessionTests(unittest.TestCase):
 			self.assertEqual(store.latest_find(environment.directory_workspace), "first-1")
 			self.assertIsNone(store.latest_find("/missing"))
 
-	def test_legacy_migration_keeps_original(self):
-
-		# use to check legacy migration keeps original
-
-		with Environment() as environment:
-			store = SessionStore(environment.directory_data)
-			os.makedirs(environment.directory_data, exist_ok=True)
-			file_legacy = os.path.join(environment.directory_data, "session.json")
-			with open(file_legacy, "w") as handle:
-				json.dump({"messages": [{"role": "user", "content": "old"}, {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "read", "arguments": {}}}]}]}, handle)
-			id_session = store.legacy_migrate(environment.directory_workspace)
-			self.assertTrue(id_session.startswith("legacy-"))
-			self.assertTrue(os.path.exists(file_legacy))
-			loaded = store.session_load(id_session, environment.directory_workspace)
-			self.assertEqual(messages_validate(loaded["messages"]), [])
-			with open(file_legacy, "w") as handle:
-				handle.write("garbage")
-			self.assertIsNone(store.legacy_migrate(environment.directory_workspace))
-
 if __name__ == "__main__":
 	unittest.main()

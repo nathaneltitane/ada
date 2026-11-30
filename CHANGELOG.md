@@ -42,6 +42,8 @@
   2 seconds are never trusted); the limit still refuses to run when a workspace is too large.
 - 229 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
   plan pruning, ask, helpers, web parsing and address checks, a scripted vision model and a scripted language server.
+- Warm-up renamed preload everywhere: `--preload`/`-P` (was `--warm-up`/`-W`), setting `preload_seconds`, login service `ada-preload.service`.
+- Removed the ADA 0.1 carry-over: `--migrate`/`-M`, the installer's session step and older `lib` folder handling, the `stats` session field.
 
 ## 2026-11-29
 - Tool arguments that are not a JSON object come back to the model as an error quoting them, instead of running the tool with none.

@@ -351,9 +351,9 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(result.stdout.count(f"{environment.directory_workspace} ] ─"), 2)
 			self.assertIn("nowhere-ada", result.stderr)
 
-	def test_warm_up_flag_uses_the_latest_folder(self):
+	def test_preload_flag_uses_the_latest_folder(self):
 
-		# use to check the login warm up
+		# use to check the login preload
 
 		with Environment() as environment:
 			directory_other = os.path.join(environment.directory_root, "other")
@@ -367,32 +367,20 @@ class CommandLineTests(unittest.TestCase):
 			session = {"id": "zz-outside", "workspace": directory_outside, "updated": "9999", "messages": []}
 			with open(os.path.join(environment.directory_data, "sessions", "zz-outside.json"), "w") as handle:
 				json.dump(session, handle)
-			result = ada_run(environment, ["-W"], server_mock=server_mock)
+			result = ada_run(environment, ["-P"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn(f"Loaded qwen3-coder:30b for {directory_other}", result.stdout)
 			self.assertIn(f"Workspace: {directory_other}", server_mock.requests[1]["messages"][0]["content"])
 
-	def test_warm_up_flag_gives_up_on_errors(self):
+	def test_preload_flag_gives_up_on_errors(self):
 
 		# use to check model errors are not retried
 
 		with Environment() as environment:
-			result = ada_run(environment, ["--warm-up", "-w", environment.directory_workspace], server_mock=MockOllama([]))
+			result = ada_run(environment, ["--preload", "-w", environment.directory_workspace], server_mock=MockOllama([]))
 			self.assertEqual(result.returncode, 1)
 			self.assertIn("Ollama error: 500", result.stderr)
-
-	def test_migrate_flag(self):
-
-		# use to check migrate flag
-
-		with Environment() as environment:
-			os.makedirs(environment.directory_data, exist_ok=True)
-			with open(os.path.join(environment.directory_data, "session.json"), "w") as handle:
-				json.dump({"messages": [{"role": "user", "content": "old"}]}, handle)
-			result = ada_run(environment, ["--migrate"])
-			self.assertIn("Old session moved", result.stdout)
-			self.assertTrue(os.path.exists(os.path.join(environment.directory_data, "session.json")))
 
 class ProfileTests(unittest.TestCase):
 	def test_profile_options_reach_ollama(self):

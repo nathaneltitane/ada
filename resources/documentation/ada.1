@@ -18,8 +18,7 @@ ada \- Local Autonomous Development Agent
 .IR 0..3 ]
 .RB [ \-j ]
 .RB [ \-n ]
-.RB [ \-W ]
-.RB [ \-M ]
+.RB [ \-P ]
 .RB [ \-V ]
 .RB [ \-h ]
 .RB [ \-\-setting
@@ -76,12 +75,9 @@ print the request statistics as JSON on exit.
 .BR \-n ", " \-\-no\-session
 Do not save this run.
 .TP
-.BR \-W ", " \-\-warm\-up
+.BR \-P ", " \-\-preload
 Load the model for the directory of your latest session, then exit.
 The login service uses it so the first request is fast.
-.TP
-.BR \-M ", " \-\-migrate
-Carry over an old ADA 0.1 session, then exit.
 .TP
 .BR \-V ", " \-\-version
 Show the version.
@@ -118,8 +114,8 @@ Characters of each tool result the model reads.
 .BI \-\-preview\-characters " number"
 Characters of each tool result shown at verbosity 2.
 .TP
-.BI \-\-warm\-up\-seconds " number"
-Warm-up countdown at start in seconds, 0 turns it off.
+.BI \-\-preload\-seconds " number"
+Preload countdown at start in seconds, 0 turns it off.
 .TP
 .BI \-\-host " address"
 Ollama address.

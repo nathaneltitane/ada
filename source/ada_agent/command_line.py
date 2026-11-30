@@ -24,7 +24,7 @@ from .session import SessionError, SessionStore
 from .statistics import Statistics
 from .tools import Tools
 
-# warm-up wait for ollama
+# preload wait for ollama
 
 SECONDS_OLLAMA_WAIT = 120
 SECONDS_OLLAMA_RETRY = 5
@@ -447,8 +447,7 @@ def parser_build() -> argparse.ArgumentParser:
 	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help="0 quiet .. 3 full tool results")
 	parser.add_argument("--json-statistics", "-j", action="store_true", help="print request statistics as JSON on exit (with --prompt)")
 	parser.add_argument("--no-session", "-n", action="store_true", help="do not persist this run")
-	parser.add_argument("--warm-up", "-W", action="store_true", help="load the model for the latest session's directory and exit (login service)")
-	parser.add_argument("--migrate", "-M", action="store_true", help="import legacy ADA 0.1 session.json and exit")
+	parser.add_argument("--preload", "-P", action="store_true", help="load the model for the latest session's directory and exit (login service)")
 	parser.add_argument("--version", "-V", action="version", version=f"ada {__version__}")
 
 	# one option per setting
@@ -571,14 +570,14 @@ def error_report(message: str, code: int = 2) -> int:
 	message_print("error", message)
 	return code
 
-def model_warm_wait(agent: Agent, configuration: dict, path_workspace: str) -> int:
+def model_preload_wait(agent: Agent, configuration: dict, path_workspace: str) -> int:
 
-	# use to warm up once ollama answers
+	# use to preload once ollama answers
 
 	time_deadline = time.monotonic() + SECONDS_OLLAMA_WAIT
 	while True:
 		try:
-			seconds = agent.warm_up()
+			seconds = agent.preload()
 		except OllamaError as error:
 
 			# wait only for a missing service
@@ -606,19 +605,9 @@ def main(argv: list[str] | None = None) -> int:
 		return error_report("Nothing to save: give the settings to keep with --save.")
 
 	store = SessionStore(module_configuration.data_locate())
-	if arguments.migrate:
-		try:
-			id_session = store.legacy_migrate(os.getcwd())
-		except OSError as error:
-			return error_report(f"Old session not moved: {detail_format(error)}.")
-		if id_session:
-			message_print("success", f"Old session moved: {id_session}.", sys.stdout)
-		else:
-			message_print("information", "Old session: nothing to move.", sys.stdout)
-		return 0
 	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
 
-	is_interactive = arguments.prompt is None and not arguments.warm_up and sys.stdin.isatty()
+	is_interactive = arguments.prompt is None and not arguments.preload and sys.stdin.isatty()
 	errors_open = (module_configuration.ConfigurationError, PathError, module_permissions.PermissionsError)
 
 	def configuration_open(path: str | None) -> tuple:
@@ -681,12 +670,12 @@ def main(argv: list[str] | None = None) -> int:
 		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate(), module_configuration.memory_locate()), policy, interface, system)
 		return configuration, workspace, ", ".join([system_source] + sources), interface, agent
 
-	# warm-up picks a trusted directory
+	# preload picks a trusted directory
 
 	list_candidates = [path_workspace]
 	if arguments.chat:
 		list_candidates = []
-	elif arguments.warm_up and not arguments.workspace:
+	elif arguments.preload and not arguments.workspace:
 		try:
 			list_roots = module_configuration.configuration_load()[0]["roots"]
 		except module_configuration.ConfigurationError as error:
@@ -723,8 +712,8 @@ def main(argv: list[str] | None = None) -> int:
 		return workspace.root if workspace else WORKSPACE_CHAT
 
 	text_place = "chat" if arguments.chat else "directory"
-	if arguments.warm_up:
-		return model_warm_wait(agent, configuration, session_key_find())
+	if arguments.preload:
+		return model_preload_wait(agent, configuration, session_key_find())
 	session = store.session_create(session_key_find(), configuration["model"])
 	try:
 		if arguments.resume:
@@ -753,30 +742,30 @@ def main(argv: list[str] | None = None) -> int:
 		except OSError as error:
 			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
 
-	def model_warm(is_spaced: bool = True) -> None:
+	def model_preload(is_spaced: bool = True) -> None:
 
-		# use to warm up the model
+		# use to preload the model
 
-		seconds_countdown = configuration["warm_up_seconds"]
+		seconds_countdown = configuration["preload_seconds"]
 		if not seconds_countdown or not sys.stdin.isatty() or not sys.stderr.isatty():
 			return
-		result_warm: dict = {}
+		result_preload: dict = {}
 		event_finished = threading.Event()
 
-		def warm_run() -> None:
+		def preload_run() -> None:
 
-			# use to warm up in the background
+			# use to preload in the background
 
 			try:
-				result_warm["seconds"] = agent.warm_up()
+				result_preload["seconds"] = agent.preload()
 			except Exception as error:
-				result_warm["error"] = error
+				result_preload["error"] = error
 			event_finished.set()
 
-		threading.Thread(target=warm_run, daemon=True).start()
+		threading.Thread(target=preload_run, daemon=True).start()
 		text_start = f"Loading {configuration['model']}" if arguments.chat else f"Loading {configuration['model']} and reading instructions"
 		try:
-			while not event_finished.wait(0 if seconds_countdown == configuration["warm_up_seconds"] else 1):
+			while not event_finished.wait(0 if seconds_countdown == configuration["preload_seconds"] else 1):
 				text_left = count_build(seconds_countdown, "second", "seconds") if seconds_countdown > 0 else "any moment now"
 				sys.stderr.write("\r\033[K" + message_format("information", f"{text_start}: {text_left}...", interface.color))
 				sys.stderr.flush()
@@ -788,16 +777,16 @@ def main(argv: list[str] | None = None) -> int:
 				interface.line_space()
 			return
 		sys.stderr.write("\r\033[K")
-		if "error" in result_warm:
+		if "error" in result_preload:
 
 			# keep the first error sentence
 
-			text_reason = detail_format(str(result_warm["error"]).split(". ")[0]).replace(": ", ", ", 1)
+			text_reason = detail_format(str(result_preload["error"]).split(". ")[0]).replace(": ", ", ", 1)
 			interface.message_show("warning", f"Model not loaded ahead of time: {text_reason}. The first request tries again.")
 			if is_spaced:
 				interface.line_space()
 			return
-		interface.information_show(f"Ready: {result_warm['seconds']:.1f} seconds.")
+		interface.information_show(f"Ready: {result_preload['seconds']:.1f} seconds.")
 		if is_spaced:
 			interface.line_space()
 
@@ -819,7 +808,7 @@ def main(argv: list[str] | None = None) -> int:
 
 		# blank line follows the response
 
-		model_warm(is_spaced=False)
+		model_preload(is_spaced=False)
 
 	def request_run(text: str) -> dict | None:
 
@@ -881,7 +870,7 @@ def main(argv: list[str] | None = None) -> int:
 	prompt_input = f"{text_marker} "
 	header_print(configuration["model"], session_key_find(), session["id"], interface.color)
 	if not arguments.resume:
-		model_warm()
+		model_preload()
 	while True:
 		try:
 			line_input = input(prompt_input).strip()

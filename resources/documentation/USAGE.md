@@ -8,17 +8,17 @@ step, no background or auxiliary model calls.
 ## Use
 
 ```text
-command ada [-w WORKSPACE] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
+command ada [-w WORKSPACE] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-P] [-V] [-h]
           [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
-Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-statistics --no-session --warm-up --migrate --version --help`.
+Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-statistics --no-session --preload --version --help`.
 `-c, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
---keep-alive --step-limit --tool-characters --preview-characters --warm-up-seconds --host --color --approvals --system --system-file --memory
+--keep-alive --step-limit --tool-characters --preview-characters --preload-seconds --host --color --approvals --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
 --prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout
 --web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
@@ -26,15 +26,15 @@ Profile options set any configuration key for one run, on top of the files: `--c
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
 `-s, --save` keeps the model, thinking, verbosity and profile options given in your own `configuration.json`; `roots` and `ignore`
 grow without duplicates, the system root is refused.
-`-W, --warm-up` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
-systemd user service `ada-warm-up.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
-start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-warm-up`.
+`-P, --preload` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
+systemd user service `ada-preload.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
+start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
 
 Slash commands: `/help /cd [directory] /statistics /context /reset /save /sessions /resume [id] /model [model] /configuration /memory [topic] /exit`.
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
-At start and after `/cd`, ADA warms the model up with a countdown (`warm_up_seconds`, default 30, `0` turns it off;
+At start and after `/cd`, ADA preloads the model with a countdown (`preload_seconds`, default 30, `0` turns it off;
 Ctrl+C skips it), so the first request only reads your message. Skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
 `-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_characters`), 3 full tool results.
@@ -125,9 +125,8 @@ Trusted directories: `roots` lists the directories ADA may work in. Starting ADA
 `Add directory? [y]es / [n]o`; yes adds the directory to `roots` in your own `configuration.json` and never asks again
 for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
-System prompt precedence: `system_file` > non-empty `system` string in configuration.json (0.1 compatible) > `system.md` > built-in.
-Existing 0.1 keys (`model context output roots step_limit tool_characters system`) are unchanged.
-New keys: `threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
+System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
+Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
@@ -162,7 +161,7 @@ the agent read are on disk), statistics. Not persisted: system prompt, model rea
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 229 tests; Bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s source/testing          # 227 tests; Bubblewrap tests skip without it
 python3 benchmarks/benchmark.py offline                      # deterministic tools, no model
 python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-G against your Ollama
 ```
@@ -188,7 +187,7 @@ The installer is user-level (no root). It backs up an existing install to
 `~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada`,
 the library to `~/.local/share/ada/library/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing configuration defaults to `~/.config/ada/`,
 and never overwrites existing configuration (a changed default is saved beside yours as `<name>.default`).
-The previous library directory is moved into that backup, so removed modules never linger. A legacy `session.json` is copied (not moved) into `sessions/`. Your Bash `ada` function, Ollama and
+The previous library directory is moved into that backup, so removed modules never linger. Your Bash `ada` function, Ollama and
 models are not touched.
 
 Requirements: Python 3.9+ (Debian 12 ships 3.11), git, Bubblewrap (`sudo apt install bubblewrap`),

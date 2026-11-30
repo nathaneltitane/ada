@@ -33,9 +33,9 @@ DEFAULTS: dict[str, Any] = {
 	"roots": [],
 	"step_limit": 50,
 
-	# warm-up countdown, 0 turns it off
+	# preload countdown, 0 turns it off
 
-	"warm_up_seconds": 30,
+	"preload_seconds": 30,
 
 	# model limit per tool result
 
@@ -132,7 +132,7 @@ DEFAULTS: dict[str, Any] = {
 
 KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature"}
 KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
-			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "warm_up_seconds",
+			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "preload_seconds",
 			"memory_index_characters", "project_file_characters", "repository_map_characters", "diagnostics_timeout", "helper_steps")
 
 # settings the command line sets, with their kind and help
@@ -146,7 +146,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"step_limit": ("number", "most tool steps for one request"),
 	"tool_characters": ("number", "characters of each tool result the model reads"),
 	"preview_characters": ("number", "characters of each tool result shown at verbosity 2"),
-	"warm_up_seconds": ("number", "warm-up countdown in seconds, 0 turns it off"),
+	"preload_seconds": ("number", "preload countdown in seconds, 0 turns it off"),
 	"host": ("text", "Ollama address"),
 	"color": ("color", "colored output"),
 	"approvals": ("approvals", "where always answers count: general for every directory, directory for the one they were given in"),

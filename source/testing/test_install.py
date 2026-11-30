@@ -1,4 +1,4 @@
-import json, os, shutil, subprocess, tempfile, unittest, hashlib
+import os, shutil, subprocess, tempfile, unittest, hashlib
 
 from helpers import *  # noqa: F401,F403
 from ada_agent import __version__
@@ -50,44 +50,33 @@ class InstallTests(unittest.TestCase):
 			home_make(directory_home)
 			file_write(os.path.join(directory_home, ".bashrc"), "ada() { echo mine; }\n")
 			hash_bashrc = hashlib.sha1(file_read(os.path.join(directory_home, ".bashrc"), "rb")).hexdigest()
-			file_write(os.path.join(directory_home, ".local/bin/ada"), "#!/usr/bin/env python3\nprint('old 0.1')\n")
-			os.makedirs(os.path.join(directory_home, ".local/share/ada/lib/ada_agent"))
-			with open(os.path.join(directory_home, ".local/share/ada/session.json"), "w") as handle:
-				json.dump({"messages": [{"role": "user", "content": "legacy"}]}, handle)
+			file_write(os.path.join(directory_home, ".local/bin/ada"), "#!/usr/bin/env python3\nprint('previous')\n")
 			result = installer_run(directory_home, "--dry-run")
 			self.assertEqual(result.returncode, 0, result.stderr)
 
 			# dry run changed nothing
 
-			self.assertIn("old 0.1", file_read(os.path.join(directory_home, ".local/bin/ada")))
+			self.assertIn("previous", file_read(os.path.join(directory_home, ".local/bin/ada")))
 			result = installer_run(directory_home)
 			self.assertEqual(result.returncode, 0, result.stderr)
 			path_ada = os.path.join(directory_home, ".local/bin/ada")
 			self.assertTrue(os.access(path_ada, os.X_OK))
 			backups = os.listdir(os.path.join(directory_home, ".local/share/ada/backup"))
 			self.assertEqual(len(backups), 1)
-			self.assertIn("old 0.1", file_read(os.path.join(directory_home, ".local/share/ada/backup", backups[0], "ada")))
-
-			# library folder of older versions moved aside
-
-			self.assertTrue(os.path.isdir(os.path.join(directory_home, ".local/share/ada/backup", backups[0], "lib", "ada_agent")))
-			self.assertFalse(os.path.exists(os.path.join(directory_home, ".local/share/ada/lib")))
+			self.assertIn("previous", file_read(os.path.join(directory_home, ".local/share/ada/backup", backups[0], "ada")))
 			self.assertTrue(os.path.isdir(os.path.join(directory_home, ".local/share/ada/library/ada_agent")))
 			result_version = subprocess.run([path_ada, "--version"], capture_output=True, text=True, env={**os.environ, "HOME": directory_home})
 			self.assertEqual(result_version.stdout.strip(), f"ada {__version__}", result_version.stderr)
 			for name_file in ("configuration.json", "system.md", "permissions.json", "ignore", "memory/MEMORY.md"):
 				self.assertTrue(os.path.exists(os.path.join(directory_home, ".config/ada", name_file)), name_file)
-			names_session = os.listdir(os.path.join(directory_home, ".local/share/ada/sessions"))
-			self.assertTrue(any(name_session.startswith("legacy-") for name_session in names_session), result.stdout)
-			self.assertTrue(os.path.exists(os.path.join(directory_home, ".local/share/ada/session.json")))
 			self.assertEqual(oct(os.stat(os.path.join(directory_home, ".local/share/ada/sessions")).st_mode & 0o777), "0o700")
 			self.assertEqual(hashlib.sha1(file_read(os.path.join(directory_home, ".bashrc"), "rb")).hexdigest(), hash_bashrc)
 
-			# warm-up service enabled at login
+			# preload service enabled at login
 
-			path_link = os.path.join(directory_home, ".config/systemd/user/default.target.wants/ada-warm-up.service")
-			self.assertEqual(os.readlink(path_link), "../ada-warm-up.service")
-			self.assertIn("ada --warm-up", file_read(path_link))
+			path_link = os.path.join(directory_home, ".config/systemd/user/default.target.wants/ada-preload.service")
+			self.assertEqual(os.readlink(path_link), "../ada-preload.service")
+			self.assertIn("ada --preload", file_read(path_link))
 
 			# manual page installed
 
@@ -105,8 +94,6 @@ class InstallTests(unittest.TestCase):
 			self.assertEqual(file_read(configuration), '{"model": "custom:1"}')
 			self.assertTrue(os.path.exists(configuration + ".default"))
 			self.assertIn("Kept your configuration.json", result.stdout)
-			self.assertIn("Session already migrated", result.stdout)
-			self.assertEqual(len(os.listdir(os.path.join(directory_home, ".local/share/ada/sessions"))), len(names_session))
 
 	@unittest.skipUnless(shutil.which("gio"), "needs gio to move files to the trash")
 	def test_uninstall_and_purge_use_the_trash(self):
@@ -143,8 +130,8 @@ class InstallTests(unittest.TestCase):
 			self.assertEqual(result.returncode, 0, result.stdout)
 			self.assertFalse(os.path.exists(path_ada))
 			self.assertFalse(os.path.exists(directory_library))
-			self.assertFalse(os.path.lexists(os.path.join(directory_home, ".config/systemd/user/default.target.wants/ada-warm-up.service")))
-			self.assertFalse(os.path.exists(os.path.join(directory_home, ".config/systemd/user/ada-warm-up.service")))
+			self.assertFalse(os.path.lexists(os.path.join(directory_home, ".config/systemd/user/default.target.wants/ada-preload.service")))
+			self.assertFalse(os.path.exists(os.path.join(directory_home, ".config/systemd/user/ada-preload.service")))
 			self.assertTrue(os.path.exists(os.path.join(directory_configuration, "configuration.json")))
 			self.assertTrue(os.path.isdir(os.path.join(directory_share, "sessions")))
 			self.assertIn("ada", os.listdir(directory_trash))

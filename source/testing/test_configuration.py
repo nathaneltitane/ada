@@ -4,14 +4,14 @@ from ada_agent import configuration as module_configuration
 from ada_agent import jsonc
 
 class ConfigTests(unittest.TestCase):
-	def test_legacy_configuration_compatible(self):
+	def test_partial_configuration_fills_defaults(self):
 
-		# use to check legacy configuration loads
+		# use to check partial configuration loads
 
 		with Environment() as environment:
-			legacy = {"model": "qwen3-coder:30b-8k", "context": 8192, "output": 512, "roots": [environment.directory_root], "step_limit": 12, "tool_characters": 6000}
+			partial = {"model": "qwen3-coder:30b-8k", "context": 8192, "output": 512, "roots": [environment.directory_root], "step_limit": 12, "tool_characters": 6000}
 			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
-				json.dump(legacy, handle)
+				json.dump(partial, handle)
 			configuration, warnings = module_configuration.configuration_load(None)
 			self.assertEqual(configuration["tool_characters"], 6000)
 			self.assertEqual(configuration["temperature"], 0.1)
@@ -70,8 +70,8 @@ class ConfigTests(unittest.TestCase):
 			with open(os.path.join(environment.directory_configuration, "system.md"), "w") as handle:
 				handle.write("from file")
 			self.assertEqual(module_configuration.prompt_load(configuration), ("from file", os.path.join(environment.directory_configuration, "system.md")))
-			configuration["system"] = "legacy string"
-			self.assertEqual(module_configuration.prompt_load(configuration)[0], "legacy string")
+			configuration["system"] = "inline string"
+			self.assertEqual(module_configuration.prompt_load(configuration)[0], "inline string")
 			path_alternate = os.path.join(environment.directory_configuration, "alternate.md")
 			with open(path_alternate, "w") as handle:
 				handle.write("explicit")

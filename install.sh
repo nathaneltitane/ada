@@ -162,8 +162,6 @@ name_bubblewrap="bwrap"
 name_ollama="ollama"
 name_trash="gio"
 command_trash="trash"
-name_legacy="session.json"
-pattern_legacy="legacy-*"
 pattern_python="*.py"
 extension_default=".default"
 stamp_backup="$(date +%Y%m%d-%H%M%S)"
@@ -172,7 +170,7 @@ version_python_minor="9"
 code_version="import sys; print(sys.version_info[0], sys.version_info[1])"
 url_ollama="http://127.0.0.1:11434"
 package_bubblewrap="bubblewrap"
-name_service="ada-warm-up.service"
+name_service="ada-preload.service"
 name_target="default.target.wants"
 name_manual="ada.1"
 name_memory="memory"
@@ -195,7 +193,6 @@ directory_source_documentation="${directory_source}/resources/documentation"
 directory_binary="${directory_home}/.local/bin"
 directory_share="${directory_home}/.local/share/ada"
 directory_library="${directory_share}/library"
-directory_library_legacy="${directory_share}/lib"
 directory_backup="${directory_share}/backup/${stamp_backup}"
 directory_sessions="${directory_share}/sessions"
 directory_logs="${directory_share}/logs"
@@ -208,7 +205,6 @@ directory_manual="${directory_home}/.local/share/man/man1"
 
 file_source_executable="${directory_source}/${name_executable}"
 file_executable="${directory_binary}/${name_executable}"
-file_legacy="${directory_share}/${name_legacy}"
 file_source_service="${directory_source_configuration}/${name_service}"
 file_service="${directory_service}/${name_service}"
 file_service_link="${directory_target}/${name_service}"
@@ -308,8 +304,7 @@ installation_backup () {
 	# keep the previous installation
 
 	if [ -e "${file_executable}" ] ||
-	   [ -d "${path_library}" ] ||
-	   [ -d "${directory_library_legacy}" ]
+	   [ -d "${path_library}" ]
 	then
 		step_run mkdir --parents "${directory_backup}" || return
 
@@ -323,13 +318,6 @@ installation_backup () {
 		if [ -d "${path_library}" ]
 		then
 			step_run mv -- "${path_library}" "${directory_backup}/${name_library}" || return
-		fi
-
-		# move older library folder
-
-		if [ -d "${directory_library_legacy}" ]
-		then
-			step_run mv -- "${directory_library_legacy}" "${directory_backup}/lib" || return
 		fi
 
 		frobulator.inf "Backed up previous installation" "[ ${directory_backup} ]"
@@ -417,33 +405,9 @@ data_secure () {
 	step_run chmod 700 "${directory_share}" "${directory_sessions}" "${directory_logs}" "${directory_cache}" || return
 }
 
-session_migrate () {
-
-	local list_legacy=()
-
-	if [ ! -f "${file_legacy}" ]
-	then
-		return 0
-	fi
-
-	if [ -d "${directory_sessions}" ]
-	then
-		mapfile -t list_legacy < <(find "${directory_sessions}" -maxdepth 1 -name "${pattern_legacy}")
-	fi
-
-	if [ "${#list_legacy[@]}" -gt 0 ]
-	then
-		frobulator.inf "Session already migrated" "[ ${directory_sessions} ]"
-
-		return 0
-	fi
-
-	step_run env ADA_DATA_DIRECTORY="${directory_share}" ADA_CONFIGURATION_DIRECTORY="${directory_configuration}" "${name_python}" "${file_executable}" --migrate || return
-}
-
 service_install () {
 
-	# enable warm-up at login
+	# enable preload at login
 
 	step_run mkdir --parents "${directory_target}" || return
 
@@ -454,7 +418,7 @@ service_install () {
 		step_run ln --symbolic -- "../${name_service}" "${file_service_link}" || return
 	fi
 
-	frobulator.scs "Warm-up at login enabled" "[ ${file_service} ]"
+	frobulator.scs "Preload at login enabled" "[ ${file_service} ]"
 }
 
 manual_install () {
@@ -598,9 +562,6 @@ memory_install
 frobulator.complete halt
 
 data_secure
-frobulator.complete halt
-
-session_migrate
 frobulator.complete halt
 
 service_install
