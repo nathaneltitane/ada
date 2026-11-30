@@ -363,6 +363,27 @@ class Terminal:
 			return "no"
 		return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
 
+	def question_answer(self, question: str, options: list[str]) -> str | None:
+
+		# use to put the model's question to the user
+
+		if not self.interactive:
+			return None
+		self.stream_end()
+		self.message_show("question", question)
+		for number, option in enumerate(options, 1):
+			print(f"{INDENT}{number}. {option}", file=sys.stderr)
+		try:
+			answer = input(f"{INDENT}Answer" + (" (number or text)" if options else "") + ": ").strip()
+		except (EOFError, KeyboardInterrupt):
+			return None
+
+		# numbers pick an option
+
+		if answer.isdigit() and 1 <= int(answer) <= len(options):
+			return options[int(answer) - 1]
+		return answer
+
 PATTERN_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 def question_ask(lines: list[str], prompt: str) -> str:

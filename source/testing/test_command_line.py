@@ -422,14 +422,14 @@ class ProfileTests(unittest.TestCase):
 			directory_extra = os.path.join(environment.directory_root, "extra")
 			os.makedirs(directory_extra)
 			server_mock = MockOllama([chunks_text("one")])
-			arguments = ["-w", environment.directory_workspace, "-p", "hi", "--context", "4096", "--keep-alive", "300",
+			arguments = ["-w", environment.directory_workspace, "-p", "hi", "--context", "8192", "--keep-alive", "300",
 						 "--think", "false", "--root", directory_extra, "--ignore", "build/", "--save"]
 			result = ada_run(environment, arguments, server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn("Settings saved", result.stderr)
 			saved = jsonc.text_parse(file_read(os.path.join(environment.directory_configuration, "configuration.json")))
-			self.assertEqual(saved["context"], 4096)
+			self.assertEqual(saved["context"], 8192)
 			self.assertEqual(saved["keep_alive"], 300)
 			self.assertIs(saved["think"], False)
 			self.assertEqual(saved["roots"], [environment.directory_root, directory_extra])

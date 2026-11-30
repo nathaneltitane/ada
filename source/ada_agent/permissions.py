@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 
 from . import jsonc as module_jsonc
 from .filesystem import Workspace, protected_check
@@ -19,11 +20,13 @@ BUILTIN_DEFAULTS = {
 	"git.commit": ASK, "shell": ASK, "shell.write": ASK, "verify": ASK, "verify.write": ASK,
 	"destructive": ASK, "verify.internal": ALLOW,
 	"memory.list": ALLOW, "memory.read": ALLOW, "memory.save": ASK, "memory.forget": ASK,
+	"git.show": ALLOW, "git.blame": ALLOW, "git.branch": ALLOW, "job": ALLOW, "plan": ALLOW, "ask": ALLOW, "task": ALLOW,
+	"diagnostics": ALLOW, "image": ALLOW, "fetch": ASK, "search": ASK,
 }
 
 # defaults never loosened to allow
 
-NEVER_ALLOW = {"shell.write", "destructive", "git.commit", "verify.write"}
+NEVER_ALLOW = {"shell.write", "destructive", "git.commit", "verify.write", "fetch", "search"}
 
 DENIED_EXECUTABLES = {
 	"sudo", "su", "doas", "pkexec", "chroot", "nsenter", "unshare", "mount", "umount",
@@ -48,6 +51,21 @@ GIT_OPTIONS_VALUED = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--
 
 PATTERN_IN_PLACE = re.compile(r"^(-[A-Za-z]*i|--in-place)")
 PATTERN_REDIRECT = re.compile(r"(?<![>&0-9])[0-9]?>(?![>&])\|?\s*(?!/dev/null\b)\S")
+
+# git push inside a command line
+
+PATTERN_PUSH = re.compile(r"\bgit\b[^;&|]*\spush\b")
+
+def command_words(command: str) -> list[str]:
+
+	# use to split a command line into words
+
+	try:
+		lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+		lexer.whitespace_split = True
+		return list(lexer)
+	except ValueError:
+		return command.split()
 
 def git_subcommand_find(argv: list) -> tuple[str, list]:
 
@@ -390,10 +408,23 @@ class Policy:
 		if executable in INTERPRETERS or executable == "find":
 			if any(os.path.basename(argument) in DELETING_EXECUTABLES for argument in argv[1:]) or any(PATTERN_DELETING.search(argument) for argument in argv[1:]):
 				return DENY, "removal is denied; use the trash tool"
-		for token in argv[1:] if executable != "git" else argv[1:]:
+		for token in argv[1:]:
 			text_refusal = self._token_path_check(token)
 			if text_refusal:
 				return DENY, text_refusal
+
+		# command lines are read word by word
+
+		if executable in INTERPRETERS and "-c" in argv[1:-1]:
+			command = argv[argv.index("-c") + 1]
+			if PATTERN_PUSH.search(command):
+				return DENY, "git push is denied"
+			for word in command_words(command):
+				if os.path.basename(word) in DENIED_EXECUTABLES:
+					return DENY, f"'{os.path.basename(word)}' is not permitted (privilege escalation / network)"
+				text_refusal = self._token_path_check(word)
+				if text_refusal:
+					return DENY, text_refusal
 		if executable in INTERPRETERS and (executable == "env" or any(argument in INTERPRETER_FLAGS for argument in argv[1:])):
 
 			# redirects may overwrite files
@@ -587,6 +618,8 @@ class Policy:
 				pass
 			actions_matched = self._rules_match(tool, None, path_relative)
 			return self._actions_combine(self._action_default_find(tool), actions_matched), "file modification"
+		if tool in ("fetch", "search"):
+			return self._actions_combine(self._action_default_find(tool), self._rules_match(tool, None, None)), "reads the web"
 		if tool in BUILTIN_DEFAULTS:
 			path = arguments.get("path") or ""
 			return self._actions_combine(self._action_default_find(tool), self._rules_match(tool, None, path)), "read-only"

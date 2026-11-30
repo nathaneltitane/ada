@@ -119,6 +119,12 @@ class ContextManager:
 
 		indices_results = [index for index, item in enumerate(messages) if item.get("role") == "tool" and not item.get("_pruned")]
 		indices_victims = indices_results[:-keep_last] if keep_last else indices_results
+
+		# the latest plan stays whole
+
+		indices_plan = [index for index in indices_results if messages[index].get("tool_name") == "plan"]
+		if indices_plan:
+			indices_victims = [index for index in indices_victims if index != indices_plan[-1]]
 		count_changed = 0
 		for index in indices_victims:
 			text_body = messages[index].get("content") or ""

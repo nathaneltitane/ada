@@ -246,4 +246,45 @@
 
 	// "prune_to": 0.55,
 
+
+	// ── extra tools ──────────────────────────────────────────────────────────
+
+	// web fetch and search tools; every call asks first and only public addresses are read (--web)
+	// range: true or false; false leaves both tools out
+
+	// "web": false,
+
+	// search page for the search tool, {query} is replaced by the search words (--search-url)
+	// result links are read from DuckDuckGo's HTML page; other engines return their page text
+	// range: an http or https address containing {query}
+
+	// "search_url": "https://html.duckduckgo.com/html/?q={query}",
+
+	// Ollama model that reads images for the image tool, loaded only while it answers (--vision-model)
+	// range: a vision model name such as qwen2.5vl:7b; empty leaves the image tool out
+
+	// "vision_model": "",
+
+	// language servers for the diagnostics tool, by file extension; installed known servers are found by themselves
+	// servers run in the read only sandbox without network
+	// range: extensions such as ".py,.pyi" mapped to a command as a list of words
+	// example:
+	// "language_servers": {
+	// 	".py,.pyi": [
+	// 		"pylsp"
+	// 	]
+	// },
+
+	// "language_servers": {},
+
+	// language server time limit in seconds (--diagnostics-timeout)
+	// range: 1 or more; large projects index slowly the first time
+
+	// "diagnostics_timeout": 30,
+
+	// most tool steps for a helper started by the task tool (--helper-steps)
+	// range: 1 or more; a helper starts its own context, so the main prompt is read again afterwards
+
+	// "helper_steps": 20,
+
 }

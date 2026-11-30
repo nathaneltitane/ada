@@ -6,7 +6,9 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     │                    ├──> permissions.py  (policy: hard denies, rules, defaults)
                     │                    └──> tools.py ──> filesystem.py  (workspace, protected paths, ignore, Git-aware enumeration)
                     │                                  ├─> project.py     (manifest parsing, entry-point ranking, cache)
-                    │                                  ├─> sandbox.py     (Bubblewrap command, masks, bounded runner)
+                    │                                  ├─> sandbox.py     (Bubblewrap command, masks, bounded runner, background jobs)
+                    │                                  ├─> language.py    (language server diagnostics over JSON-RPC)
+                    │                                  ├─> web.py         (public page fetch, search results, html to text)
                     │                                  └─> memory.py      (memory topics, index, project file)
                     ├──> configuration.py  (defaults, precedence, validation)
                     ├──> session.py        (atomic JSON sessions, migration)
@@ -25,22 +27,26 @@ Startup measured at about 0.12 s (`ada --version`).
    context exhaustion, two refusals in a run with no one to approve, or interrupt. Each stop reason is reported.
 3. Loop guards: the third identical tool call in a turn is refused, and a tool that failed three times on the same target (path, pattern,
    command) is refused for the rest of the request.
-4. Ollama requests are tried again up to three times (after 1, 3 and 8 seconds) when the service cannot be reached, answers 500 to 504, or
+4. `ask` and `task` run in the agent rather than in `tools.py`: `ask` goes to the interface's `question_answer`, and `task` builds a second
+   `Agent` with its own `Tools`, a short helper prompt, read-only definitions, a quiet interface that refuses every approval, and
+   `helper_steps` as its step limit. Its statistics count toward the turn, and the next main pass reads the whole prompt again.
+5. Ollama requests are tried again up to three times (after 1, 3 and 8 seconds) when the service cannot be reached, answers 500 to 504, or
    drops before any output; a full `request_timeout` is not repeated.
 
 ## Prompt and cache design
 Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + project file (up to
-`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + 12 tool schemas (about 1,430 tokens estimated).
+`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + 15 tool schemas by default (about 1,830 tokens estimated; `fetch`, `search`, `image` and `diagnostics` are offered only when
+turned on or installed, about 280 more).
 Built once per session (again on `/cd` and `/reset`) and ordered identically on every request; a memory saved mid-session counts from the next one.
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no repository map, no per-turn metadata. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
-Initial overhead without memory or project file is an estimate (characters/3.5): about 1,640 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
+Initial overhead without memory or project file is an estimate (characters/3.5): about 2,040 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
 `tokens_estimate` (characters/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. `prune_at` and `prune_to` are shares
 of the prompt budget (context minus `output`), the same limit the hard stop uses. Pruning order: (1) replace old tool
-results (all but the last two) with a one-line stub, (2) drop whole old turns, putting a digest of earlier user requests at the top of the kept request, so user and assistant messages keep alternating, (3) stub more of
+results (all but the last two, and the latest `plan`) with a one-line stub, (2) drop whole old turns, putting a digest of earlier user requests at the top of the kept request, so user and assistant messages keep alternating, (3) stub more of
 the current turn's results. The current user request is never touched. Assistant tool-call messages are never separated from their results.
 If it still does not fit, the turn stops with an explicit "context exhausted" message.
 Note: if Ollama's `prompt_eval_count` excludes cached prompt tokens, measured counts can be lower than the true prompt size; ADA then

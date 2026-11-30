@@ -1,6 +1,25 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-11-30</summary>
+
+  - Sharper search: grep shows lines around each match, lists matching files or counts, filters by file type, and uses ripgrep when it is installed
+  - Paging: long files and pages end with where to continue reading
+  - More Git: show a commit, blame lines, compare against a branch or commit, list branches, and see a file's history with its changes
+  - Command lines: one bash line with pipes and && runs after a single approval, and is checked word by word for refused programs
+  - Kept shell settings: a working folder and variables set once stay for later commands
+  - Background commands: long builds and servers run in the background, their output read or stopped with the job tool
+  - Separate errors: a command's error output is shown apart from its normal output
+  - Task list: the model keeps a visible plan for longer work
+  - Questions: the model can ask you to choose when only you can decide
+  - Helpers: a wide search can run in its own context and come back as a short report
+  - Web, when turned on: the model can read public pages and search the web, asking each time
+  - Images: a vision model of your choice describes screenshots and diagrams
+  - Diagnostics: an installed language server reports errors and warnings in a file without running it
+
+  </details>
+
+  <details>
   <summary>2026-11-29</summary>
 
   - Protected paths: ADA can read but never change its own settings, your shell startup files and other listed paths, even in a trusted home folder

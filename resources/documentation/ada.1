@@ -1,4 +1,4 @@
-.TH ADA 1 "2026-11-29" "ADA 2026-11-29" "User Commands"
+.TH ADA 1 "2026-11-30" "ADA 2026-11-30" "User Commands"
 .SH NAME
 ada \- Local Autonomous Development Agent
 .SH SYNOPSIS
@@ -176,6 +176,21 @@ Process cap for each sandboxed command, 0 turns it off.
 .TP
 .BI \-\-request\-timeout " number"
 Time limit for a model request in seconds.
+.TP
+.BR \-\-web " \fItrue\fR|\fIfalse\fR"
+Web fetch and search tools; every call asks first.
+.TP
+.BI \-\-search\-url " address"
+Search page address with {query} where the words go.
+.TP
+.BI \-\-vision\-model " name"
+Ollama model that reads images for the image tool, empty turns it off.
+.TP
+.BI \-\-diagnostics\-timeout " number"
+Time limit for a language server in seconds.
+.TP
+.BI \-\-helper\-steps " number"
+Most tool steps for a helper started by the task tool.
 .TP
 .BI \-\-root " directory"
 Trust one more directory for this run, repeatable.

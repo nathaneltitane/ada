@@ -20,7 +20,8 @@ thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
 --keep-alive --step-limit --tool-characters --preview-characters --warm-up-seconds --host --color --approvals --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --prune-at
---prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout`, plus `--root DIRECTORY`
+--prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout
+--web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
 `-s, --save` keeps the model, thinking, verbosity and profile options given in your own `configuration.json`; `roots` and `ignore`
@@ -41,20 +42,40 @@ Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
 
-## Tools (12, compact fixed schema, about 1,430 tokens estimated)
+## Tools (15 offered by default, about 1,830 tokens estimated; 20 with every optional tool, about 2,110)
 
 | Tool | Purpose | Default policy |
 |---|---|---|
 | project | languages, build manifests, ranked entry points with evidence, verify names (cached) | allow |
-| list / glob / grep | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories | allow |
-| read | numbered line ranges, explicit truncation, binary rejected; a file with more than one hard link asks first | allow |
+| plan | the model's task list for work of three or more steps: pending, active, done; the latest list is kept whole when the context is trimmed | allow |
+| ask | a question to you at the prompt, with numbered suggested answers; in a run with no one to answer the model is told to choose and say what it assumed | allow |
+| task | a helper with its own context and read-only tools (`project`, `list`, `glob`, `grep`, `read`, `git`, `diagnostics`) runs up to `helper_steps` steps and returns a short report; it cannot start helpers or ask anything | allow |
+| list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories | allow |
+| grep | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed | allow |
+| read | numbered line ranges, explicit truncation with "more available, continue with start=N", binary rejected; a file with more than one hard link asks first | allow |
 | edit | file read first; one exact, unique match (a leading tabs/spaces difference is applied in the file's own indentation), `replace_all`, or several `edits` all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
 | write | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile | allow (replacing asks) |
 | trash | moves files or folders to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused | ask |
-| git | status, diff, log (hooks/pagers/external diff disabled), commit with named paths | allow / commit asks / push denied |
-| shell | argv array in Bubblewrap, no network, workspace read-only unless `write` | ask |
+| git | status, diff (`ref` against a commit or range), log (`patch` with changes, `path` narrows), show, blame (`start`, `lines`), branch, commit with named paths; hooks, pagers and external diff disabled | allow / commit asks / push denied |
+| shell | `argv`, or `command` as one bash line with pipes and `&&`, in Bubblewrap without network; workspace read-only unless `write`; `directory` and `environment` are kept for later calls; standard error comes in its own section; `background` returns a job number | ask (command lines always ask) |
+| job | new output of a background command, its exit code, or stops it; no number lists them | allow |
 | verify | named validations; `py_syntax` and `git_diff` built in; PASS only on exit code 0 | built-ins allow, others ask |
 | memory | list, read, save or forget a memory topic; a save shows its diff, forget moves the file to the trash | list / read allow, save / forget ask |
+| diagnostics | errors and warnings from a language server for one file, run in the read-only sandbox; offered when one is installed or set in `language_servers` | allow |
+| image | a vision model (`vision_model`) describes a png, jpeg, gif, webp or bmp file; loaded only while it answers | allow |
+| fetch | a public web page as text, 20,000 characters per call, offered with `"web": true` | always asks |
+| search | titles, links and snippets from `search_url` (DuckDuckGo's HTML page by default), offered with `"web": true` | always asks |
+
+Background commands run in their own sandbox, each with its own network-less namespace, so a server started in the background cannot be
+reached by a later command: start a server and its tests in one `command`, such as `python3 -m http.server 8000 & sleep 1; python3 test_client.py`. At most 4 jobs run at once, each stops after its `timeout` (default 1800 seconds, at most 3600),
+and all of them stop when ADA exits.
+
+Language servers found by themselves when installed: `pyright-langserver`, `basedpyright-langserver`, `pylsp` (Python), `clangd` (C, C++),
+`rust-analyzer`, `gopls`, `typescript-language-server` (TypeScript, JavaScript) and `bash-language-server`. Others go in `language_servers`,
+such as `{".py,.pyi": ["pylsp"]}`.
+
+A helper starts its own context, so the main instructions are read again by the model after it reports: worth it for a search that would
+otherwise fill the context with many results, not for one `grep`.
 
 ## Memory and project instructions
 

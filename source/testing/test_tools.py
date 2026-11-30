@@ -167,7 +167,7 @@ class FilesystemTests(unittest.TestCase):
 			file_write(environment.path_join("binary.bin"), b"\x00\x01\x02", "wb")
 			output = environment.tools.tool_run("read", {"path": "lines_many.txt", "start": 10, "lines": 3})
 			self.assertEqual(output.splitlines()[0], "10\tline10")
-			self.assertIn("[lines 10-12 of 1000] more: start=13", output)
+			self.assertIn("[lines 10-12 of 1000] more available, continue with start=13", output)
 			self.assertIn("lines 1-200 of 1000", environment.tools.tool_run("read", {"path": "lines_many.txt"}))
 			self.assertIn("lines 1-400", environment.tools.tool_run("read", {"path": "lines_many.txt", "lines": 99999}))
 			self.assertIn("binary", environment.tools.tool_run("read", {"path": "binary.bin"}))

@@ -212,3 +212,38 @@ def context_resolve(configuration: dict) -> int:
 
 	configuration["output"] = min(configuration.get("output_set", configuration["output"]), configuration["context"] // 2)
 	return configuration["context"]
+
+def image_describe(configuration: dict, model: str, question: str, text_image: str) -> str:
+
+	# use to ask a vision model about one image
+
+	url_parsed = urllib.parse.urlparse(configuration["host"])
+	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
+	connection = class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=configuration["request_timeout"])
+
+	# unload the vision model right after
+
+	request = {"model": model, "stream": False, "keep_alive": 0, "think": False,
+			   "messages": [{"role": "user", "content": question, "images": [text_image]}],
+			   "options": {"temperature": 0.1, "num_predict": 1024}}
+	try:
+		try:
+			connection.request("POST", "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"})
+			response = connection.getresponse()
+			body = response.read(2_000_000)
+		except (OSError, http.client.HTTPException) as error:
+			raise OllamaError(f"Ollama not reachable at {configuration['host']}: {detail_format(error)}.")
+	finally:
+		connection.close()
+	try:
+		answer = json.loads(body or b"{}")
+	except ValueError:
+		raise OllamaError("Ollama answer unreadable: malformed data.")
+
+	# report missing models plainly
+
+	if response.status == 404:
+		raise OllamaError(f"Vision model not installed: {model}. Install it with 'ollama pull {model}'.")
+	if response.status != 200 or answer.get("error"):
+		raise OllamaError(f"Ollama error: {response.status}, {detail_format(answer.get('error') or 'no detail')}.")
+	return ((answer.get("message") or {}).get("content") or "").strip()

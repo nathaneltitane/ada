@@ -35,7 +35,8 @@ def file_empty_path() -> str:
 	_sandbox_state["file_empty"] = path_empty
 	return path_empty
 
-def bounded_run(argv: list[str], directory_working: str, environment: dict, timeout: float, bytes_maximum: int, bytes_tail: int = 4000, function_preexecute=None) -> dict:
+def bounded_run(argv: list[str], directory_working: str, environment: dict, timeout: float, bytes_maximum: int, bytes_tail: int = 4000, function_preexecute=None,
+				is_separated: bool = False) -> dict:
 
 	# use to run a process with limits
 
@@ -45,47 +46,63 @@ def bounded_run(argv: list[str], directory_working: str, environment: dict, time
 		# start with optional limits
 
 		process = subprocess.Popen(argv, cwd=directory_working, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-								stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=function_preexecute)
+								stderr=subprocess.PIPE if is_separated else subprocess.STDOUT, start_new_session=True, preexec_fn=function_preexecute)
 	except OSError as error:
-		return {"returncode": None, "output": "", "error": f"cannot start {argv[0]}: {error}", "timed_out": False,
+		return {"returncode": None, "output": "", "errors": "", "error": f"cannot start {argv[0]}: {error}", "timed_out": False,
 				"omitted": 0, "duration": 0.0}
-	buffer_head, buffer_tail, count_total, timed_out = bytearray(), bytearray(), 0, False
+
+	# one head and tail per stream
+
+	streams = {process.stdout: {"head": bytearray(), "tail": bytearray(), "total": 0}}
+	if is_separated:
+		streams[process.stderr] = {"head": bytearray(), "tail": bytearray(), "total": 0}
+	count_total, timed_out = 0, False
 	selector = selectors.DefaultSelector()
-	selector.register(process.stdout, selectors.EVENT_READ)
+	for pipe in streams:
+		selector.register(pipe, selectors.EVENT_READ)
+	count_open = len(streams)
 	try:
-		while True:
+		while count_open:
 			seconds_remaining = timeout - (time.monotonic() - time_start)
 			if seconds_remaining <= 0:
 				timed_out = True
 				break
 			events_ready = selector.select(min(seconds_remaining, 0.5))
-			if events_ready:
-				bytes_chunk = os.read(process.stdout.fileno(), 65536)
+			for key_event, _ in events_ready:
+				bytes_chunk = os.read(key_event.fileobj.fileno(), 65536)
+
+				# a closed stream stops being watched
+
 				if not bytes_chunk:
-					break
+					selector.unregister(key_event.fileobj)
+					count_open -= 1
+					continue
+				state = streams[key_event.fileobj]
 				count_total += len(bytes_chunk)
-				count_room = bytes_maximum - len(buffer_head)
+				state["total"] += len(bytes_chunk)
+				count_room = bytes_maximum - len(state["head"])
 				if count_room > 0:
-					buffer_head += bytes_chunk[:count_room]
+					state["head"] += bytes_chunk[:count_room]
 					bytes_chunk = bytes_chunk[count_room:]
 				if bytes_chunk:
-					buffer_tail += bytes_chunk
-					if len(buffer_tail) > bytes_tail:
-						del buffer_tail[:-bytes_tail]
-				if count_total > HARD_DRAIN_CAP:
-					# stop runaway output
+					state["tail"] += bytes_chunk
+					if len(state["tail"]) > bytes_tail:
+						del state["tail"][:-bytes_tail]
 
-					timed_out = True
-					break
-			elif process.poll() is not None:
-				# drain output after exit
+			# stop runaway output
 
-				events_remaining = selector.select(0)
-				if not events_remaining:
-					break
+			if count_total > HARD_DRAIN_CAP:
+				timed_out = True
+				break
+
+			# drain output after exit
+
+			if not events_ready and process.poll() is not None and not selector.select(0):
+				break
 	finally:
 		selector.close()
 		try:
+
 			# kill the whole process group
 
 			os.killpg(process.pid, signal.SIGKILL)
@@ -95,13 +112,21 @@ def bounded_run(argv: list[str], directory_working: str, environment: dict, time
 			process.wait(timeout=5)
 		except subprocess.TimeoutExpired:  # pragma: no cover
 			pass
-		process.stdout.close()
-	count_kept = len(buffer_head) + len(buffer_tail) if count_total > bytes_maximum else len(buffer_head)
-	count_omitted = max(0, count_total - count_kept)
-	text = buffer_head.decode("utf-8", "replace")
-	if count_omitted:
-		text += f"\n[... {count_omitted} bytes omitted ...]\n" + buffer_tail.decode("utf-8", "replace")
-	return {"returncode": None if timed_out else process.returncode, "output": text, "timed_out": timed_out,
+		for pipe in streams:
+			pipe.close()
+
+	# join head and tail per stream
+
+	texts, count_omitted = [], 0
+	for state in streams.values():
+		count_kept = len(state["head"]) + len(state["tail"]) if state["total"] > bytes_maximum else len(state["head"])
+		count_missing = max(0, state["total"] - count_kept)
+		count_omitted += count_missing
+		text = state["head"].decode("utf-8", "replace")
+		if count_missing:
+			text += f"\n[... {count_missing} bytes omitted ...]\n" + state["tail"].decode("utf-8", "replace")
+		texts.append(text)
+	return {"returncode": None if timed_out else process.returncode, "output": texts[0], "errors": texts[1] if is_separated else "", "timed_out": timed_out,
 			"omitted": count_omitted, "duration": time.monotonic() - time_start, "error": ""}
 
 def sandbox_check() -> tuple[bool, str]:
@@ -256,7 +281,7 @@ def limits_apply(memory_megabytes: int, processes: int) -> tuple[list[str], obje
 	return [], limit_memory_set
 
 def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: list[str], directories_mask: list[str],
-						  paths_readonly: list[str] | None = None) -> list[str]:
+						  paths_readonly: list[str] | None = None, directory_working: str | None = None, environment: dict | None = None) -> list[str]:
 
 	# use to build the bubblewrap command
 
@@ -264,6 +289,11 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: l
 		   "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", "/tmp",
 		   "--setenv", "LANG", "C.UTF-8", "--setenv", "TERM", "dumb", "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		   "--ro-bind", "/usr", "/usr"]
+
+	# variables the model set
+
+	for name_variable, value_variable in (environment or {}).items():
+		command += ["--setenv", name_variable, value_variable]
 	for path_top in ("/bin", "/sbin", "/lib", "/lib32", "/lib64"):
 		if os.path.islink(path_top):
 			command += ["--symlink", os.readlink(path_top), path_top]
@@ -304,27 +334,25 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: l
 				# bind it read only
 
 				command += ["--ro-bind", path_readonly, path_readonly]
-	command += ["--chdir", root, "--"] + list(argv)
+	command += ["--chdir", directory_working or root, "--"] + list(argv)
 	return command
 
-def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, bytes_maximum: int, limit_mask: int,
-				  paths_readonly: list[str] | None = None, memory_megabytes: int = 0, processes: int = 0) -> dict:
+def sandbox_prepare(root: str, argv: list[str], write: bool, limit_mask: int, paths_readonly: list[str] | None = None, memory_megabytes: int = 0, processes: int = 0,
+					directory_working: str | None = None, environment: dict | None = None) -> dict:
 
-	# use to run argv in the sandbox
+	# use to build a sandboxed command
 
 	is_available, text_reason = sandbox_check()
 	if not is_available:
-		return {"returncode": None, "output": "", "error": f"sandbox unavailable, refusing to run unsandboxed: {text_reason}",
-				"timed_out": False, "omitted": 0, "duration": 0.0}
+		return {"error": f"sandbox unavailable, refusing to run unsandboxed: {text_reason}"}
 	files_masked, directories_masked, is_truncated = masks_find(root, limit_mask)
 	if is_truncated:
-		return {"returncode": None, "output": "", "error": "workspace too large to mask protected files safely; "
-				f"raise sandbox_mask_limit (now {limit_mask}) or narrow the workspace", "timed_out": False,
-				"omitted": 0, "duration": 0.0}
+		return {"error": "workspace too large to mask protected files safely; "
+				f"raise sandbox_mask_limit (now {limit_mask}) or narrow the workspace"}
 
 	# build the sandbox command
 
-	command = bubblewrap_argv_build(root, write, argv, files_masked, directories_masked, paths_readonly)
+	command = bubblewrap_argv_build(root, write, argv, files_masked, directories_masked, paths_readonly, directory_working, environment)
 
 	# choose the resource limits
 
@@ -332,8 +360,155 @@ def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, bytes
 
 	# pick the environment
 
-	environment = scope_environment_create() if prefix else {"PATH": "/usr/bin:/bin"}
+	environment_host = scope_environment_create() if prefix else {"PATH": "/usr/bin:/bin"}
+	return {"error": "", "command": prefix + command, "environment": environment_host, "function_preexecute": function_preexecute}
+
+def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, bytes_maximum: int, limit_mask: int,
+				  paths_readonly: list[str] | None = None, memory_megabytes: int = 0, processes: int = 0,
+				  directory_working: str | None = None, environment: dict | None = None, is_separated: bool = False) -> dict:
+
+	# use to run argv in the sandbox
+
+	prepared = sandbox_prepare(root, argv, write, limit_mask, paths_readonly, memory_megabytes, processes, directory_working, environment)
+	if prepared["error"]:
+		return {"returncode": None, "output": "", "errors": "", "error": prepared["error"], "timed_out": False, "omitted": 0, "duration": 0.0}
 
 	# run with limits applied
 
-	return bounded_run(prefix + command, "/", environment, timeout, bytes_maximum, function_preexecute=function_preexecute)
+	return bounded_run(prepared["command"], "/", prepared["environment"], timeout, bytes_maximum, function_preexecute=prepared["function_preexecute"], is_separated=is_separated)
+
+# background jobs
+
+class Jobs:
+	def __init__(self, count_limit: int = 4):
+
+		# use to hold background commands
+
+		self.count_limit = count_limit
+		self.jobs: dict[int, dict] = {}
+		self.number_next = 1
+		self.directory = ""
+		atexit.register(self.stop_all)
+
+	def _directory_make(self) -> str:
+
+		# use to keep job output files
+
+		if not self.directory or not os.path.isdir(self.directory):
+			self.directory = tempfile.mkdtemp(prefix="ada-jobs-")
+			atexit.register(shutil.rmtree, self.directory, True)
+		return self.directory
+
+	def running_count(self) -> int:
+
+		# use to count live jobs
+
+		return sum(1 for job in self.jobs.values() if job["process"].poll() is None)
+
+	def start(self, prepared: dict, label: str, timeout: float) -> dict:
+
+		# use to start one background command
+
+		if self.running_count() >= self.count_limit:
+			return {"error": f"{self.count_limit} background commands already running; stop one with the job tool first"}
+		number = self.number_next
+		self.number_next += 1
+		directory = self._directory_make()
+		paths = {name_stream: os.path.join(directory, f"job-{number}.{name_stream}") for name_stream in ("output", "errors")}
+
+		# output goes to private files
+
+		handle_output, handle_errors = open(paths["output"], "wb"), open(paths["errors"], "wb")
+		try:
+			process = subprocess.Popen(prepared["command"], cwd="/", env=prepared["environment"], stdin=subprocess.DEVNULL, stdout=handle_output, stderr=handle_errors,
+									start_new_session=True, preexec_fn=prepared["function_preexecute"])
+		except OSError as error:
+			return {"error": f"cannot start {label}: {error}"}
+		finally:
+			handle_output.close()
+			handle_errors.close()
+		job = {"number": number, "label": label, "process": process, "paths": paths, "offsets": {"output": 0, "errors": 0},
+			   "started": time.monotonic(), "timeout": timeout, "stopped": ""}
+		self.jobs[number] = job
+		return {"error": "", "number": number}
+
+	def _timeout_enforce(self, job: dict) -> None:
+
+		# use to kill a job past its limit
+
+		if job["process"].poll() is None and time.monotonic() - job["started"] > job["timeout"]:
+			self._kill(job)
+			job["stopped"] = "time limit reached"
+
+	@staticmethod
+	def _kill(job: dict) -> None:
+
+		# use to kill a job group
+
+		try:
+			os.killpg(job["process"].pid, signal.SIGKILL)
+		except (ProcessLookupError, PermissionError):
+			pass
+		try:
+			job["process"].wait(timeout=5)
+		except subprocess.TimeoutExpired:  # pragma: no cover
+			pass
+
+	def read(self, number: int, bytes_maximum: int) -> dict:
+
+		# use to read new job output
+
+		job = self.jobs.get(number)
+		if job is None:
+			return {"error": f"no background command {number}"}
+		self._timeout_enforce(job)
+		texts = {}
+		for name_stream, path in job["paths"].items():
+			try:
+				with open(path, "rb") as handle:
+					handle.seek(job["offsets"][name_stream])
+					bytes_new = handle.read()
+			except OSError:
+				bytes_new = b""
+			job["offsets"][name_stream] += len(bytes_new)
+
+			# keep the newest output
+
+			if len(bytes_new) > bytes_maximum:
+				bytes_new = f"[... {len(bytes_new) - bytes_maximum} earlier bytes omitted ...]\n".encode() + bytes_new[-bytes_maximum:]
+			texts[name_stream] = bytes_new.decode("utf-8", "replace")
+		code = job["process"].poll()
+		return {"error": "", "label": job["label"], "returncode": code, "stopped": job["stopped"], "output": texts["output"], "errors": texts["errors"],
+				"duration": time.monotonic() - job["started"]}
+
+	def stop(self, number: int) -> dict:
+
+		# use to stop one job
+
+		job = self.jobs.get(number)
+		if job is None:
+			return {"error": f"no background command {number}"}
+		if job["process"].poll() is None:
+			self._kill(job)
+			job["stopped"] = "stopped on request"
+		return {"error": ""}
+
+	def list_render(self) -> str:
+
+		# use to list the jobs
+
+		lines = []
+		for job in self.jobs.values():
+			self._timeout_enforce(job)
+			code = job["process"].poll()
+			status = "running" if code is None else (job["stopped"] or f"exit={code}")
+			lines.append(f"{job['number']}: {status}, {job['label']}")
+		return "\n".join(lines) or "(no background commands)"
+
+	def stop_all(self) -> None:
+
+		# use to stop every job
+
+		for job in self.jobs.values():
+			if job["process"].poll() is None:
+				self._kill(job)

@@ -14,7 +14,8 @@
 // removal is refused (rm, rmdir, unlink, shred, git rm, git clean, gio remove, find -delete and the like); the trash tool is the only removal
 // git push, sudo and other ways to gain rights, and network tools such as curl, wget and ssh are refused
 // protected files (keys, credentials, .env, and .git, .ssh, .ada folders) are refused, and so is anything outside the trusted directories
-// git.commit, shell.write, verify.write and destructive never run without asking: allow is read as ask
+// git.commit, shell.write, verify.write, destructive, fetch and search never run without asking: allow is read as ask
+// shell command lines (bash -c) always ask, and are checked word by word for these refusals
 
 {
 	// ── file format ──────────────────────────────────────────────────────────
@@ -90,6 +91,18 @@
 
 		// "git.log": "allow",
 
+		// git show of one commit
+
+		// "git.show": "allow",
+
+		// git blame of file lines
+
+		// "git.blame": "allow",
+
+		// git branch list
+
+		// "git.branch": "allow",
+
 		// git commit; never runs without asking
 
 		// "git.commit": "ask",
@@ -104,6 +117,10 @@
 
 		// "shell.write": "ask",
 
+		// read or stop a background command started by shell
+
+		// "job": "allow",
+
 		// ── verify ───────────────────────────────────────────────────────────
 
 		// a check named in the verify setting of configuration.json
@@ -113,6 +130,38 @@
 		// a check marked "write": true; never runs without asking
 
 		// "verify.write": "ask",
+
+		// ── planning and help ────────────────────────────────────────────────
+
+		// the model's task list
+
+		// "plan": "allow",
+
+		// a question to you, answered at the prompt
+
+		// "ask": "allow",
+
+		// a helper with read-only tools and its own context
+
+		// "task": "allow",
+
+		// language server errors and warnings, in the read-only sandbox
+
+		// "diagnostics": "allow",
+
+		// an image described by the vision model
+
+		// "image": "allow",
+
+		// ── web ──────────────────────────────────────────────────────────────
+
+		// read a public web page, with web set to true; never runs without asking
+
+		// "fetch": "ask",
+
+		// search the web, with web set to true; never runs without asking
+
+		// "search": "ask",
 
 		// ── memory ───────────────────────────────────────────────────────────
 

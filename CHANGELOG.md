@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-11-30
+- `grep`: `context`, `before` and `after` (0 to 10) show lines around matches as `path-N- text` beside `path:N: text`, with `--` between groups;
+  `mode` `files` lists matching files and `count` counts matches per file; `type` takes file types such as `py,c,js` (with aliases such as
+  `python`, `markdown`); the 10-matches-per-file cap is now said in the footer. With `rg` on the path, ripgrep picks the matching files first
+  (`--no-config --no-ignore --hidden`, in batches of 500), and ADA reads the lines; a pattern ripgrep cannot read falls back to Python.
+- `read` and `fetch` end with "more available, continue with start=N".
+- `git`: `show` (a commit, default `HEAD`), `blame` (`path`, `start`, `lines`), `branch` (all branches), `ref` on `diff`, `log`, `show` and `blame`
+  (a commit, branch, tag or range; spaces, colons and a leading dash refused), `patch` on `log` for changes with the history. New defaults
+  `git.show`, `git.blame`, `git.branch`: allow.
+- `shell`: `command` runs one bash line as `bash -c` and always asks; each word is checked for refused programs, `git push` and paths outside the
+  workspace. `directory` and `environment` (a null value removes a variable) are kept for later calls; a command run in a subfolder says so.
+  Standard error comes after the output under `[standard error]`. `background` starts the command as a job (at most 4, `timeout` up to 3600 seconds,
+  default 1800) and returns its number.
+- New tools: `job` (new output, exit code, stop, list), `plan` (task list, the latest kept whole when the context is trimmed), `ask` (a question at
+  the prompt with numbered answers; unattended runs tell the model to choose and say so), `task` (a helper `Agent` with read-only tools, its own
+  prompt and context, `helper_steps` steps, statistics merged), `diagnostics` (language server in the read-only sandbox), `image` (Ollama vision
+  model, `keep_alive` 0), `fetch` and `search` (public http and https only, every resolved address and redirect checked, always ask).
+- Tools offered depend on the settings: `fetch` and `search` with `web`, `image` with `vision_model`, `diagnostics` when a language server is
+  installed or set in `language_servers`. 15 tools by default, about 1,830 tokens estimated, after shortening every description.
+- Settings `web` (false), `search_url`, `vision_model`, `language_servers`, `diagnostics_timeout` (30), `helper_steps` (20), with options.
+- Permissions: `job`, `plan`, `ask`, `task`, `diagnostics`, `image` allow; `fetch` and `search` ask and are never loosened to allow.
+- The instructions add one line on `plan`, `task` and `ask`.
+- 215 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
+  plan pruning, ask, helpers, web parsing and address checks, a scripted vision model and a scripted language server.
+
 ## 2026-11-29
 - Tool arguments that are not a JSON object come back to the model as an error quoting them, instead of running the tool with none.
 - Tool calls written in the answer text are read and run: `<tool_call>` JSON, `<function=…>` blocks with `<parameter=…>`, or a bare

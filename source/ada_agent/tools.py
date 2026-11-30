@@ -3,19 +3,25 @@
 from __future__ import annotations
 
 import ast
+import base64
 import difflib
+import fnmatch
 import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 
+from . import language as module_language
 from . import memory as module_memory
+from . import ollama as module_ollama
 from . import project as module_project
+from . import web as module_web
 from .filesystem import PROTECTED_DIRECTORIES, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, directory_open, file_open, git_environment_create
 from .permissions import argv_destructive
-from .sandbox import bounded_run, sandboxed_run
+from .sandbox import Jobs, bounded_run, sandbox_prepare, sandboxed_run
 
 # stable schemas for prompt cache
 
@@ -37,61 +43,93 @@ def _parameter(kind: str, description: str, **extra) -> dict:
 PARAMETER_STRING, PARAMETER_INTEGER, PARAMETER_BOOLEAN = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 PARAMETER_LIST = {"type": "array", "items": PARAMETER_STRING}
 
+# git operations that change nothing
+
+GIT_READING = ["status", "diff", "log", "show", "blame", "branch"]
+
 TOOLS = [
-	_schema_function("project",
-		"Workspace overview: languages, build files, entry points and the check names verify accepts. Call it first in an unfamiliar workspace.", {}),
-	_schema_function("list",
-		"List a folder with sizes. Use glob to find files by name.", {
-			"path": PARAMETER_STRING, "depth": _parameter("integer", "levels, 1 to 4"), "limit": PARAMETER_INTEGER,
+	_schema_function("project", "Workspace overview and the check names verify accepts. Call first in an unfamiliar workspace.", {}),
+	_schema_function("plan", "Task list for work of three or more steps: send every item each time, one active.", {
+			"items": {"type": "array", "items": {"type": "object", "properties": {"text": PARAMETER_STRING, "status": {"type": "string", "enum": ["pending", "active", "done"]}}, "required": ["text", "status"]}},
 		}),
-	_schema_function("glob",
-		"Find files by name. Example: {\"pattern\": \"**/*_test.py\"}", {
-			"pattern": PARAMETER_STRING, "path": PARAMETER_STRING, "limit": PARAMETER_INTEGER, "all": _parameter("boolean", "include ignored folders"),
+	_schema_function("ask", "Ask the user to choose when only they can decide; not for permission.", {
+			"question": PARAMETER_STRING, "options": _parameter("array", "suggested answers", items=PARAMETER_STRING),
+		}, ["question"]),
+	_schema_function("task", "A helper with read-only tools searches widely and reports back, keeping this context small.", {
+			"prompt": _parameter("string", "complete instructions; it sees nothing else"),
+		}, ["prompt"]),
+	_schema_function("list", "List a folder with sizes.", {
+			"path": _parameter("string", "default the workspace"), "depth": _parameter("integer", "1 to 4"), "limit": _parameter("integer", "default 100"),
+		}),
+	_schema_function("glob", "Find files by name. Example: **/*_test.py", {
+			"pattern": _parameter("string", "** spans folders"), "path": PARAMETER_STRING, "limit": _parameter("integer", "default 100"), "all": _parameter("boolean", "include ignored"),
 		}, ["pattern"]),
-	_schema_function("grep",
-		"Search file contents with a Python regular expression; returns path:line: text. "
-		"Example: {\"pattern\": \"def parse_\", \"include\": \"*.py\"}", {
-			"pattern": PARAMETER_STRING, "path": PARAMETER_STRING, "include": _parameter("string", "file glob"), "limit": PARAMETER_INTEGER,
-			"ignore_case": PARAMETER_BOOLEAN, "fixed": _parameter("boolean", "plain text pattern"), "all": _parameter("boolean", "include ignored folders"),
+	_schema_function("grep", "Search contents by regex: path:line: text. mode files or count; type such as py,c,js.", {
+			"pattern": PARAMETER_STRING, "path": PARAMETER_STRING, "include": _parameter("string", "file glob"), "type": PARAMETER_STRING,
+			"mode": {"type": "string", "enum": ["lines", "files", "count"]}, "context": _parameter("integer", "lines around, 0 to 10"),
+			"before": PARAMETER_INTEGER, "after": PARAMETER_INTEGER, "limit": _parameter("integer", "default 50"),
+			"ignore_case": PARAMETER_BOOLEAN, "fixed": _parameter("boolean", "plain text"), "all": _parameter("boolean", "include ignored"),
 		}, ["pattern"]),
-	_schema_function("read",
-		"Read a text file with line numbers, at most 400 lines per call; the footer gives the next start. "
-		"Read a file before editing or replacing it. Example: {\"path\": \"main.py\", \"start\": 120, \"lines\": 80}", {
-			"path": PARAMETER_STRING, "start": PARAMETER_INTEGER, "lines": PARAMETER_INTEGER,
+	_schema_function("read", "Read a text file with line numbers, 400 lines at most; read before editing.", {
+			"path": PARAMETER_STRING, "start": _parameter("integer", "default 1"), "lines": _parameter("integer", "default 200"),
 		}, ["path"]),
 	_schema_function("edit",
-		"Replace text in a file read first. old must match once, copied from read without line numbers; "
-		"a match differing only in tabs or spaces is applied with the file's indentation. "
-		"edits applies several replacements, all or none. Example: {\"path\": \"a.py\", \"old\": \"return x + 1\", \"new\": \"return x + 2\"}", {
-			"path": PARAMETER_STRING, "old": _parameter("string", "exact text, enough lines to be unique"), "new": PARAMETER_STRING,
-			"replace_all": _parameter("boolean", "replace every occurrence"),
+		"Replace text in a file read first. old must match once, copied without line numbers; indentation differences are adapted. edits applies several, all or none.", {
+			"path": PARAMETER_STRING, "old": PARAMETER_STRING, "new": PARAMETER_STRING, "replace_all": PARAMETER_BOOLEAN,
 			"edits": {"type": "array", "items": {"type": "object", "properties": {"old": PARAMETER_STRING, "new": PARAMETER_STRING, "replace_all": PARAMETER_BOOLEAN}, "required": ["old", "new"]}},
 		}, ["path"]),
-	_schema_function("write",
-		"Create a file, or replace a whole file read first (asks). Prefer edit for partial changes.", {
-			"path": PARAMETER_STRING, "content": _parameter("string", "complete file content"),
-		}, ["path", "content"]),
-	_schema_function("trash", "Move files or folders to the trash; the only way to remove anything. Asks first.", {"paths": PARAMETER_LIST}, ["paths"]),
-	_schema_function("git", "Git status, diff, log, or commit of named paths. No push.", {
-			"operation": {"type": "string", "enum": ["status", "diff", "log", "commit"]},
-			"path": PARAMETER_STRING, "count": PARAMETER_INTEGER, "staged": PARAMETER_BOOLEAN, "message": PARAMETER_STRING, "paths": _parameter("array", "files to add before commit", items=PARAMETER_STRING),
+	_schema_function("write", "Create a file, or replace a whole file read first. Prefer edit.", {"path": PARAMETER_STRING, "content": PARAMETER_STRING}, ["path", "content"]),
+	_schema_function("trash", "Move files or folders to the trash; the only way to remove anything.", {"paths": PARAMETER_LIST}, ["paths"]),
+	_schema_function("git", "Git without push. ref: commit or range such as main..HEAD; patch: log with changes; blame uses start and lines.", {
+			"operation": {"type": "string", "enum": GIT_READING + ["commit"]}, "path": PARAMETER_STRING, "ref": PARAMETER_STRING,
+			"count": PARAMETER_INTEGER, "patch": PARAMETER_BOOLEAN, "staged": PARAMETER_BOOLEAN, "start": PARAMETER_INTEGER, "lines": PARAMETER_INTEGER,
+			"message": PARAMETER_STRING, "paths": _parameter("array", "files to add before commit", items=PARAMETER_STRING),
 		}, ["operation"]),
 	_schema_function("shell",
-		"Run one command in a sandbox without network; no pipes or redirects. The workspace is read only unless write is true (asks). "
-		"Example: {\"argv\": [\"python3\", \"-m\", \"pytest\", \"-q\"]}", {
-			"argv": PARAMETER_LIST, "write": PARAMETER_BOOLEAN, "timeout": _parameter("integer", "seconds, at most 600"),
-		}, ["argv"]),
-	_schema_function("verify",
-		"Run a check by name, configured ones from project first. Run after every change, before the final answer; no name runs syntax and diff checks.", {
-			"name": PARAMETER_STRING,
+		"Run argv, or a bash command line, in a sandbox without network; workspace read only unless write. directory and environment persist. "
+		"background returns a job number; a server and its tests must share one command.", {
+			"argv": PARAMETER_LIST, "command": _parameter("string", "bash line with pipes, instead of argv"),
+			"write": PARAMETER_BOOLEAN, "directory": PARAMETER_STRING, "environment": _parameter("object", "null removes a variable"),
+			"background": PARAMETER_BOOLEAN, "timeout": _parameter("integer", "seconds, 600 at most, 3600 in background"),
 		}),
-	_schema_function("memory", "The user's saved rules between sessions. Save when the user states a lasting rule or correction.", {
+	_schema_function("job", "New output of a background command, or stop it; no number lists jobs.", {"number": PARAMETER_INTEGER, "stop": PARAMETER_BOOLEAN}),
+	_schema_function("verify", "Run a check by name from project after every change; no name runs syntax and diff checks.", {"name": PARAMETER_STRING}),
+	_schema_function("diagnostics", "Language server errors and warnings for one file, without running it.", {"path": PARAMETER_STRING}, ["path"]),
+	_schema_function("image", "A vision model describes an image file: screenshots, diagrams.", {"path": PARAMETER_STRING, "question": PARAMETER_STRING}, ["path"]),
+	_schema_function("fetch", "Read a public web page as text.", {"url": PARAMETER_STRING, "start": _parameter("integer", "character to continue from")}, ["url"]),
+	_schema_function("search", "Web search: titles, links and snippets.", {"query": PARAMETER_STRING, "count": _parameter("integer", "1 to 10")}, ["query"]),
+	_schema_function("memory", "The user's saved rules between sessions; save lasting rules and corrections.", {
 			"operation": {"type": "string", "enum": ["list", "read", "save", "forget"]},
-			"name": _parameter("string", "lowercase-hyphenated topic"), "description": PARAMETER_STRING,
-			"kind": {"type": "string", "enum": ["user", "feedback", "project", "reference"]},
-			"keywords": PARAMETER_STRING, "content": PARAMETER_STRING,
+			"name": _parameter("string", "lowercase-hyphenated"), "description": PARAMETER_STRING,
+			"kind": {"type": "string", "enum": ["user", "feedback", "project", "reference"]}, "keywords": PARAMETER_STRING, "content": PARAMETER_STRING,
 		}, ["operation"]),
 ]
+
+# references: no spaces, colons or leading dash
+
+PATTERN_REFERENCE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./~^@{}+-]*")
+
+# shell variable names
+
+PATTERN_VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+# tools the helper may use
+
+TOOLS_HELPER = {"project", "list", "glob", "grep", "read", "git", "diagnostics"}
+
+# file types for grep
+
+TYPES_FILE = {
+	"py": ("*.py", "*.pyi"), "js": ("*.js", "*.mjs", "*.cjs", "*.jsx"), "ts": ("*.ts", "*.tsx", "*.mts", "*.cts"), "c": ("*.c", "*.h"),
+	"cpp": ("*.cpp", "*.cc", "*.cxx", "*.hpp", "*.hh", "*.hxx", "*.h", "*.inl"), "rust": ("*.rs",), "go": ("*.go",), "java": ("*.java",),
+	"kotlin": ("*.kt", "*.kts"), "cs": ("*.cs",), "swift": ("*.swift",), "ruby": ("*.rb",), "php": ("*.php",), "lua": ("*.lua",),
+	"sh": ("*.sh", "*.bash", "*.zsh"), "md": ("*.md", "*.markdown"), "json": ("*.json", "*.jsonc"), "yaml": ("*.yml", "*.yaml"),
+	"toml": ("*.toml",), "xml": ("*.xml",), "html": ("*.html", "*.htm"), "css": ("*.css", "*.scss", "*.sass", "*.less"),
+	"cmake": ("CMakeLists.txt", "*.cmake"), "make": ("Makefile", "makefile", "GNUmakefile", "*.mk"), "sql": ("*.sql",), "txt": ("*.txt",),
+	"qml": ("*.qml",), "glsl": ("*.glsl", "*.vert", "*.frag", "*.comp"), "ldraw": ("*.ldr", "*.dat", "*.mpd"),
+}
+TYPES_ALIAS = {"python": "py", "javascript": "js", "typescript": "ts", "c++": "cpp", "cxx": "cpp", "rs": "rust", "bash": "sh", "shell": "sh",
+			   "markdown": "md", "yml": "yaml", "htm": "html", "rb": "ruby", "golang": "go"}
 
 TOOL_NAMES = [tool["function"]["name"] for tool in TOOLS]
 
@@ -129,6 +167,31 @@ class Tools:
 		# paths edit and write may change
 
 		self._paths_read: set[str] = set()
+
+		# the model's task list
+
+		self.plan: list[dict] = []
+
+		# shell folder and variables kept between calls
+
+		self._shell_directory = ""
+		self._shell_environment: dict[str, str] = {}
+		self.jobs = Jobs()
+
+	def definitions_available(self) -> list[dict]:
+
+		# use to offer only usable tools
+
+		names_off = set()
+		if not self.directory_memory:
+			names_off.add("memory")
+		if not self.configuration.get("web"):
+			names_off |= {"fetch", "search"}
+		if not self.configuration.get("vision_model"):
+			names_off.add("image")
+		if not module_language.servers_available(self.configuration.get("language_servers") or {}):
+			names_off.add("diagnostics")
+		return [tool for tool in TOOLS if tool["function"]["name"] not in names_off]
 
 	def _limits_build(self) -> dict:
 
@@ -193,20 +256,29 @@ class Tools:
 			elif name == "trash":
 				paths = arguments.get("paths")
 				result_preflight["summary"] = "trash " + (" ".join(map(str, paths))[:200] if isinstance(paths, list) else "?")
-			elif name == "git":
-				result_preflight["summary"] = f"git {arguments.get('operation')}" + (f" {arguments['message'][:50]!r}" if arguments.get("message") else "")
 			elif name == "shell":
-				result_preflight["summary"] = ("shell[write] " if _boolean_parse(arguments.get("write")) else "shell ") + " ".join(map(str, arguments.get("argv") or []))[:200]
-				result_preflight["policy_args"] = {"argv": arguments.get("argv"), "write": _boolean_parse(arguments.get("write"))}
+				argv = _shell_argv(arguments)
+				result_preflight["summary"] = ("shell[write] " if _boolean_parse(arguments.get("write")) else "shell ") + ("background " if _boolean_parse(arguments.get("background")) else "") + \
+					(arguments["command"] if isinstance(arguments.get("command"), str) and arguments.get("command") else " ".join(map(str, argv or [])))[:200]
+				result_preflight["policy_args"] = {"argv": argv, "write": _boolean_parse(arguments.get("write"))}
 
 				# check for discarding commands
 
-				reason_destructive = argv_destructive(arguments.get("argv"))
+				reason_destructive = argv_destructive(argv)
 
 				# flag destructive commands
 
 				if reason_destructive:
 					result_preflight["destructive"], result_preflight["destructive_reason"] = True, reason_destructive
+			elif name == "job":
+				result_preflight["summary"] = f"job {arguments.get('number') or 'list'}" + (" stop" if _boolean_parse(arguments.get("stop")) else "")
+			elif name == "git":
+				result_preflight["summary"] = f"git {arguments.get('operation')}" + "".join(f" {arguments[key]}" for key in ("ref", "path") if isinstance(arguments.get(key), str) and arguments.get(key)) + \
+					(f" {arguments['message'][:50]!r}" if arguments.get("message") else "")
+			elif name in ("fetch", "search"):
+				result_preflight["summary"] = f"{name} {arguments.get('url') or arguments.get('query') or ''}"[:200]
+			elif name in ("plan", "ask", "task", "diagnostics", "image"):
+				result_preflight["summary"] = f"{name} " + str(arguments.get("path") or arguments.get("question") or arguments.get("prompt") or f"{len(arguments.get('items') or [])} items")[:160]
 			elif name == "memory":
 				result_preflight["summary"] = f"memory {arguments.get('operation')} {arguments.get('name') or ''}".strip()
 				result_preflight["policy_args"] = {"operation": arguments.get("operation")}
@@ -351,57 +423,108 @@ class Tools:
 		pattern = arguments.get("pattern")
 		if not isinstance(pattern, str) or not pattern:
 			return "error: pattern required"
-		flags = re.I if _boolean_parse(arguments.get("ignore_case")) else 0
+		is_ignore_case, is_fixed = _boolean_parse(arguments.get("ignore_case")), _boolean_parse(arguments.get("fixed"))
 		try:
-			pattern_regex = re.compile(re.escape(pattern) if _boolean_parse(arguments.get("fixed")) else pattern, flags)
+			pattern_regex = re.compile(re.escape(pattern) if is_fixed else pattern, re.I if is_ignore_case else 0)
 		except re.error as error:
 			return f"error: bad regex: {error}"
+		mode = arguments.get("mode") or "lines"
+		if mode not in ("lines", "files", "count"):
+			return "error: mode must be lines, files or count"
+
+		# context lines, specific sides win
+
+		count_context = _integer_clamp(arguments.get("context"), 0, 0, 10)
+		count_before = _integer_clamp(arguments.get("before"), count_context, 0, 10)
+		count_after = _integer_clamp(arguments.get("after"), count_context, 0, 10)
 		limit = _integer_clamp(arguments.get("limit"), 50, 1, 300)
-		include = arguments.get("include") if isinstance(arguments.get("include"), str) else None
+		include = arguments.get("include") if isinstance(arguments.get("include"), str) and arguments.get("include") else None
+
+		# file types become globs
+
+		globs_type = []
+		if isinstance(arguments.get("type"), str) and arguments["type"].strip():
+			for name_type in arguments["type"].lower().replace(" ", "").split(","):
+				name_type = TYPES_ALIAS.get(name_type.lstrip("."), name_type.lstrip("."))
+				if name_type not in TYPES_FILE:
+					return f"error: unknown type {name_type!r}; known: {', '.join(sorted(TYPES_FILE))}, or use include"
+				globs_type += TYPES_FILE[name_type]
 		target = self.workspace.path_resolve(arguments.get("path") or ".")
-		if os.path.isfile(target):
-			candidates = iter([(self.workspace.path_relativize(target), False)])
-		else:
-			candidates = self.workspace.files_iterate(self.workspace.path_relativize(target) if target != self.workspace.root else "", _boolean_parse(arguments.get("all")),
-											time.monotonic() + self.configuration["search_timeout"])
 		deadline = time.monotonic() + self.configuration["search_timeout"]
-		lines_result, count_files_matching, count_scanned, count_hidden, is_truncated = [], 0, 0, 0, False
-		for path_relative, is_hidden in candidates:
-			if is_hidden:
-				count_hidden += 1
-				continue
-			if include and not glob_match(include, path_relative):
-				continue
+
+		# gather candidate files first
+
+		count_hidden, paths_candidate = 0, []
+		if os.path.isfile(target):
+			paths_candidate = [self.workspace.path_relativize(target)]
+		else:
+			for path_relative, is_hidden in self.workspace.files_iterate(self.workspace.path_relativize(target) if target != self.workspace.root else "", _boolean_parse(arguments.get("all")), deadline):
+				if is_hidden:
+					count_hidden += 1
+					continue
+				if include and not glob_match(include, path_relative):
+					continue
+				if globs_type and not any(fnmatch.fnmatch(os.path.basename(path_relative), glob_type) for glob_type in globs_type):
+					continue
+				paths_candidate.append(path_relative)
+
+		# ripgrep narrows the files when installed
+
+		is_ripgrep = False
+		paths_matching = _ripgrep_filter(self.workspace.root, paths_candidate, pattern, is_fixed, is_ignore_case, deadline)
+		if paths_matching is not None:
+			paths_candidate, is_ripgrep = paths_matching, True
+		lines_result, count_files_matching, count_scanned, count_matches, is_truncated = [], 0, 0, 0, False
+		notes = []
+		for path_relative in paths_candidate:
 			if time.monotonic() > deadline:
 				is_truncated = True
 				break
 			path_full = os.path.join(self.workspace.root, path_relative)
 			try:
-				if os.path.getsize(path_full) > 2_000_000 or binary_check(path_full):
+				if not os.path.isfile(path_full) or os.path.getsize(path_full) > 2_000_000 or binary_check(path_full):
 					continue
 				count_scanned += 1
-				count_per_file = 0
 				with open(path_full, encoding="utf-8", errors="replace") as handle:
-					for number_line, line in enumerate(handle, 1):
-						if pattern_regex.search(line):
-							if count_per_file == 0:
-								count_files_matching += 1
-							count_per_file += 1
-							lines_result.append(f"{path_relative}:{number_line}: {line.strip()[:200]}")
-							if count_per_file >= 10 or len(lines_result) >= limit:
-								break
+					lines_file = handle.read().splitlines()
 			except OSError:
 				continue
-			if len(lines_result) >= limit:
+			numbers_matching = [number_line for number_line, line in enumerate(lines_file, 1) if pattern_regex.search(line)]
+			if not numbers_matching:
+				continue
+			count_files_matching += 1
+			count_matches += len(numbers_matching)
+
+			# files and counts need no lines
+
+			if mode == "files":
+				lines_result.append(path_relative)
+			elif mode == "count":
+				lines_result.append(f"{path_relative}: {len(numbers_matching)}")
+			else:
+
+				# ten matches per file
+
+				numbers_shown = numbers_matching[:10]
+				if len(numbers_matching) > 10:
+					notes.append(f"{path_relative} has {len(numbers_matching)} matches, 10 shown")
+				lines_result += _context_render(path_relative, lines_file, numbers_shown, set(numbers_matching), count_before, count_after)
+			if (count_files_matching if mode != "lines" else len([line for line in lines_result if line != "--"])) >= limit:
 				is_truncated = True
 				break
-		text_header = f"{len(lines_result)} matches in {count_files_matching} files (scanned {count_scanned})"
-		notes = []
+		if mode == "files":
+			text_header = f"{count_files_matching} files with matches (scanned {count_scanned})"
+		elif mode == "count":
+			text_header = f"{count_matches} matches in {count_files_matching} files (scanned {count_scanned})"
+		else:
+			text_header = f"{count_matches} matches in {count_files_matching} files (scanned {count_scanned})"
 		if is_truncated:
-			notes.append("limit/time reached; narrow path or include")
+			notes.append("limit/time reached; narrow path, include or type")
 		if count_hidden:
 			notes.append(f"{count_hidden} paths hidden by ignore rules (all=true to include)")
-		return "\n".join([text_header] + lines_result + ([f"[{'; '.join(notes)}]"] if notes else []))
+		if is_ripgrep:
+			notes.append("files narrowed by ripgrep")
+		return "\n".join([text_header] + lines_result + ([f"[{'; '.join(notes[-6:])}]"] if notes else []))
 
 	# -- read ---------------------------------------------------------------
 
@@ -436,7 +559,7 @@ class Tools:
 		if start > count_total:
 			return f"error: start {start} beyond end ({count_total} lines)"
 		number_last = min(count_total, start + count_lines - 1)
-		text_footer = f"[lines {start}-{number_last} of {count_total}]" + (f" more: start={number_last + 1}" if number_last < count_total else "")
+		text_footer = f"[lines {start}-{number_last} of {count_total}]" + (f" more available, continue with start={number_last + 1}" if number_last < count_total else "")
 		return "\n".join(lines_output + [text_footer])
 
 	# -- edit ---------------------------------------------------------------
@@ -764,12 +887,34 @@ class Tools:
 		paths_specified = []
 		if arguments.get("path"):
 			paths_specified = [self.workspace.path_relativize(self.workspace.path_resolve(arguments["path"]))]
+
+		# check the reference before use
+
+		reference = arguments.get("ref")
+		if reference is not None and reference != "":
+			if not isinstance(reference, str) or not PATTERN_REFERENCE.fullmatch(reference):
+				return "error: ref must be a commit, branch, tag or range such as main..HEAD, without spaces, colons or a leading dash"
+		else:
+			reference = ""
 		if operation == "status":
 			argv = ["status", "--short", "--branch", "--untracked-files=normal", "--"] + (paths_specified or ["."]) + self._excludes_build()
 		elif operation == "diff":
-			argv = ["diff", "--no-ext-diff", "--no-textconv", "--no-color"] + (["--staged"] if _boolean_parse(arguments.get("staged")) else []) + ["--"] + (paths_specified or ["."]) + self._excludes_build()
+			argv = ["diff", "--no-ext-diff", "--no-textconv", "--no-color"] + (["--staged"] if _boolean_parse(arguments.get("staged")) else []) + ([reference] if reference else []) + \
+				["--"] + (paths_specified or ["."]) + self._excludes_build()
 		elif operation == "log":
-			argv = ["log", "--oneline", "--no-color", "--decorate=no", f"-n{_integer_clamp(arguments.get('count'), 10, 1, 50)}", "--"] + paths_specified
+			is_patch = _boolean_parse(arguments.get("patch"))
+			argv = ["log", "--no-color", "--decorate=short", f"-n{_integer_clamp(arguments.get('count'), 3 if is_patch else 10, 1, 50)}"]
+			argv += ["--patch", "--stat", "--no-ext-diff", "--no-textconv", "--date=short", "--format=commit %h %ad %an%n%n    %s%n"] if is_patch else ["--oneline"]
+			argv += ([reference] if reference else []) + ["--"] + (paths_specified or (["."] + self._excludes_build() if is_patch else []))
+		elif operation == "show":
+			argv = ["show", "--no-color", "--stat", "--patch", "--no-ext-diff", "--no-textconv", "--date=short", reference or "HEAD", "--"] + (paths_specified or ["."]) + self._excludes_build()
+		elif operation == "blame":
+			if not paths_specified or not os.path.isfile(os.path.join(self.workspace.root, paths_specified[0])):
+				return "error: blame needs the path of a file"
+			start = _integer_clamp(arguments.get("start"), 1, 1, 10**9)
+			argv = ["blame", "--date=short", "-L", f"{start},+{_integer_clamp(arguments.get('lines'), 60, 1, 400)}"] + ([reference] if reference else []) + ["--"] + paths_specified
+		elif operation == "branch":
+			argv = ["branch", "--list", "--all", "--verbose", "--no-color"]
 		elif operation == "commit":
 			message = arguments.get("message")
 			if not isinstance(message, str) or not message.strip():
@@ -785,7 +930,7 @@ class Tools:
 			result = self._git_run(["commit", "-m", message], self._identity_load())
 			return _run_format("git commit", result)
 		else:
-			return f"error: unsupported git operation {operation}"
+			return f"error: unsupported git operation {operation}; use {', '.join(GIT_READING)} or commit"
 		return _run_format("git " + operation, self._git_run(argv), show_exit=False)
 
 	def _identity_load(self) -> dict:
@@ -803,20 +948,202 @@ class Tools:
 
 	# -- shell --------------------------------------------------------------
 
+	def _shell_settings_update(self, arguments: dict) -> str | None:
+
+		# use to keep folder and variables
+
+		directory = arguments.get("directory")
+		if directory is not None and directory != "":
+			if not isinstance(directory, str):
+				return "error: directory must be a folder path"
+			path_directory = self.workspace.path_resolve(directory)
+			if not os.path.isdir(path_directory):
+				return f"error: not a folder: {directory}"
+			self._shell_directory = "" if path_directory == self.workspace.root else self.workspace.path_relativize(path_directory)
+		environment = arguments.get("environment")
+		if environment is not None:
+			if not isinstance(environment, dict):
+				return "error: environment must be an object of names and values"
+			for name_variable, value_variable in environment.items():
+				if not PATTERN_VARIABLE.fullmatch(str(name_variable)):
+					return f"error: bad variable name {name_variable!r}"
+
+				# null or empty removes a variable
+
+				if value_variable is None or value_variable == "":
+					self._shell_environment.pop(name_variable, None)
+				else:
+					self._shell_environment[name_variable] = str(value_variable)
+		return None
+
 	def tool_shell(self, arguments: dict) -> str:
 
 		# use to run a sandboxed command
 
-		argv = arguments.get("argv")
-		if not (isinstance(argv, list) and argv and all(isinstance(argument, str) for argument in argv)):
-			return "error: argv must be a non-empty list of strings"
+		argv = _shell_argv(arguments)
+		if argv is None:
+			return "error: give argv as a non-empty list of strings, or command as a bash line"
+		refusal = self._shell_settings_update(arguments)
+		if refusal:
+			return refusal
+		directory_working = os.path.join(self.workspace.root, self._shell_directory) if self._shell_directory else None
+		label = (arguments["command"] if isinstance(arguments.get("command"), str) and arguments.get("command") else " ".join(argv))[:80]
+		note_place = f" in folder {self._shell_directory}" if self._shell_directory else ""
+
+		# background commands return a job
+
+		if _boolean_parse(arguments.get("background")):
+			prepared = sandbox_prepare(self.workspace.root, argv, _boolean_parse(arguments.get("write")), self.configuration["sandbox_mask_limit"], directory_working=directory_working,
+									environment=self._shell_environment, **self._limits_build())
+			if prepared["error"]:
+				return f"error: {prepared['error']}"
+			started = self.jobs.start(prepared, label, _integer_clamp(arguments.get("timeout"), 1800, 1, 3600))
+			if started["error"]:
+				return f"error: {started['error']}"
+			return f"started job {started['number']}{note_place}: {label}\nRead its output with job {{\"number\": {started['number']}}}; it stops by itself after its timeout."
 		timeout = _integer_clamp(arguments.get("timeout"), self.configuration["shell_timeout"], 1, 600)
 
 		# run in the sandbox
 
 		result = sandboxed_run(self.workspace.root, argv, _boolean_parse(arguments.get("write")), timeout, self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"],
-							**self._limits_build())
-		return _run_format(" ".join(argv)[:80], result)
+							directory_working=directory_working, environment=self._shell_environment, is_separated=True, **self._limits_build())
+		output = _run_format(label, result)
+
+		# say where it ran
+
+		return f"[folder {self._shell_directory}] {output}" if self._shell_directory else output
+
+	def tool_job(self, arguments: dict) -> str:
+
+		# use to read or stop a background command
+
+		if arguments.get("number") in (None, ""):
+			return self.jobs.list_render()
+		number = _integer_clamp(arguments.get("number"), 0, 0, 10**6)
+		if _boolean_parse(arguments.get("stop")):
+			stopped = self.jobs.stop(number)
+			if stopped["error"]:
+				return f"error: {stopped['error']}"
+		result = self.jobs.read(number, self.configuration["shell_output_bytes"])
+		if result["error"]:
+			return f"error: {result['error']}; jobs:\n{self.jobs.list_render()}"
+		status = "running" if result["returncode"] is None else (result["stopped"] or f"exit={result['returncode']}")
+		body = result["output"].rstrip("\n") or "(no new output)"
+		if result["errors"].strip():
+			body += "\n[standard error]\n" + result["errors"].rstrip("\n")
+		return f"job {number} {status} after {result['duration']:.0f}s: {result['label']}\n{body}"
+
+	# -- plan ---------------------------------------------------------------
+
+	def tool_plan(self, arguments: dict) -> str:
+
+		# use to keep the task list
+
+		items = arguments.get("items")
+		if items is not None:
+			if not isinstance(items, list) or not all(isinstance(item, dict) and isinstance(item.get("text"), str) and item.get("text").strip() for item in items):
+				return "error: items must be a list of objects with text and status"
+			if len(items) > 30:
+				return "error: keep the plan to 30 items or fewer"
+			plan = []
+			for item in items:
+				status = item.get("status") if item.get("status") in ("pending", "active", "done") else "pending"
+				plan.append({"text": " ".join(item["text"].split())[:200], "status": status})
+			self.plan = plan
+		return plan_render(self.plan)
+
+	# -- diagnostics --------------------------------------------------------
+
+	def tool_diagnostics(self, arguments: dict) -> str:
+
+		# use to ask a language server about a file
+
+		path = self.workspace.path_resolve(arguments.get("path"))
+		if not os.path.isfile(path) or binary_check(path):
+			return f"error: not a text file: {arguments.get('path')}"
+		extension = os.path.splitext(path)[1].lower()
+		argv = module_language.server_find(self.configuration.get("language_servers") or {}, extension)
+		if not argv:
+			return f"error: no language server for {extension or 'files without an extension'} files; install one or set language_servers, and use verify instead"
+		with os.fdopen(file_open(self.workspace.root, path), encoding="utf-8", errors="replace") as handle:
+			text_file = handle.read()
+
+		# servers run in the read only sandbox
+
+		prepared = sandbox_prepare(self.workspace.root, argv, False, self.configuration["sandbox_mask_limit"], **self._limits_build())
+		if prepared["error"]:
+			return f"error: {prepared['error']}"
+		diagnostics, note = module_language.diagnostics_collect(prepared, self.workspace.root, path, text_file, self.configuration["diagnostics_timeout"])
+		if note and not diagnostics:
+			return f"error: {argv[0]}: {note}"
+		return f"{argv[0]}: " + module_language.diagnostics_render(self.workspace.path_relativize(path), diagnostics)
+
+	# -- image --------------------------------------------------------------
+
+	def tool_image(self, arguments: dict) -> str:
+
+		# use to describe an image
+
+		model = self.configuration.get("vision_model")
+		if not model:
+			return "error: no vision model is set; ask the user to set vision_model"
+		path = self.workspace.path_resolve(arguments.get("path"))
+		if not os.path.isfile(path):
+			return f"error: not a file: {arguments.get('path')}"
+		if os.path.splitext(path)[1].lower() not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"):
+			return "error: only png, jpeg, gif, webp and bmp images are read"
+		if os.path.getsize(path) > 20_000_000:
+			return "error: image over 20 MB"
+		with os.fdopen(file_open(self.workspace.root, path), "rb") as handle:
+			bytes_image = handle.read()
+		question = arguments.get("question") if isinstance(arguments.get("question"), str) and arguments.get("question").strip() else "Describe this image in detail, including any text in it."
+		try:
+			answer = module_ollama.image_describe(self.configuration, model, question, base64.b64encode(bytes_image).decode("ascii"))
+		except module_ollama.OllamaError as error:
+			return f"error: {error}"
+		return f"{model} on {self.workspace.path_relativize(path)}:\n{answer or '(no answer)'}"
+
+	# -- web ----------------------------------------------------------------
+
+	def tool_fetch(self, arguments: dict) -> str:
+
+		# use to read a web page
+
+		if not self.configuration.get("web"):
+			return "error: web tools are turned off; ask the user to set web to true"
+		url = arguments.get("url")
+		if not isinstance(url, str) or not url.strip():
+			return "error: url required"
+		try:
+			return module_web.page_fetch(url.strip(), _integer_clamp(arguments.get("start"), 0, 0, 10**9))
+		except module_web.WebError as error:
+			return f"error: {error}"
+
+	def tool_search(self, arguments: dict) -> str:
+
+		# use to search the web
+
+		if not self.configuration.get("web"):
+			return "error: web tools are turned off; ask the user to set web to true"
+		query = arguments.get("query")
+		if not isinstance(query, str) or not query.strip():
+			return "error: query required"
+		try:
+			return module_web.web_search(self.configuration["search_url"], query.strip(), _integer_clamp(arguments.get("count"), 5, 1, 10))
+		except module_web.WebError as error:
+			return f"error: {error}"
+
+	def tool_ask(self, arguments: dict) -> str:
+
+		# use when nobody can answer
+
+		return "error: no one can answer questions here; decide yourself and say what you assumed"
+
+	def tool_task(self, arguments: dict) -> str:
+
+		# use when helpers are unavailable
+
+		return "error: helpers are not available here; search yourself"
 
 	# -- memory -------------------------------------------------------------
 
@@ -938,6 +1265,76 @@ class Tools:
 		path_real = self.workspace.path_resolve(path)
 		return "" if path_real == self.workspace.root else self.workspace.path_relativize(path_real)
 
+def _shell_argv(arguments: dict) -> list[str] | None:
+
+	# use to build the command words
+
+	command = arguments.get("command")
+	if isinstance(command, str) and command.strip():
+		return ["bash", "-c", command]
+	argv = arguments.get("argv")
+	if isinstance(argv, list) and argv and all(isinstance(argument, str) for argument in argv):
+		return list(argv)
+	return None
+
+def plan_render(plan: list[dict]) -> str:
+
+	# use to show the task list
+
+	if not plan:
+		return "(no plan yet)"
+	marks = {"done": "[x]", "active": "[>]", "pending": "[ ]"}
+	count_done = sum(1 for item in plan if item["status"] == "done")
+	return f"plan, {count_done} of {len(plan)} done\n" + "\n".join(f"{marks[item['status']]} {item['text']}" for item in plan)
+
+def _context_render(path_relative: str, lines_file: list[str], numbers_shown: list[int], numbers_matching: set[int], count_before: int, count_after: int) -> list[str]:
+
+	# use to render matches with context
+
+	lines_output, number_last = [], 0
+	for number_match in numbers_shown:
+		number_first = max(1, number_match - count_before, number_last + 1)
+
+		# mark gaps between groups
+
+		if number_last and number_first > number_last + 1 and (count_before or count_after):
+			lines_output.append("--")
+		for number_line in range(number_first, min(len(lines_file), number_match + count_after) + 1):
+			separator = ":" if number_line in numbers_matching else "-"
+			lines_output.append(f"{path_relative}{separator}{number_line}{separator} {lines_file[number_line - 1].strip()[:200]}")
+			number_last = number_line
+	return lines_output
+
+def _ripgrep_filter(root: str, paths: list[str], pattern: str, is_fixed: bool, is_ignore_case: bool, deadline: float) -> list[str] | None:
+
+	# use to narrow files with ripgrep
+
+	executable = shutil.which("rg")
+	if not executable or len(paths) < 2:
+		return None
+	paths_found = set()
+
+	# batches keep the command short
+
+	for index in range(0, len(paths), 500):
+		seconds_remaining = deadline - time.monotonic()
+		if seconds_remaining <= 0:
+			return None
+		argv = [executable, "--no-config", "--files-with-matches", "--no-messages", "--no-ignore", "--hidden", "--null", "--max-filesize", "2M"]
+		argv += (["--fixed-strings"] if is_fixed else []) + (["--ignore-case"] if is_ignore_case else []) + ["--regexp", pattern, "--"]
+		argv += [os.path.join(root, path) for path in paths[index:index + 500]]
+		try:
+			result = subprocess.run(argv, capture_output=True, timeout=seconds_remaining)
+		except (OSError, subprocess.SubprocessError):
+			return None
+
+		# a pattern ripgrep cannot read falls back
+
+		if result.returncode not in (0, 1):
+			return None
+		paths_found.update(item.decode("utf-8", "replace") for item in result.stdout.split(b"\x00") if item)
+	return [path for path in paths if os.path.join(root, path) in paths_found]
+
 def _indent_width(line: str) -> int:
 
 	# use to measure leading whitespace
@@ -1052,6 +1449,11 @@ def _run_format(label: str, result: dict, show_exit: bool = True) -> str:
 	elif notes:
 		text_header = "[" + "; ".join(notes) + "]"
 	body = result["output"].rstrip("\n")
+
+	# standard error comes apart
+
+	if result.get("errors", "").strip():
+		body += ("\n" if body else "") + "[standard error]\n" + result["errors"].rstrip("\n")
 	if not show_exit and result["returncode"] not in (0, None):
 		text_header = f"exit={result['returncode']} " + text_header
 	return (text_header + "\n" + body).strip() or "(no output)"

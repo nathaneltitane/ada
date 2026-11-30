@@ -8,7 +8,13 @@
 | Shell | Bubblewrap `--unshare-all` (network, pid, ipc, uts), `--clearenv`, `--die-with-parent`, `--new-session`, no home mount, `/usr` and system directories read-only, fresh `/tmp`, workspace read-only unless `write=true` (always asks), `.git` read-only even when writable and `.git/config` masked. No Bubblewrap or failed self-check: refuses to run (no unsandboxed fallback). |
 | Execution limits | Wall-time timeout, bounded output (head+tail capture), process-group kill on every exit path; a systemd user scope caps memory (`sandbox_memory_megabytes`, 4096) and processes (`sandbox_processes`, 256), with a per-process memory limit when systemd is missing. |
 | Protected locations | ADA's settings and data folders and `protected_paths` (shell startup files, autostart, systemd user units, `.config/claude`, `.config/ollama`, `.gitconfig`) can be read but never changed: edit, write and trash refuse them, writable sandbox runs mount them read-only. Compared under their real and link names. |
-| Network | None inside the sandbox; `curl wget nc ssh scp ...` and `git push` are hard-denied before the sandbox. |
+| Network | None inside the sandbox; `curl wget nc ssh scp ...` and `git push` are hard-denied before the sandbox, also when they appear as a word in a `bash -c` command line. |
+| Web tools | `fetch` and `search` are off unless `"web": true`, and every call asks: `allow` is read as `ask`. Only http and https; every address the host resolves to, and every redirect target, must be public (no loopback, private, link-local or multicast), so Ollama and the local network cannot be reached. Text, JSON and XML only, at most 3 MB and 20 seconds a page. |
+| Command lines | `shell` `command` runs as `bash -c` and always asks; rules cannot allow it. Each word is checked for refused programs and paths outside the workspace before the sandbox. |
+| Background jobs | Each job runs in its own sandbox with the same limits as a command, at most 4 at once, stopped at its timeout (at most 3600 seconds) and when ADA exits. Output goes to files in a private temporary folder. |
+| Language servers | `diagnostics` runs the server inside the read-only sandbox without network, stopped after `diagnostics_timeout`. Servers set in `language_servers` are your choice; a project file cannot set them. |
+| Images | `image` reads a file with the same checks as `read` and sends it only to the local Ollama `host`. |
+| Helpers | `task` helpers get read-only tools only, follow the same policy, cannot ask for approval (anything that asks is refused) and cannot start helpers. |
 | Privilege | `sudo su doas pkexec chroot nsenter mount ...` hard-denied. |
 | Removal | Nothing is ever deleted: `rm rmdir unlink shred srm wipe`, `truncate`, `dd of=`, `find -delete`, `git rm`, `git clean`, `gio remove`, `rsync --delete`, moves to `/dev/null`, `mv`/`cp`/`install` to a target outside the workspace (the sandbox `/tmp` is thrown away) and removals inside interpreter, `find -exec` and `xargs` commands are hard-denied, read-only or writable. The `trash` tool is the only removal: it moves paths to the trash with `gio trash` and asks by default. |
 | Discarding changes | `git checkout -- …`/`.`/`-f`, `git restore` of the work tree, `git reset --hard`, `git stash drop`/`clear` and `git switch -f` always ask as destructive and are never saved as "always". `sed -i`/`perl -i` and interpreter commands with a `>` redirect ask with a reason that says so. Git subcommands are read from the subcommand position only. |
@@ -19,7 +25,8 @@
 - **Python file tools run on the host, not in the sandbox.** `read`, `edit` and `write` open every directory from the workspace root down with
   `O_NOFOLLOW` and work through the held parent, so a directory or file swapped for a link between check and use is refused. `list`, `glob`, `grep`
   and `trash` still resolve by path. Reading a file with more than one hard link asks first, since the other link may be outside the workspace;
-  `grep` does not check hard links. Edits replace the file atomically, which breaks a hard link instead of writing through it.
+  `grep` does not check hard links. When `rg` is on the path it only picks which listed files match, run on the host with `--no-config`;
+  the lines shown are always read by ADA itself. Edits replace the file atomically, which breaks a hard link instead of writing through it.
 - A read-only workspace is not confidentiality: everything readable in the workspace is readable by approved commands. Protected files are masked only if found by a bounded scan
   (`sandbox_mask_limit`, default 50,000 entries; larger workspaces make the shell refuse to run). Files created during a command are not masked. Directories in the default excludes
   (`node_modules`, `build` ...) are not scanned for secrets.
@@ -33,5 +40,10 @@
 - The memory index and the project file (`AGENTS.md`) go into the instructions as the user's own words. A project file in a cloned repository
   is read only when its directory is trusted, is never followed through a link and is cut at `project_file_characters`; read it before trusting a directory
   you did not write. Memory topics live in the settings folder (`~/.config/ada/memory/`); the memory tool asks before saving or forgetting one, and the file tools can read that folder but never change it, even when your home folder is a trusted directory.
-- Approval prompts show a summary; always read the argv before approving.
-- Not implemented: syntax highlighting, per-command network allowlists, processor time caps beyond the wall-time timeout.
+- Approval prompts show a summary; always read the argv before approving. A `bash -c` command line is checked word by word, but a refused program
+  can still be reached through a script or a variable; the sandbox keeps the network and home folder out either way.
+- Web pages are untrusted text: a page can carry instructions aimed at the model. They come back as tool results, which the model is told are data,
+  and anything they lead to still goes through the same approvals. A host that resolves to a public address when checked and a private one when
+  connected (DNS rebinding) is not caught.
+- `job` output files live in a private temporary folder until ADA exits.
+- Not implemented: syntax highlighting, per-command network allowlists, processor time caps beyond the wall-time timeout, a network shared between a background job and later commands.
