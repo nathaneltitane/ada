@@ -3,7 +3,7 @@
 ## 2026-11-30
 - Answers are styled as they stream when color is on (`render.py`): headings without their marks, bold, inline code, bullets as `•`, quotes as `│`,
   and fenced code blocks highlighted by language (keywords, strings, numbers, comments with `#`, `//` or `--`); code lines are not wrapped and
-  markers left open end with the line. Reasoning and color off stay plain.
+  markers left open end with the line. Reasoning and color off stay plain. `--color always` styles, indents and wraps piped answers too.
 - Approval prompt: `d` shows the whole diff when the 30 lines shown leave some out (plans now carry `diff_full`); `e` opens the proposed file
   of an `edit` or `write` in `VISUAL` or `EDITOR` through `cache/approval-draft<extension>`. An unchanged draft is a yes, a changed one is written
   instead of the proposal (still checked against the approved digest) with a result note telling the model to read the file again, and a failed

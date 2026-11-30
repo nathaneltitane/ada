@@ -188,9 +188,9 @@ class Terminal:
 
 		self._is_spaced = True
 
-		# indent answers on a terminal
+		# indent answers on a terminal, or when color is forced
 
-		self.is_indented = sys.stdout.isatty()
+		self.is_indented = sys.stdout.isatty() or setting_color == "always"
 		self._line_start = True
 		self._column = 0
 		self._word = ""

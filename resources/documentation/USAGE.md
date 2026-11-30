@@ -48,6 +48,8 @@ instead of the proposal and the model is told to read the file again; an editor 
 `--model` is checked the same way at start. When Ollama does not answer, `/model` sets it with a warning and `--model` is not checked.
 With color on, answers are styled as they stream: headings, bold, inline code, bullets, quotes, and code blocks with keywords,
 strings, numbers and comments highlighted; code lines are not wrapped. Model reasoning and color off stay plain text.
+`--color always` indents, wraps and styles answers like a terminal even when the output is piped, for `less -R`; with `auto` or `never`
+piped answers stay plain markdown for scripts.
 
 ## Tools (16 offered by default, about 2,025 tokens estimated; 21 with every optional tool, about 2,310)
 

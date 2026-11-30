@@ -84,7 +84,10 @@ class RenderTests(unittest.TestCase):
 		# use to check streamed markdown is styled
 
 		terminal = Terminal({"color": "always", "verbosity": 1})
-		terminal.is_indented = True
+
+		# forced color styles piped output
+
+		self.assertTrue(terminal.is_indented)
 		output = io.StringIO()
 		with module_mock.patch("sys.stdout", new=output):
 			terminal.stream("# Title\nsome **bold** text\n")
