@@ -313,5 +313,21 @@ class SymbolIndexTests(unittest.TestCase):
 			text_off, _, _ = module_command_line.instructions_load({**environment.configuration, "repository_map_characters": 0}, environment.workspace.root, environment.workspace)
 			self.assertNotIn("Repository map", text_off)
 
+	def test_map_skips_large_folders_that_are_not_projects(self):
+
+		# use to check a home folder does not stall the start
+
+		files = {f"notes/file_{index}.py": "def item():\n\tpass\n" for index in range(6)}
+		with Environment(files) as environment:
+			count_saved = module_symbols.COUNT_FILES_UNMARKED
+			module_symbols.COUNT_FILES_UNMARKED = 3
+			try:
+				self.assertEqual(module_symbols.map_build(environment.workspace, None, 2000), "")
+				with open(environment.path_join("Makefile"), "w") as handle:
+					handle.write("all:\n")
+				self.assertIn("Repository map", module_symbols.map_build(environment.workspace, None, 2000))
+			finally:
+				module_symbols.COUNT_FILES_UNMARKED = count_saved
+
 if __name__ == "__main__":
 	unittest.main()

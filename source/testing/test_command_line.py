@@ -1,4 +1,4 @@
-import json, os, subprocess, sys, unittest
+import json, os, subprocess, sys, time, unittest
 from helpers import *  # noqa
 from ada_agent import jsonc
 
@@ -199,6 +199,35 @@ class CommandLineTests(unittest.TestCase):
 			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
 			self.assertIn("Installed: foo:1, qwen3-coder:30b", result.stdout)
 			self.assertIn("Model not found: bar:2, installed are foo:1, qwen3-coder:30b.", result.stderr)
+
+	def test_preload_countdown_lives_in_the_session_line(self):
+
+		# use to check the countdown is drawn in the session line and replaced when ready
+
+		import pty, select
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_text("", count_prompt=10, count_generated=1)])
+			configuration = {"roots": [environment.directory_root], "host": server_mock.url, "color": "never"}
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+				json.dump(configuration, handle)
+			environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, "COLUMNS": "200"}
+			descriptor_primary, descriptor_secondary = pty.openpty()
+			process = subprocess.Popen([sys.executable, ADA, "-w", environment.directory_workspace], stdin=descriptor_secondary, stdout=descriptor_secondary, stderr=descriptor_secondary, env=environment_variables)
+			os.close(descriptor_secondary)
+			text_output = ""
+			time_end = time.monotonic() + 30
+			while "Ready:" not in text_output and time.monotonic() < time_end:
+				if select.select([descriptor_primary], [], [], 0.5)[0]:
+					text_output += os.read(descriptor_primary, 65536).decode(errors="replace")
+			os.write(descriptor_primary, b"/exit\n")
+			process.wait(timeout=30)
+			os.close(descriptor_primary)
+			server_mock.close()
+			self.assertIn("loading and reading instructions · 30 seconds", text_output)
+			self.assertIn("Ready:", text_output)
+			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready:"))
+			self.assertGreater(index_final, text_output.index("loading and reading instructions"))
+			self.assertNotIn("[  i  ] Loading", text_output)
 
 	def test_short_commands_expand(self):
 

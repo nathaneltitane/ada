@@ -24,6 +24,10 @@ SIZE_FILE_MAXIMUM = 1_000_000
 
 COUNT_IDENTIFIERS_MAXIMUM = 3000
 
+# most files mapped in a folder that is not a project, a home folder is skipped
+
+COUNT_FILES_UNMARKED = 5000
+
 # languages by file extension
 
 LANGUAGES = {
@@ -646,11 +650,27 @@ def index_get(workspace: Workspace, directory_data: str | None) -> SymbolIndex:
 		_indexes[workspace.root] = index
 	return index
 
+def map_check(workspace: Workspace) -> bool:
+
+	# use to map projects, and other folders only while they are small
+
+	from .project import MANIFEST_NAMES, MANIFEST_SUFFIXES
+	try:
+		names = os.listdir(workspace.root)
+	except OSError:
+		return False
+	if ".git" in names or any(name in MANIFEST_NAMES or os.path.splitext(name)[1] in MANIFEST_SUFFIXES for name in names):
+		return True
+	for count_files, _ in enumerate(workspace.files_iterate(), 1):
+		if count_files > COUNT_FILES_UNMARKED:
+			return False
+	return True
+
 def map_build(workspace: Workspace, directory_data: str | None, characters: int, budget_seconds: float = 5.0) -> str:
 
 	# use to build the map for the instructions
 
-	if characters <= 0:
+	if characters <= 0 or not map_check(workspace):
 		return ""
 	index = index_get(workspace, directory_data)
 	index.refresh(budget_seconds)

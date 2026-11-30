@@ -3,6 +3,8 @@
   <details open>
   <summary>2026-11-30</summary>
 
+  - Quick start anywhere: ADA opens at once in a large folder such as your home, mapping only projects and small folders
+  - Loading in the session line: the countdown sits in the line above the conversation and turns into the folder path when the model is ready
   - Honest start: Ready waits until the model can answer, also when the login preload is still warming it
   - Waiting shown: the Done line and /statistics say how long a request waited for a busy model
   - Bytes per token: how many bytes of prompt each token holds, in the Done line and /statistics

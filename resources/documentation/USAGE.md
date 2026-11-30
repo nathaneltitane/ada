@@ -36,7 +36,9 @@ Tab completes slash commands at the start of the line; `/` then Tab lists them a
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
 At start and after `/cd`, ADA preloads the model with a countdown (`preload_seconds`, default 30, `0` turns it off;
-Ctrl+C skips it), so the first request only reads your message. Skipped with `--resume`, `-p` and piped input.
+Ctrl+C skips it), so the first request only reads your message. The countdown stands in the session line in place of the path
+(`loading and reading instructions · 30 seconds`), typing is hidden meanwhile and kept for the prompt, and the line is redrawn with the path
+when the model is ready. Skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
 `-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_characters`), 3 full tool results.
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
@@ -109,7 +111,9 @@ start, after `/cd` and on `/reset`, up to `project_file_characters` (default 400
 A folder without it is read for `CLAUDE.md` instead. Subfolders can hold their own: the first time the model reads, edits, lists or
 searches under one, its file is added to the conversation ("Instructions read: …"), outermost folder first, once per conversation.
 The repository map (the most used files with their top-level symbols, from the `symbol` index) is added at the same times, up to
-`repository_map_characters` (default 2000, `0` turns it off).
+`repository_map_characters` (default 2000, `0` turns it off). It is built for projects (a `.git` folder or a build manifest such as
+`Makefile`, `pyproject.toml` or `package.json`), and for other folders only while they hold at most 5000 files, so starting in a home
+folder does not wait for a walk over every file.
 `/configuration` lists every instructions source that was read.
 
 ## Configuration

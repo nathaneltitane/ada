@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-11-30
+- Start in a large folder: the repository map is built for projects (`.git` or a build manifest) and for other folders of at most
+  `COUNT_FILES_UNMARKED` (5000) files. Starting in the home folder walked 110,000 files before the session line showed, 7.5 seconds; now 0.4.
+- The preload countdown stands in the session line in place of the path and the line is redrawn with the path when ready, instead of a
+  separate information line. Typing is hidden while it is redrawn (it went into the line and wrapped it) and kept for the prompt.
 - Chat preload sends one token instead of an empty message list: the empty list returned at once, so "Ready: 0.0 seconds" showed while the
   login preload was still warming the model and the first answer then queued for 47 seconds. The preload now waits its turn and times it.
 - Statistics: "Waiting for the model" (elapsed time outside inference, tools and approvals) and "Bytes per token" (prompt bytes over measured

@@ -129,12 +129,41 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 	return (f"{color_start}{BRACKET_LEFT}{color_end}{text_left}{color_start}{BRACKET_RIGHT} {GLYPH_RULE * count_rule}{color_end} "
 		f"{text_part_session}")
 
-def header_print(model: str, root: str, id_session: str, is_color: bool) -> None:
+def header_print(model: str, root: str, id_session: str, is_color: bool, text_status: str = "", is_final: bool = True) -> None:
 
-	# use to print the session line across the terminal
+	# use to print the session line across the terminal, a status stands in for the path until it is final
 
 	width = shutil.get_terminal_size().columns
-	print(header_build(f"ADA {__version__}{SEPARATOR_VALUES}{model}{SEPARATOR_VALUES}", root, id_session, width, is_color) + "\n")
+	text_line = header_build(f"ADA {__version__}{SEPARATOR_VALUES}{model}{SEPARATOR_VALUES}", text_status or root, id_session, width, is_color)
+	text_clear = "\r\033[K" if sys.stdout.isatty() else ""
+	sys.stdout.write(text_clear + text_line + ("\n\n" if is_final else ""))
+	sys.stdout.flush()
+
+def echo_set(is_echo: bool) -> list | None:
+
+	# use to hide typing while the session line is redrawn, returns the settings to put back
+
+	try:
+		import termios
+		settings = termios.tcgetattr(sys.stdin)
+		settings_new = list(settings)
+		settings_new[3] = settings_new[3] | termios.ECHO if is_echo else settings_new[3] & ~termios.ECHO
+		termios.tcsetattr(sys.stdin, termios.TCSANOW, settings_new)
+		return settings
+	except (ImportError, OSError, ValueError, AttributeError):
+		return None
+
+def echo_restore(settings: list | None) -> None:
+
+	# use to put terminal settings back
+
+	if settings is None:
+		return
+	try:
+		import termios
+		termios.tcsetattr(sys.stdin, termios.TCSANOW, settings)
+	except (ImportError, OSError, ValueError):
+		pass
 
 def line_space() -> None:
 
@@ -865,12 +894,16 @@ def main(argv: list[str] | None = None) -> int:
 		except OSError as error:
 			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
 
-	def model_preload(is_spaced: bool = True) -> None:
+	def model_preload(root: str, is_spaced: bool = True) -> None:
 
-		# use to preload the model
+		# use to preload the model, its countdown shown in the session line
+
+		def header_show(text_status: str = "", is_final: bool = True) -> None:
+			header_print(configuration["model"], root, session["id"], interface.color, text_status, is_final)
 
 		seconds_countdown = configuration["preload_seconds"]
-		if not seconds_countdown or not sys.stdin.isatty() or not sys.stderr.isatty():
+		if not seconds_countdown or not sys.stdin.isatty() or not sys.stderr.isatty() or not sys.stdout.isatty():
+			header_show()
 			return
 		result_preload: dict = {}
 		event_finished = threading.Event()
@@ -886,20 +919,22 @@ def main(argv: list[str] | None = None) -> int:
 			event_finished.set()
 
 		threading.Thread(target=preload_run, daemon=True).start()
-		text_start = f"Loading {configuration['model']}" if arguments.chat else f"Loading {configuration['model']} and reading instructions"
+		text_start = "loading" if arguments.chat else "loading and reading instructions"
+		settings_terminal = echo_set(False)
 		try:
 			while not event_finished.wait(0 if seconds_countdown == configuration["preload_seconds"] else 1):
 				text_left = count_build(seconds_countdown, "second", "seconds") if seconds_countdown > 0 else "any moment now"
-				sys.stderr.write("\r\033[K" + message_format("information", f"{text_start}: {text_left}...", interface.color))
-				sys.stderr.flush()
+				header_show(f"{text_start}{SEPARATOR_VALUES}{text_left}", False)
 				seconds_countdown -= 1
 		except KeyboardInterrupt:
-			sys.stderr.write("\r\033[K")
+			header_show()
 			interface.information_show("Loading skipped: the first answer may take longer.")
 			if is_spaced:
 				interface.line_space()
 			return
-		sys.stderr.write("\r\033[K")
+		finally:
+			echo_restore(settings_terminal)
+		header_show()
 		if "error" in result_preload:
 
 			# keep the first error sentence
@@ -927,11 +962,9 @@ def main(argv: list[str] | None = None) -> int:
 		session_persist()
 		configuration, workspace, system_source, interface, agent = result_open
 		session = store.session_create(workspace.root, configuration["model"])
-		header_print(configuration["model"], workspace.root, session["id"], interface.color)
-
 		# blank line follows the response
 
-		model_preload(is_spaced=False)
+		model_preload(workspace.root, is_spaced=False)
 
 	def request_run(text: str) -> dict | None:
 
@@ -1007,9 +1040,10 @@ def main(argv: list[str] | None = None) -> int:
 		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
-	header_print(configuration["model"], session_key_find(), session["id"], interface.color)
-	if not arguments.resume:
-		model_preload()
+	if arguments.resume:
+		header_print(configuration["model"], session_key_find(), session["id"], interface.color)
+	else:
+		model_preload(session_key_find())
 	while True:
 		try:
 			line_input = input(prompt_input).strip()

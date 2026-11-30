@@ -117,6 +117,7 @@ Characters of each tool result shown at verbosity 2.
 .TP
 .BI \-\-preload\-seconds " number"
 Preload countdown at start in seconds, 0 turns it off.
+The countdown is shown in the session line, which is redrawn with the path when the model is ready.
 .TP
 .BI \-\-host " address"
 Ollama address.
@@ -149,6 +150,7 @@ Most characters of the project instructions file read, 0 for no limit.
 .TP
 .BI \-\-repository\-map\-characters " number"
 Most characters of the repository map read at start, 0 turns it off.
+The map is built for projects, and for other folders of at most 5000 files.
 .TP
 .BI \-\-prune\-at " decimal"
 Share of the context that starts shrinking older messages.
