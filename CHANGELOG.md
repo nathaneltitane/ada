@@ -15,9 +15,10 @@
   `--sessions-keep`): saving a new session past it sends the oldest to the Trash through gio, never the current one; without gio all are kept.
   `index` is no longer a valid session name.
 - `Terminal` no longer takes the unused `approve` argument.
-- Python 3.9 is the stated and checked minimum: the launcher refuses older versions, and tests check that the launcher, `install.sh`, README and
-  USAGE agree and that every source parses with the 3.9 grammar.
-- CI runs the tests on Python 3.9 to 3.14, and a smoke job installs Ollama, pulls `qwen2.5:1.5b` and runs `benchmark.py smoke`: a missing model is
+- Python 3.10 is the stated and checked minimum (was 3.9, which GitHub's Ubuntu 26.04 runners no longer offer, so it could not be tested): the
+  launcher refuses older versions, `install.sh` checks 3.10, and tests check that the launcher, `install.sh`, README and USAGE agree and that
+  every source parses with the 3.10 grammar.
+- CI runs the tests on Python 3.10 to 3.14, and a smoke job installs Ollama, pulls `qwen2.5:1.5b` and runs `benchmark.py smoke`: a missing model is
   refused, and a real `read` tool call returns a file's token (up to 3 attempts, each reported). Releases wait for both.
 - Benchmark session readers skip `index.json`. Stale bytecode of removed modules was cleared from the repository.
 - `grep`: `context`, `before` and `after` (0 to 10) show lines around matches as `path-N- text` beside `path:N: text`, with `--` between groups;

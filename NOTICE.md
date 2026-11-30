@@ -9,7 +9,7 @@
   - Known models only: /model lists the models you have and refuses a name Ollama does not know, and so does --model
   - Tidy sessions: the last 100 sessions are kept and older ones go to the Trash, set with sessions_keep
   - Faster session list: a small index means /sessions no longer opens every saved session
-  - Clear requirements: ADA says plainly when Python is older than 3.9, and is tested on every version from 3.9 to 3.14
+  - Clear requirements: ADA needs Python 3.10 or newer, says so plainly on older ones, and is tested on every version from 3.10 to 3.14
   - Real model check: every change is tried against a small real model before release
   - Sharper search: grep shows lines around each match, lists matching files or counts, filters by file type, and uses ripgrep when it is installed
   - Paging: long files and pages end with where to continue reading

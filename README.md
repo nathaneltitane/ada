@@ -149,7 +149,7 @@ Turn on `web` and ADA can search and read public pages, asking you each time. It
 
 ### Note:
 
-ADA needs Python 3.9 or newer, Git and Ollama. Commands it runs for you go through [Bubblewrap](https://github.com/containers/bubblewrap), without it ADA still reads and edits but refuses to run commands.
+ADA needs Python 3.10 or newer, Git and Ollama. Commands it runs for you go through [Bubblewrap](https://github.com/containers/bubblewrap), without it ADA still reads and edits but refuses to run commands.
 
 ---
 

@@ -214,6 +214,6 @@ and never overwrites existing configuration (a changed default is saved beside y
 The previous library directory is moved into that backup, so removed modules never linger. Your Bash `ada` function, Ollama and
 models are not touched.
 
-Requirements: Python 3.9+ (Debian 12 ships 3.11), git, Bubblewrap (`sudo apt install bubblewrap`),
+Requirements: Python 3.10+ (Debian 12 ships 3.11), git, Bubblewrap (`sudo apt install bubblewrap`),
 Ollama. Without Bubblewrap everything works except `shell`/`verify` of external commands, which
 refuse to run (fail closed).

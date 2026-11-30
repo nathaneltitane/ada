@@ -5,7 +5,7 @@ import sys
 
 # oldest python that runs ada, as in install.sh
 
-VERSION_PYTHON = (3, 9)
+VERSION_PYTHON = (3, 10)
 if sys.version_info < VERSION_PYTHON:
 	sys.exit(f"ada: error: Python {VERSION_PYTHON[0]}.{VERSION_PYTHON[1]} or newer required, this is {sys.version_info[0]}.{sys.version_info[1]}")
 
