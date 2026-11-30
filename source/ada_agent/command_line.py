@@ -538,7 +538,7 @@ def parser_build() -> argparse.ArgumentParser:
 	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help="0 quiet .. 3 full tool results")
 	parser.add_argument("--json-statistics", "-j", action="store_true", help="print request statistics as JSON on exit (with --prompt)")
 	parser.add_argument("--no-session", "-n", action="store_true", help="do not persist this run")
-	parser.add_argument("--preload", "-P", action="store_true", help="load the model for the latest session's directory and exit (login service)")
+	parser.add_argument("--preload", "-l", action="store_true", help="load the model for the latest session's directory and exit (login service)")
 	parser.add_argument("--version", "-V", action="version", version=f"ada {__version__}")
 
 	# one option per setting

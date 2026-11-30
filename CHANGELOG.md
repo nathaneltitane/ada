@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-11-30
+- `--preload` short letter is now `-l` (load), was `-P`.
 - A missing path names what the model likely meant: the same path with leading folders dropped (`workspace/token.txt`, `/token.txt` give
   `token.txt`), or else up to 3 files with the same name in the workspace, skipping ignored folders and never naming protected files. A small
   model in the CI smoke check had stopped at a bare "not found". `read` goes one step further: when the path with leading folders (or its

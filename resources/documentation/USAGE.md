@@ -8,7 +8,7 @@ step, no background or auxiliary model calls.
 ## Use
 
 ```text
-command ada [-w WORKSPACE] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-P] [-V] [-h]
+command ada [-w WORKSPACE] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-l] [-V] [-h]
           [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
@@ -26,7 +26,7 @@ Profile options set any configuration key for one run, on top of the files: `--c
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
 `-s, --save` keeps the model, thinking, verbosity and profile options given in your own `configuration.json`; `roots` and `ignore`
 grow without duplicates, the system root is refused.
-`-P, --preload` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
+`-l, --preload` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
 systemd user service `ada-preload.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
 start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
 

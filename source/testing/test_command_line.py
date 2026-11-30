@@ -370,7 +370,7 @@ class CommandLineTests(unittest.TestCase):
 			session = {"id": "zz-outside", "workspace": directory_outside, "updated": "9999", "messages": []}
 			with open(os.path.join(environment.directory_data, "sessions", "zz-outside.json"), "w") as handle:
 				json.dump(session, handle)
-			result = ada_run(environment, ["-P"], server_mock=server_mock)
+			result = ada_run(environment, ["-l"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn(f"Loaded qwen3-coder:30b for {directory_other}", result.stdout)
