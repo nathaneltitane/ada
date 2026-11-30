@@ -17,6 +17,11 @@ PROTECTED_NAMES = [
 	".netrc", ".npmrc", ".pypirc", ".pgpass", "credentials", "credentials.*", "*.kdbx",
 	".git-credentials", "git-credentials", "git-token", ".credentials.json", "secrets.*",
 ]
+# limits for path suggestions
+
+COUNT_SUGGESTIONS = 3
+COUNT_ENTRIES_SCANNED = 20000
+
 PROTECTED_DIRECTORIES = {".git", ".ssh", ".gnupg", ".aws", ".kube", ".ada"}
 PROTECTED_EXCEPTIONS = {".env.example", ".env.sample", ".env.template"}
 
@@ -349,7 +354,7 @@ class Workspace:
 			path_real = os.path.realpath(candidate)
 		else:
 			if must_exist:
-				raise PathError(f"not found: {path}")
+				raise PathError(self.missing_text(path))
 			parent = os.path.realpath(os.path.dirname(candidate))
 			path_real = os.path.join(parent, os.path.basename(candidate))
 		if not self.inside_check(path_real, self.root):
@@ -364,6 +369,50 @@ class Workspace:
 		if not allow_protected and protected_check(lexical):
 			raise PathError(f"protected path: {lexical}")
 		return path_real
+
+	def missing_text(self, path: str) -> str:
+
+		# use to name a missing path with the files it may have meant
+
+		suggestions = self.paths_suggest(path)
+		if not suggestions:
+			return f"not found: {path}"
+		return f"not found: {path}; did you mean {' or '.join(suggestions)}? Paths are relative to the workspace folder"
+
+	def paths_suggest(self, path: str) -> list[str]:
+
+		# use to find existing paths close to a missing one
+
+		parts = [name_part for name_part in path.replace("\\", "/").split("/") if name_part and name_part != "."]
+		if not parts:
+			return []
+
+		# the same path with leading folders dropped
+
+		for index_part in range(1, len(parts)):
+			path_relative = "/".join(parts[index_part:])
+			path_candidate = os.path.join(self.root, path_relative)
+			if os.path.lexists(path_candidate) and self.inside_check(os.path.realpath(path_candidate), self.root) and not protected_check(path_relative):
+				return [path_relative]
+
+		# the same name elsewhere in the workspace
+
+		name_wanted = parts[-1]
+		if protected_check(name_wanted):
+			return []
+		suggestions = []
+		count_entries = 0
+		for directory_current, names_directory, names_file in os.walk(self.root):
+			directory_relative = self.path_relativize(directory_current)
+			directory_relative = "" if directory_relative == "." else directory_relative
+			names_directory[:] = sorted(name_directory for name_directory in names_directory if not self.ignore_check(f"{directory_relative}/{name_directory}".lstrip("/"), True))
+			count_entries += len(names_directory) + len(names_file)
+			for name_entry in sorted(names_file) + names_directory:
+				if name_entry == name_wanted:
+					suggestions.append(f"{directory_relative}/{name_entry}".lstrip("/"))
+			if len(suggestions) >= COUNT_SUGGESTIONS or count_entries > COUNT_ENTRIES_SCANNED:
+				break
+		return suggestions[:COUNT_SUGGESTIONS]
 
 	def change_check(self, path: str) -> str | None:
 

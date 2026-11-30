@@ -97,6 +97,27 @@ def tools_used_read(directory_sessions):
 		return []
 	return [call.get("function", {}).get("name") for message in session.get("messages", []) for call in message.get("tool_calls") or []]
 
+def tool_calls_read(directory_sessions):
+
+	# list calls with arguments and result starts in the newest session
+
+	try:
+		name_session = max(sessions_find(directory_sessions), key=lambda name: os.path.getmtime(os.path.join(directory_sessions, name)))
+		session = json.load(open(os.path.join(directory_sessions, name_session)))
+	except (OSError, ValueError):
+		return []
+	list_calls = []
+	for message in session.get("messages", []):
+		for call in message.get("tool_calls") or []:
+			function = call.get("function", {})
+			list_calls.append({"name": function.get("name"), "arguments": function.get("arguments"), "result": ""})
+		if message.get("role") == "tool":
+			for entry_call in list_calls:
+				if not entry_call["result"]:
+					entry_call["result"] = str(message.get("content", ""))[:200]
+					break
+	return list_calls
+
 def git_run(directory_working, *arguments):
 
 	# run git quietly
@@ -299,9 +320,10 @@ def benchmark_smoke(arguments):
 		for index_attempt in range(arguments.attempts):
 			result = ada_run(directory_workspace, "Use the read tool on token.txt, then reply with its exact contents and nothing else.", environment_process, seconds_timeout=600)
 			summary = result_summarize(result)
-			tools_used = tools_used_read(os.path.join(directory_temporary, "data", "sessions"))
+			calls = tool_calls_read(os.path.join(directory_temporary, "data", "sessions"))
+			tools_used = [entry_call["name"] for entry_call in calls]
 			is_passed = summary.get("return_code") == 0 and summary.get("stop_reason") == "done" and "read" in tools_used and text_token in summary.get("answer", "")
-			attempts.append({"attempt": index_attempt + 1, "passed": is_passed, "tools": tools_used, **summary})
+			attempts.append({"attempt": index_attempt + 1, "passed": is_passed, "tools": tools_used, "calls": calls, **summary})
 			if is_passed:
 				break
 		checks["tool call read and answered"] = any(entry_attempt["passed"] for entry_attempt in attempts)

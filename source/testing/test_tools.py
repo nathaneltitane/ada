@@ -556,5 +556,31 @@ class LinkSafeOpenTests(unittest.TestCase):
 			with self.assertRaises(PathError):
 				file_open(environment.directory_workspace, environment.path_join("alias/note.txt"))
 
+class MissingPathTests(unittest.TestCase):
+	def test_wrong_folder_suggests_the_file(self):
+
+		# use to check a near path is named
+
+		with Environment({"token.txt": "x\n", "source/deep/main.py": ""}) as environment:
+			output = environment.tools.tool_run("read", {"path": "workspace/token.txt"})
+			self.assertIn("not found: workspace/token.txt; did you mean token.txt?", output)
+			self.assertIn("did you mean token.txt?", environment.tools.tool_run("read", {"path": "/token.txt"}))
+			self.assertIn("did you mean source/deep/main.py?", environment.tools.tool_run("read", {"path": "src/main.py"}))
+
+	def test_unknown_name_stays_plain(self):
+
+		# use to check no guess without a match
+
+		with Environment({"token.txt": "x\n"}) as environment:
+			self.assertTrue(environment.tools.tool_run("read", {"path": "tokens.txt"}).endswith("not found: tokens.txt"))
+
+	def test_protected_and_ignored_never_suggested(self):
+
+		# use to check hints reveal nothing hidden
+
+		with Environment({".env": "SECRET=1\n", "node_modules/pkg/main.js": ""}) as environment:
+			self.assertNotIn("did you mean", environment.tools.tool_run("read", {"path": "folder/.env"}))
+			self.assertNotIn("did you mean", environment.tools.tool_run("read", {"path": "main.js"}))
+
 if __name__ == "__main__":
 	unittest.main()

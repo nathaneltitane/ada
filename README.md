@@ -53,9 +53,21 @@ Type `/help` once it runs, open the manual with `man ada`, or read the [usage re
 
 Ask for a change and ADA looks around your project, makes a short plan, edits the files, runs your checks and tells you what it did. For longer jobs you can watch it tick items off its list.
 
+**Thinks it through ↴**
+
+With a reasoning model, ADA keeps its thinking for the whole request, so it does not lose the thread between steps, and lets it go at the next request to save room.
+
 **Checks its own work ↴**
 
 After changing code, ADA runs your tests before it says it is done. If it skips them, it tells you plainly that the change was not checked.
+
+**Edits that land ↴**
+
+Small slips like tabs instead of spaces do not break an edit, and several changes to one file go in together or not at all, never half done.
+
+**Knows when to stop ↴**
+
+ADA takes at most 50 steps per request, then reports what it did and what is left. It stops trying something that failed three times, and a run with no one to approve stops when it needs a yes.
 
 **Asks before anything risky ↴**
 
@@ -71,7 +83,7 @@ ADA cannot change its own settings, your shell startup files or other tools' set
 
 **Runs commands in a box ↴**
 
-Commands run in a sandbox that only sees your project, with limits on memory and processes, so one runaway build cannot freeze your machine. They can use the tools you installed in your home folder, like Node or Rust, but cannot change them or see anything else there.
+Commands run in a sandbox that only sees your project, with limits on memory and processes, so one runaway build cannot freeze your machine. They can use the tools you installed in your home folder, like Node or Rust, but cannot change them or see anything else there. Git and other tools still know your name.
 
 **Internet only when you say so ↴**
 
@@ -79,7 +91,7 @@ Commands have no internet. When one needs it, for example to install a package, 
 
 **Knows its way around your code ↴**
 
-ADA keeps an index of your project, so it can jump to where something is defined, find every place it is used and start each session with a short map of the files that matter most.
+ADA keeps an index of your project, so it can jump to where something is defined, find every place it is used and start each session with a short map of the files that matter most. It skips what your `.gitignore` files leave out, the same way Git does.
 
 **Sharper search ↴**
 
@@ -117,9 +129,13 @@ Tell ADA how you like things done once, and it keeps that rule for every later s
 
 A local model can only keep so much in mind. ADA measures exactly how full that space is, and when old results have to go, it keeps a one-line note of what each one said, such as the file, the line or the test result.
 
+**Fits your model ↴**
+
+ADA asks Ollama how much your model can keep in mind and sizes its work to match, so you do not have to look it up.
+
 **Steady with slow local models ↴**
 
-ADA retries when Ollama hiccups, catches tool calls the model wrote as plain text, tells the model when its request was malformed and stops repeating a call that keeps failing.
+ADA retries when Ollama hiccups, catches tool calls the model wrote as plain text, tells the model when its request was malformed, points it to the right file when it gets a path slightly wrong and stops repeating a call that keeps failing.
 
 **Finds mistakes without running code ↴**
 
@@ -137,6 +153,10 @@ Switching models with `/model` lists the ones Ollama has installed and refuses a
 
 ADA keeps your last 100 sessions and sends older ones to the Trash, and lists them quickly from a small index instead of opening every file.
 
+**Works in scripts too ↴**
+
+`ada -p "..."` answers once and exits, and `--json-statistics` adds a line of numbers for scripts to read, such as steps, tokens and whether the change was checked.
+
 **Reads pictures ↴**
 
 Point ADA at a vision model and it can describe screenshots and diagrams in your project.
@@ -150,6 +170,8 @@ Turn on `web` and ADA can search and read public pages, asking you each time. It
 ### Note:
 
 ADA needs Python 3.10 or newer, Git and Ollama. Commands it runs for you go through [Bubblewrap](https://github.com/containers/bubblewrap), without it ADA still reads and edits but refuses to run commands.
+
+Every change to ADA is tested on Python 3.10 to 3.14 and against a real small model before it is released.
 
 ---
 
