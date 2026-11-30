@@ -14,8 +14,8 @@ Useful? Star the repository - it helps others find it.
 
 ### Welcome to [ADA](https://github.com/nathaneltitane/ada)
 
-ADA is a small coding assistant for the terminal that runs on a local [Ollama](https://ollama.com) model.
-It reads, searches and edits your project, and asks before anything risky - news in 'NOTICE.md'.
+ADA is an autonomous coding agent for the terminal that runs on a local [Ollama](https://ollama.com) model, so your code never leaves your machine.
+It plans the work, then searches, edits, runs and checks your project on its own in a sandbox, and asks before anything risky - news in 'NOTICE.md'.
 
 ---
 
@@ -49,41 +49,53 @@ Type `/help` once it runs, open the manual with `man ada`, or read the [usage re
 
 ### What's New:
 
+**It plans ahead ↴**
+
+For longer jobs ADA writes a short task list and ticks items off as it goes, so you can see where it stands.
+
+**It asks when it should ↴**
+
+When only you can decide, ADA stops and asks, with numbered answers to pick from, instead of guessing.
+
+**Helpers for big searches ↴**
+
+A wide search can go to a helper that works in its own space and comes back with a short report, so the main conversation stays clear.
+
+**Long jobs in the background ↴**
+
+Builds, servers and test runs can keep going in the background while ADA carries on, and it checks on them when it needs to.
+
+**Command lines that make sense ↴**
+
+ADA can run a whole command line with pipes in one go, after one question. A folder or setting it picks stays put for the next command, and errors show apart from the normal output.
+
+**Sharper search ↴**
+
+Searches show the lines around each match, can list just the files or count matches, and get faster when ripgrep is installed.
+
+**More from Git ↴**
+
+ADA can look at a past commit, see who changed a line, compare against another branch and read a file's history with its changes.
+
+**Finds mistakes without running code ↴**
+
+When a language server is installed, ADA asks it for errors and warnings in a file before it reports back.
+
+**Reads pictures ↴**
+
+Point ADA at a vision model and it can describe screenshots and diagrams in your project.
+
+**Reads the web, when you allow it ↴**
+
+Turn on `web` and ADA can search and read public pages, asking you each time. It stays off until you do.
+
 **It remembers your rules ↴**
 
-Tell ADA how you like things done once, and it keeps that rule for every later session. It offers to save new rules when you correct it, and looks up the ones each request touches. Type `/memory` to see them.
-
-**Each project's own rules ↴**
-
-When a project has an `AGENTS.md` file, ADA reads it as it starts, so the rules written for that project apply right away.
-
-**Just chat ↴**
-
-Sometimes you only want to talk things through. `ada --chat` opens the same friendly window without touching any files, and keeps those chats apart from your projects.
-
-**Watch it think ↴**
-
-With `ada --think`, a thinking model shows its reasoning in dim text before it answers, so you can see how it got there. `--think false` keeps it quiet.
+Tell ADA how you like things done once, and it keeps that rule for every later session. Type `/memory` to see them.
 
 **Nothing gets deleted ↴**
 
-ADA can no longer erase files. When something has to go, it moves it to the Trash and asks you first, so you can always get it back.
-
-**It remembers your yes ↴**
-
-Answer `a` (always) to a question and ADA stops asking about that exact thing, even in later sessions. Change your mind by removing the line from `approvals.json`.
-
-**Settings that explain themselves ↴**
-
-Every setting sits in `configuration.json` with its default, what it does and the values it takes, right next to it. Remove the `//` in front of one to change it.
-
-**Try a setting for one run ↴**
-
-Any setting can also be given as an option, like `--context 32768` or `--threads 4`, just for this run. Add `--save` to keep it.
-
-**Easier on the eyes ↴**
-
-A blank line now sits between every question and its answer, so long sessions are easier to follow.
+ADA can never erase files. When something has to go, it moves it to the Trash and asks you first, so you can always get it back.
 
 ---
 
