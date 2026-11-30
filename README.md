@@ -23,7 +23,7 @@ It reads, searches and edits your project, and asks before anything risky - news
 
 **Install ↴**
 
-Get the repository and run the installer, it never touches your settings:
+Download the [latest release](https://github.com/nathaneltitane/ada/releases/latest) and unpack it, or get the repository, then run the installer, it never touches your settings - releases are listed in [RELEASES.md](RELEASES.md):
 
 ```
 git clone https://github.com/nathaneltitane/ada.git

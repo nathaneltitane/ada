@@ -16,6 +16,7 @@
   - Sturdier edits: a file must be read before it is edited, tabs against spaces no longer break a match, and several changes go in one call
   - Whole-file rewrites: a file that was read can be replaced after you approve the diff
   - Full-word names: settings, options, commands and files are spelled out, so 'config.json' is now 'configuration.json' and older settings need the new names
+  - Dated releases: each version is its release date, published on GitHub with a source archive and these notes
 
   </details>
 

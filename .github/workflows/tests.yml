@@ -26,3 +26,62 @@ jobs:
 
     - name: Run offline benchmark
       run: python3 benchmarks/benchmark.py offline --files 2000
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ unittest ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Read version
+      id: version
+      shell: bash
+      run: |
+        [[ "$(grep -m 1 '^__version__' source/ada_agent/__init__.py)" =~ \"([0-9-]+)\" ]]
+        echo "text=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+    - name: Build source archive
+      run: |
+        # the repository at this commit, unpacked into ada-<version>
+        git archive --format=tar.gz --prefix="ada-${{ steps.version.outputs.text }}/" --output="ada-${{ steps.version.outputs.text }}.tar.gz" HEAD
+
+    - name: Write release notes
+      shell: bash
+      run: |
+        # the notice of this version
+        state_notice=0
+        while IFS= read -r line_notice
+        do
+          if [[ ${line_notice} == "  <summary>${{ steps.version.outputs.text }}</summary>" ]]
+          then
+            state_notice=1
+          elif [ "${state_notice}" = 1 ] && [[ ${line_notice} == "  </details>" ]]
+          then
+            break
+          elif [ "${state_notice}" = 1 ] && [ -n "${line_notice}" ]
+          then
+            printf "%s\n" "${line_notice#  }" >> notes.md
+          fi
+        done < NOTICE.md
+        touch notes.md
+
+    - name: Publish release
+      run: |
+        # one release carries the latest main under its date version
+        gh release delete "${{ steps.version.outputs.text }}" --cleanup-tag --yes || true
+        gh release create "${{ steps.version.outputs.text }}" "ada-${{ steps.version.outputs.text }}.tar.gz" --target "${GITHUB_SHA}" --title "ADA ${{ steps.version.outputs.text }}" --notes-file notes.md --latest
+        # earlier date versions are removed with their tags
+        mapfile -t tags_release < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+        for tag_release in "${tags_release[@]}"
+        do
+          if [ "${tag_release}" != "${{ steps.version.outputs.text }}" ]
+          then
+            gh release delete "${tag_release}" --cleanup-tag --yes
+          fi
+        done

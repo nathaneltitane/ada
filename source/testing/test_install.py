@@ -1,5 +1,8 @@
 import json, os, shutil, subprocess, tempfile, unittest, hashlib
 
+from helpers import *  # noqa: F401,F403
+from ada_agent import __version__
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 FILE_FROBULATOR = os.path.expanduser("~/.local/bin/frobulator")
 
@@ -71,7 +74,7 @@ class InstallTests(unittest.TestCase):
 			self.assertFalse(os.path.exists(os.path.join(directory_home, ".local/share/ada/lib")))
 			self.assertTrue(os.path.isdir(os.path.join(directory_home, ".local/share/ada/library/ada_agent")))
 			result_version = subprocess.run([path_ada, "--version"], capture_output=True, text=True, env={**os.environ, "HOME": directory_home})
-			self.assertEqual(result_version.stdout.strip(), "ada 0.2.1", result_version.stderr)
+			self.assertEqual(result_version.stdout.strip(), f"ada {__version__}", result_version.stderr)
 			for name_file in ("configuration.json", "system.md", "permissions.json", "ignore", "memory/MEMORY.md"):
 				self.assertTrue(os.path.exists(os.path.join(directory_home, ".config/ada", name_file)), name_file)
 			names_session = os.listdir(os.path.join(directory_home, ".local/share/ada/sessions"))

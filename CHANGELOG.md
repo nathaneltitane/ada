@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (in progress)
+## 2026-11-29
 - Tool arguments that are not a JSON object come back to the model as an error quoting them, instead of running the tool with none.
 - Tool calls written in the answer text are read and run: `<tool_call>` JSON, `<function=…>` blocks with `<parameter=…>`, or a bare
   JSON call; an unreadable one is sent back up to two times with a request to try again.
@@ -21,6 +21,8 @@
 - The memory cap's systemd scope also sets `MemorySwapMax=0`, so swap does not count as room under the cap. The live benchmark reads commented settings.
 - `benchmarks/bench.py` is now `benchmarks/benchmark.py`, and its `--repo` option is `--repository`.
 - Documentation: ADA's `temperature` wins over the model file's own; `top_p`, `top_k` and the rest still come from the model file.
+- Date versions like StudWorx: the version is the release date (`__version__`, `ada.1`), moved with `tools/ada-version --date` and bumped by the same
+  script as the pre-push hook; CI publishes one GitHub release per date with `ada-<date>.tar.gz` and the `NOTICE.md` entry as notes (`RELEASES.md`).
 - Full-word names, renamed outright (old names are no longer read; edit existing files):
   - settings file `config.json` is now `configuration.json`, also in `<workspace>/.ada/`
   - settings `max_steps` -> `step_limit`, `tool_chars` -> `tool_characters`, `preview_chars` -> `preview_characters`,
