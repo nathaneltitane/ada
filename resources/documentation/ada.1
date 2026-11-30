@@ -259,7 +259,10 @@ Forgotten topics go to the Trash.
 .PP
 ADA also reads the project instructions file,
 .I AGENTS.md
-by default, from the top of the directory you work in.
+by default, from the top of the directory you work in, and from each subfolder the first time it works there.
+A folder without one is read for
+.I CLAUDE.md
+instead.
 .SH APPROVALS
 When ADA wants to do something risky, it asks first.
 Answer
@@ -309,7 +312,9 @@ and one file per topic.
 Files and folders ADA leaves out of searches.
 .TP
 .I <project>/AGENTS.md
-Project instructions, read at start.
+Project instructions, read at start; one in a subfolder is read when ADA first works there.
+.I CLAUDE.md
+is read where there is none.
 .TP
 .I <project>/.ada/
 Settings for one project, on top of yours.

@@ -23,15 +23,21 @@ Startup measured at about 0.12 s (`ada --version`).
    append the assistant message; for each structured tool call: `call_preflight` (summary, destructive flag, policy arguments) -> `Policy.action_decide` ->
    (ask) -> run -> clip for the model -> append the tool message. Arguments that are not a JSON object come back as an error quoting them.
    Tool calls written in the answer text (`<tool_call>` JSON, `<function=…>` blocks, or a bare JSON call) are read and run; an unreadable one
-   gets up to two requests to send it again.
-2. Stops on: a reply without tool calls, `step_limit` (followed by one pass without tools that reports what is done and left), output limit,
-   context exhaustion, two refusals in a run with no one to approve, or interrupt. Each stop reason is reported.
-3. Loop guards: the third identical tool call in a turn is refused, and a tool that failed three times on the same target (path, pattern,
+   gets up to two requests to send it again. The model's `thinking` stays on its messages for the rest of the request and is dropped
+   when the next request starts. After the tool messages of a step, the `AGENTS.md` (or `CLAUDE.md`) of each subfolder a successful
+   path call entered joins as a user message marked `_note` and `_instructions` (outermost first, each file once, the seen set read back
+   from the messages so it survives sessions and pruning).
+2. Notes ADA adds mid request (`_note`: retry requests, nested instructions, check reminders) are never turn starts for pruning.
+   A reply without tool calls is sent back once when empty, and once when files changed (`edit`, `write`, writable `shell`; notes such as
+   `.md` and `.txt` excepted) with no `verify` run since the last change; the turn result's `checked` says whether that was fixed.
+3. Stops on: a reply without tool calls, a reply whose only calls mark every `plan` item done, `step_limit` (followed by one pass without tools that reports what is done and left), output limit,
+   context exhaustion, two refusals in a run with no one to approve (also followed by one pass without tools that reports), or interrupt. Each stop reason is reported.
+4. Loop guards: the third identical tool call in a turn is refused (a change after a check lets `verify` calls run again), and a tool that failed three times on the same target (path, pattern,
    command) is refused for the rest of the request.
-4. `ask` and `task` run in the agent rather than in `tools.py`: `ask` goes to the interface's `question_answer`, and `task` builds a second
+5. `ask` and `task` run in the agent rather than in `tools.py`: `ask` goes to the interface's `question_answer`, and `task` builds a second
    `Agent` with its own `Tools`, a short helper prompt, read-only definitions, a quiet interface that refuses every approval, and
    `helper_steps` as its step limit. Its statistics count toward the turn, and the next main pass reads the whole prompt again.
-5. Ollama requests are tried again up to three times (after 1, 3 and 8 seconds) when the service cannot be reached, answers 500 to 504, or
+6. Ollama requests are tried again up to three times (after 1, 3 and 8 seconds) when the service cannot be reached, answers 500 to 504, or
    drops before any output; a full `request_timeout` is not repeated.
 
 ## Prompt and cache design
@@ -42,7 +48,7 @@ Built once per session (again on `/cd` and `/reset`) and ordered identically on 
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no per-turn metadata; the repository map is not rebuilt between requests. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
-Initial overhead without memory or project file is an estimate (characters/3.5): about 2,250 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
+Initial overhead without memory or project file is an estimate (characters/3.5): about 2,650 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
 `tokens_estimate` (characters/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. `prune_at` and `prune_to` are shares

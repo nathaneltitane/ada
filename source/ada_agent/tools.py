@@ -347,9 +347,9 @@ class Tools:
 
 	# -- project ------------------------------------------------------------
 
-	def tool_project(self, arguments: dict) -> str:
+	def _project_information(self) -> dict:
 
-		# use to identify the project
+		# use to identify the project with its checks
 
 		information = dict(module_project.project_identify(self.workspace, self.directory_data))
 
@@ -358,7 +358,25 @@ class Tools:
 		names_configured = sorted(self.configuration.get("verify", {}))
 		information["verify"] = names_configured + [name for name in information["verify"] if name not in names_configured]
 		information["verify_configured"] = names_configured
-		return module_project.summary_render(information)
+		return information
+
+	def verify_names(self) -> list[str]:
+
+		# use to list check names, configured first
+
+		try:
+			return list(self._project_information()["verify"])
+
+		# fall back to configured checks
+
+		except Exception:
+			return sorted(self.configuration.get("verify", {}))
+
+	def tool_project(self, arguments: dict) -> str:
+
+		# use to identify the project
+
+		return module_project.summary_render(self._project_information())
 
 	# -- symbols ------------------------------------------------------------
 
@@ -643,7 +661,7 @@ class Tools:
 			for count_total, line in enumerate(handle, 1):
 				if start <= count_total < start + count_lines:
 					text = line.rstrip("\r\n")
-					lines_output.append(f"{count_total}\t{text[:500]}" + ("…[line cut]" if len(text) > 500 else ""))
+					lines_output.append(f"{count_total}{SEPARATOR_LINE}{text[:500]}" + ("…[line cut]" if len(text) > 500 else ""))
 
 		# edit and write may now change it
 
@@ -714,6 +732,11 @@ class Tools:
 			if note:
 				notes.append(note)
 		updated = working.replace("\n", "\r\n") if is_crlf else working
+
+		# an edit that changes nothing is not a change
+
+		if updated == text:
+			raise PathError("nothing to change: new gives the same text as old, so the file already reads that way")
 		before, after = text.splitlines(), updated.splitlines()
 		removed = max(0, len(before) - len(after))
 		destructive = any(entry_edit["new"].strip() == "" for entry_edit in edits) or removed >= 20 or (len(before) >= 10 and removed * 2 > len(before))
@@ -1429,6 +1452,10 @@ def _ripgrep_filter(root: str, paths: list[str], pattern: str, is_fixed: bool, i
 		paths_found.update(item.decode("utf-8", "replace") for item in result.stdout.split(b"\x00") if item)
 	return [path for path in paths if os.path.join(root, path) in paths_found]
 
+# line number separator in read output, never whitespace
+
+SEPARATOR_LINE = "→"
+
 def _indent_width(line: str) -> int:
 
 	# use to measure leading whitespace
@@ -1472,10 +1499,13 @@ def _indentation_match(text: str, text_old: str, text_new: str) -> str | None:
 	index = matches[0]
 	block = lines_text[index:index + count_old]
 
-	# shift from the first line with text
+	# old width to file width, line by line
 
-	first = next(offset for offset, key in enumerate(keys_old) if key)
-	shift = _indent_width(block[first]) - _indent_width(lines_old[first])
+	widths_map: dict[int, int] = {}
+	for line_old, line_file, key in zip(lines_old, block, keys_old):
+		if key:
+			widths_map.setdefault(_indent_width(line_old), _indent_width(line_file))
+	widths_known = sorted(widths_map)
 	is_tabs = any(line.startswith("\t") for line in block)
 	lines_output = []
 	for line in lines_new:
@@ -1483,9 +1513,15 @@ def _indentation_match(text: str, text_old: str, text_new: str) -> str | None:
 			lines_output.append("")
 			continue
 
+		# nearest known width at or below, else the smallest
+
+		width_new = _indent_width(line)
+		widths_below = [width_known for width_known in widths_known if width_known <= width_new]
+		width_base = widths_below[-1] if widths_below else widths_known[0]
+		width = max(0, widths_map[width_base] + width_new - width_base)
+
 		# the file's own indentation style
 
-		width = max(0, _indent_width(line) + shift)
 		indentation = "\t" * (width // 4) + " " * (width % 4) if is_tabs else " " * width
 		lines_output.append(indentation + line.lstrip(" \t"))
 	return "\n".join(lines_text[:index] + lines_output + lines_text[index + count_old:])

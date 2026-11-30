@@ -12,7 +12,7 @@ def tokens_estimate(messages: list[dict], tools: list[dict] | None = None) -> in
 
 	count_characters = 0
 	for message in messages:
-		count_characters += len(message.get("content") or "") + 8
+		count_characters += len(message.get("content") or "") + len(message.get("thinking") or "") + 8
 		for call in message.get("tool_calls") or []:
 			count_characters += len(json.dumps(call.get("function", {}), separators=(",", ":")))
 	if tools:
@@ -111,7 +111,17 @@ class ContextManager:
 
 		# use to find where turns start
 
-		return [index for index, item in enumerate(messages) if item.get("role") == "user" and not item.get("_digest")]
+		return [index for index, item in enumerate(messages) if item.get("role") == "user" and not item.get("_digest") and not item.get("_note")]
+
+	@staticmethod
+	def _thinking_drop(messages: list[dict]) -> int:
+
+		# use to drop reasoning before the latest answer
+
+		indices_thinking = [index for index, item in enumerate(messages) if item.get("role") == "assistant" and item.get("thinking")]
+		for index in indices_thinking[:-1]:
+			messages[index] = {name_field: value_field for name_field, value_field in messages[index].items() if name_field != "thinking"}
+		return len(indices_thinking[:-1])
 
 	def _results_stub(self, messages: list[dict], keep_last: int) -> int:
 
@@ -153,6 +163,11 @@ class ContextManager:
 				lines_requests.append(item["content"].split("\n", 1)[1] if "\n" in item["content"] else "")
 				continue
 
+			# skip notes added by ada
+
+			if item.get("_note"):
+				continue
+
 			# read digests kept on requests
 
 			if item.get("_digest_text"):
@@ -182,6 +197,7 @@ class ContextManager:
 		tokens_target = self.prune_to * self.budget_compute()
 		is_pruned = False
 		actions_prune = (
+			lambda: self._thinking_drop(messages),
 			lambda: self._results_stub(messages, keep_last=2),
 			lambda: self._turns_drop(messages),
 			lambda: self._results_stub(messages, keep_last=1),

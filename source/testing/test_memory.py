@@ -154,6 +154,34 @@ class InstructionsTests(unittest.TestCase):
 			text, path, _ = module_memory.project_file_read(environment.directory_workspace, "AGENTS.md", 0)
 			self.assertEqual((text, path), ("", ""))
 
+	def test_project_file_falls_back_to_claude(self):
+
+		# use to check CLAUDE.md is read when AGENTS.md is missing
+
+		with Environment(files={"CLAUDE.md": "claude rules"}) as environment:
+			text, path, _ = module_memory.project_file_read(environment.directory_workspace, "AGENTS.md", 0)
+			self.assertEqual((text, os.path.basename(path)), ("claude rules", "CLAUDE.md"))
+
+			# the configured name wins
+
+			with open(environment.path_join("AGENTS.md"), "w") as handle:
+				handle.write("agents rules")
+			self.assertEqual(module_memory.project_file_read(environment.directory_workspace, "AGENTS.md", 0)[0], "agents rules")
+
+			# empty name turns both off
+
+			self.assertEqual(module_memory.project_file_read(environment.directory_workspace, "", 0)[1], "")
+
+	def test_nested_files_stay_inside(self):
+
+		# use to check nested search stops at the workspace
+
+		with Environment(files={"part/AGENTS.md": "part rules", "part/code.py": ""}) as environment:
+			root = environment.directory_workspace
+			self.assertEqual([os.path.basename(os.path.dirname(path)) for _, path, _ in module_memory.project_files_nested(root, "part/code.py", "AGENTS.md", 0, set())], ["part"])
+			self.assertEqual(module_memory.project_files_nested(root, "../outside.py", "AGENTS.md", 0, set()), [])
+			self.assertEqual(module_memory.project_files_nested(root, "part", "", 0, set()), [])
+
 class MemoryToolTests(unittest.TestCase):
 	def test_tool_save_asks_and_read_allowed(self):
 

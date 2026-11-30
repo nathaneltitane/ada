@@ -90,7 +90,7 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 	body_request = json.dumps(request, separators=(",", ":")).encode()
 	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
 	connection = class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=configuration["request_timeout"])
-	list_content, calls_tool, chunk_final = [], [], {}
+	list_content, list_thinking, calls_tool, chunk_final = [], [], [], {}
 
 	# track whether output started
 
@@ -151,10 +151,12 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 				if on_content:
 					on_content(message_chunk["content"])
 
-			# show thinking without keeping it
+			# keep and show thinking
 
-			if message_chunk.get("thinking") and on_thinking:
-				on_thinking(message_chunk["thinking"])
+			if message_chunk.get("thinking"):
+				list_thinking.append(message_chunk["thinking"])
+				if on_thinking:
+					on_thinking(message_chunk["thinking"])
 			for call in message_chunk.get("tool_calls") or []:
 				calls_tool.append(call)
 			if chunk_response.get("done"):
@@ -169,6 +171,11 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 		class_error = OllamaError if is_started else OllamaRetryError
 		raise class_error("Answer incomplete: it stopped before the end.")
 	message = {"role": "assistant", "content": "".join(list_content)}
+
+	# reasoning goes back with the message
+
+	if list_thinking:
+		message["thinking"] = "".join(list_thinking)
 	if calls_tool:
 		message["tool_calls"] = calls_tool
 	return message, chunk_final

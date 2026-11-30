@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from typing import Callable
@@ -26,6 +27,14 @@ def text_clip(text: str, limit: int) -> tuple[str, bool]:
 	count_omitted = len(text) - length_head - length_tail
 	return f"{text[:length_head]}\n[... {count_omitted} characters omitted; narrow the request ...]\n{text[-length_tail:]}", True
 
+# after a passing check on a change
+
+NOTE_PASSED = "Checks pass. Do what the project instructions still ask for this change, then give the final answer; no more checks are needed."
+
+# text files no check covers, such as change logs
+
+EXTENSIONS_NOTES = {".md", ".markdown", ".txt", ".rst", ".adoc"}
+
 # refusals allowed in unattended runs
 
 REFUSALS_UNATTENDED = 2
@@ -37,6 +46,18 @@ FAILURES_TARGET = 3
 # retries for unreadable written calls
 
 NUDGES_LIMIT = 2
+
+# reminders to check a change
+
+REMINDERS_CHECK = 1
+
+# retries for an empty answer
+
+RETRIES_EMPTY = 1
+
+# tools whose path may hold nested instructions
+
+TOOLS_PATH = {"list", "glob", "grep", "symbol", "read", "edit", "write", "diagnostics"}
 
 PATTERN_TOOL_CALL = re.compile(r"<tool_call>\s*(.*?)\s*(?:</tool_call>|$)", re.S)
 PATTERN_FUNCTION = re.compile(r"<function=([\w.-]+)>(.*?)(?:</function>|$)", re.S)
@@ -171,6 +192,10 @@ class Agent:
 		self.approvals_always: set[str] = policy.approvals_load() if policy else set()
 		self.is_changed = False
 
+		# whether a check ran after the last change
+
+		self.is_checked = True
+
 		# failure counts per target
 
 		self.failures: dict[str, int] = {}
@@ -203,6 +228,48 @@ class Agent:
 		self.prompt_previous = int(chunk_final.get("prompt_eval_count") or 0)
 		return time.monotonic() - time_started
 
+	def note_add(self, text: str, **fields) -> None:
+
+		# use to add a message from ada mid request
+
+		self.messages.append({"role": "user", "content": text, "_note": True, **fields})
+
+	def _thinking_clear(self) -> None:
+
+		# use to drop reasoning of earlier requests
+
+		for index, message in enumerate(self.messages):
+			if message.get("role") == "assistant" and "thinking" in message:
+				self.messages[index] = {name_field: value_field for name_field, value_field in message.items() if name_field != "thinking"}
+
+	def _check_reminder_build(self) -> str:
+
+		# use to word the reminder to check a change
+
+		names = self.tools.verify_names() if self.tools else []
+		text_names = f"verify with {' or '.join(repr(name) for name in names[:3])}" if names else "verify with no name for the syntax and diff checks"
+		return (f"Files changed and no check ran after the last change. Run {text_names}; if it fails, read the output, fix the cause and check again. "
+				"Then give the final report with the check and its result.")
+
+	def _instructions_nested(self, name: str, arguments: dict) -> None:
+
+		# use to add instructions of folders a call enters
+
+		if name not in TOOLS_PATH or not self.tools or not isinstance(arguments.get("path"), str) or not arguments["path"].strip():
+			return
+
+		# files already given count as seen
+
+		paths_seen = {message["_instructions"] for message in self.messages if message.get("_instructions")}
+		root = self.tools.workspace.root
+		found = module_memory.project_files_nested(root, arguments["path"].strip(), self.configuration.get("project_file", ""), self.configuration.get("project_file_characters", 0), paths_seen)
+		for text, path, is_cut in found:
+			path_relative = os.path.relpath(path, os.path.realpath(root))
+			directory_relative = os.path.dirname(path_relative)
+			self.note_add(f"Project instructions from the user's {path_relative}, for files under {directory_relative}/; they add to the earlier ones and win where they differ:\n{text}"
+						  + ("\n[cut at the project_file_characters limit]" if is_cut else ""), _instructions=path)
+			self.interface.information_show(f"Instructions read: {path_relative}.")
+
 	def state_reset(self) -> None:
 
 		# use to start a fresh conversation
@@ -224,6 +291,9 @@ class Agent:
 		text = ""
 		counts_seen: dict[str, int] = {}
 		self.is_changed = False
+		self.is_checked = True
+		count_reminders = 0
+		count_empty = 0
 
 		# reset the failure counts
 
@@ -236,6 +306,7 @@ class Agent:
 		# add matching memory topics to the request
 
 		text_hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory else ""
+		self._thinking_clear()
 		self.messages.append({"role": "user", "content": user_text + text_hint})
 		try:
 			for index_step in range(self.configuration["step_limit"]):
@@ -266,13 +337,29 @@ class Agent:
 					elif "<tool_call>" in text or "<function=" in text:
 						if count_nudges < NUDGES_LIMIT:
 							count_nudges += 1
-							self.messages.append({"role": "user", "content": "Your tool call could not be read. Send it again as a tool call with a JSON object of arguments, or answer in plain text."})
+							self.note_add("Your tool call could not be read. Send it again as a tool call with a JSON object of arguments, or answer in plain text.")
 							continue
 				if chunk_final.get("done_reason") == "length" and not calls:
 					reason_stop = "the answer hit the length limit. Raise 'output' in the settings to allow longer answers."
+					break
 				if not calls:
+
+					# ask again for an empty answer
+
+					if not text.strip() and count_empty < RETRIES_EMPTY:
+						count_empty += 1
+						self.note_add("Your answer was empty. Call the next tool, or give the final answer in plain text.")
+						continue
+
+					# remind to check a change once
+
+					if self._reminder_due(count_reminders):
+						count_reminders += 1
+						self._reminder_send()
+						continue
 					break
 				self.interface.stream_end()
+				calls_succeeded = []
 				for call in calls:
 					function = call.get("function", {})
 					name, arguments = function.get("name", ""), function.get("arguments", {})
@@ -287,11 +374,30 @@ class Agent:
 					if result.startswith("denied:"):
 						list_refusals.append(target_name_build(name, arguments if isinstance(arguments, dict) else {}))
 					self.messages.append({"role": "tool", "tool_name": name, "content": result})
+					if isinstance(arguments, dict) and not result.startswith(("error", "denied")):
+						calls_succeeded.append((name, arguments))
+
+				# instructions of folders the calls entered
+
+				for name, arguments in calls_succeeded:
+					self._instructions_nested(name, arguments)
+
+				# a closed plan beside an answer ends the request
+
+				if text.strip() and self._plan_closed(calls):
+					if self._reminder_due(count_reminders):
+						count_reminders += 1
+						self._reminder_send()
+						continue
+					break
 
 				# stop after repeated refusals
 
 				if is_unattended and len(list_refusals) >= REFUSALS_UNATTENDED:
-					reason_stop = f"needs approval for {', '.join(dict.fromkeys(list_refusals))}. Run the request interactively, or allow these in permissions.json."
+					text_refused = ", ".join(dict.fromkeys(list_refusals))
+					reason_stop = f"needs approval for {text_refused}. Run the request interactively, or allow these in permissions.json."
+					text = self._summary_run(turn, f"These steps were refused because they need approval: {text_refused}. Do not call tools. "
+											 "Report in a few lines what is done and what is left; name a refused step only if the work still needs it.") or text
 					break
 			else:
 				reason_stop = f"the request took {self.configuration['step_limit']} steps, the most allowed. Send a follow-up to continue."
@@ -304,7 +410,7 @@ class Agent:
 			turn.elapsed_seconds = time.monotonic() - time_started
 			self.last_turn = turn
 			self.session_statistics.statistics_merge(turn)
-		return {"text": text, "stop": reason_stop, "statistics": turn}
+		return {"text": text, "stop": reason_stop, "statistics": turn, "checked": self.is_checked or not self.is_changed}
 
 	def _pass_run(self, messages_full: list[dict], turn: Statistics, definitions: list[dict]) -> tuple[dict, dict]:
 
@@ -331,11 +437,40 @@ class Agent:
 		self.messages.append(message)
 		return message, chunk_final
 
-	def _summary_run(self, turn: Statistics) -> str:
+	def _reminder_due(self, count_reminders: int) -> bool:
 
-		# use to report when the steps run out
+		# use to tell if a change still needs a check
 
-		self.messages.append({"role": "user", "content": "Step limit reached. Do not call tools. Report in a few lines what is done, what is left, and the next step."})
+		return bool(self.tools) and self.is_changed and not self.is_checked and count_reminders < REMINDERS_CHECK
+
+	def _reminder_send(self) -> None:
+
+		# use to remind the model to check its change
+
+		self.interface.stream_end()
+		self.interface.information_show("Reminder sent: files changed without a check.")
+		self.note_add(self._check_reminder_build())
+
+	@staticmethod
+	def _plan_closed(calls: list) -> bool:
+
+		# use to tell if the calls only mark every plan item done
+
+		for call in calls:
+			function = call.get("function", {})
+			arguments = function.get("arguments")
+			items = arguments.get("items") if isinstance(arguments, dict) else None
+			if function.get("name") != "plan" or not isinstance(items, list) or not items:
+				return False
+			if any(not isinstance(item, dict) or item.get("status") != "done" for item in items):
+				return False
+		return bool(calls)
+
+	def _summary_run(self, turn: Statistics, text_note: str = "Step limit reached. Do not call tools. Report in a few lines what is done, what is left, and the next step.") -> str:
+
+		# use to report when the run stops early
+
+		self.note_add(text_note)
 		messages_full = self._messages_full()
 		_, is_exhausted = self.context.messages_prune(messages_full)
 		if is_exhausted:
@@ -383,7 +518,14 @@ class Agent:
 		name_target = target_name_build(name, arguments)
 		if self.failures.get(name_target, 0) >= FAILURES_TARGET:
 			return f"error: {name_target} failed {self.failures[name_target]} times in this request; stop retrying it, try another approach or report what blocks you"
+		is_checked_before = self.is_checked
 		result = self._call_run(name, arguments, turn, key_call)
+
+		# checks may run again after a change
+
+		if is_checked_before and not self.is_checked:
+			for key_seen in [key_seen for key_seen in counts_seen if key_seen.startswith("verify{")]:
+				del counts_seen[key_seen]
 
 		# count failures per target
 
@@ -483,8 +625,9 @@ class Agent:
 				# say why when no one can approve
 
 				if not getattr(self.interface, "interactive", True):
-					return ("denied: no one can approve operations in this unattended run, so anything that asks is refused. "
-							"Continue with tools that need no approval: run tests and checks with the verify tool and a check that project lists.")
+					return (f"denied: {preflight['summary']} needs approval and no one can give it in this unattended run. "
+							"Do not retry it or run the same thing another way, such as through shell. "
+							"Finish the steps that need no approval, then give the final answer; name a refused step only if the work still needs it.")
 				return "denied: user declined this operation. Do not retry it; ask the user or choose another approach."
 		self.interface.tool_announce(preflight["summary"])
 		time_began = time.monotonic()
@@ -498,9 +641,25 @@ class Agent:
 		else:
 			output_raw = self.tools.tool_run(name, arguments)
 		turn.tool_seconds += time.monotonic() - time_began
-		if name in ("edit", "write", "shell") and not output_raw.startswith(("error", "denied")):
-			self.is_changed = True
+		is_succeeded = not output_raw.startswith(("error", "denied"))
+
+		# a change needs a check, notes need none
+
+		path_changed = str(arguments.get("path") or "") if name in ("edit", "write") else ""
+		is_note = os.path.splitext(path_changed)[1].lower() in EXTENSIONS_NOTES
+		if is_succeeded and ((name in ("edit", "write") and not is_note) or (name == "shell" and (preflight["policy_args"] or {}).get("write"))):
+			self.is_changed, self.is_checked = True, False
+
+		# a check that ran counts, pass or fail
+
+		elif is_succeeded and name == "verify":
+			self.is_checked = True
 		text_model, is_truncated = text_clip(output_raw, self.configuration["tool_characters"])
+
+		# passing checks on a change point to the finish
+
+		if is_succeeded and name == "verify" and self.is_changed and output_raw.startswith("PASS") and "\nFAIL" not in output_raw:
+			text_model += "\n" + NOTE_PASSED
 		if is_truncated:
 			turn.truncated_results += 1
 		self.interface.result_show(output_raw, is_truncated, time.monotonic() - time_began)

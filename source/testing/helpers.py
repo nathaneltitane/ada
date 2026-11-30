@@ -183,11 +183,11 @@ def chunks_text(*parts, **options):
 
 	return [{"message": {"role": "assistant", "content": piece}, "done": False} for piece in parts] + [chunk_final(**options)]
 
-def chunks_call(*calls, **options):
+def chunks_call(*calls, text="", **options):
 
-	# use to build tool call chunks
+	# use to build tool call chunks, text beside them
 
-	return [{"message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": name_tool, "arguments": arguments_tool}} for name_tool, arguments_tool in calls]}, "done": False},
+	return [{"message": {"role": "assistant", "content": text, "tool_calls": [{"function": {"name": name_tool, "arguments": arguments_tool}} for name_tool, arguments_tool in calls]}, "done": False},
 			chunk_final(**options)]
 
 # recording test interface

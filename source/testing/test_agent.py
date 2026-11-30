@@ -91,8 +91,8 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(result["statistics"].tool_calls, 2)
 			messages_second = server_mock.requests[1]["messages"]
 			self.assertEqual([message["role"] for message in messages_second], ["system", "user", "assistant", "tool", "tool"])
-			self.assertIn("1\tvalue_first = 1", messages_second[3]["content"])
-			self.assertIn("1\tvalue_second = 2", messages_second[4]["content"])
+			self.assertIn("1→value_first = 1", messages_second[3]["content"])
+			self.assertIn("1→value_second = 2", messages_second[4]["content"])
 			self.assertEqual(messages_validate(agent.messages), [])
 
 			# cumulative accounting
@@ -198,11 +198,12 @@ class AgentLoopTests(unittest.TestCase):
 
 		with Environment({"module.py": "value = 1\n"}, git=True) as environment:
 			script = [chunks_call(("project", {}), ("glob", {"pattern": "*.py"}), ("grep", {"pattern": "value"}), ("git", {"operation": "status"}), ("write", {"path": "notes.txt", "content": "hello"}),
-							("read", {"path": "module.py"}), ("edit", {"path": "module.py", "old": "value = 1", "new": "value = 2"})), chunks_text("done")]
+							("read", {"path": "module.py"}), ("edit", {"path": "module.py", "old": "value = 1", "new": "value = 2"}), ("verify", {})), chunks_text("done")]
 			agent, server_mock, interface = agent_make(environment, script)
-			agent.turn_run("go")
+			result = agent.turn_run("go")
 			server_mock.close()
 			self.assertEqual(interface.asked, [])
+			self.assertTrue(result["checked"])
 			self.assertEqual(file_read(environment.path_join("module.py")), "value = 2\n")
 			self.assertTrue(os.path.exists(environment.path_join("notes.txt")))
 
@@ -225,10 +226,15 @@ class AgentLoopTests(unittest.TestCase):
 		# use to check replacing a file asks
 
 		with Environment({"module.py": "value = 1\n"}) as environment:
-			script = [chunks_call(("read", {"path": "module.py"}), ("write", {"path": "module.py", "content": "value = 2\n"})), chunks_text("done")]
+			script = [chunks_call(("read", {"path": "module.py"}), ("write", {"path": "module.py", "content": "value = 2\n"})), chunks_text("done"), chunks_text("done")]
 			agent, server_mock, interface = agent_make(environment, script, StubInterface(["yes"]))
-			agent.turn_run("go")
+			result = agent.turn_run("go")
 			server_mock.close()
+
+			# the change stays unchecked after one reminder
+
+			self.assertFalse(result["checked"])
+			self.assertEqual(len(server_mock.requests), 3)
 			self.assertEqual(len(interface.asked), 1)
 			self.assertIn("replaces the whole file", interface.asked[0][1])
 			self.assertEqual(file_read(environment.path_join("module.py")), "value = 2\n")
@@ -371,16 +377,132 @@ class AgentLoopTests(unittest.TestCase):
 
 			self.assertEqual(requests_sent[1]["messages"][2:4], requests_sent[2]["messages"][2:4])
 
-	def test_thinking_not_persisted(self):
+	def test_thinking_kept_within_request(self):
 
-		# use to check thinking not persisted
+		# use to check reasoning goes back until the next request
+
+		with Environment({"notes.txt": "a\n"}) as environment:
+			chunks_thinking = [{"message": {"role": "assistant", "content": "", "thinking": "read notes first", "tool_calls": [{"function": {"name": "read", "arguments": {"path": "notes.txt"}}}]}, "done": False}, chunk_final()]
+			agent, server_mock, interface = agent_make(environment, [chunks_thinking, chunks_text("A"), chunks_text("B")])
+			agent.turn_run("x")
+
+			# the second pass carries the reasoning
+
+			self.assertEqual(server_mock.requests[1]["messages"][2].get("thinking"), "read notes first")
+			agent.turn_run("y")
+			server_mock.close()
+
+			# the next request drops it
+
+			self.assertNotIn("read notes first", json.dumps(server_mock.requests[2]["messages"]))
+
+	def test_check_reminder_after_change(self):
+
+		# use to check an unchecked change gets one reminder
+
+		with Environment({"module.py": "value = 1\n"}) as environment:
+			script = [chunks_call(("read", {"path": "module.py"}), ("edit", {"path": "module.py", "old": "value = 1", "new": "value = 2"})), chunks_text("changed"),
+					  chunks_call(("verify", {})), chunks_text("changed and checked")]
+			agent, server_mock, interface = agent_make(environment, script)
+			result = agent.turn_run("go")
+			server_mock.close()
+			self.assertEqual(result["text"], "changed and checked")
+			self.assertTrue(result["checked"])
+
+			# the reminder names how to check
+
+			notes = [message["content"] for message in agent.messages if message.get("_note")]
+			self.assertEqual(len(notes), 1)
+			self.assertIn("Run verify", notes[0])
+			self.assertIn(("info", "Reminder sent: files changed without a check."), interface.events)
+
+	def test_note_change_needs_no_check(self):
+
+		# use to check a change log entry after a check needs no reminder
+
+		with Environment({"module.py": "value = 1\n", "CHANGES.md": "start\n"}) as environment:
+			script = [chunks_call(("read", {"path": "module.py"}), ("edit", {"path": "module.py", "old": "value = 1", "new": "value = 2"})), chunks_call(("verify", {})),
+					  chunks_call(("read", {"path": "CHANGES.md"}), ("edit", {"path": "CHANGES.md", "old": "start", "new": "value fixed\nstart"})), chunks_text("done")]
+			agent, server_mock, interface = agent_make(environment, script)
+			result = agent.turn_run("go")
+			server_mock.close()
+			self.assertEqual(result["text"], "done")
+			self.assertTrue(result["checked"])
+			self.assertFalse([message for message in agent.messages if message.get("_note")])
+
+	def test_checks_run_again_after_change(self):
+
+		# use to check a change resets the identical call guard for checks
+
+		with Environment({"module.py": "value = 1\n"}) as environment:
+			script = [chunks_call(("read", {"path": "module.py"})), chunks_call(("verify", {})), chunks_call(("verify", {})),
+					  chunks_call(("edit", {"path": "module.py", "old": "value = 1", "new": "value = 2"})), chunks_call(("verify", {})), chunks_text("done")]
+			agent, server_mock, interface = agent_make(environment, script)
+			result = agent.turn_run("go")
+			server_mock.close()
+			results = [message["content"] for message in agent.messages if message["role"] == "tool"]
+			self.assertFalse(results[4].startswith("error"), results[4])
+
+			# only a check after a change points to the finish
+
+			self.assertNotIn("Checks pass", results[1])
+			self.assertIn("Checks pass", results[4])
+			self.assertTrue(result["checked"])
+
+	def test_closed_plan_with_answer_ends_request(self):
+
+		# use to check an answer beside a finished plan is final
+
+		with Environment({"notes.txt": "text"}) as environment:
+			script = [chunks_call(("read", {"path": "notes.txt"})), chunks_call(("plan", {"items": [{"text": "read notes", "status": "done"}]}), text="The notes say text."),
+					  chunks_text("never reached")]
+			agent, server_mock, interface = agent_make(environment, script)
+			result = agent.turn_run("go")
+			server_mock.close()
+			self.assertEqual(result["text"], "The notes say text.")
+			self.assertEqual(result["statistics"].passes, 2)
+
+	def test_no_reminder_without_change(self):
+
+		# use to check reading alone needs no check
+
+		with Environment({"module.py": "value = 1\n"}) as environment:
+			script = [chunks_call(("read", {"path": "module.py"}), ("shell", {"argv": ["true"]})), chunks_text("read it")]
+			agent, server_mock, interface = agent_make(environment, script)
+			result = agent.turn_run("go")
+			server_mock.close()
+			self.assertEqual(len(server_mock.requests), 2)
+			self.assertTrue(result["checked"])
+
+	def test_empty_answer_asked_again(self):
+
+		# use to check an empty answer gets one retry
 
 		with Environment() as environment:
-			chunks_thinking = [{"message": {"role": "assistant", "content": "A", "thinking": "secret reasoning"}, "done": False}, chunk_final()]
-			agent, server_mock, interface = agent_make(environment, [chunks_thinking])
-			agent.turn_run("x")
+			agent, server_mock, interface = agent_make(environment, [chunks_text(""), chunks_text("answer")])
+			result = agent.turn_run("x")
 			server_mock.close()
-			self.assertNotIn("secret reasoning", json.dumps(agent.messages))
+			self.assertEqual(result["text"], "answer")
+			self.assertIn("answer was empty", server_mock.requests[1]["messages"][-1]["content"])
+
+	def test_nested_instructions_added_once(self):
+
+		# use to check subfolder instructions arrive once
+
+		files = {"AGENTS.md": "top rules", "part/AGENTS.md": "part rules", "part/deep/CLAUDE.md": "deep rules", "part/deep/code.py": "x = 1\n", "other/code.py": "y = 1\n"}
+		with Environment(files) as environment:
+			script = [chunks_call(("read", {"path": "part/deep/code.py"})), chunks_call(("read", {"path": "part/deep/code.py", "start": 1}), ("read", {"path": "other/code.py"}), ("read", {"path": "part/missing.py"})), chunks_text("ok")]
+			agent, server_mock, interface = agent_make(environment, script)
+			agent.turn_run("go")
+			server_mock.close()
+			notes = [message for message in agent.messages if message.get("_note")]
+
+			# outermost first, top file left to the instructions
+
+			self.assertEqual([os.path.relpath(message["_instructions"], os.path.realpath(environment.directory_workspace)) for message in notes], ["part/AGENTS.md", "part/deep/CLAUDE.md"])
+			self.assertIn("part rules", notes[0]["content"])
+			self.assertIn("for files under part/deep/", notes[1]["content"])
+			self.assertEqual(messages_validate(agent.messages), [])
 
 	def test_chat_agent_sends_no_tools_or_system(self):
 
@@ -522,7 +644,7 @@ class ApprovalFlowTests(unittest.TestCase):
 		# use to check unattended runs stop
 
 		with Environment({"notes.txt": "text"}) as environment:
-			script = [chunks_call(("shell", {"argv": ["ls"]})), chunks_call(("shell", {"argv": ["cat", "notes.txt"]})), chunks_text("never reached")]
+			script = [chunks_call(("shell", {"argv": ["ls"]})), chunks_call(("shell", {"argv": ["cat", "notes.txt"]})), chunks_text("Read nothing; run shell ls yourself.")]
 			interface = StubInterface()
 			interface.interactive = False
 			agent, server_mock, interface = agent_make(environment, script, interface)
@@ -530,10 +652,16 @@ class ApprovalFlowTests(unittest.TestCase):
 			server_mock.close()
 			self.assertIn("needs approval", result["stop"])
 			self.assertIn("shell ls", result["stop"])
-			self.assertEqual(result["statistics"].passes, 2)
+			self.assertEqual(result["statistics"].passes, 3)
+
+			# summary replaces the half sentence
+
+			self.assertEqual(result["text"], "Read nothing; run shell ls yourself.")
+			self.assertIn("Do not call tools", server_mock.requests[2]["messages"][-1]["content"])
 			messages_tool = [message["content"] for message in agent.messages if message["role"] == "tool"]
-			self.assertIn("no one can approve", messages_tool[0])
-			self.assertIn("verify tool", messages_tool[0])
+			self.assertIn("needs approval and no one can give it", messages_tool[0])
+			self.assertIn("only if the work still needs it", messages_tool[0])
+			self.assertIn("another way", messages_tool[0])
 
 	def test_failing_target_blocked(self):
 

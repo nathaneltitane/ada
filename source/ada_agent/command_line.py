@@ -834,6 +834,11 @@ def main(argv: list[str] | None = None) -> int:
 		interface.stream_end()
 		if result["stop"] != "done":
 			interface.message_show("warning", f"Stopped: {result['stop']}")
+
+		# say when a change went unchecked
+
+		if not result.get("checked", True):
+			interface.message_show("warning", "Not checked: files changed and no check ran after the last change. Ask for a check before trusting the change.")
 		session_persist()
 		if configuration["verbosity"] >= 1:
 			statistics = result["statistics"]
@@ -848,7 +853,7 @@ def main(argv: list[str] | None = None) -> int:
 	if arguments.prompt is not None:
 		result = request_run(arguments.prompt)
 		if arguments.json_statistics and result:
-			print(json.dumps({"stop": result["stop"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
+			print(json.dumps({"stop": result["stop"], "checked": result["checked"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
 							  "session_statistics": agent.session_statistics.dictionary_create()}))
 		return 0 if result and result["stop"] == "done" else 1
 

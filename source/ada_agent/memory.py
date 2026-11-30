@@ -243,20 +243,74 @@ def hint_build(directory: str, text: str) -> str:
 		return ""
 	return f"\n\n(Memory topics that may apply: {', '.join(names)}. Read them with the memory tool before working.)"
 
-def project_file_read(root: str, name: str, limit: int) -> tuple[str, str, bool]:
+# instructions file read when the configured one is missing
 
-	# use to read the project instructions file
+NAME_PROJECT_FALLBACK = "CLAUDE.md"
+
+def project_names_list(name: str) -> list[str]:
+
+	# use to list instruction file names in order
 
 	if not name or os.sep in name or name in (".", ".."):
-		return "", "", False
-	path = os.path.join(root, name)
-	if not os.path.isfile(path) or os.path.islink(path):
-		return "", "", False
-	text = _file_read(path).strip()
-	if limit > 0 and len(text) > limit:
-		position_cut = text.rfind("\n", 0, limit)
-		return text[:position_cut if position_cut > 0 else limit], path, True
-	return text, path, False
+		return []
+	return [name] if name == NAME_PROJECT_FALLBACK else [name, NAME_PROJECT_FALLBACK]
+
+def project_file_read(directory: str, name: str, limit: int) -> tuple[str, str, bool]:
+
+	# use to read the instructions file of one folder
+
+	for name_file in project_names_list(name):
+		path = os.path.join(directory, name_file)
+
+		# links are never followed
+
+		if not os.path.isfile(path) or os.path.islink(path):
+			continue
+		text = _file_read(path).strip()
+
+		# an empty file counts as found
+
+		if limit > 0 and len(text) > limit:
+			position_cut = text.rfind("\n", 0, limit)
+			return text[:position_cut if position_cut > 0 else limit], path, True
+		return text, path, False
+	return "", "", False
+
+def project_files_nested(root: str, path_target: str, name: str, limit: int, paths_seen: set[str]) -> list[tuple[str, str, bool]]:
+
+	# use to find instruction files between a path and the workspace top
+
+	if not project_names_list(name):
+		return []
+	root_real = os.path.realpath(root)
+	directory = os.path.realpath(os.path.join(root_real, path_target))
+
+	# start from the folder of a file
+
+	if not os.path.isdir(directory):
+		directory = os.path.dirname(directory)
+
+	# stay inside the workspace
+
+	try:
+		if os.path.commonpath([root_real, directory]) != root_real:
+			return []
+	except ValueError:
+		return []
+	found = []
+
+	# walk up below the top, which the instructions hold
+
+	while directory != root_real and len(directory) > len(root_real):
+		if os.path.isdir(directory):
+			text, path, is_cut = project_file_read(directory, name, limit)
+			if path and path not in paths_seen and text:
+				found.append((text, path, is_cut))
+		directory = os.path.dirname(directory)
+
+	# outermost folder first
+
+	return found[::-1]
 
 INSTRUCTIONS_MEMORY = (
 	"Memory topics hold the user's own rules: read one before work it touches. "

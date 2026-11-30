@@ -166,7 +166,7 @@ class FilesystemTests(unittest.TestCase):
 		with Environment({"lines_many.txt": "\n".join(f"line{index}" for index in range(1, 1001)) + "\n", "line_long.txt": "x" * 2000 + "\n"}) as environment:
 			file_write(environment.path_join("binary.bin"), b"\x00\x01\x02", "wb")
 			output = environment.tools.tool_run("read", {"path": "lines_many.txt", "start": 10, "lines": 3})
-			self.assertEqual(output.splitlines()[0], "10\tline10")
+			self.assertEqual(output.splitlines()[0], "10→line10")
 			self.assertIn("[lines 10-12 of 1000] more available, continue with start=13", output)
 			self.assertIn("lines 1-200 of 1000", environment.tools.tool_run("read", {"path": "lines_many.txt"}))
 			self.assertIn("lines 1-400", environment.tools.tool_run("read", {"path": "lines_many.txt", "lines": 99999}))
@@ -246,6 +246,27 @@ class FilesystemTests(unittest.TestCase):
 			output = environment.tools.tool_run("edit", {"path": "tabs.py", "old": "    if flag:\n        return 1\n", "new": "    if flag:\n        result = 1\n        return result\n"})
 			self.assertIn("indentation kept", output)
 			self.assertEqual(file_read(environment.path_join("tabs.py")), "def compute():\n\tif flag:\n\t\tresult = 1\n\t\treturn result\n\treturn 2\n")
+
+	def test_edit_indentation_mapped_per_line(self):
+
+		# use to check a doubled indent below an unindented first line
+
+		with Environment({"stock.py": "def total(items):\n\n\t# sum\n\n\tfor index in range(1, 3):\n\t\tcount = index\n\treturn count\n"}) as environment:
+			output = environment.tools.tool_run("read", {"path": "stock.py"})
+			self.assertIn("5→\tfor index", output)
+			text_old = "def total(items):\n\n\t\t# sum\n\n\t\tfor index in range(1, 3):\n\t\t\tcount = index\n\t\treturn count"
+			output = environment.tools.tool_run("edit", {"path": "stock.py", "old": text_old, "new": text_old.replace("range(1, 3)", "range(3)")})
+			self.assertIn("indentation kept", output)
+			self.assertEqual(file_read(environment.path_join("stock.py")), "def total(items):\n\n\t# sum\n\n\tfor index in range(3):\n\t\tcount = index\n\treturn count\n")
+
+	def test_edit_without_change_refused(self):
+
+		# use to check an edit giving the same text is refused
+
+		with Environment({"module.py": "value = 1\n"}) as environment:
+			environment.tools.tool_run("read", {"path": "module.py"})
+			output = environment.tools.tool_run("edit", {"path": "module.py", "old": "value = 1", "new": "value = 1"})
+			self.assertTrue(output.startswith("error: nothing to change"), output)
 
 	def test_edit_replace_all_and_several(self):
 

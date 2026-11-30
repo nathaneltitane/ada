@@ -96,6 +96,8 @@ index, the note and the tool.
 
 The project instructions file (`project_file`, default `AGENTS.md`, empty turns it off) is read from the top of the workspace at
 start, after `/cd` and on `/reset`, up to `project_file_characters` (default 4000, `0` reads it whole). A linked file is not followed.
+A folder without it is read for `CLAUDE.md` instead. Subfolders can hold their own: the first time the model reads, edits, lists or
+searches under one, its file is added to the conversation ("Instructions read: …"), outermost folder first, once per conversation.
 The repository map (the most used files with their top-level symbols, from the `symbol` index) is added at the same times, up to
 `repository_map_characters` (default 2000, `0` turns it off).
 `/configuration` lists every instructions source that was read.
@@ -161,7 +163,7 @@ the agent read are on disk), statistics. Not persisted: system prompt, model rea
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 227 tests; Bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s source/testing          # 239 tests; Bubblewrap tests skip without it
 python3 benchmarks/benchmark.py offline                      # deterministic tools, no model
 python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-G against your Ollama
 ```

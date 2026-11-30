@@ -171,7 +171,8 @@
 
 	// "memory_index_characters": 2000,
 
-	// project instructions file read from the top of the workspace at start (--project-file)
+	// project instructions file read from the top of the workspace at start, and from a subfolder when the model first works in it (--project-file)
+	// a folder without it is read for CLAUDE.md instead
 	// range: a file name such as AGENTS.md; empty turns it off
 
 	// "project_file": "AGENTS.md",

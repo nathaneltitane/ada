@@ -137,6 +137,17 @@ class ContextTests(unittest.TestCase):
 		self.assertEqual(messages_validate(messages_multiple), [])
 		self.assertEqual(len(messages_multiple), 3)
 
+	def test_notes_and_thinking_pruning(self):
+
+		# use to check notes are not turns and old reasoning goes first
+
+		messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "first"}, {"role": "assistant", "content": "a", "thinking": "t" * 50},
+					{"role": "user", "content": "second"}, {"role": "assistant", "content": "", "thinking": "u" * 50}, {"role": "user", "content": "check it", "_note": True}]
+		self.assertEqual(ContextManager._turns_find(messages), [1, 3])
+		self.assertEqual(ContextManager._thinking_drop(messages), 1)
+		self.assertNotIn("thinking", messages[2])
+		self.assertEqual(messages[4]["thinking"], "u" * 50)
+
 	def test_tool_schema_budget(self):
 
 		# use to check tool schema budget
@@ -148,9 +159,9 @@ class ContextTests(unittest.TestCase):
 
 		tools_default = [tool for tool in TOOLS if tool["function"]["name"] not in ("fetch", "search", "image", "diagnostics")]
 		total = tokens_estimate(messages_system, tools_default)
-		self.assertLess(total, 2350, f"initial overhead estimate {total}")
+		self.assertLess(total, 2750, f"initial overhead estimate {total}")
 		total_all = tokens_estimate(messages_system, TOOLS)
-		self.assertLess(total_all, 2600, f"overhead estimate with every tool {total_all}")
+		self.assertLess(total_all, 3000, f"overhead estimate with every tool {total_all}")
 
 class SessionTests(unittest.TestCase):
 	def test_atomic_roundtrip_permissions(self):

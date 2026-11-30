@@ -20,6 +20,9 @@
   - Repository map: a short summary of the most used files and their functions is read at start, so the model knows its way around
   - Ignore rules: '.gitignore' files are followed everywhere, with '!' to bring a file back and a leading '/' for the top folder only
   - Faster commands: the protected-file scan before each sandboxed command only looks again in folders that changed
+  - Smarter method: the model explores, plans, edits, checks and reports in that order, and keeps its reasoning for the whole request
+  - Checked changes: a change made without running a check gets a reminder, and ADA says so when it still went unchecked
+  - Folder rules: an AGENTS.md or CLAUDE.md in a subfolder applies as soon as the model works there
 
   </details>
 

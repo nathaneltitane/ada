@@ -40,10 +40,33 @@
   apply to `list`, `glob`, `grep` and `project`; ADA's own `ignore` patterns win over them. `glob` no longer drops the dot of `.github`.
 - The sandbox's protected-file scan keeps each folder's modification time and reads again only folders that changed (changes from the last
   2 seconds are never trusted); the limit still refuses to run when a workspace is too large.
-- 229 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
-  plan pruning, ask, helpers, web parsing and address checks, a scripted vision model and a scripted language server.
+- 239 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
+  plan pruning, ask, helpers, web parsing and address checks, a scripted vision model and a scripted language server, kept reasoning,
+  check reminders, empty answers, nested and fallback project instructions, per-line indentation, refusal summaries, closed plans, note edits, edits without a change, checks after a change.
 - Warm-up renamed preload everywhere: `--preload`/`-P` (was `--warm-up`/`-W`), setting `preload_seconds`, login service `ada-preload.service`.
 - Removed the ADA 0.1 carry-over: `--migrate`/`-M`, the installer's session step and older `lib` folder handling, the `stats` session field.
+- Instructions rewritten around a work method (explore, plan, edit, check, report), reasoning rules (know what a call should show, base claims
+  on tool output, change approach after a failure, ask when blocked) and a worked example of a call sequence; about 2,650 tokens with the
+  default tools, up from about 2,250.
+- The model's reasoning (`thinking`) is kept on its messages and sent back for the rest of the request, then dropped when the next request
+  starts; pruning drops all but the latest reasoning first.
+- A request that changed files (`edit`, `write`, a writable `shell` call) and ends with no `verify` run after the last change gets one reminder
+  naming the project's checks; when the answer still comes without a check, ADA warns "Not checked" and `--json-statistics` gives `"checked": false`.
+- An empty answer is sent back once with a request to call a tool or answer; an answer cut by the length limit now stops at once.
+- Nested project instructions: the first time a call works under a subfolder with its own `AGENTS.md`, it is added to the conversation, outermost
+  folder first, each file once per conversation. `CLAUDE.md` is read in any folder, the top one included, that has no `AGENTS.md` (the `project_file` name).
+- `read` separates line numbers with `→` (`6→\tfor …`) instead of a tab, which in tab-indented files read as one more indentation level.
+- `edit` matched ignoring whitespace maps each indentation width of `old` to the file's width at the same line, so a block whose first line
+  has the right indentation and the others one level too many is written as the file has it.
+- A refused call in an unattended run names the refused step and says not to run it another way, such as through `shell`; when refusals stop
+  the run, the model reports without tools what is done and what is left, naming a refused step only if the work still needs it.
+- An answer sent with `plan` calls that mark every item done is the final answer: the plan is saved and the request ends, where before the
+  model could repeat the same plan update and answer for several passes.
+- Edits to notes (`.md`, `.markdown`, `.txt`, `.rst`, `.adoc`), such as a change log entry, need no check and send no reminder.
+- An `edit` whose result is the text already in the file is refused with "nothing to change" instead of reporting `+0 -0 lines` as a change.
+- A change after a check resets the identical call guard for `verify`, so the same check can run again on the changed files.
+- A passing `verify` after a change ends with "Checks pass. Do what the project instructions still ask for this change, then give the final
+  answer; no more checks are needed.", so the model finishes folder rules such as a change log entry instead of checking again.
 
 ## 2026-11-29
 - Tool arguments that are not a JSON object come back to the model as an error quoting them, instead of running the tool with none.
