@@ -16,18 +16,18 @@ DEFAULTS: dict[str, Any] = {
 	"model": "qwen3-coder:30b",
 	"host": "http://127.0.0.1:11434",
 
-	# context in tokens, 0 reads the model's own
+	# context in tokens
 
 	"context": 0,
 	"output": 4096,
 	"temperature": 0.1,
 	"keep_alive": -1,
 
-	# processor threads, 0 keeps the model's own
+	# processor threads
 
 	"threads": 0,
 
-	# thinking on or off, null lets the model decide
+	# thinking on or off
 
 	"think": None,
 	"roots": [],
@@ -36,22 +36,28 @@ DEFAULTS: dict[str, Any] = {
 	# warm-up countdown, 0 turns it off
 
 	"warm_up_seconds": 30,
+
 	# model limit per tool result
 
 	"tool_characters": 3000,
+
 	# preview limit per tool result
 
 	"preview_characters": 160,
+
 	# output level from 0 to 3
 
 	"verbosity": 1,
 	"color": "auto",
-	# where always answers count: every directory or only the one they were given in
+
+	# where always answers count
 
 	"approvals": "general",
-	# legacy inline system prompt
+
+	# inline system prompt
 
 	"system": "",
+
 	# explicit system prompt file
 
 	"system_file": "",
@@ -60,7 +66,7 @@ DEFAULTS: dict[str, Any] = {
 	"search_timeout": 8,
 	"sandbox_mask_limit": 50_000,
 
-	# sandbox memory cap in megabytes
+	# sandbox memory cap
 
 	"sandbox_memory_megabytes": 4096,
 
@@ -78,19 +84,23 @@ DEFAULTS: dict[str, Any] = {
 	# context share that starts pruning
 
 	"prune_at": 0.80,
+
 	# context share pruning aims for
 
 	"prune_to": 0.55,
 	"request_timeout": 600,
-	# memory index and project instructions
+
+	# memory and project instructions
 
 	"memory": True,
 	"memory_index_characters": 2000,
 	"project_file": "AGENTS.md",
 	"project_file_characters": 4000,
+
 	# named verify commands
 
 	"verify": {},
+
 	# extra ignore patterns
 
 	"ignore": [],
@@ -98,8 +108,8 @@ DEFAULTS: dict[str, Any] = {
 
 # keys a project may set
 
-PROJECT_KEYS = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature"}
-INT_KEYS = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
+KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature"}
+KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
 			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "warm_up_seconds",
 			"memory_index_characters", "project_file_characters")
 
@@ -137,7 +147,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 
 # list settings the command line adds to
 
-LIST_KEYS = ("roots", "ignore", "protected_paths")
+KEYS_LIST = ("roots", "ignore", "protected_paths")
 COLORS = ("auto", "always", "never")
 APPROVALS = ("general", "directory")
 
@@ -149,7 +159,7 @@ PATTERN_DURATION = re.compile(r"(?=[0-9])([0-9]+h)?([0-9]+m)?([0-9]+(\.[0-9]+)?s
 
 # configuration failure
 
-class ConfigError(Exception):
+class ConfigurationError(Exception):
 	pass
 
 def configuration_locate() -> str:
@@ -207,9 +217,9 @@ def _json_load(path: str) -> dict:
 	except FileNotFoundError:
 		return {}
 	except (OSError, ValueError) as error:
-		raise ConfigError(f"Settings unreadable: {path}, {detail_format(error)}.")
+		raise ConfigurationError(f"Settings unreadable: {path}, {detail_format(error)}.")
 	if not isinstance(value, dict):
-		raise ConfigError(f"Settings invalid: {path} must hold a JSON object.")
+		raise ConfigurationError(f"Settings invalid: {path} must hold a JSON object.")
 	return value
 
 def keep_alive_parse(value: Any) -> int | str | None:
@@ -233,7 +243,7 @@ def configuration_validate(configuration: dict) -> list[str]:
 	# use to list configuration problems
 
 	problems = []
-	for key in INT_KEYS:
+	for key in KEYS_INTEGER:
 		value = configuration.get(key)
 		if isinstance(value, bool) or not isinstance(value, int) or value < 0:
 			problems.append(f"'{key}' must be a whole number of 0 or more")
@@ -280,7 +290,7 @@ def configuration_validate(configuration: dict) -> list[str]:
 	else:
 		for name, entry in configuration["verify"].items():
 			argv = entry.get("argv") if isinstance(entry, dict) else None
-			if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
+			if not (isinstance(argv, list) and argv and all(isinstance(word, str) for word in argv)):
 				problems.append(f"'verify.{name}.argv' must be a list of words")
 	return problems
 
@@ -294,7 +304,7 @@ def configuration_load(workspace: str | None = None, overrides: dict | None = No
 	if workspace:
 		project = _json_load(os.path.join(workspace, ".ada", "configuration.json"))
 		for key, value in project.items():
-			if key in PROJECT_KEYS:
+			if key in KEYS_PROJECT:
 				if key == "ignore":
 					configuration["ignore"] = list(configuration.get("ignore", [])) + list(value)
 				elif key == "verify" and isinstance(value, dict):
@@ -309,15 +319,15 @@ def configuration_load(workspace: str | None = None, overrides: dict | None = No
 	configuration["roots"] = [os.path.realpath(os.path.expanduser(root)) for root in configuration["roots"]]
 	problems = configuration_validate(configuration)
 	if problems:
-		raise ConfigError("Settings invalid: " + ", ".join(problems) + ".")
+		raise ConfigurationError("Settings invalid: " + ", ".join(problems) + ".")
 
-	# 0 reads the model's own once ollama answers
+	# zero means read the model value
 
 	configuration["context_auto"] = configuration["context"] == 0
 	if configuration["context_auto"]:
 		configuration["context"] = CONTEXT_FALLBACK
 
-	# answers keep half the context for the prompt
+	# answers take half the context
 
 	configuration["output_set"] = configuration["output"]
 	configuration["output"] = min(configuration["output"], configuration["context"] // 2)
@@ -325,7 +335,7 @@ def configuration_load(workspace: str | None = None, overrides: dict | None = No
 
 def configuration_save(values: dict) -> str:
 
-	# use to keep settings in the user's own file
+	# use to save settings in the user file
 
 	file_configuration = os.path.join(configuration_locate(), "configuration.json")
 	file_temporary = file_configuration + ".tmp"
@@ -336,33 +346,33 @@ def configuration_save(values: dict) -> str:
 	except FileNotFoundError:
 		text = "{\n}\n"
 	except OSError as error:
-		raise ConfigError(f"Settings unreadable: {file_configuration}, {detail_format(error)}.")
+		raise ConfigurationError(f"Settings unreadable: {file_configuration}, {detail_format(error)}.")
 	for key, value in values.items():
 
-		# list settings grow, the rest are replaced
+		# list settings grow
 
-		if key in LIST_KEYS:
+		if key in KEYS_LIST:
 			items = configuration.get(key, list(DEFAULTS[key]))
 			if not isinstance(items, list):
-				raise ConfigError(f"Settings invalid: '{key}' must be a list.")
+				raise ConfigurationError(f"Settings invalid: '{key}' must be a list.")
 			for item in value:
 				if item not in items:
 					items.append(item)
 			value = items
 
-		# only the changed value is rewritten, comments stay
+		# rewrite only the changed value
 
 		text = module_jsonc.value_set(text, key, value)
 	os.makedirs(configuration_locate(), exist_ok=True)
 
-	# replaced whole so a crash keeps the old file
+	# write the file whole
 
 	try:
 		with open(file_temporary, "w", encoding="utf-8") as handle:
 			handle.write(text)
 		os.replace(file_temporary, file_configuration)
 	except OSError as error:
-		raise ConfigError(f"Settings not saved: {file_configuration}, {detail_format(error)}.")
+		raise ConfigurationError(f"Settings not saved: {file_configuration}, {detail_format(error)}.")
 	return file_configuration
 
 def root_add(path: str) -> str:
@@ -388,15 +398,15 @@ def prompt_load(configuration: dict) -> tuple[str, str]:
 			with open(path, encoding="utf-8") as handle:
 				return handle.read().strip(), path
 		except OSError as error:
-			raise ConfigError(f"Instructions unreadable: {path}, {detail_format(error)}.")
+			raise ConfigurationError(f"Instructions unreadable: {path}, {detail_format(error)}.")
 	if isinstance(configuration.get("system"), str) and configuration["system"].strip():
 		return configuration["system"].strip(), "configuration.json:system"
-	default_path = os.path.join(configuration_locate(), "system.md")
+	path_default = os.path.join(configuration_locate(), "system.md")
 	try:
-		with open(default_path, encoding="utf-8") as handle:
+		with open(path_default, encoding="utf-8") as handle:
 			text = handle.read().strip()
 		if text:
-			return text, default_path
+			return text, path_default
 	except OSError:
 		pass
 	return BUILTIN_SYSTEM, "built-in"

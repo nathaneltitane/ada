@@ -27,7 +27,7 @@ class MemoryStoreTests(unittest.TestCase):
 
 	def test_save_writes_topic_and_index_line(self):
 
-		# use to check a save keeps file and index together
+		# use to check a save updates both files
 
 		self.assertEqual(topic_save(self.directory), "saved new topic code")
 		header, body = module_memory.topic_parse(module_memory.topic_read(self.directory, "code"))
@@ -37,7 +37,7 @@ class MemoryStoreTests(unittest.TestCase):
 
 	def test_update_rewrites_line_in_place(self):
 
-		# use to check an update keeps one line in its place
+		# use to check an update keeps its line
 
 		topic_save(self.directory)
 		topic_save(self.directory, "bash", "Bash script structure")
@@ -48,7 +48,7 @@ class MemoryStoreTests(unittest.TestCase):
 
 	def test_hand_written_index_lines_stay(self):
 
-		# use to check other index lines survive a save
+		# use to check index lines survive a save
 
 		os.makedirs(self.directory)
 		with open(os.path.join(self.directory, "MEMORY.md"), "w") as handle:
@@ -58,20 +58,20 @@ class MemoryStoreTests(unittest.TestCase):
 		self.assertTrue(index.startswith("# Mine"))
 		self.assertIn("- [notes](notes.md): my own wording", index)
 
-	def test_bad_input_refused(self):
+	def test_invalid_input_refused(self):
 
-		# use to check names, kinds and content are checked
+		# use to check invalid input is refused
 
-		for name in ("Code", "../x", "", "a b", "x" * 70):
-			with self.assertRaises(module_memory.MemoryError_):
-				module_memory.topic_save(self.directory, name, "d", "feedback", "body")
-		with self.assertRaises(module_memory.MemoryError_):
-			module_memory.topic_save(self.directory, "code", "d", "rule", "body")
-		with self.assertRaises(module_memory.MemoryError_):
+		for name in ("Code", "../outside", "", "a b", "x" * 70):
+			with self.assertRaises(module_memory.MemoryTopicError):
+				module_memory.topic_save(self.directory, name, "description", "feedback", "body")
+		with self.assertRaises(module_memory.MemoryTopicError):
+			module_memory.topic_save(self.directory, "code", "description", "rule", "body")
+		with self.assertRaises(module_memory.MemoryTopicError):
 			module_memory.topic_save(self.directory, "code", "", "feedback", "body")
-		with self.assertRaises(module_memory.MemoryError_):
-			module_memory.topic_save(self.directory, "code", "d", "feedback", " ")
-		with self.assertRaises(module_memory.MemoryError_):
+		with self.assertRaises(module_memory.MemoryTopicError):
+			module_memory.topic_save(self.directory, "code", "description", "feedback", " ")
+		with self.assertRaises(module_memory.MemoryTopicError):
 			module_memory.topic_read(self.directory, "missing")
 
 	def test_forget_trashes_and_drops_line(self):
@@ -101,8 +101,8 @@ class MemoryStoreTests(unittest.TestCase):
 
 		for number in range(30):
 			topic_save(self.directory, f"topic-{number}", f"description number {number}")
-		index, cut = module_memory.index_read(self.directory, 300)
-		self.assertTrue(cut)
+		index, is_cut = module_memory.index_read(self.directory, 300)
+		self.assertTrue(is_cut)
 		self.assertLessEqual(len(index), 300)
 		self.assertTrue(index.splitlines()[-1].endswith(tuple("0123456789")))
 
@@ -110,8 +110,8 @@ class MemoryStoreTests(unittest.TestCase):
 
 		# use to check topic hints
 
-		module_memory.topic_save(self.directory, "bash", "Bash scripts: usage block, quoting", "feedback", "x", "shell script")
-		module_memory.topic_save(self.directory, "naming", "Identifiers in full words", "feedback", "x")
+		module_memory.topic_save(self.directory, "bash", "Bash scripts: usage block, quoting", "feedback", "body", "shell script")
+		module_memory.topic_save(self.directory, "naming", "Identifiers in full words", "feedback", "body")
 		self.assertEqual(module_memory.topics_match(self.directory, "fix the usage text in this script"), ["bash"])
 		self.assertEqual(module_memory.topics_match(self.directory, "rename identifiers"), ["naming"])
 		self.assertEqual(module_memory.topics_match(self.directory, "hello there"), [])
@@ -121,7 +121,7 @@ class MemoryStoreTests(unittest.TestCase):
 class InstructionsTests(unittest.TestCase):
 	def test_order_and_limits(self):
 
-		# use to check rules, index, project file and workspace order
+		# use to check instruction order and limits
 
 		with Environment(files={"AGENTS.md": "Use tabs.\n" * 100}) as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
@@ -136,7 +136,7 @@ class InstructionsTests(unittest.TestCase):
 
 	def test_switches_turn_parts_off(self):
 
-		# use to check memory and project file can be turned off
+		# use to check switches turn parts off
 
 		with Environment(files={"AGENTS.md": "Use tabs."}) as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
@@ -161,14 +161,14 @@ class MemoryToolTests(unittest.TestCase):
 
 		with Environment() as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
-			tools = Tools(environment.workspace, environment.configuration, environment.datadir, directory)
+			tools = Tools(environment.workspace, environment.configuration, environment.directory_data, directory)
 			arguments_save = {"operation": "save", "name": "code", "description": "Naming", "kind": "feedback", "content": "Full words."}
-			mock = MockOllama([chunks_call(("memory", arguments_save)), chunks_call(("memory", {"operation": "read", "name": "code"})), chunks_text("ok")])
-			environment.configuration["host"] = mock.url
+			server_mock = MockOllama([chunks_call(("memory", arguments_save)), chunks_call(("memory", {"operation": "read", "name": "code"})), chunks_text("ok")])
+			environment.configuration["host"] = server_mock.url
 			interface = StubInterface(answers=["yes"])
 			agent = Agent(environment.configuration, tools, environment.policy, interface, "SYSTEM")
 			result = agent.turn_run("remember the naming rule")
-			mock.close()
+			server_mock.close()
 			self.assertEqual(result["stop"], "done")
 			self.assertEqual(len(interface.asked), 1)
 			self.assertIn("memory save code", interface.asked[0][0])
@@ -183,22 +183,22 @@ class MemoryToolTests(unittest.TestCase):
 		with Environment() as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
 			topic_save(directory, "bash", "Bash scripts and usage blocks")
-			tools = Tools(environment.workspace, environment.configuration, environment.datadir, directory)
-			mock = MockOllama([chunks_text("ok")])
-			environment.configuration["host"] = mock.url
+			tools = Tools(environment.workspace, environment.configuration, environment.directory_data, directory)
+			server_mock = MockOllama([chunks_text("ok")])
+			environment.configuration["host"] = server_mock.url
 			agent = Agent(environment.configuration, tools, environment.policy, StubInterface(), "SYSTEM")
 			agent.turn_run("tidy the bash usage block")
-			mock.close()
-			sent = mock.requests[0]["messages"]
-			self.assertEqual(sent[0]["content"], "SYSTEM")
-			self.assertIn("Memory topics that may apply: bash", sent[1]["content"])
+			server_mock.close()
+			messages_sent = server_mock.requests[0]["messages"]
+			self.assertEqual(messages_sent[0]["content"], "SYSTEM")
+			self.assertIn("Memory topics that may apply: bash", messages_sent[1]["content"])
 
 	def test_memory_off_hides_tool(self):
 
-		# use to check the tool is left out when memory is off
+		# use to check memory off hides the tool
 
 		with Environment(configuration_override={"memory": False}) as environment:
-			tools = Tools(environment.workspace, environment.configuration, environment.datadir, "/nonexistent")
+			tools = Tools(environment.workspace, environment.configuration, environment.directory_data, "/nonexistent")
 			agent = Agent(environment.configuration, tools, environment.policy, StubInterface(), "SYSTEM")
 			self.assertNotIn("memory", [tool["function"]["name"] for tool in agent.definitions])
 			self.assertIn("turned off", tools.tool_run("memory", {"operation": "list"}))

@@ -1,6 +1,6 @@
 # ADA usage reference
 
-A small (stdlib-only Python) terminal coding agent for a local Ollama model.
+A small (standard-library-only Python) terminal coding agent for a local Ollama model.
 Deterministic code does discovery, search, editing, permissions, context pruning and
 statistics. The model is used only for reasoning and code generation: one inference per
 step, no background or auxiliary model calls.
@@ -8,7 +8,7 @@ step, no background or auxiliary model calls.
 ## Use
 
 ```text
-command ada [-w DIR] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
+command ada [-w WORKSPACE] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
           [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
@@ -41,12 +41,12 @@ Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
 
-## Tools (11, compact fixed schema, about 850 tokens estimated)
+## Tools (12, compact fixed schema, about 1,430 tokens estimated)
 
 | Tool | Purpose | Default policy |
 |---|---|---|
 | project | languages, build manifests, ranked entry points with evidence, verify names (cached) | allow |
-| list / glob / grep | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored dirs | allow |
+| list / glob / grep | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories | allow |
 | read | numbered line ranges, explicit truncation, binary rejected; a file with more than one hard link asks first | allow |
 | edit | file read first; one exact, unique match (a leading tabs/spaces difference is applied in the file's own indentation), `replace_all`, or several `edits` all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
 | write | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile | allow (replacing asks) |
@@ -85,8 +85,8 @@ files, in `approvals.json` and in the project `.ada/` files. `--save` and trusti
 values and keep every comment; a value with no line yet goes under its commented default. Counts and time limits
 `output`, `shell_timeout`, `request_timeout` and `search_timeout` must be at least 1.
 Precedence, lowest to highest: built-in defaults, `configuration.json`, `<workspace>/.ada/configuration.json`
-(only model, context, output, step_limit, tool_characters, temperature, system, verify, ignore), CLI flags.
-Project config can never change `roots`, `protected_paths` or sandbox limits, and project `permissions.json` can only add
+(only model, context, output, step_limit, tool_characters, temperature, system, verify, ignore), command line options.
+Project configuration can never change `roots`, `protected_paths` or sandbox limits, and project `permissions.json` can only add
 `ask`/`deny` rules.
 
 Protected paths: `protected_paths` lists files and directories no tool may change (shell startup files, `~/.config/autostart`,
@@ -133,12 +133,12 @@ pruning events. The session block is left out while it matches the last request.
 
 `~/.local/share/ada/sessions/<id>.json` (0600, atomic writes), one per workspace run, validated against the workspace on resume.
 Interrupted tool exchanges are repaired on load. Persisted: user/assistant/tool messages including tool outputs (so source snippets
-the agent read are on disk), stats. Not persisted: system prompt, model reasoning. Nothing from other sessions is injected.
+the agent read are on disk), statistics. Not persisted: system prompt, model reasoning. Nothing from other sessions is injected.
 
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 178 tests; bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s source/testing          # 192 tests; Bubblewrap tests skip without it
 python3 benchmarks/benchmark.py offline                      # deterministic tools, no model
 python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-F against your Ollama
 ```
@@ -162,11 +162,11 @@ Without `gio` it stops with an error instead.
 
 The installer is user-level (no root). It backs up an existing install to
 `~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada`,
-the library to `~/.local/share/ada/library/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing config defaults to `~/.config/ada/`,
-and never overwrites existing config (a changed default is saved beside yours as `<name>.default`).
+the library to `~/.local/share/ada/library/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing configuration defaults to `~/.config/ada/`,
+and never overwrites existing configuration (a changed default is saved beside yours as `<name>.default`).
 The previous library directory is moved into that backup, so removed modules never linger. A legacy `session.json` is copied (not moved) into `sessions/`. Your Bash `ada` function, Ollama and
 models are not touched.
 
-Requirements: Python 3.9+ (Debian 12 ships 3.11), git, bubblewrap (`sudo apt install bubblewrap`),
-Ollama. Without bubblewrap everything works except `shell`/`verify` of external commands, which
+Requirements: Python 3.9+ (Debian 12 ships 3.11), git, Bubblewrap (`sudo apt install bubblewrap`),
+Ollama. Without Bubblewrap everything works except `shell`/`verify` of external commands, which
 refuse to run (fail closed).

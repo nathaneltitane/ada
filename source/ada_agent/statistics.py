@@ -7,7 +7,7 @@ from dataclasses import dataclass, asdict
 
 SECONDS_PER_NANOSECOND = 1e-9
 
-# rows only tools fill
+# rows filled by tools only
 
 ROWS_TOOLS = ("Tool calls", "Tool execution", "Approval waiting", "Truncated tool responses")
 
@@ -23,7 +23,7 @@ class Statistics:
 	prompt_tokens: int = 0
 	generated_tokens: int = 0
 
-	# none when not reported
+	# none when unreported
 
 	cached_tokens: int | None = None
 	load_seconds: float = 0.0
@@ -40,18 +40,18 @@ class Statistics:
 	latest_context_tokens: int = 0
 	context_estimated: bool = False
 
-	def inference_add(self, final: dict) -> None:
+	def inference_add(self, chunk_final: dict) -> None:
 
 		# use to add one inference pass
 
 		self.passes += 1
-		self.prompt_tokens += int(final.get("prompt_eval_count") or 0)
-		self.generated_tokens += int(final.get("eval_count") or 0)
-		self.load_seconds += (final.get("load_duration") or 0) * SECONDS_PER_NANOSECOND
-		self.prompt_evaluation_seconds += (final.get("prompt_eval_duration") or 0) * SECONDS_PER_NANOSECOND
-		self.generation_seconds += (final.get("eval_duration") or 0) * SECONDS_PER_NANOSECOND
-		if final.get("prompt_eval_count") is not None:
-			self.latest_context_tokens = int(final.get("prompt_eval_count") or 0) + int(final.get("eval_count") or 0)
+		self.prompt_tokens += int(chunk_final.get("prompt_eval_count") or 0)
+		self.generated_tokens += int(chunk_final.get("eval_count") or 0)
+		self.load_seconds += (chunk_final.get("load_duration") or 0) * SECONDS_PER_NANOSECOND
+		self.prompt_evaluation_seconds += (chunk_final.get("prompt_eval_duration") or 0) * SECONDS_PER_NANOSECOND
+		self.generation_seconds += (chunk_final.get("eval_duration") or 0) * SECONDS_PER_NANOSECOND
+		if chunk_final.get("prompt_eval_count") is not None:
+			self.latest_context_tokens = int(chunk_final.get("prompt_eval_count") or 0) + int(chunk_final.get("eval_count") or 0)
 			self.context_estimated = False
 
 	def cache_add(self, count: int) -> None:
@@ -60,18 +60,18 @@ class Statistics:
 
 		self.cached_tokens = (self.cached_tokens or 0) + count
 
-	def statistics_merge(self, other: "Statistics") -> None:
+	def statistics_merge(self, statistics_other: "Statistics") -> None:
 
-		# use to add another set of statistics
+		# use to add other statistics
 
-		for key, value in asdict(other).items():
-			if key in ("cached_tokens", "latest_context_tokens", "context_estimated"):
+		for name_field, value_field in asdict(statistics_other).items():
+			if name_field in ("cached_tokens", "latest_context_tokens", "context_estimated"):
 				continue
-			setattr(self, key, getattr(self, key) + value)
-		if other.cached_tokens is not None:
-			self.cache_add(other.cached_tokens)
-		self.latest_context_tokens = other.latest_context_tokens or self.latest_context_tokens
-		self.context_estimated = other.context_estimated
+			setattr(self, name_field, getattr(self, name_field) + value_field)
+		if statistics_other.cached_tokens is not None:
+			self.cache_add(statistics_other.cached_tokens)
+		self.latest_context_tokens = statistics_other.latest_context_tokens or self.latest_context_tokens
+		self.context_estimated = statistics_other.context_estimated
 
 	def rate_compute(self) -> float | None:
 
@@ -81,23 +81,23 @@ class Statistics:
 
 	def summary_render(self, context_limit: int, title: str = "", is_tools: bool = True) -> str:
 
-		# use to describe the statistics - a chat leaves out the tool rows
+		# use to describe the statistics
 
-		cached = "unavailable" if self.cached_tokens is None else str(self.cached_tokens)
-		processed = self.prompt_tokens - (self.cached_tokens or 0)
-		rate_prompt = processed / self.prompt_evaluation_seconds if self.prompt_evaluation_seconds > 0 else None
-		rate = self.rate_compute()
-		utilization = 100.0 * self.latest_context_tokens / context_limit if context_limit else 0.0
-		kind = "estimated" if self.context_estimated else "measured"
+		text_cached = "unavailable" if self.cached_tokens is None else str(self.cached_tokens)
+		count_processed = self.prompt_tokens - (self.cached_tokens or 0)
+		rate_prompt = count_processed / self.prompt_evaluation_seconds if self.prompt_evaluation_seconds > 0 else None
+		rate_generation = self.rate_compute()
+		percent_utilization = 100.0 * self.latest_context_tokens / context_limit if context_limit else 0.0
+		text_kind = "estimated" if self.context_estimated else "measured"
 		seconds_inference = self.load_seconds + self.prompt_evaluation_seconds + self.generation_seconds
-		rows = [
+		rows_summary = [
 			("Inference passes", self.passes),
 			("Tool calls", self.tool_calls),
 			("Prompt tokens sent (sum over passes)", self.prompt_tokens),
-			("Cached tokens (estimated)", cached),
-			("Prompt tokens processed", processed),
-			(f"Latest context tokens ({kind})", self.latest_context_tokens),
-			("Context utilization", f"{utilization:.1f}% of {context_limit}"),
+			("Cached tokens (estimated)", text_cached),
+			("Prompt tokens processed", count_processed),
+			(f"Latest context tokens ({text_kind})", self.latest_context_tokens),
+			("Context utilization", f"{percent_utilization:.1f}% of {context_limit}"),
 			("Generated tokens", self.generated_tokens),
 			("Model loading", f"{self.load_seconds:.2f} seconds"),
 			("Prompt evaluation", f"{self.prompt_evaluation_seconds:.2f} seconds"),
@@ -107,14 +107,14 @@ class Statistics:
 			("Approval waiting", f"{self.approval_seconds:.2f} seconds"),
 			("Total elapsed", f"{self.elapsed_seconds:.2f} seconds"),
 			("Reading rate", "not measured" if rate_prompt is None else f"{rate_prompt:.1f} tokens/s"),
-			("Generation rate", "not measured" if rate is None else f"{rate:.1f} tokens/s"),
+			("Generation rate", "not measured" if rate_generation is None else f"{rate_generation:.1f} tokens/s"),
 			("Truncated tool responses", self.truncated_results),
 			("Context pruning events", self.prune_events),
 		]
 		if not is_tools:
-			rows = [row for row in rows if row[0] not in ROWS_TOOLS]
-		heading = f"{title}\n" if title else ""
-		return heading + "\n".join(f"  {row_name:<44}{row_value}" for row_name, row_value in rows)
+			rows_summary = [row_summary for row_summary in rows_summary if row_summary[0] not in ROWS_TOOLS]
+		text_heading = f"{title}\n" if title else ""
+		return text_heading + "\n".join(f"  {row_name:<44}{row_value}" for row_name, row_value in rows_summary)
 
 	def dictionary_create(self) -> dict:
 
@@ -123,12 +123,12 @@ class Statistics:
 		return asdict(self)
 
 	@classmethod
-	def dictionary_load(cls, data: dict) -> "Statistics":
+	def dictionary_load(cls, dictionary_source: dict) -> "Statistics":
 
 		# use to import from a dictionary
 
-		known = {row_name: row_value for row_name, row_value in (data or {}).items() if row_name in cls.__dataclass_fields__}
-		return cls(**known)
+		fields_known = {name_field: value_field for name_field, value_field in (dictionary_source or {}).items() if name_field in cls.__dataclass_fields__}
+		return cls(**fields_known)
 
 # wall clock timer
 
@@ -137,10 +137,10 @@ class Timer:
 
 		# use to start the timer
 
-		self.start = time.monotonic()
+		self.time_start = time.monotonic()
 
 	def seconds_elapsed(self) -> float:
 
 		# use to read elapsed seconds
 
-		return time.monotonic() - self.start
+		return time.monotonic() - self.time_start

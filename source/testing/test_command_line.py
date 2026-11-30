@@ -4,105 +4,107 @@ from ada_agent import jsonc
 
 ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ada")
 
-def ada_run(environment, arguments, stdin=None, mock=None):
+def ada_run(environment, arguments, stdin=None, server_mock=None):
 
 	# use to run the ada executable
 
-	configuration = {"roots": [environment.root], "host": mock.url if mock else "http://127.0.0.1:1", "color": "never"}
-	json.dump(configuration, open(os.path.join(environment.directory_configuration, "configuration.json"), "w"))
-	env = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.datadir, "COLUMNS": "400"}
-	return subprocess.run([sys.executable, ADA] + arguments, input=stdin, capture_output=True, text=True, env=env, timeout=60)
+	configuration = {"roots": [environment.directory_root], "host": server_mock.url if server_mock else "http://127.0.0.1:1", "color": "never"}
+	with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+		json.dump(configuration, handle)
+	environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, "COLUMNS": "400"}
+	return subprocess.run([sys.executable, ADA] + arguments, input=stdin, capture_output=True, text=True, env=environment_variables, timeout=60)
 
-def ada_run_terminal(environment, arguments, text_input, configuration_write=True):
+def ada_run_terminal(environment, arguments, text_input, is_configuration_written=True):
 
 	# use to run ada on a terminal
 
 	import pty
-	if configuration_write:
-		configuration = {"roots": [environment.root], "host": "http://127.0.0.1:1", "color": "never"}
-		json.dump(configuration, open(os.path.join(environment.directory_configuration, "configuration.json"), "w"))
-	env = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.datadir}
-	primary, secondary = pty.openpty()
-	process = subprocess.Popen([sys.executable, ADA] + arguments, stdin=secondary, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
-	os.close(secondary)
-	os.write(primary, text_input.encode())
+	if is_configuration_written:
+		configuration = {"roots": [environment.directory_root], "host": "http://127.0.0.1:1", "color": "never"}
+		with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+			json.dump(configuration, handle)
+	environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data}
+	descriptor_primary, descriptor_secondary = pty.openpty()
+	process = subprocess.Popen([sys.executable, ADA] + arguments, stdin=descriptor_secondary, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment_variables)
+	os.close(descriptor_secondary)
+	os.write(descriptor_primary, text_input.encode())
 	try:
-		out, err = process.communicate(timeout=60)
+		text_output, text_error = process.communicate(timeout=60)
 	finally:
-		os.close(primary)
-	return process.returncode, out, err
+		os.close(descriptor_primary)
+	return process.returncode, text_output, text_error
 
 def roots_read(environment):
 
 	# use to read the saved roots
 
-	return jsonc.text_parse(open(os.path.join(environment.directory_configuration, "configuration.json")).read())["roots"]
+	return jsonc.text_parse(file_read(os.path.join(environment.directory_configuration, "configuration.json")))["roots"]
 
 class TrustTests(unittest.TestCase):
 	def test_yes_trusts_the_folder_for_good(self):
 
-		# use to check a yes adds the root
+		# use to check yes adds the root
 
 		with Environment() as environment:
-			path_outside = os.path.join(os.path.realpath(environment.temporary.name), "outside")
-			os.makedirs(path_outside)
-			code, out, err = ada_run_terminal(environment, ["-w", path_outside], "y\n/exit\n")
-			self.assertEqual(code, 0, err)
-			self.assertIn("trusted directories list", err)
-			self.assertEqual(roots_read(environment), [environment.root, path_outside])
-			saved = jsonc.text_parse(open(os.path.join(environment.directory_configuration, "configuration.json")).read())
+			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
+			os.makedirs(directory_outside)
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "y\n/exit\n")
+			self.assertEqual(code_exit, 0, text_error)
+			self.assertIn("trusted directories list", text_error)
+			self.assertEqual(roots_read(environment), [environment.directory_root, directory_outside])
+			saved = jsonc.text_parse(file_read(os.path.join(environment.directory_configuration, "configuration.json")))
 			self.assertEqual(saved["host"], "http://127.0.0.1:1")
 
 			# trusted directories never ask again
 
-			os.makedirs(os.path.join(path_outside, "inner"))
-			code, out, err = ada_run_terminal(environment, ["-w", os.path.join(path_outside, "inner")], "/exit\n", configuration_write=False)
-			self.assertEqual(code, 0, err)
-			self.assertNotIn("trust?", err)
+			os.makedirs(os.path.join(directory_outside, "inner"))
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", os.path.join(directory_outside, "inner")], "/exit\n", is_configuration_written=False)
+			self.assertEqual(code_exit, 0, text_error)
+			self.assertNotIn("trust?", text_error)
 
 	def test_no_keeps_the_error(self):
 
-		# use to check a no refuses
+		# use to check no refuses
 
 		with Environment() as environment:
-			path_outside = os.path.join(os.path.realpath(environment.temporary.name), "outside")
-			os.makedirs(path_outside)
-			code, out, err = ada_run_terminal(environment, ["-w", path_outside], "n\n")
-			self.assertEqual(code, 2)
-			self.assertIn("trusted directories list", err)
-			self.assertEqual(roots_read(environment), [environment.root])
+			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
+			os.makedirs(directory_outside)
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "n\n")
+			self.assertEqual(code_exit, 2)
+			self.assertIn("trusted directories list", text_error)
+			self.assertEqual(roots_read(environment), [environment.directory_root])
 
 	def test_one_shot_and_system_root_never_ask(self):
 
 		# use to check runs that never ask
 
 		with Environment() as environment:
-			path_outside = os.path.join(os.path.realpath(environment.temporary.name), "outside")
-			os.makedirs(path_outside)
-			code, out, err = ada_run_terminal(environment, ["-w", path_outside, "-p", "hello"], "y\n")
-			self.assertEqual(code, 2)
-			self.assertNotIn("trust?", err)
-			code, out, err = ada_run_terminal(environment, ["-w", os.sep], "y\n")
-			self.assertEqual(code, 2)
-			self.assertNotIn("trust?", err)
-			self.assertEqual(roots_read(environment), [environment.root])
+			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
+			os.makedirs(directory_outside)
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside, "-p", "hello"], "y\n")
+			self.assertEqual(code_exit, 2)
+			self.assertNotIn("trust?", text_error)
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", os.sep], "y\n")
+			self.assertEqual(code_exit, 2)
+			self.assertNotIn("trust?", text_error)
+			self.assertEqual(roots_read(environment), [environment.directory_root])
 
 	def test_resize_redraws_the_whole_question(self):
 
-		# use to check a terminal resize brings the question lines back
+		# use to check resize redraws the question
 
 		import io, signal
-		from unittest import mock
+		from unittest import mock as module_mock
 		from ada_agent import command_line
 
 		handlers = {}
 
-		def handler_set(number, handler):
+		def handler_set(number_signal, handler):
 
-			# use to keep the handler instead of installing it
+			# use to keep the handler
 
-			handler_previous = handlers.get(number, signal.SIG_DFL)
-			handlers[number] = handler
+			handler_previous = handlers.get(number_signal, signal.SIG_DFL)
+			handlers[number_signal] = handler
 			return handler_previous
 
 		def answer_give(prompt):
@@ -113,7 +115,7 @@ class TrustTests(unittest.TestCase):
 			return "y"
 
 		output = io.StringIO()
-		with mock.patch.object(sys.stdin, "isatty", return_value=True), mock.patch.dict(sys.modules, {"readline": None}), mock.patch.object(signal, "signal", side_effect=handler_set), mock.patch("builtins.input", side_effect=answer_give), mock.patch.object(sys, "stderr", output):
+		with module_mock.patch.object(sys.stdin, "isatty", return_value=True), module_mock.patch.dict(sys.modules, {"readline": None}), module_mock.patch.object(signal, "signal", side_effect=handler_set), module_mock.patch("builtins.input", side_effect=answer_give), module_mock.patch.object(sys, "stderr", output):
 			del sys.modules["readline"]
 			self.assertTrue(command_line.trust_ask("/outside"))
 		text = output.getvalue()
@@ -121,7 +123,7 @@ class TrustTests(unittest.TestCase):
 		self.assertIn("\x1b[3A\x1b[J", text)
 		self.assertIs(handlers[signal.SIGWINCH], signal.SIG_DFL)
 
-class CliTests(unittest.TestCase):
+class CommandLineTests(unittest.TestCase):
 	def test_invalid_workspace_is_concise(self):
 
 		# use to check invalid workspace is concise
@@ -131,48 +133,50 @@ class CliTests(unittest.TestCase):
 			self.assertEqual(result.returncode, 2)
 			self.assertNotIn("Traceback", result.stderr)
 			self.assertIn("[  𐄂  ] Not a directory", result.stderr)
-			result = ada_run(environment, ["--workspace", environment.temporary.name])
+			result = ada_run(environment, ["--workspace", environment.directory_temporary.name])
 			self.assertNotIn("Traceback", result.stderr)
 			self.assertIn("Directory not trusted", result.stderr)
 
-	def test_bad_config_is_concise(self):
+	def test_invalid_configuration_is_concise(self):
 
-		# use to check bad config is concise
+		# use to check invalid configuration is concise
 
 		with Environment() as environment:
-			open(os.path.join(environment.directory_configuration, "configuration.json"), "w").write("{bad")
-			env = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.datadir}
-			result = subprocess.run([sys.executable, ADA, "-w", environment.directory_workspace], capture_output=True, text=True, env=env)
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+				handle.write("{bad")
+			environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data}
+			result = subprocess.run([sys.executable, ADA, "-w", environment.directory_workspace], capture_output=True, text=True, env=environment_variables)
 			self.assertEqual(result.returncode, 2)
 			self.assertNotIn("Traceback", result.stderr)
 
-	def test_one_shot_json_stats_and_session_resume(self):
+	def test_one_shot_json_statistics_and_session_resume(self):
 
-		# use to check one shot resume
+		# use to check one shot and resume
 
-		with Environment({"a.py": "x = 1\n"}) as environment:
-			mock = MockOllama([chunks_call(("read", {"path": "a.py"}), pe=300, ev=10), chunks_text("it is x", pe=400, ev=5), chunks_text("again", pe=450, ev=2)])
-			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "what is in a.py", "--json-statistics", "-v", "2"], mock=mock)
+		with Environment({"module.py": "value = 1\n"}) as environment:
+			server_mock = MockOllama([chunks_call(("read", {"path": "module.py"}), count_prompt=300, count_generated=10), chunks_text("it is x", count_prompt=400, count_generated=5), chunks_text("again", count_prompt=450, count_generated=2)])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "what is in module.py", "--json-statistics", "-v", "2"], server_mock=server_mock)
 			self.assertEqual(result.returncode, 0, result.stderr)
-			out = json.loads(result.stdout.strip().splitlines()[-1])
-			self.assertEqual(out["statistics"]["passes"], 2)
-			self.assertEqual(out["statistics"]["tool_calls"], 1)
-			self.assertEqual(out["text"], "it is x")
-			self.assertIn("[  ▷  ] read a.py", result.stderr)
-			files = os.listdir(os.path.join(environment.datadir, "sessions"))
+			output_json = json.loads(result.stdout.strip().splitlines()[-1])
+			self.assertEqual(output_json["statistics"]["passes"], 2)
+			self.assertEqual(output_json["statistics"]["tool_calls"], 1)
+			self.assertEqual(output_json["text"], "it is x")
+			self.assertIn("[  ▷  ] read module.py", result.stderr)
+			files = os.listdir(os.path.join(environment.directory_data, "sessions"))
 			self.assertEqual(len(files), 1)
-			r2 = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--json-statistics"], mock=mock)
-			self.assertEqual(r2.returncode, 0, r2.stderr)
-			sent = mock.requests[2]["messages"]
+			result_second = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--json-statistics"], server_mock=server_mock)
+			self.assertEqual(result_second.returncode, 0, result_second.stderr)
+			sent = server_mock.requests[2]["messages"]
 			self.assertEqual([message["role"] for message in sent], ["system", "user", "assistant", "tool", "assistant", "user"])
 			self.assertIn("Workspace:", sent[0]["content"])
-			sess = json.load(open(os.path.join(environment.datadir, "sessions", files[0])))
-			self.assertEqual(sess["statistics"]["passes"], 3)
-			mock.close()
+			with open(os.path.join(environment.directory_data, "sessions", files[0])) as handle:
+				session_saved = json.load(handle)
+			self.assertEqual(session_saved["statistics"]["passes"], 3)
+			server_mock.close()
 
 	def test_ollama_down_is_concise_and_nonzero(self):
 
-		# use to check ollama down
+		# use to check Ollama down
 
 		with Environment() as environment:
 			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"])
@@ -185,9 +189,9 @@ class CliTests(unittest.TestCase):
 		# use to check interactive slash commands
 
 		with Environment() as environment:
-			mock = MockOllama([chunks_text("hello", pe=500, ev=3)])
-			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/statistics\n/context\n/sessions\n/model foo:1\n/configuration\n/reset\n/bogus\n/exit\n", mock=mock)
-			mock.close()
+			server_mock = MockOllama([chunks_text("hello", count_prompt=500, count_generated=3)])
+			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/statistics\n/context\n/sessions\n/model foo:1\n/configuration\n/reset\n/bogus\n/exit\n", server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "Context: about", "Model set: foo:1.", "Instructions: built-in", "Session started:"):
 				self.assertIn(needle, result.stdout, needle)
@@ -195,21 +199,21 @@ class CliTests(unittest.TestCase):
 
 	def test_chat_has_no_tools_or_folder(self):
 
-		# use to check a chat sends no tools or instructions and keeps its own sessions
+		# use to check chat sends no tools
 
 		with Environment() as environment:
-			mock = MockOllama([chunks_text("hello"), chunks_text("moved")])
-			result = ada_run(environment, ["--chat", "-w", "/nowhere-ada"], stdin="hi\n/help\ncd ..\n/sessions\n/statistics\n/exit\n", mock=mock)
-			mock.close()
+			server_mock = MockOllama([chunks_text("hello"), chunks_text("moved")])
+			result = ada_run(environment, ["--chat", "-w", "/nowhere-ada"], stdin="hi\n/help\ncd ..\n/sessions\n/statistics\n/exit\n", server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertNotIn("trusted directories", result.stderr)
-			self.assertEqual([request["tools"] for request in mock.requests], [[], []])
-			self.assertNotIn("system", [message["role"] for request in mock.requests for message in request["messages"]])
-			self.assertNotIn("think", mock.requests[0])
+			self.assertEqual([request["tools"] for request in server_mock.requests], [[], []])
+			self.assertNotIn("system", [message["role"] for request in server_mock.requests for message in request["messages"]])
+			self.assertNotIn("think", server_mock.requests[0])
 
 			# a plain cd is only words in a chat
 
-			self.assertEqual(mock.requests[1]["messages"][-1]["content"], "cd ..")
+			self.assertEqual(server_mock.requests[1]["messages"][-1]["content"], "cd ..")
 			self.assertIn("· chat ] ─", result.stdout)
 			self.assertNotIn("/cd", result.stdout)
 			self.assertIn("-chat-", result.stdout)
@@ -219,23 +223,23 @@ class CliTests(unittest.TestCase):
 
 	def test_think_flag(self):
 
-		# use to check thinking is asked for, shown and turned off
+		# use to check the thinking flag
 
 		with Environment() as environment:
 			chunk_thinking = {"message": {"role": "assistant", "content": "", "thinking": "pondering"}, "done": False}
-			mock = MockOllama([[chunk_thinking] + chunks_text("answer"), chunks_text("plain")])
-			result = ada_run(environment, ["--chat", "--think"], stdin="hi\n/exit\n", mock=mock)
+			server_mock = MockOllama([[chunk_thinking] + chunks_text("answer"), chunks_text("plain")])
+			result = ada_run(environment, ["--chat", "--think"], stdin="hi\n/exit\n", server_mock=server_mock)
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertTrue(mock.requests[0]["think"])
+			self.assertTrue(server_mock.requests[0]["think"])
 			self.assertIn("pondering", result.stdout)
-			result = ada_run(environment, ["-w", environment.directory_workspace, "--think", "false"], stdin="hi\n/exit\n", mock=mock)
-			mock.close()
+			result = ada_run(environment, ["-w", environment.directory_workspace, "--think", "false"], stdin="hi\n/exit\n", server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIs(mock.requests[1]["think"], False)
+			self.assertIs(server_mock.requests[1]["think"], False)
 
 	def test_blank_lines_around_responses(self):
 
-		# use to check every response sits between blank lines
+		# use to check responses sit between blank lines
 
 		with Environment() as environment:
 			result = ada_run(environment, ["--chat"], stdin="/sessions\n/bogus\n/exit\n")
@@ -243,30 +247,33 @@ class CliTests(unittest.TestCase):
 			self.assertEqual(result.stderr, "\n" * 3 + "[  𐄂  ] Not a command: /bogus. Type '/help' to see them all.\n" + "\n" * 3)
 
 	def test_thinking_is_parted_from_the_answer(self):
+
+		# use to check thinking sits apart
+
 		import io
-		from unittest import mock
+		from unittest import mock as module_mock
 		from ada_agent.command_line import Terminal
 		from ada_agent.messages import INDENT
 		terminal = Terminal({"color": "never"})
 		terminal.is_indented = True
-		with mock.patch("sys.stdout", new=io.StringIO()) as stream, mock.patch("shutil.get_terminal_size", return_value=os.terminal_size((40, 10))):
+		with module_mock.patch("sys.stdout", new=io.StringIO()) as stream_output, module_mock.patch("shutil.get_terminal_size", return_value=os.terminal_size((40, 10))):
 			terminal.thinking_stream("a thou")
 			terminal.thinking_stream("ght")
 			terminal.stream("the answer")
 			terminal.stream_end()
-		self.assertEqual(stream.getvalue(), f"{INDENT}a thought\n\n{INDENT}the answer\n")
+		self.assertEqual(stream_output.getvalue(), f"{INDENT}a thought\n\n{INDENT}the answer\n")
 
 	def test_blocks_are_parted_by_blank_lines(self):
 
-		# use to check that the approval, the action, the answer and the summary each sit under a blank line
+		# use to check blocks sit apart
 
 		import io
-		from unittest import mock
+		from unittest import mock as module_mock
 		from ada_agent.command_line import Terminal
 		terminal = Terminal({"color": "never", "verbosity": 1}, interactive=True)
 		terminal.is_indented = False
 		output = io.StringIO()
-		with mock.patch("sys.stdout", new=output), mock.patch("sys.stderr", new=output), mock.patch("builtins.input", return_value="a"):
+		with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", return_value="a"):
 			terminal.approval_ask("shell pwd", "arbitrary command", "")
 			terminal.tool_announce("shell pwd")
 			terminal.stream("the answer")
@@ -276,7 +283,7 @@ class CliTests(unittest.TestCase):
 
 	def test_session_line_fills_the_width(self):
 
-		# use to check the session sits at the right edge and the path shortens first
+		# use to check the header fills the width
 
 		from ada_agent.command_line import header_build
 		for width in (100, 70, 40):
@@ -286,32 +293,35 @@ class CliTests(unittest.TestCase):
 		self.assertIn("· …", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 70, False))
 
 	def test_answer_lines_are_indented(self):
+
+		# use to check answer lines indent
+
 		import io
-		from unittest import mock
+		from unittest import mock as module_mock
 		from ada_agent.command_line import Terminal
 		from ada_agent.messages import INDENT
 		terminal = Terminal({"color": "never"})
 		terminal.is_indented = True
-		with mock.patch("sys.stdout", new=io.StringIO()) as stream, mock.patch("shutil.get_terminal_size", return_value=os.terminal_size((20, 10))):
+		with module_mock.patch("sys.stdout", new=io.StringIO()) as stream_output, module_mock.patch("shutil.get_terminal_size", return_value=os.terminal_size((20, 10))):
 			terminal.stream("first li")
 			terminal.stream("ne\n\n  code\n")
 			terminal.stream("one two three")
 			terminal.stream_end()
-		self.assertEqual(stream.getvalue(), f"{INDENT}first line\n\n{INDENT}  code\n{INDENT}one two\n{INDENT}three\n")
+		self.assertEqual(stream_output.getvalue(), f"{INDENT}first line\n\n{INDENT}  code\n{INDENT}one two\n{INDENT}three\n")
 
 	def test_tab_completes_slash_commands(self):
 
 		# use to check slash command completion
 
 		import readline
-		from unittest import mock
+		from unittest import mock as module_mock
 		from ada_agent import command_line
 
 		def matches_list(line, text):
 
 			# use to collect every match for a line
 
-			with mock.patch.object(readline, "get_line_buffer", return_value=line), mock.patch.object(readline, "get_begidx", return_value=len(line) - len(text)):
+			with module_mock.patch.object(readline, "get_line_buffer", return_value=line), module_mock.patch.object(readline, "get_begidx", return_value=len(line) - len(text)):
 				matches = []
 				while (match := command_line.command_complete(text, len(matches))) is not None:
 					matches.append(match)
@@ -328,46 +338,47 @@ class CliTests(unittest.TestCase):
 
 	def test_folder_switch(self):
 
-		# use to check /cd and a plain cd never reach the model
+		# use to check directory switches stay local
 
 		with Environment() as environment:
-			os.makedirs(os.path.join(environment.root, "other"))
-			mock = MockOllama([])
-			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="cd ../other\n/cd ../ws\ncd /nowhere-ada\n/exit\n", mock=mock)
-			mock.close()
+			os.makedirs(os.path.join(environment.directory_root, "other"))
+			server_mock = MockOllama([])
+			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="cd ../other\n/cd ../workspace\ncd /nowhere-ada\n/exit\n", server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertEqual(mock.requests, [])
-			self.assertIn(f"{os.path.join(environment.root, 'other')} ] ─", result.stdout)
+			self.assertEqual(server_mock.requests, [])
+			self.assertIn(f"{os.path.join(environment.directory_root, 'other')} ] ─", result.stdout)
 			self.assertEqual(result.stdout.count(f"{environment.directory_workspace} ] ─"), 2)
 			self.assertIn("nowhere-ada", result.stderr)
 
 	def test_warm_up_flag_uses_the_latest_folder(self):
 
-		# use to check the login warm-up
+		# use to check the login warm up
 
 		with Environment() as environment:
-			other = os.path.join(environment.root, "other")
-			os.makedirs(other)
-			mock = MockOllama([chunks_text("one", pe=10, ev=1), chunks_text("", pe=800, ev=1)])
-			ada_run(environment, ["-w", other, "-p", "hi"], mock=mock)
+			directory_other = os.path.join(environment.directory_root, "other")
+			os.makedirs(directory_other)
+			server_mock = MockOllama([chunks_text("one", count_prompt=10, count_generated=1), chunks_text("", count_prompt=800, count_generated=1)])
+			ada_run(environment, ["-w", directory_other, "-p", "hi"], server_mock=server_mock)
 
 			# a newer session outside the roots is skipped
 
-			outside = os.path.realpath(environment.temporary.name)
-			session = {"id": "zz-outside", "workspace": outside, "updated": "9999", "messages": []}
-			json.dump(session, open(os.path.join(environment.datadir, "sessions", "zz-outside.json"), "w"))
-			result = ada_run(environment, ["-W"], mock=mock)
-			mock.close()
+			directory_outside = os.path.realpath(environment.directory_temporary.name)
+			session = {"id": "zz-outside", "workspace": directory_outside, "updated": "9999", "messages": []}
+			with open(os.path.join(environment.directory_data, "sessions", "zz-outside.json"), "w") as handle:
+				json.dump(session, handle)
+			result = ada_run(environment, ["-W"], server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn(f"Loaded qwen3-coder:30b for {other}", result.stdout)
-			self.assertIn(f"Workspace: {other}", mock.requests[1]["messages"][0]["content"])
+			self.assertIn(f"Loaded qwen3-coder:30b for {directory_other}", result.stdout)
+			self.assertIn(f"Workspace: {directory_other}", server_mock.requests[1]["messages"][0]["content"])
 
 	def test_warm_up_flag_gives_up_on_errors(self):
 
-		# use to check a model error is not retried
+		# use to check model errors are not retried
 
 		with Environment() as environment:
-			result = ada_run(environment, ["--warm-up", "-w", environment.directory_workspace], mock=MockOllama([]))
+			result = ada_run(environment, ["--warm-up", "-w", environment.directory_workspace], server_mock=MockOllama([]))
 			self.assertEqual(result.returncode, 1)
 			self.assertIn("Ollama error: 500", result.stderr)
 
@@ -376,11 +387,12 @@ class CliTests(unittest.TestCase):
 		# use to check migrate flag
 
 		with Environment() as environment:
-			os.makedirs(environment.datadir, exist_ok=True)
-			json.dump({"messages": [{"role": "user", "content": "old"}]}, open(os.path.join(environment.datadir, "session.json"), "w"))
+			os.makedirs(environment.directory_data, exist_ok=True)
+			with open(os.path.join(environment.directory_data, "session.json"), "w") as handle:
+				json.dump({"messages": [{"role": "user", "content": "old"}]}, handle)
 			result = ada_run(environment, ["--migrate"])
 			self.assertIn("Old session moved", result.stdout)
-			self.assertTrue(os.path.exists(os.path.join(environment.datadir, "session.json")))
+			self.assertTrue(os.path.exists(os.path.join(environment.directory_data, "session.json")))
 
 class ProfileTests(unittest.TestCase):
 	def test_profile_options_reach_ollama(self):
@@ -388,60 +400,60 @@ class ProfileTests(unittest.TestCase):
 		# use to check profile options are sent
 
 		with Environment() as environment:
-			mock = MockOllama([chunks_text("one"), chunks_text("two")])
+			server_mock = MockOllama([chunks_text("one"), chunks_text("two")])
 			arguments = ["-w", environment.directory_workspace, "-p", "hi", "--context", "4096", "--output", "99",
 						 "--temperature", "0.5", "--threads", "3", "--keep-alive", "10m"]
-			result = ada_run(environment, arguments, mock=mock)
+			result = ada_run(environment, arguments, server_mock=server_mock)
 			self.assertEqual(result.returncode, 0, result.stderr)
-			request = mock.requests[0]
+			request = server_mock.requests[0]
 			self.assertEqual(request["options"], {"num_ctx": 4096, "num_predict": 99, "temperature": 0.5, "num_thread": 3})
 			self.assertEqual(request["keep_alive"], "10m")
-			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"], mock=mock)
-			mock.close()
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"], server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertNotIn("num_thread", mock.requests[1]["options"])
-			self.assertEqual(mock.requests[1]["keep_alive"], -1)
+			self.assertNotIn("num_thread", server_mock.requests[1]["options"])
+			self.assertEqual(server_mock.requests[1]["keep_alive"], -1)
 
 	def test_save_keeps_profile(self):
 
 		# use to check saved settings stay
 
 		with Environment() as environment:
-			directory_extra = os.path.join(environment.root, "extra")
+			directory_extra = os.path.join(environment.directory_root, "extra")
 			os.makedirs(directory_extra)
-			mock = MockOllama([chunks_text("one")])
+			server_mock = MockOllama([chunks_text("one")])
 			arguments = ["-w", environment.directory_workspace, "-p", "hi", "--context", "4096", "--keep-alive", "300",
 						 "--think", "false", "--root", directory_extra, "--ignore", "build/", "--save"]
-			result = ada_run(environment, arguments, mock=mock)
-			mock.close()
+			result = ada_run(environment, arguments, server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn("Settings saved", result.stderr)
-			saved = jsonc.text_parse(open(os.path.join(environment.directory_configuration, "configuration.json")).read())
+			saved = jsonc.text_parse(file_read(os.path.join(environment.directory_configuration, "configuration.json")))
 			self.assertEqual(saved["context"], 4096)
 			self.assertEqual(saved["keep_alive"], 300)
 			self.assertIs(saved["think"], False)
-			self.assertEqual(saved["roots"], [environment.root, directory_extra])
+			self.assertEqual(saved["roots"], [environment.directory_root, directory_extra])
 			self.assertEqual(saved["ignore"], ["build/"])
 			self.assertNotIn("output", saved)
 
 	def test_root_option_trusts_for_one_run(self):
 
-		# use to check an added root is trusted
+		# use to check added roots are trusted
 
 		with Environment() as environment:
-			directory_outside = os.path.join(os.path.dirname(environment.root), "outside")
+			directory_outside = os.path.join(os.path.dirname(environment.directory_root), "outside")
 			os.makedirs(directory_outside)
-			mock = MockOllama([chunks_text("one")])
-			result = ada_run(environment, ["-w", directory_outside, "-p", "hi"], mock=mock)
+			server_mock = MockOllama([chunks_text("one")])
+			result = ada_run(environment, ["-w", directory_outside, "-p", "hi"], server_mock=server_mock)
 			self.assertNotEqual(result.returncode, 0)
-			result = ada_run(environment, ["-w", directory_outside, "-p", "hi", "--root", directory_outside], mock=mock)
-			mock.close()
+			result = ada_run(environment, ["-w", directory_outside, "-p", "hi", "--root", directory_outside], server_mock=server_mock)
+			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertEqual(roots_read(environment), [environment.root])
+			self.assertEqual(roots_read(environment), [environment.directory_root])
 
 	def test_bad_profile_values_refused(self):
 
-		# use to check bad values are refused
+		# use to check invalid values are refused
 
 		with Environment() as environment:
 			for arguments in (["--keep-alive", "10x"], ["--context", "big"], ["--color", "pink"], ["--context", "100"], ["--root", "/"], ["--save"]):

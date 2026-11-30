@@ -3,12 +3,12 @@
 import os
 import sys
 
-here = os.path.dirname(os.path.realpath(__file__))
-for candidate in (os.environ.get("ADA_LIBRARY", ""),
-				  os.path.join(here, "source"),
-				  os.path.join(here, "..", "share", "ada", "library")):
-	if candidate and os.path.isdir(os.path.join(candidate, "ada_agent")):
-		sys.path.insert(0, os.path.realpath(candidate))
+directory_launcher = os.path.dirname(os.path.realpath(__file__))
+for directory_candidate in (os.environ.get("ADA_LIBRARY", ""),
+				  os.path.join(directory_launcher, "source"),
+				  os.path.join(directory_launcher, "..", "share", "ada", "library")):
+	if directory_candidate and os.path.isdir(os.path.join(directory_candidate, "ada_agent")):
+		sys.path.insert(0, os.path.realpath(directory_candidate))
 		break
 else:
 	sys.exit("ada: error: ada_agent package not found (reinstall with install.sh)")

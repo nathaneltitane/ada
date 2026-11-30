@@ -18,7 +18,7 @@ PROTECTED_NAMES = [
 	".git-credentials", "git-credentials", "git-token", ".credentials.json", "secrets.*",
 ]
 PROTECTED_DIRECTORIES = {".git", ".ssh", ".gnupg", ".aws", ".kube", ".ada"}
-PROTECTED_OK = {".env.example", ".env.sample", ".env.template"}
+PROTECTED_EXCEPTIONS = {".env.example", ".env.sample", ".env.template"}
 
 # path outside the workspace
 
@@ -48,7 +48,7 @@ def protected_check(path_relative: str) -> bool:
 	name = parts[-1]
 	if name in PROTECTED_DIRECTORIES:
 		return True
-	if name in PROTECTED_OK:
+	if name in PROTECTED_EXCEPTIONS:
 		return False
 	return any(fnmatch.fnmatch(name, pattern) for pattern in PROTECTED_NAMES)
 
@@ -56,32 +56,32 @@ def _pattern_convert(pattern: str) -> re.Pattern:
 
 	# use to convert a glob to regex
 
-	out, index = "", 0
+	text_regex, index = "", 0
 	while index < len(pattern):
 		character = pattern[index]
 		if character == "*":
 			if pattern[index:index + 3] == "**/":
-				out += "(?:.*/)?"
+				text_regex += "(?:.*/)?"
 				index += 3
 				continue
 			if pattern[index:index + 2] == "**":
-				out += ".*"
+				text_regex += ".*"
 				index += 2
 				continue
-			out += "[^/]*"
+			text_regex += "[^/]*"
 		elif character == "?":
-			out += "[^/]"
+			text_regex += "[^/]"
 		elif character == "[":
-			end = pattern.find("]", index + 1)
-			if end == -1:
-				out += re.escape(character)
+			index_end = pattern.find("]", index + 1)
+			if index_end == -1:
+				text_regex += re.escape(character)
 			else:
-				out += pattern[index:end + 1]
-				index = end
+				text_regex += pattern[index:index_end + 1]
+				index = index_end
 		else:
-			out += re.escape(character)
+			text_regex += re.escape(character)
 		index += 1
-	return re.compile("^" + out + "$")
+	return re.compile("^" + text_regex + "$")
 
 def glob_match(pattern: str, path_relative: str) -> bool:
 
@@ -101,8 +101,8 @@ class IgnoreRules:
 
 		self.directories: set[str] = set()
 		self.globs: list[str] = []
-		for raw in patterns:
-			pattern = raw.strip()
+		for pattern_raw in patterns:
+			pattern = pattern_raw.strip()
 			if not pattern or pattern.startswith("#") or pattern.startswith("!"):
 				continue
 			if pattern.endswith("/"):
@@ -110,21 +110,21 @@ class IgnoreRules:
 			else:
 				self.globs.append(pattern)
 
-	def hidden_check(self, path_relative: str, is_dir: bool = False) -> bool:
+	def hidden_check(self, path_relative: str, is_directory: bool = False) -> bool:
 
 		# use to check if a path is ignored
 
 		parts = path_relative.split("/")
-		check = parts if is_dir else parts[:-1]
-		if any(name_part in self.directories for name_part in check):
+		parts_check = parts if is_directory else parts[:-1]
+		if any(name_part in self.directories for name_part in parts_check):
 			return True
-		if not is_dir and any(glob_match(glob_pattern, path_relative) for glob_pattern in self.globs):
+		if not is_directory and any(glob_match(glob_pattern, path_relative) for glob_pattern in self.globs):
 			return True
-		if is_dir and any(glob_match(glob_pattern, path_relative) for glob_pattern in self.globs):
+		if is_directory and any(glob_match(glob_pattern, path_relative) for glob_pattern in self.globs):
 			return True
 		return False
 
-def ignore_load(directory_configuration: str, extra: list[str], workspace: str | None = None, use_gitignore: bool = False) -> IgnoreRules:
+def ignore_load(directory_configuration: str, patterns_extra: list[str], workspace: str | None = None, use_gitignore: bool = False) -> IgnoreRules:
 
 	# use to collect the ignore patterns
 
@@ -138,7 +138,7 @@ def ignore_load(directory_configuration: str, extra: list[str], workspace: str |
 				patterns = handle.read().splitlines()
 		except OSError:
 			pass
-	patterns += list(extra)
+	patterns += list(patterns_extra)
 	if use_gitignore and workspace:
 		try:
 			with open(os.path.join(workspace, ".gitignore"), encoding="utf-8") as handle:
@@ -150,19 +150,19 @@ def ignore_load(directory_configuration: str, extra: list[str], workspace: str |
 # workspace root and paths
 
 class Workspace:
-	def __init__(self, root: str, allowed_roots: list[str], directory_ignore: str, extra_ignore: list[str] | None = None,
+	def __init__(self, root: str, allowed_roots: list[str], directory_ignore: str, patterns_ignore_extra: list[str] | None = None,
 				 paths_protected: list[str] | None = None):
 
 		# use to open a workspace inside the roots
 
-		real = os.path.realpath(os.path.expanduser(root))
-		if not os.path.isdir(real):
+		path_real = os.path.realpath(os.path.expanduser(root))
+		if not os.path.isdir(path_real):
 			raise PathError(f"Not a directory: {root}.")
-		if not any(self.inside_check(real, root_allowed) for root_allowed in allowed_roots):
-			raise OutsideRootsError(real)
-		self.root = real
+		if not any(self.inside_check(path_real, root_allowed) for root_allowed in allowed_roots):
+			raise OutsideRootsError(path_real)
+		self.root = path_real
 		self.is_git = self._git_detect()
-		self.ignore = ignore_load(directory_ignore, extra_ignore or [], real, use_gitignore=not self.is_git)
+		self.ignore = ignore_load(directory_ignore, patterns_ignore_extra or [], path_real, use_gitignore=not self.is_git)
 
 		# store protected paths
 
@@ -181,11 +181,11 @@ class Workspace:
 
 		return os.path.exists(os.path.join(self.root, ".git"))
 
-	def path_relativize(self, abspath: str) -> str:
+	def path_relativize(self, path_absolute: str) -> str:
 
 		# use to make a path workspace relative
 
-		return os.path.relpath(abspath, self.root).replace(os.sep, "/")
+		return os.path.relpath(path_absolute, self.root).replace(os.sep, "/")
 
 	def path_resolve(self, path: str, *, must_exist: bool = True, allow_protected: bool = False) -> str:
 
@@ -196,15 +196,15 @@ class Workspace:
 		candidate = path if os.path.isabs(path) else os.path.join(self.root, path)
 		candidate = os.path.normpath(candidate)
 		if os.path.lexists(candidate):
-			real = os.path.realpath(candidate)
+			path_real = os.path.realpath(candidate)
 		else:
 			if must_exist:
 				raise PathError(f"not found: {path}")
 			parent = os.path.realpath(os.path.dirname(candidate))
-			real = os.path.join(parent, os.path.basename(candidate))
-		if not self.inside_check(real, self.root):
+			path_real = os.path.join(parent, os.path.basename(candidate))
+		if not self.inside_check(path_real, self.root):
 			raise PathError(f"path escapes workspace: {path}")
-		path_relative = self.path_relativize(real)
+		path_relative = self.path_relativize(path_real)
 		if not allow_protected and protected_check(path_relative):
 			raise PathError(f"protected path: {path_relative}")
 
@@ -213,7 +213,7 @@ class Workspace:
 		lexical = self.path_relativize(candidate) if self.inside_check(candidate, self.root) else path_relative
 		if not allow_protected and protected_check(lexical):
 			raise PathError(f"protected path: {lexical}")
-		return real
+		return path_real
 
 	def change_check(self, path: str) -> str | None:
 
@@ -270,11 +270,11 @@ class Workspace:
 
 	# -- enumeration --------------------------------------------------------
 
-	def files_iterate(self, subdir: str = "", include_ignored: bool = False, deadline: float | None = None) -> Iterator[tuple[str, bool]]:
+	def files_iterate(self, path_subdirectory: str = "", include_ignored: bool = False, deadline: float | None = None) -> Iterator[tuple[str, bool]]:
 
 		# use to list workspace files
 
-		prefix = subdir.strip("/")
+		prefix = path_subdirectory.strip("/")
 		if self.is_git:
 			names = self._git_files_list(prefix)
 			if names is not None:
@@ -298,7 +298,7 @@ class Workspace:
 		# use to list files known to git
 
 		try:
-			out = subprocess.run(
+			result_process = subprocess.run(
 				["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
 				+ (["--", prefix] if prefix else []),
 				cwd=self.root, capture_output=True, timeout=20,
@@ -306,9 +306,9 @@ class Workspace:
 			)
 		except (OSError, subprocess.SubprocessError):
 			return None
-		if out.returncode != 0:
+		if result_process.returncode != 0:
 			return None
-		names = sorted({entry_name for entry_name in out.stdout.decode("utf-8", "replace").split("\x00") if entry_name})
+		names = sorted({entry_name for entry_name in result_process.stdout.decode("utf-8", "replace").split("\x00") if entry_name})
 		return [entry_name for entry_name in names if os.path.lexists(os.path.join(self.root, entry_name))]
 
 	def _tree_walk(self, prefix: str, include_ignored: bool, deadline: float | None) -> Iterator[tuple[str, bool]]:
@@ -319,8 +319,8 @@ class Workspace:
 		while stack:
 			directory_relative = stack.pop()
 			try:
-				with os.scandir(os.path.join(self.root, directory_relative) if directory_relative else self.root) as iterator:
-					entries = sorted(iterator, key=lambda directory_entry: directory_entry.name)
+				with os.scandir(os.path.join(self.root, directory_relative) if directory_relative else self.root) as iterator_entries:
+					entries = sorted(iterator_entries, key=lambda directory_entry: directory_entry.name)
 			except OSError:
 				continue
 			subdirectories = []
@@ -331,20 +331,20 @@ class Workspace:
 				if protected_check(path_relative):
 					continue
 				try:
-					is_dir = entry.is_dir(follow_symlinks=False)
-					is_file = entry.is_file(follow_symlinks=False)
+					is_directory = entry.is_dir(follow_symlinks=False)
+					is_regular = entry.is_file(follow_symlinks=False)
 				except OSError:
 					continue
 				if entry.is_symlink():
 					# skip links
 
 					continue
-				hidden = self.ignore.hidden_check(path_relative, is_dir)
-				if is_dir:
+				hidden = self.ignore.hidden_check(path_relative, is_directory)
+				if is_directory:
 					if hidden and not include_ignored:
 						continue
 					subdirectories.append(path_relative)
-				elif is_file:
+				elif is_regular:
 					if hidden and not include_ignored:
 						yield path_relative, True
 						continue
@@ -440,13 +440,13 @@ def git_environment_create() -> dict:
 
 	# use to build a clean git environment
 
-	env = {variable_name: variable_value for variable_name, variable_value in os.environ.items() if variable_name in ("PATH", "LANG", "LC_ALL", "HOME")}
-	env.update({
+	environment = {variable_name: variable_value for variable_name, variable_value in os.environ.items() if variable_name in ("PATH", "LANG", "LC_ALL", "HOME")}
+	environment.update({
 		"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_OPTIONAL_LOCKS": "0",
 		"GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "PAGER": "cat", "GIT_EXTERNAL_DIFF": "",
 		"GIT_ASKPASS": "/bin/false",
 	})
-	return env
+	return environment
 
 def binary_check(path: str) -> bool:
 

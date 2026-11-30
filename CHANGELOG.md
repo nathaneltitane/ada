@@ -10,7 +10,7 @@
 - A tool that failed three times on the same target (path, pattern or command) is refused for the rest of the request.
 - Context pruning puts the digest of dropped requests at the top of the kept request instead of a separate user message, and
   `prune_at`/`prune_to` are shares of the prompt budget (context minus `output`), the same limit as the hard stop.
-- Defaults: `output` 4096 (cut to half of the context), `max_steps` 50, and `context` 0, which reads `num_ctx` from the model file through
+- Defaults: `output` 4096 (cut to half of the context), `step_limit` 50, and `context` 0, which reads `num_ctx` from the model file through
   `/api/show` at start and on `/model` (16384 when the model sets none). At the step limit the model writes a short report without tools.
 - `project` lists the checks configured under `verify`, marked "(configured)", and detects `pytest` from `test_*.py` and `*_test.py` files anywhere.
 - Tool descriptions say when to use each tool and give an example call; plain parameters stay bare to keep the schema near 1,400 tokens.
@@ -21,6 +21,16 @@
 - The memory cap's systemd scope also sets `MemorySwapMax=0`, so swap does not count as room under the cap. The live benchmark reads commented settings.
 - `benchmarks/bench.py` is now `benchmarks/benchmark.py`, and its `--repo` option is `--repository`.
 - Documentation: ADA's `temperature` wins over the model file's own; `top_p`, `top_k` and the rest still come from the model file.
+- Full-word names, renamed outright (old names are no longer read; edit existing files):
+  - settings file `config.json` is now `configuration.json`, also in `<workspace>/.ada/`
+  - settings `max_steps` -> `step_limit`, `tool_chars` -> `tool_characters`, `preview_chars` -> `preview_characters`,
+    `memory_index_chars` -> `memory_index_characters`, `project_file_chars` -> `project_file_characters`,
+    `sandbox_memory_mb` -> `sandbox_memory_megabytes`, with the matching command line options
+  - option `--json-stats` -> `--json-statistics`; slash commands `/stats` -> `/statistics`, `/config` -> `/configuration`
+  - environment variables `ADA_CONFIG_DIR` -> `ADA_CONFIGURATION_DIRECTORY`, `ADA_DATA_DIR` -> `ADA_DATA_DIRECTORY`, `ADA_LIB` -> `ADA_LIBRARY`
+  - tool parameters `op` -> `operation` (git, memory) and `n` -> `count` (git log)
+  - statistics keys `*_s` -> `*_seconds`, `stats` -> `statistics` in sessions and `--json-statistics` output; older sessions still load
+  - modules `cli.py`, `config.py`, `stats.py` -> `command_line.py`, `configuration.py`, `statistics.py`
 
 ## 0.2.1
 - Protected locations: ADA's settings and data folders and the new `protected_paths` list (shell startup files, `~/.config/autostart`,

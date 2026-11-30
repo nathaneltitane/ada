@@ -19,78 +19,78 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADA = os.path.join(ROOT, "ada")
 sys.path.insert(0, os.path.join(ROOT, "source"))
 
-def ada_run(path_workspace, prompt, environment_run, extra=(), timeout=900):
+def ada_run(directory_workspace, prompt, environment_process, arguments_extra=(), seconds_timeout=900):
 
-	# use to run one prompt through ada
+	# run one prompt through ada
 
 	time_begin = time.monotonic()
-	process = subprocess.run([sys.executable, ADA, "-w", path_workspace, "-p", prompt, "--json-statistics", "-v", "1", *extra],
-						  capture_output=True, text=True, env=environment_run, timeout=timeout)
+	result_process = subprocess.run([sys.executable, ADA, "-w", directory_workspace, "-p", prompt, "--json-statistics", "-v", "1", *arguments_extra],
+						  capture_output=True, text=True, env=environment_process, timeout=seconds_timeout)
 	seconds_wall = time.monotonic() - time_begin
-	data = None
-	for line in reversed(process.stdout.strip().splitlines()):
+	result_json = None
+	for line in reversed(result_process.stdout.strip().splitlines()):
 		try:
-			data = json.loads(line)
+			result_json = json.loads(line)
 			break
 		except ValueError:
 			continue
-	return {"rc": process.returncode, "wall_seconds": round(seconds_wall, 2), "data": data, "stderr": process.stderr[-800:]}
+	return {"return_code": result_process.returncode, "wall_seconds": round(seconds_wall, 2), "output_json": result_json, "stderr": result_process.stderr[-800:]}
 
 def result_summarize(result):
 
-	# use to keep the measured fields
+	# keep the measured fields
 
-	if not result["data"]:
-		return {"error": result["stderr"] or "no output", "rc": result["rc"]}
-	stats = result["data"]["statistics"]
-	return {"rc": result["rc"], "stop": result["data"]["stop"], "answer": result["data"]["text"][:300], "wall_seconds": result["wall_seconds"],
-			"passes": stats["passes"], "tool_calls": stats["tool_calls"], "prompt_tokens_sum": stats["prompt_tokens"],
-			"generated": stats["generated_tokens"], "latest_context": stats["latest_context_tokens"],
-			"context_estimated": stats["context_estimated"], "load_seconds": round(stats["load_seconds"], 2),
-			"prompt_evaluation_seconds": round(stats["prompt_evaluation_seconds"], 2), "generation_seconds": round(stats["generation_seconds"], 2),
-			"tool_seconds": round(stats["tool_seconds"], 2), "approval_seconds": round(stats["approval_seconds"], 2),
-			"elapsed_seconds": round(stats["elapsed_seconds"], 2), "truncated": stats["truncated_results"], "prunes": stats["prune_events"],
-			"cached_tokens": "unavailable" if stats["cached_tokens"] is None else stats["cached_tokens"]}
+	if not result["output_json"]:
+		return {"error": result["stderr"] or "no output", "return_code": result["return_code"]}
+	statistics = result["output_json"]["statistics"]
+	return {"return_code": result["return_code"], "stop_reason": result["output_json"]["stop"], "answer": result["output_json"]["text"][:300], "wall_seconds": result["wall_seconds"],
+			"passes": statistics["passes"], "tool_calls": statistics["tool_calls"], "prompt_tokens_sum": statistics["prompt_tokens"],
+			"generated": statistics["generated_tokens"], "latest_context": statistics["latest_context_tokens"],
+			"context_estimated": statistics["context_estimated"], "load_seconds": round(statistics["load_seconds"], 2),
+			"prompt_evaluation_seconds": round(statistics["prompt_evaluation_seconds"], 2), "generation_seconds": round(statistics["generation_seconds"], 2),
+			"tool_seconds": round(statistics["tool_seconds"], 2), "approval_seconds": round(statistics["approval_seconds"], 2),
+			"elapsed_seconds": round(statistics["elapsed_seconds"], 2), "truncated": statistics["truncated_results"], "prune_events": statistics["prune_events"],
+			"cached_tokens": "unavailable" if statistics["cached_tokens"] is None else statistics["cached_tokens"]}
 
-def environment_make(temporary, roots, rules=(), verify=None, model=None):
+def environment_make(directory_temporary, list_roots, list_rules=(), checks_verify=None, name_model=None):
 
-	# use to build an isolated environment
+	# build isolated environment
 
 	from ada_agent import configuration as module_configuration, jsonc as module_jsonc
-	directory_configuration = os.path.join(temporary, "configuration")
+	directory_configuration = os.path.join(directory_temporary, "configuration")
 	os.makedirs(directory_configuration, exist_ok=True)
-	base = {}
+	settings_base = {}
 
-	# the user's settings file may hold comments
+	# parse user settings file
 
 	directory_user = module_configuration.configuration_locate()
 	configuration_user = os.path.join(directory_user, "configuration.json")
 	if os.path.exists(configuration_user):
-		base = module_jsonc.text_parse(open(configuration_user).read())
-	base["roots"] = list(roots) + base.get("roots", [])
-	if verify:
-		base["verify"] = verify
-	if model:
-		base["model"] = model
-	json.dump(base, open(os.path.join(directory_configuration, "configuration.json"), "w"))
-	json.dump({"version": 1, "autonomy": "guided", "defaults": {}, "rules": list(rules)}, open(os.path.join(directory_configuration, "permissions.json"), "w"))
-	for name in ("system.md", "ignore"):
-		source = os.path.join(directory_user, name)
-		shutil.copy(source if os.path.exists(source) else os.path.join(ROOT, "resources", "configuration", name), os.path.join(directory_configuration, name))
-	return {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(temporary, "data")}
+		settings_base = module_jsonc.text_parse(open(configuration_user).read())
+	settings_base["roots"] = list(list_roots) + settings_base.get("roots", [])
+	if checks_verify:
+		settings_base["verify"] = checks_verify
+	if name_model:
+		settings_base["model"] = name_model
+	json.dump(settings_base, open(os.path.join(directory_configuration, "configuration.json"), "w"))
+	json.dump({"version": 1, "autonomy": "guided", "defaults": {}, "rules": list(list_rules)}, open(os.path.join(directory_configuration, "permissions.json"), "w"))
+	for name_file in ("system.md", "ignore"):
+		path_source = os.path.join(directory_user, name_file)
+		shutil.copy(path_source if os.path.exists(path_source) else os.path.join(ROOT, "resources", "configuration", name_file), os.path.join(directory_configuration, name_file))
+	return {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(directory_temporary, "data")}
 
-def git_run(cwd, *arguments):
+def git_run(directory_working, *arguments):
 
-	# use to run git quietly
+	# run git quietly
 
-	return subprocess.run(["git", *arguments], cwd=cwd, capture_output=True, text=True,
-						  env={**os.environ, "GIT_AUTHOR_NAME": "b", "GIT_AUTHOR_EMAIL": "b@b", "GIT_COMMITTER_NAME": "b", "GIT_COMMITTER_EMAIL": "b@b"})
+	return subprocess.run(["git", *arguments], cwd=directory_working, capture_output=True, text=True,
+						  env={**os.environ, "GIT_AUTHOR_NAME": "benchmark", "GIT_AUTHOR_EMAIL": "benchmark@localhost", "GIT_COMMITTER_NAME": "benchmark", "GIT_COMMITTER_EMAIL": "benchmark@localhost"})
 
 # ---------------------------------------------------------------- offline
 
 def benchmark_offline(arguments):
 
-	# use to time the tools without model
+	# time tools without model
 
 	from ada_agent import configuration as module_configuration, project, tools as module_tools, context
 	from ada_agent.filesystem import Workspace
@@ -100,46 +100,46 @@ def benchmark_offline(arguments):
 	measurements["startup_seconds"] = round(time.monotonic() - time_begin, 3)
 	system = open(os.path.join(ROOT, "resources", "configuration", "system.md")).read() + "\nWorkspace: /home/user/projects/example"
 	measurements["initial_prompt_tokens_estimated"] = context.tokens_estimate([{"role": "system", "content": system}], module_tools.TOOLS)
-	measurements["tool_schema_chars"] = len(json.dumps(module_tools.TOOLS, separators=(",", ":")))
-	with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
-		repository = os.path.join(temporary, "big")
+	measurements["tool_schema_characters"] = len(json.dumps(module_tools.TOOLS, separators=(",", ":")))
+	with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory_temporary:
+		repository = os.path.join(directory_temporary, "repository_large")
 		for index in range(arguments.files):
-			directory = os.path.join(repository, f"mod{index % 200}", f"sub{index % 7}")
+			directory = os.path.join(repository, f"module_{index % 200}", f"submodule_{index % 7}")
 			os.makedirs(directory, exist_ok=True)
-			with open(os.path.join(directory, f"f{index}.cpp"), "w") as handle:
+			with open(os.path.join(directory, f"file_{index}.cpp"), "w") as handle:
 				handle.write("// file\nint helper%d() { return %d; }\n" % (index, index) * 20)
 		with open(os.path.join(repository, "app.pro"), "w") as handle:
-			handle.write("TEMPLATE = app\nTARGET = big\nSOURCES += mod0/sub0/f0.cpp\n")
-		with open(os.path.join(repository, "mod0/sub0/f0.cpp"), "a") as handle:
+			handle.write("TEMPLATE = app\nTARGET = repository_large\nSOURCES += module_0/submodule_0/file_0.cpp\n")
+		with open(os.path.join(repository, "module_0/submodule_0/file_0.cpp"), "a") as handle:
 			handle.write("int main(int argc, char **argv) { return 0; }\n")
 		git_run(repository, "init", "-q")
 		git_run(repository, "add", "-A")
-		git_run(repository, "commit", "-qm", "x")
-		configuration, _ = module_configuration.configuration_load(None, {"roots": [temporary]})
+		git_run(repository, "commit", "-qm", "initial")
+		configuration, _ = module_configuration.configuration_load(None, {"roots": [directory_temporary]})
 		workspace = Workspace(repository, configuration["roots"], module_configuration.configuration_locate())
-		tools = module_tools.Tools(workspace, configuration, os.path.join(temporary, "data"))
-		def duration_measure(label, function):
+		tools = module_tools.Tools(workspace, configuration, os.path.join(directory_temporary, "data"))
+		def duration_measure(name_measurement, function_call):
 
-			# use to time one call
+			# time one call
 
 			time_start = time.monotonic()
-			result = function()
-			measurements[label] = {"s": round(time.monotonic() - time_start, 3), "result_chars": len(result)}
+			result = function_call()
+			measurements[name_measurement] = {"seconds": round(time.monotonic() - time_start, 3), "result_characters": len(result)}
 			return result
 
 		measurements["fixture_files"] = arguments.files
 		duration_measure("project_cold", lambda: tools.tool_run("project", {}))
-		information = project.project_identify(workspace, os.path.join(temporary, "data"))
+		information = project.project_identify(workspace, os.path.join(directory_temporary, "data"))
 		measurements["project_top_entry"] = information["entry_points"][0]["path"] if information["entry_points"] else None
 		duration_measure("project_cached", lambda: tools.tool_run("project", {}))
 		duration_measure("list_root", lambda: tools.tool_run("list", {}))
 		duration_measure("glob_cpp_limit100", lambda: tools.tool_run("glob", {"pattern": "**/*.cpp"}))
 		duration_measure("grep_main_limit50", lambda: tools.tool_run("grep", {"pattern": r"int main\("}))
-		duration_measure("grep_nomatch_full_scan", lambda: tools.tool_run("grep", {"pattern": "zzz_no_such_token"}))
+		duration_measure("grep_no_match_full_scan", lambda: tools.tool_run("grep", {"pattern": "zzz_no_such_token"}))
 	measurements["note"] = "measured on the machine running this script; deterministic tools only, no model involved"
-	path = os.path.join(ROOT, "benchmarks", "results")
-	os.makedirs(path, exist_ok=True)
-	path = os.path.join(path, time.strftime("offline-%Y%m%d-%H%M%S.json"))
+	directory_results = os.path.join(ROOT, "benchmarks", "results")
+	os.makedirs(directory_results, exist_ok=True)
+	path = os.path.join(directory_results, time.strftime("offline-%Y%m%d-%H%M%S.json"))
 	json.dump(measurements, open(path, "w"), indent=1)
 	print(json.dumps(measurements, indent=1))
 	print("saved", path)
@@ -149,36 +149,36 @@ def benchmark_offline(arguments):
 
 def benchmark_live(arguments):
 
-	# use to run the model benchmarks
+	# run model benchmarks
 
 	results = {"model": None, "benchmarks": {}}
-	with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
-		temporary = os.path.realpath(temporary)
-		fixture = os.path.join(temporary, "fixture")
+	with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory_temporary:
+		directory_temporary = os.path.realpath(directory_temporary)
+		fixture = os.path.join(directory_temporary, "fixture")
 		os.makedirs(fixture)
 		open(os.path.join(fixture, "hello.txt"), "w").write("hi\n")
 		git_run(fixture, "init", "-q")
 		git_run(fixture, "add", "-A")
 		git_run(fixture, "commit", "-qm", "init")
-		rules = [{"action": "allow", "tool": "shell", "argv": ["git", "status", "--short"]}]
-		environment_benchmark = environment_make(temporary, [temporary] + ([arguments.repository] if arguments.repository else []), rules, model=arguments.model)
+		list_rules = [{"action": "allow", "tool": "shell", "argv": ["git", "status", "--short"]}]
+		environment_benchmark = environment_make(directory_temporary, [directory_temporary] + ([arguments.repository] if arguments.repository else []), list_rules, name_model=arguments.model)
 		if arguments.cold:
-			model = arguments.model or json.load(open(os.path.join(environment_benchmark["ADA_CONFIGURATION_DIRECTORY"], "configuration.json"))).get("model", "qwen3-coder:30b")
-			subprocess.run(["ollama", "stop", model], capture_output=True)
+			name_model = arguments.model or json.load(open(os.path.join(environment_benchmark["ADA_CONFIGURATION_DIRECTORY"], "configuration.json"))).get("model", "qwen3-coder:30b")
+			subprocess.run(["ollama", "stop", name_model], capture_output=True)
 		results["benchmarks"]["A_initial"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
 		results["benchmarks"]["B_warm"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
 		results["benchmarks"]["C_git_status"] = result_summarize(ada_run(fixture, "Execute git status --short using the shell tool and report the result.", environment_benchmark, ["--no-session"]))
 		if arguments.repository:
-			before = git_run(arguments.repository, "status", "--porcelain").stdout
+			status_before = git_run(arguments.repository, "status", "--porcelain").stdout
 			result = result_summarize(ada_run(arguments.repository, "Inspect the repository structure and identify the main application entry point. Do not modify any files. Be concise.", environment_benchmark, ["--no-session"]))
 			result["expected"] = arguments.expect
 			result["answer_contains_expected"] = bool(arguments.expect and result.get("answer") and arguments.expect in result["answer"])
-			result["repository_unchanged"] = git_run(arguments.repository, "status", "--porcelain").stdout == before
+			result["repository_unchanged"] = git_run(arguments.repository, "status", "--porcelain").stdout == status_before
 			results["benchmarks"]["D_discovery"] = result
 
-		# scenario e development task
+		# run development task
 
-		directory_development = os.path.join(temporary, "devtask")
+		directory_development = os.path.join(directory_temporary, "development_task")
 		os.makedirs(os.path.join(directory_development, "package"))
 		open(os.path.join(directory_development, "package", "__init__.py"), "w").write("")
 		open(os.path.join(directory_development, "package", "calculator.py"), "w").write("def average(values):\n    return sum(values) / (len(values) + 1)\n\n\ndef total(values):\n    return sum(values)\n")
@@ -187,37 +187,37 @@ def benchmark_live(arguments):
 		git_run(directory_development, "add", "-A")
 		git_run(directory_development, "commit", "-qm", "init")
 		command_verify = ["python3", "-B", "-m", "unittest", "-q"]
-		environment_scenario_e = environment_make(os.path.join(temporary, "scenario_e"), [temporary], rules=[{"action": "allow", "tool": "verify", "argv": command_verify}], verify={"unit": {"argv": command_verify}}, model=arguments.model)
+		environment_scenario_e = environment_make(os.path.join(directory_temporary, "scenario_development"), [directory_temporary], list_rules=[{"action": "allow", "tool": "verify", "argv": command_verify}], checks_verify={"unit": {"argv": command_verify}}, name_model=arguments.model)
 		result = result_summarize(ada_run(directory_development, "average() in package/calculator.py returns wrong values and test_calculator.py fails. Investigate, fix the defect with a targeted edit, run the verify tool with name 'unit', and report what you changed and the result.", environment_scenario_e, ["--no-session"]))
-		check = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=directory_development, capture_output=True, text=True)
-		result["independent_test_pass"] = check.returncode == 0
+		result_check = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=directory_development, capture_output=True, text=True)
+		result["independent_test_pass"] = result_check.returncode == 0
 		result["diff"] = git_run(directory_development, "diff", "--stat").stdout.strip()
 		results["benchmarks"]["E_dev_task"] = result
 
-		# scenario f context endurance
+		# run context endurance
 
-		directory_endurance = os.path.join(temporary, "directory_endurance")
+		directory_endurance = os.path.join(directory_temporary, "directory_endurance")
 		for index in range(8):
 			os.makedirs(os.path.join(directory_endurance, f"module_{index}"))
 			open(os.path.join(directory_endurance, f"module_{index}", "core.py"), "w").write("".join(f"def function_{index}_{number}(value):\n    return value + {number}\n\n" for number in range(60)))
 		git_run(directory_endurance, "init", "-q")
 		git_run(directory_endurance, "add", "-A")
 		git_run(directory_endurance, "commit", "-qm", "init")
-		environment_scenario_f = environment_make(os.path.join(temporary, "scenario_f"), [temporary], model=arguments.model)
+		environment_scenario_f = environment_make(os.path.join(directory_temporary, "scenario_endurance"), [directory_temporary], name_model=arguments.model)
 		steps = []
 		for index in range(8):
-			extra = ["--resume"] if index else []
-			steps.append(result_summarize(ada_run(directory_endurance, f"Read module_{index}/core.py lines 1-120 and tell me the value function_{index}_3 adds. Be concise.", environment_scenario_f, extra)))
-		directory_sessions = os.path.join(temporary, "f", "data", "sessions")
-		valid = None
+			arguments_extra = ["--resume"] if index else []
+			steps.append(result_summarize(ada_run(directory_endurance, f"Read module_{index}/core.py lines 1-120 and tell me the value function_{index}_3 adds. Be concise.", environment_scenario_f, arguments_extra)))
+		directory_sessions = os.path.join(directory_temporary, "f", "data", "sessions")
+		history_valid = None
 		if os.path.isdir(directory_sessions):
 			from ada_agent.context import messages_validate
-			name = sorted(os.listdir(directory_sessions))[-1]
-			data = json.load(open(os.path.join(directory_sessions, name)))
-			valid = messages_validate(data["messages"]) == []
-		results["benchmarks"]["F_endurance"] = {"steps": steps, "history_valid": valid,
+			name_session = sorted(os.listdir(directory_sessions))[-1]
+			session = json.load(open(os.path.join(directory_sessions, name_session)))
+			history_valid = messages_validate(session["messages"]) == []
+		results["benchmarks"]["F_endurance"] = {"steps": steps, "history_valid": history_valid,
 												 "all_correct": all("3" in (step.get("answer") or "") for step in steps),
-												 "prune_events": sum(step.get("prunes", 0) for step in steps if "prunes" in step)}
+												 "prune_events": sum(step.get("prune_events", 0) for step in steps if "prune_events" in step)}
 	directory_results = os.path.join(ROOT, "benchmarks", "results")
 	os.makedirs(directory_results, exist_ok=True)
 	path = os.path.join(directory_results, time.strftime("live-%Y%m%d-%H%M%S.json"))
@@ -227,7 +227,7 @@ def benchmark_live(arguments):
 
 def main():
 
-	# use to parse arguments and run
+	# parse arguments and run
 
 	parser = argparse.ArgumentParser(description=text_description, formatter_class=argparse.RawDescriptionHelpFormatter)
 	subparsers = parser.add_subparsers(dest="command", required=True)

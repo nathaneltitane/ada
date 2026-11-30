@@ -2,15 +2,15 @@ import os, subprocess, sys, time, unittest
 from helpers import *  # noqa
 from ada_agent import sandbox as module_sandbox
 
-HAVE_BWRAP = module_sandbox.sandbox_check()[0]
-ENV = {"PATH": "/usr/bin:/bin"}
+BUBBLEWRAP_AVAILABLE = module_sandbox.sandbox_check()[0]
+ENVIRONMENT_VARIABLES = {"PATH": "/usr/bin:/bin"}
 
 class BoundedRunTests(unittest.TestCase):
 	def test_truncation_keeps_head_and_tail_and_reports(self):
 
 		# use to check head and tail truncation
 
-		result = module_sandbox.bounded_run([sys.executable, "-c", "print('H'*10); print('x'*500000); print('TAIL')"], "/", ENV, 20, 1000)
+		result = module_sandbox.bounded_run([sys.executable, "-c", "print('H'*10); print('x'*500000); print('TAIL')"], "/", ENVIRONMENT_VARIABLES, 20, 1000)
 		self.assertEqual(result["returncode"], 0)
 		self.assertTrue(result["output"].startswith("HHHHHHHHHH"))
 		self.assertIn("TAIL", result["output"])
@@ -22,15 +22,15 @@ class BoundedRunTests(unittest.TestCase):
 
 		# use to check timeout kills process group
 
-		code = "import subprocess,sys,time;p=subprocess.Popen(['sleep','60']);print(p.pid,flush=True);time.sleep(60)"
-		start = time.monotonic()
-		result = module_sandbox.bounded_run([sys.executable, "-c", code], "/", ENV, 1.5, 10000)
+		code_source = "import subprocess,sys,time;child=subprocess.Popen(['sleep','60']);print(child.pid,flush=True);time.sleep(60)"
+		time_start = time.monotonic()
+		result = module_sandbox.bounded_run([sys.executable, "-c", code_source], "/", ENVIRONMENT_VARIABLES, 1.5, 10000)
 		self.assertTrue(result["timed_out"])
-		self.assertLess(time.monotonic() - start, 6)
-		child = int(result["output"].split()[0])
+		self.assertLess(time.monotonic() - time_start, 6)
+		pid_child = int(result["output"].split()[0])
 		time.sleep(0.3)
 		with self.assertRaises(ProcessLookupError):
-			os.kill(child, 0) if not self._zombie_check(child) else (_ for _ in ()).throw(ProcessLookupError())
+			os.kill(pid_child, 0) if not self._zombie_check(pid_child) else (_ for _ in ()).throw(ProcessLookupError())
 
 	@staticmethod
 	def _zombie_check(pid):
@@ -38,7 +38,8 @@ class BoundedRunTests(unittest.TestCase):
 		# use to check for leftover processes
 
 		try:
-			return "Z" in open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[0]
+			with open(f"/proc/{pid}/stat") as handle:
+				return "Z" in handle.read().rsplit(")", 1)[1].split()[0]
 		except OSError:
 			return False
 
@@ -46,26 +47,26 @@ class BoundedRunTests(unittest.TestCase):
 
 		# use to check background child cleanup
 
-		code = "import subprocess;p=subprocess.Popen(['sleep','60'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);print(p.pid)"
-		result = module_sandbox.bounded_run([sys.executable, "-c", code], "/", ENV, 10, 10000)
-		child = int(result["output"].split()[0])
+		code_source = "import subprocess;child=subprocess.Popen(['sleep','60'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);print(child.pid)"
+		result = module_sandbox.bounded_run([sys.executable, "-c", code_source], "/", ENVIRONMENT_VARIABLES, 10, 10000)
+		pid_child = int(result["output"].split()[0])
 		time.sleep(0.3)
-		alive = os.path.exists(f"/proc/{child}") and not self._zombie_check(child)
-		self.assertFalse(alive)
+		is_alive = os.path.exists(f"/proc/{pid_child}") and not self._zombie_check(pid_child)
+		self.assertFalse(is_alive)
 
 	def test_nonzero_exit_and_missing_binary(self):
 
 		# use to check nonzero exit and missing binary
 
-		self.assertEqual(module_sandbox.bounded_run([sys.executable, "-c", "import sys;sys.exit(3)"], "/", ENV, 10, 100)["returncode"], 3)
-		result = module_sandbox.bounded_run(["/nonexistent/bin"], "/", ENV, 5, 100)
+		self.assertEqual(module_sandbox.bounded_run([sys.executable, "-c", "import sys;sys.exit(3)"], "/", ENVIRONMENT_VARIABLES, 10, 100)["returncode"], 3)
+		result = module_sandbox.bounded_run(["/nonexistent/bin"], "/", ENVIRONMENT_VARIABLES, 5, 100)
 		self.assertIn("cannot start", result["error"])
 
 	def test_stderr_is_merged(self):
 
 		# use to check stderr is merged
 
-		result = module_sandbox.bounded_run([sys.executable, "-c", "import sys;sys.stderr.write('ERR')"], "/", ENV, 10, 100)
+		result = module_sandbox.bounded_run([sys.executable, "-c", "import sys;sys.stderr.write('ERR')"], "/", ENVIRONMENT_VARIABLES, 10, 100)
 		self.assertIn("ERR", result["output"])
 
 class BubblewrapArgvTests(unittest.TestCase):
@@ -77,8 +78,8 @@ class BubblewrapArgvTests(unittest.TestCase):
 		self.assertIn("--unshare-all", command)
 		self.assertIn("--clearenv", command)
 		self.assertIn("--die-with-parent", command)
-		position = command.index("/w")
-		self.assertEqual(command[position - 1], "--ro-bind")
+		index_command = command.index("/w")
+		self.assertEqual(command[index_command - 1], "--ro-bind")
 		self.assertNotIn("/home", command)
 		self.assertEqual(command[-1], "ls")
 
@@ -86,48 +87,48 @@ class BubblewrapArgvTests(unittest.TestCase):
 
 		# use to check writable protections
 
-		with Environment({"a.py": "x", ".env": "S=1", "sub/.env.local": "x", ".ssh/k": "x"}, git=True) as environment:
-			files, directories, trunc = module_sandbox.masks_find(environment.directory_workspace, 1000)
-			self.assertFalse(trunc)
-			self.assertEqual(sorted(os.path.basename(file_path) for file_path in files), [".env", ".env.local"])
-			self.assertEqual([os.path.basename(directory_path) for directory_path in directories], [".ssh"])
-			command = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, True, ["sh"], files, directories)
+		with Environment({"first.py": "content", ".env": "SECRET=1", "sub/.env.local": "content", ".ssh/key": "content"}, git=True) as environment:
+			files_masked, directories_masked, truncated = module_sandbox.masks_find(environment.directory_workspace, 1000)
+			self.assertFalse(truncated)
+			self.assertEqual(sorted(os.path.basename(file_path) for file_path in files_masked), [".env", ".env.local"])
+			self.assertEqual([os.path.basename(directory_path) for directory_path in directories_masked], [".ssh"])
+			command = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, True, ["sh"], files_masked, directories_masked)
 			self.assertEqual(command[command.index(environment.directory_workspace) - 1], "--bind")
-			git = os.path.join(environment.directory_workspace, ".git")
-			self.assertEqual(command[command.index(git) - 1], "--ro-bind")
-			self.assertIn(os.path.join(git, "config"), command)
+			path_git = os.path.join(environment.directory_workspace, ".git")
+			self.assertEqual(command[command.index(path_git) - 1], "--ro-bind")
+			self.assertIn(os.path.join(path_git, "config"), command)
 			self.assertIn("--tmpfs", command)
 
 	def test_mask_scan_truncation_fails_closed(self):
 
 		# use to check mask scan truncation fails closed
 
-		with Environment({f"d/f{position}": "x" for position in range(50)}) as environment:
-			_, _, trunc = module_sandbox.masks_find(environment.directory_workspace, 10)
-			self.assertTrue(trunc)
-			if HAVE_BWRAP:
+		with Environment({f"directory/file{index_file}": "content" for index_file in range(50)}) as environment:
+			_, _, truncated = module_sandbox.masks_find(environment.directory_workspace, 10)
+			self.assertTrue(truncated)
+			if BUBBLEWRAP_AVAILABLE:
 				result = module_sandbox.sandboxed_run(environment.directory_workspace, ["true"], False, 5, 1000, 10)
 				self.assertIn("too large", result["error"])
 
 class FailClosedTests(unittest.TestCase):
-	@unittest.skipIf(HAVE_BWRAP, "bwrap present")
+	@unittest.skipIf(BUBBLEWRAP_AVAILABLE, "bwrap present")
 	def test_no_bubblewrap_means_no_execution(self):
 
 		# use to check missing bubblewrap
 
-		with Environment({"a": "b"}) as environment:
-			out = environment.tools.tool_run("shell", {"argv": ["touch", "pwned"]})
-			self.assertIn("refusing to run unsandboxed", out)
+		with Environment({"file": "content"}) as environment:
+			output = environment.tools.tool_run("shell", {"argv": ["touch", "pwned"]})
+			self.assertIn("refusing to run unsandboxed", output)
 			self.assertFalse(os.path.exists(environment.path_join("pwned")))
 
-@unittest.skipUnless(HAVE_BWRAP, "bubblewrap not available in this environment")
+@unittest.skipUnless(BUBBLEWRAP_AVAILABLE, "bubblewrap not available in this environment")
 class RealSandboxTests(unittest.TestCase):
 	def test_initialization_and_readonly(self):
 
 		# use to check initialization and readonly
 
-		with Environment({"a.txt": "hi"}) as environment:
-			self.assertIn("hi", environment.tools.tool_run("shell", {"argv": ["cat", "a.txt"]}))
+		with Environment({"note.txt": "hi"}) as environment:
+			self.assertIn("hi", environment.tools.tool_run("shell", {"argv": ["cat", "note.txt"]}))
 			self.assertIn("exit=1", environment.tools.tool_run("shell", {"argv": ["touch", "new"]}))
 			self.assertFalse(os.path.exists(environment.path_join("new")))
 			self.assertIn("exit=0", environment.tools.tool_run("shell", {"argv": ["touch", "new"], "write": True}))
@@ -137,38 +138,38 @@ class RealSandboxTests(unittest.TestCase):
 
 		# use to check network isolated
 
-		with Environment({"a": "b"}) as environment:
-			code = "import socket;s=socket.socket();s.settimeout(3)\ntry:\n s.connect(('1.1.1.1',53));print('CONNECTED')\nexcept Exception as x:\n print('BLOCKED',x)"
-			out = environment.tools.tool_run("shell", {"argv": ["python3", "-c", code]})
-			self.assertIn("BLOCKED", out)
+		with Environment({"file": "content"}) as environment:
+			code_source = "import socket;connection=socket.socket();connection.settimeout(3)\ntry:\n connection.connect(('1.1.1.1',53));print('CONNECTED')\nexcept Exception as error:\n print('BLOCKED',error)"
+			output = environment.tools.tool_run("shell", {"argv": ["python3", "-c", code_source]})
+			self.assertIn("BLOCKED", output)
 
-	def test_secrets_home_and_env_hidden(self):
+	def test_secrets_home_and_environment_hidden(self):
 
 		# use to check secrets home and environment hidden
 
 		os.environ["ADA_TEST_SECRET"] = "leak"
-		with Environment({".env": "TOKEN=abc", "a": "b"}, git=True) as environment:
-			out = environment.tools.tool_run("shell", {"argv": ["sh", "-c", "cat .env; env; ls /home /root; cat .git/config"]})
-			self.assertNotIn("TOKEN=abc", out)
-			self.assertNotIn("leak", out)
+		with Environment({".env": "TOKEN=abc", "file": "content"}, git=True) as environment:
+			output = environment.tools.tool_run("shell", {"argv": ["sh", "-c", "cat .env; env; ls /home /root; cat .git/config"]})
+			self.assertNotIn("TOKEN=abc", output)
+			self.assertNotIn("leak", output)
 
 	def test_git_directory_not_writable_even_with_write(self):
 
 		# use to check git directory protection
 
-		with Environment({"a": "b"}, git=True) as environment:
-			out = environment.tools.tool_run("shell", {"argv": ["sh", "-c", "echo x > .git/hooks/evil"], "write": True})
-			self.assertNotIn("exit=0", out)
+		with Environment({"file": "content"}, git=True) as environment:
+			output = environment.tools.tool_run("shell", {"argv": ["sh", "-c", "echo content > .git/hooks/evil"], "write": True})
+			self.assertNotIn("exit=0", output)
 
 	def test_timeout_and_output_cap(self):
 
 		# use to check timeout and output cap
 
-		with Environment({"a": "b"}, configuration_override={"shell_output_bytes": 2000}) as environment:
-			out = environment.tools.tool_run("shell", {"argv": ["sh", "-c", "yes | head -c 1000000"]})
-			self.assertIn("omitted", out)
-			out = environment.tools.tool_run("shell", {"argv": ["sleep", "30"], "timeout": 2})
-			self.assertIn("TIMED OUT", out)
+		with Environment({"file": "content"}, configuration_override={"shell_output_bytes": 2000}) as environment:
+			output = environment.tools.tool_run("shell", {"argv": ["sh", "-c", "yes | head -c 1000000"]})
+			self.assertIn("omitted", output)
+			output = environment.tools.tool_run("shell", {"argv": ["sleep", "30"], "timeout": 2})
+			self.assertIn("TIMED OUT", output)
 
 class ResourceLimitTests(unittest.TestCase):
 	def setUp(self):
@@ -225,41 +226,42 @@ class ResourceLimitTests(unittest.TestCase):
 
 		# use to check readonly path binds
 
-		with Environment({"keep.txt": "x"}) as environment:
-			path = environment.path_join("keep.txt")
+		with Environment({"keep.txt": "content"}) as environment:
+			path_keep = environment.path_join("keep.txt")
 
 			# writable run adds the bind
 
-			command = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, True, ["sh"], [], [], paths_readonly=[path])
-			position = command.index("--ro-bind", command.index("--bind"))
-			self.assertEqual(command[position:position + 3], ["--ro-bind", path, path])
+			command = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, True, ["sh"], [], [], paths_readonly=[path_keep])
+			index_command = command.index("--ro-bind", command.index("--bind"))
+			self.assertEqual(command[index_command:index_command + 3], ["--ro-bind", path_keep, path_keep])
 
 			# readonly run adds none
 
-			command = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, False, ["sh"], [], [], paths_readonly=[path])
-			self.assertNotIn(["--ro-bind", path, path], [command[index:index + 3] for index in range(len(command) - 2)])
+			command = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, False, ["sh"], [], [], paths_readonly=[path_keep])
+			self.assertNotIn(["--ro-bind", path_keep, path_keep], [command[index:index + 3] for index in range(len(command) - 2)])
 
-	@unittest.skipUnless(HAVE_BWRAP and module_sandbox.scope_check(), "bubblewrap or scope not available")
+	@unittest.skipUnless(BUBBLEWRAP_AVAILABLE and module_sandbox.scope_check(), "bubblewrap or scope not available")
 	def test_memory_cap_enforced(self):
 
 		# use to check memory cap enforced
 
-		with Environment({"a": "b"}) as environment:
+		with Environment({"file": "content"}) as environment:
 
 			# allocate more than the cap
 
-			result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "x = bytearray(300 * 1024 * 1024); print(len(x))"],
+			result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "block = bytearray(300 * 1024 * 1024); print(len(block))"],
 									 False, 30, 10000, 1000, memory_megabytes=128)
 
 			# the command must fail - swap and scope limits explain a pass
 
-			swap = [line for line in open("/proc/meminfo") if line.startswith("SwapTotal")]
-			probe = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=128M", "-p", "MemorySwapMax=0", "--",
+			with open("/proc/meminfo") as handle:
+				lines_swap = [line for line in handle if line.startswith("SwapTotal")]
+			result_probe = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=128M", "-p", "MemorySwapMax=0", "--",
 									"sh", "-c", "cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.max /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.swap.max"],
 								   capture_output=True, text=True)
-			self.assertNotEqual(result["returncode"], 0, f"{result} {swap} scope limits: {probe.stdout.split()} {probe.stderr.strip()}")
+			self.assertNotEqual(result["returncode"], 0, f"{result} {lines_swap} scope limits: {result_probe.stdout.split()} {result_probe.stderr.strip()}")
 
-	@unittest.skipUnless(HAVE_BWRAP, "bubblewrap not available")
+	@unittest.skipUnless(BUBBLEWRAP_AVAILABLE, "bubblewrap not available")
 	def test_memory_cap_without_scope(self):
 
 		# use to check the address space fallback caps memory
@@ -267,8 +269,8 @@ class ResourceLimitTests(unittest.TestCase):
 		state_saved = dict(module_sandbox._sandbox_state)
 		module_sandbox._sandbox_state["scope"] = False
 		try:
-			with Environment({"a": "b"}) as environment:
-				result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "x = bytearray(300 * 1024 * 1024); print(len(x))"],
+			with Environment({"file": "content"}) as environment:
+				result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "block = bytearray(300 * 1024 * 1024); print(len(block))"],
 										 False, 30, 10000, 1000, memory_megabytes=128)
 				self.assertNotEqual(result["returncode"], 0, result)
 		finally:

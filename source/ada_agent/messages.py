@@ -1,10 +1,10 @@
-# message markers and wording shared by every module
+# message markers and shared wording
 
 from __future__ import annotations
 
 import re
 
-# markers built as [  symbol  ] like frobulator's line markers
+# marker format around a symbol
 
 MARKER_FORMAT = "[  {}  ]"
 
@@ -18,17 +18,19 @@ MARKERS = {
 	"input": ">",
 }
 
-# continuation lines line up with the text after a marker
+# indent of continuation lines
 
 INDENT = " " * (len(MARKER_FORMAT.format("i")) + 1)
 
-# marker color, the header's lavender
+# marker color code
 
 COLOR_MARKER = "38;5;141"
 
+# errno prefix of an error text
+
 PATTERN_ERRNO = re.compile(r"^\[Errno -?\d+\]\s*")
 
-# words that keep their capital inside a sentence
+# words that keep their capital
 
 WORDS_CAPITAL = ("Ollama", "ADA")
 
@@ -40,7 +42,7 @@ def marker_build(kind: str) -> str:
 
 def detail_format(error: object) -> str:
 
-	# use to turn an error into a lowercase detail without a final period
+	# use to turn an error into a short detail
 
 	text = PATTERN_ERRNO.sub("", str(error)).strip().rstrip(".")
 	if text and not text.startswith(WORDS_CAPITAL) and not text[:2].isupper():

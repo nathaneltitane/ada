@@ -15,6 +15,7 @@
   - Clearer tools: each tool says when to use it and shows an example call
   - Sturdier edits: a file must be read before it is edited, tabs against spaces no longer break a match, and several changes go in one call
   - Whole-file rewrites: a file that was read can be replaced after you approve the diff
+  - Full-word names: settings, options, commands and files are spelled out, so 'config.json' is now 'configuration.json' and older settings need the new names
 
   </details>
 
@@ -27,7 +28,7 @@
   - Trash: ADA can no longer delete anything, a new trash tool moves files to the Trash and asks first
   - Approvals: answering 'always' is remembered in later sessions, in every directory or only the one it was given in
   - Options: every setting has its own option for one run, and '--save' keeps it
-  - Settings: 'configuration.json' and 'permissions.json' explain every setting with its default and accepted values
+  - Settings: 'config.json' and 'permissions.json' explain every setting with its default and accepted values
   - Manual: 'man ada' opens a manual page with every option, command and file, installed and removed with ADA
   - Memory: ADA remembers your rules between sessions, offers to save new ones when you correct it, and reads the ones a request touches
   - Project instructions: ADA reads a project's 'AGENTS.md' when it starts, so each project's own rules apply

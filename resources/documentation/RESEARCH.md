@@ -11,4 +11,4 @@ tools' public designs, and it is **unverified against their source**. Revisit wi
 | Rule-based allow/ask/deny permissions (OpenCode-style) | Re-implemented from the spec with stricter precedence and non-overridable hard denies. |
 | Git-aware file discovery | Implemented with `git ls-files --cached --others --exclude-standard`. |
 | Edit formats (search/replace, diffs) | Exact unique-match replacement; ambiguity returns an error, never a guess. |
-| Adopting a framework wholesale | Rejected: the spec's measured OpenCode overhead (5922 vs 603 initial tokens) and the "no heavyweight framework" requirement. |
+| Adopting a framework wholesale | Rejected: the spec's measured OpenCode overhead (5922 against 603 initial tokens) and the "no heavyweight framework" requirement. |

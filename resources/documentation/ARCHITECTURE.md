@@ -12,12 +12,12 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     ├──> session.py        (atomic JSON sessions, migration)
                     └──> statistics.py     (cumulative statistics)
 ```
-About 2,600 lines of source (plus about 1,600 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
+About 5,900 lines of source (plus about 3,700 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
 Startup measured at about 0.06 s (`ada --version`).
 
 ## Request flow
-1. `run_turn` appends the user message. Each step: prune if the calibrated estimate exceeds `prune_at`; one streaming `/api/chat` call;
-   append the assistant message; for each structured tool call: `preflight` (summary, destructive flag, policy args) -> `Policy.decide` ->
+1. `turn_run` appends the user message. Each step: prune if the calibrated estimate exceeds `prune_at`; one streaming `/api/chat` call;
+   append the assistant message; for each structured tool call: `call_preflight` (summary, destructive flag, policy arguments) -> `Policy.action_decide` ->
    (ask) -> run -> clip for the model -> append the tool message. Arguments that are not a JSON object come back as an error quoting them.
    Tool calls written in the answer text (`<tool_call>` JSON, `<function=…>` blocks, or a bare JSON call) are read and run; an unreadable one
    gets up to two requests to send it again.
@@ -30,15 +30,15 @@ Startup measured at about 0.06 s (`ada --version`).
 
 ## Prompt and cache design
 Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + project file (up to
-`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + 11 tool schemas (about 850 tokens estimated).
+`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + 12 tool schemas (about 1,430 tokens estimated).
 Built once per session (again on `/cd` and `/reset`) and ordered identically on every request; a memory saved mid-session counts from the next one.
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no repository map, no per-turn metadata. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
-Initial overhead without memory or project file is an estimate (chars/3.5): about 1,630 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
+Initial overhead without memory or project file is an estimate (characters/3.5): about 1,640 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
-`estimate_tokens` (chars/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. `prune_at` and `prune_to` are shares
+`tokens_estimate` (characters/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. `prune_at` and `prune_to` are shares
 of the prompt budget (context minus `output`), the same limit the hard stop uses. Pruning order: (1) replace old tool
 results (all but the last two) with a one-line stub, (2) drop whole old turns, putting a digest of earlier user requests at the top of the kept request, so user and assistant messages keep alternating, (3) stub more of
 the current turn's results. The current user request is never touched. Assistant tool-call messages are never separated from their results.
@@ -50,4 +50,4 @@ reports the figure as estimated instead of trusting it.
 `project` enumerates files (Git index when available, else a bounded walk honoring ignore rules), parses root and nested manifests, scans source
 files for `main`-style entry points, and ranks candidates: listed in a root app target (+45), in a nested target (+22), target name matches the
 repository name (+15), primary language of the repository (+15), role penalties for test / vendored / generated / website / integration / example paths.
-Evidence strings are returned with each candidate, plus a confidence level. Nothing is specific to any repository. Cache key: manifest mtimes/sizes, root mtime, `.git/index` mtime.
+Evidence strings are returned with each candidate, plus a confidence level. Nothing is specific to any repository. Cache key: manifest modification times/sizes, root modification time, `.git/index` modification time.

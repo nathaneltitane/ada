@@ -29,7 +29,7 @@ HEADER_INDEX = "# Memory\n\nOne line per topic: read a topic with the memory too
 
 # memory failure
 
-class MemoryError_(Exception):
+class MemoryTopicError(Exception):
 	pass
 
 def name_check(name) -> str:
@@ -37,7 +37,7 @@ def name_check(name) -> str:
 	# use to check a topic name
 
 	if not isinstance(name, str) or not PATTERN_NAME.fullmatch(name):
-		raise MemoryError_("name must be lowercase letters, digits and hyphens, such as code-style")
+		raise MemoryTopicError("name must be lowercase letters, digits and hyphens, such as code-style")
 	return name
 
 def topic_parse(text: str) -> tuple[dict, str]:
@@ -47,14 +47,14 @@ def topic_parse(text: str) -> tuple[dict, str]:
 	header: dict = {}
 	if not text.startswith("---\n"):
 		return header, text.strip()
-	end = text.find("\n---", 4)
-	if end < 0:
+	position_end = text.find("\n---", 4)
+	if position_end < 0:
 		return header, text.strip()
-	for line in text[4:end].splitlines():
+	for line in text[4:position_end].splitlines():
 		key, separator, value = line.partition(":")
 		if separator and key.strip():
 			header[key.strip()] = value.strip().strip("\"'")
-	return header, text[end + 4:].lstrip("-").strip()
+	return header, text[position_end + 4:].lstrip("-").strip()
 
 def topic_format(name: str, description: str, kind: str, keywords: str, body: str) -> str:
 
@@ -103,8 +103,8 @@ def index_read(directory: str, limit: int) -> tuple[str, bool]:
 
 	# cut at a line end
 
-	cut = text.rfind("\n", 0, limit)
-	return text[:cut if cut > 0 else limit], True
+	position_cut = text.rfind("\n", 0, limit)
+	return text[:position_cut if position_cut > 0 else limit], True
 
 def index_line_set(directory: str, name: str, line: str | None) -> None:
 
@@ -114,15 +114,15 @@ def index_line_set(directory: str, name: str, line: str | None) -> None:
 	text = _file_read(path_index) or HEADER_INDEX
 	marker = f"]({name}.md)"
 	lines = text.rstrip("\n").split("\n")
-	found = [position for position, item in enumerate(lines) if marker in item]
-	if found:
+	positions_found = [position for position, line_item in enumerate(lines) if marker in line_item]
+	if positions_found:
 		if line is None:
-			del lines[found[0]]
+			del lines[positions_found[0]]
 		else:
-			lines[found[0]] = line
+			lines[positions_found[0]] = line
 	elif line is not None:
 
-		# a blank line parts the first topic from the text above
+		# blank line before first topic
 
 		if lines and lines[-1].strip() and not lines[-1].startswith("- "):
 			lines.append("")
@@ -155,7 +155,7 @@ def topic_read(directory: str, name: str) -> str:
 	path = os.path.join(directory, name_check(name) + ".md")
 	if not os.path.isfile(path):
 		names = ", ".join(topic["name"] for topic in topics_list(directory)) or "none yet"
-		raise MemoryError_(f"no topic named {name}; topics: {names}")
+		raise MemoryTopicError(f"no topic named {name}; topics: {names}")
 	return _file_read(path)
 
 def topic_save(directory: str, name: str, description: str, kind: str, body: str, keywords: str = "") -> str:
@@ -166,14 +166,14 @@ def topic_save(directory: str, name: str, description: str, kind: str, body: str
 	description = " ".join(str(description or "").split())
 	keywords = " ".join(str(keywords or "").split())
 	if not description:
-		raise MemoryError_("description required: one line saying what the topic covers")
+		raise MemoryTopicError("description required: one line saying what the topic covers")
 	if kind not in KINDS:
-		raise MemoryError_("kind must be " + ", ".join(KINDS))
+		raise MemoryTopicError("kind must be " + ", ".join(KINDS))
 	if not isinstance(body, str) or not body.strip():
-		raise MemoryError_("content required")
+		raise MemoryTopicError("content required")
 	text = topic_format(name, description, kind, keywords, body)
 	if len(text) > LENGTH_TOPIC:
-		raise MemoryError_(f"topic over {LENGTH_TOPIC} characters; split it into two topics")
+		raise MemoryTopicError(f"topic over {LENGTH_TOPIC} characters; split it into two topics")
 	path = os.path.join(directory, name + ".md")
 	is_new = not os.path.exists(path)
 	os.makedirs(directory, exist_ok=True)
@@ -183,7 +183,7 @@ def topic_save(directory: str, name: str, description: str, kind: str, body: str
 
 def index_sync(directory: str, name: str) -> None:
 
-	# use to rewrite a topic's index line from its header
+	# use to refresh one index line
 
 	header, _ = topic_parse(topic_read(directory, name))
 	index_line_set(directory, name, index_line_build(name, header.get("description") or name))
@@ -194,13 +194,13 @@ def topic_forget(directory: str, name: str) -> str:
 
 	path = os.path.join(directory, name_check(name) + ".md")
 	if not os.path.isfile(path):
-		raise MemoryError_(f"no topic named {name}")
+		raise MemoryTopicError(f"no topic named {name}")
 	try:
 		result = subprocess.run(["gio", "trash", "--", path], capture_output=True, text=True, timeout=60)
 	except FileNotFoundError:
-		raise MemoryError_("gio is not installed, so the topic cannot be trashed")
+		raise MemoryTopicError("gio is not installed, so the topic cannot be trashed")
 	if result.returncode != 0:
-		raise MemoryError_("trash failed: " + (result.stderr or result.stdout).strip()[:300])
+		raise MemoryTopicError("trash failed: " + (result.stderr or result.stdout).strip()[:300])
 	index_line_set(directory, name, None)
 	return f"trashed topic {name}"
 
@@ -229,7 +229,7 @@ def topics_match(directory: str, text: str, count: int = COUNT_HINTS) -> list[st
 	scored = []
 	for topic in topics_list(directory):
 		words_topic = words_split(" ".join((topic["name"].replace("-", " "), topic["description"], topic["keywords"])))
-		score = sum(1 for word in words_request if any(_words_meet(word, item) for item in words_topic))
+		score = sum(1 for word in words_request if any(_words_meet(word, word_topic) for word_topic in words_topic))
 		if score:
 			scored.append((-score, topic["name"]))
 	return [name for _, name in sorted(scored)[:max(0, count)]]
@@ -254,8 +254,8 @@ def project_file_read(root: str, name: str, limit: int) -> tuple[str, str, bool]
 		return "", "", False
 	text = _file_read(path).strip()
 	if limit > 0 and len(text) > limit:
-		cut = text.rfind("\n", 0, limit)
-		return text[:cut if cut > 0 else limit], path, True
+		position_cut = text.rfind("\n", 0, limit)
+		return text[:position_cut if position_cut > 0 else limit], path, True
 	return text, path, False
 
 INSTRUCTIONS_MEMORY = (
@@ -265,19 +265,19 @@ INSTRUCTIONS_MEMORY = (
 
 def instructions_build(system: str, configuration: dict, directory_memory: str | None, root: str | None) -> tuple[str, list[str]]:
 
-	# use to join rules, memory index and project file in a fixed order
+	# use to join the prompt parts
 
 	parts = [system] if system else []
 	sources = []
 	if configuration.get("memory") and directory_memory:
-		index, cut = index_read(directory_memory, configuration.get("memory_index_characters", 0))
+		text_index, is_cut_index = index_read(directory_memory, configuration.get("memory_index_characters", 0))
 		parts.append(INSTRUCTIONS_MEMORY)
-		parts.append("Memory index:\n" + (index or "(empty)") + ("\n[index cut at the memory_index_characters limit]" if cut else ""))
-		sources.append(f"memory {os.path.join(directory_memory, NAME_INDEX)}" + (" (cut)" if cut else ""))
+		parts.append("Memory index:\n" + (text_index or "(empty)") + ("\n[index cut at the memory_index_characters limit]" if is_cut_index else ""))
+		sources.append(f"memory {os.path.join(directory_memory, NAME_INDEX)}" + (" (cut)" if is_cut_index else ""))
 	if root:
-		text, path, cut = project_file_read(root, configuration.get("project_file", ""), configuration.get("project_file_characters", 0))
+		text, path, is_cut_project = project_file_read(root, configuration.get("project_file", ""), configuration.get("project_file_characters", 0))
 		if text:
-			parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_characters limit]" if cut else ""))
-			sources.append(f"project {path}" + (" (cut)" if cut else ""))
+			parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_characters limit]" if is_cut_project else ""))
+			sources.append(f"project {path}" + (" (cut)" if is_cut_project else ""))
 		parts.append(f"Workspace: {root}")
 	return "\n\n".join(parts), sources

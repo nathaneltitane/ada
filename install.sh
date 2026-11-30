@@ -4,7 +4,7 @@
 
 script="$(basename -- "${BASH_SOURCE[0]}")"
 
-# script arguments for escalation
+# keep arguments for escalation
 
 self_arguments=("${@}")
 
@@ -14,7 +14,7 @@ then
 	echo "[  >  ] Checking..."
 	echo
 
-	# root through sudo keeps using the user's frobulator
+	# use the sudo user's frobulator
 
 	if [ -n "${SUDO_USER}" ]
 	then
@@ -27,7 +27,7 @@ then
 
 	mkdir -p "${HOME}/.local/bin"
 
-	# latest release - curl or wget - local copy replaced only by a newer one
+	# fetch the latest release
 
 	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
 	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
@@ -69,7 +69,7 @@ version="2026-11-28"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
-# set before the help text
+# set option values
 
 option_install="install"
 option_uninstall="uninstall"
@@ -115,8 +115,7 @@ do
 		;;
 
 		"")
-			# handle empty argument:
-			# use default values specified in script
+			# ignore empty argument
 
 			:
 		;;
@@ -193,7 +192,7 @@ directory_source="${directory_script}"
 directory_source_library="${directory_source}/source/${name_library}"
 directory_source_configuration="${directory_source}/resources/configuration"
 directory_source_documentation="${directory_source}/resources/documentation"
-directory_bin="${directory_home}/.local/bin"
+directory_binary="${directory_home}/.local/bin"
 directory_share="${directory_home}/.local/share/ada"
 directory_library="${directory_share}/library"
 directory_library_legacy="${directory_share}/lib"
@@ -208,7 +207,7 @@ directory_target="${directory_service}/${name_target}"
 directory_manual="${directory_home}/.local/share/man/man1"
 
 file_source_executable="${directory_source}/${name_executable}"
-file_executable="${directory_bin}/${name_executable}"
+file_executable="${directory_binary}/${name_executable}"
 file_legacy="${directory_share}/${name_legacy}"
 file_source_service="${directory_source_configuration}/${name_service}"
 file_service="${directory_service}/${name_service}"
@@ -231,7 +230,7 @@ fi
 
 step_run () {
 
-	# run a step or show it in a dry run
+	# run or preview step
 
 	if [ "${state_preview}" = "${state_true}" ]
 	then
@@ -319,14 +318,14 @@ installation_backup () {
 			step_run cp --preserve "${file_executable}" "${directory_backup}/${name_executable}" || return
 		fi
 
-		# moved aside so old modules never linger
+		# move old library aside
 
 		if [ -d "${path_library}" ]
 		then
 			step_run mv -- "${path_library}" "${directory_backup}/${name_library}" || return
 		fi
 
-		# library folder of older versions
+		# move older library folder
 
 		if [ -d "${directory_library_legacy}" ]
 		then
@@ -345,7 +344,7 @@ library_install () {
 
 	mapfile -t list_modules < <(find "${directory_source_library}" -maxdepth 1 -type f -name "${pattern_python}")
 
-	step_run mkdir --parents "${path_library}" "${directory_bin}" || return
+	step_run mkdir --parents "${path_library}" "${directory_binary}" || return
 
 	for file_module in "${list_modules[@]}"
 	do
@@ -397,7 +396,7 @@ configuration_install () {
 
 memory_install () {
 
-	# memory index added once - never replaced
+	# add memory index once
 
 	step_run mkdir --parents "${directory_memory}" || return
 
@@ -411,7 +410,7 @@ memory_install () {
 
 data_secure () {
 
-	# private session, log and cache directories
+	# secure data directories
 
 	step_run mkdir --parents "${directory_sessions}" "${directory_logs}" "${directory_cache}" || return
 
@@ -444,7 +443,7 @@ session_migrate () {
 
 service_install () {
 
-	# warm-up at login - the same link systemctl enable makes
+	# enable warm-up at login
 
 	step_run mkdir --parents "${directory_target}" || return
 
@@ -460,7 +459,7 @@ service_install () {
 
 manual_install () {
 
-	# man ada - found through the user's manual path
+	# install manual page
 
 	step_run mkdir --parents "${directory_manual}" || return
 
@@ -473,7 +472,7 @@ trash_check () {
 
 	local path_trash
 
-	# never deleted - only moved to the trash
+	# move to trash only
 
 	path_trash="$(command -v "${name_trash}")"
 

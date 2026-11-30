@@ -7,43 +7,46 @@ class SyntaxTests(unittest.TestCase):
 
 		# use to check all python sources compile
 
-		targets = [os.path.join(ROOT, "ada")]
-		for base in ("source", "benchmarks"):
-			for dirpath, _, names in os.walk(os.path.join(ROOT, base)):
-				targets += [os.path.join(dirpath, name) for name in names if name.endswith(".py")]
-		with tempfile.TemporaryDirectory() as temporary:
-			for index, path in enumerate(targets):
-				py_compile.compile(path, cfile=os.path.join(temporary, f"{index}.pyc"), doraise=True)
-		self.assertGreater(len(targets), 15)
+		paths_target = [os.path.join(ROOT, "ada")]
+		for directory_base in ("source", "benchmarks"):
+			for directory_path, _, names_entry in os.walk(os.path.join(ROOT, directory_base)):
+				paths_target += [os.path.join(directory_path, name_entry) for name_entry in names_entry if name_entry.endswith(".py")]
+		with tempfile.TemporaryDirectory() as directory_temporary:
+			for index_target, path_source in enumerate(paths_target):
+				py_compile.compile(path_source, cfile=os.path.join(directory_temporary, f"{index_target}.pyc"), doraise=True)
+		self.assertGreater(len(paths_target), 15)
 
-	def test_default_config_files_valid(self):
+	def test_default_configuration_files_valid(self):
 
-		# use to check default config files valid
+		# use to check default configuration files
 
-		import json
 		from helpers import module_configuration, module_permissions
 		from ada_agent import jsonc
-		configuration = jsonc.text_parse(open(os.path.join(ROOT, "resources", "configuration", "configuration.json")).read())
+		file_configuration = os.path.join(ROOT, "resources", "configuration", "configuration.json")
+		file_permissions = os.path.join(ROOT, "resources", "configuration", "permissions.json")
+		with open(file_configuration) as handle:
+			text_configuration = handle.read()
+		with open(file_permissions) as handle:
+			text_permissions = handle.read()
+		configuration = jsonc.text_parse(text_configuration)
 		merged = {**module_configuration.DEFAULTS, **configuration}
 		self.assertEqual(module_configuration.configuration_validate(merged), [])
-		permissions = jsonc.text_parse(open(os.path.join(ROOT, "resources", "configuration", "permissions.json")).read())
+		permissions = jsonc.text_parse(text_permissions)
 		self.assertEqual(set(permissions["defaults"]) - set(module_permissions.BUILTIN_DEFAULTS), set())
 
 		# every setting is listed as a commented default with its built-in value
 
-		text_configuration = open(os.path.join(ROOT, "resources", "configuration", "configuration.json")).read()
-		for key, value in module_configuration.DEFAULTS.items():
-			self.assertIn(f'// "{key}": ', text_configuration, key)
-		text_permissions = open(os.path.join(ROOT, "resources", "configuration", "permissions.json")).read()
-		for key, value in module_permissions.BUILTIN_DEFAULTS.items():
-			if key != "verify.internal":
-				self.assertIn(f'// "{key}": "{value}",', text_permissions, key)
+		for name_setting in module_configuration.DEFAULTS:
+			self.assertIn(f'// "{name_setting}": ', text_configuration, name_setting)
+		for name_setting, value_setting in module_permissions.BUILTIN_DEFAULTS.items():
+			if name_setting != "verify.internal":
+				self.assertIn(f'// "{name_setting}": "{value_setting}",', text_permissions, name_setting)
 
 		# frame lines end at column 80
 
-		for line in (text_configuration + text_permissions).splitlines():
-			if "──" in line:
-				self.assertEqual(len(line.expandtabs(4)), 80, line)
+		for line_text in (text_configuration + text_permissions).splitlines():
+			if "──" in line_text:
+				self.assertEqual(len(line_text.expandtabs(4)), 80, line_text)
 
 if __name__ == "__main__":
 	unittest.main()
