@@ -36,13 +36,13 @@ Startup measured at about 0.12 s (`ada --version`).
 
 ## Prompt and cache design
 Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + project file (up to
-`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + repository map (up to `repository_map_characters`, about 570 tokens at the default 2000) + 16 tool schemas by default (about 1,995 tokens estimated; `fetch`, `search`, `image` and `diagnostics` are offered only when
+`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + repository map (up to `repository_map_characters`, about 570 tokens at the default 2000) + 16 tool schemas by default (about 2,025 tokens estimated; `fetch`, `search`, `image` and `diagnostics` are offered only when
 turned on or installed, about 280 more).
 Built once per session (again on `/cd` and `/reset`) and ordered identically on every request; a memory saved mid-session counts from the next one.
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no per-turn metadata; the repository map is not rebuilt between requests. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
-Initial overhead without memory or project file is an estimate (characters/3.5): about 2,200 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
+Initial overhead without memory or project file is an estimate (characters/3.5): about 2,250 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
 `tokens_estimate` (characters/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. `prune_at` and `prune_to` are shares

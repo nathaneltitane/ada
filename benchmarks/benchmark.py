@@ -7,13 +7,13 @@ import argparse, json, os, shutil, subprocess, sys, tempfile, time
 text_description = """ADA benchmark utility.
 
   benchmark.py offline                      deterministic measurements, no model needed
-  benchmark.py live [--repository PATH] [--cold]  benchmarks A-F against the local Ollama instance
+  benchmark.py live [--repository PATH] [--cold]  benchmarks A-G against the local Ollama instance
 
 Live runs drive the real `ada` executable with `-p ... --json-statistics`, so they measure
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,
 tools and approvals), alongside the final-pass inference numbers for comparison with
 ADA 0.1 and OpenCode figures. Nothing here modifies a real repository: C, E and F use
-temporary fixtures; D is read-only and verifies the repository is unchanged afterwards."""
+temporary fixtures; G asks code navigation questions on a copy of ADA's source; D is read-only and verifies the repository is unchanged afterwards."""
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADA = os.path.join(ROOT, "ada")
@@ -78,6 +78,17 @@ def environment_make(directory_temporary, list_roots, list_rules=(), checks_veri
 		path_source = os.path.join(directory_user, name_file)
 		shutil.copy(path_source if os.path.exists(path_source) else os.path.join(ROOT, "resources", "configuration", name_file), os.path.join(directory_configuration, name_file))
 	return {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(directory_temporary, "data")}
+
+def tools_used_read(directory_sessions):
+
+	# list tools called in the newest session
+
+	try:
+		name_session = max(os.listdir(directory_sessions), key=lambda name: os.path.getmtime(os.path.join(directory_sessions, name)))
+		session = json.load(open(os.path.join(directory_sessions, name_session)))
+	except (OSError, ValueError):
+		return []
+	return [call.get("function", {}).get("name") for message in session.get("messages", []) for call in message.get("tool_calls") or []]
 
 def git_run(directory_working, *arguments):
 
@@ -218,6 +229,29 @@ def benchmark_live(arguments):
 		results["benchmarks"]["F_endurance"] = {"steps": steps, "history_valid": history_valid,
 												 "all_correct": all("3" in (step.get("answer") or "") for step in steps),
 												 "prune_events": sum(step.get("prune_events", 0) for step in steps if "prune_events" in step)}
+
+		# run code navigation on a copy of ada itself
+
+		directory_navigation = os.path.join(directory_temporary, "navigation")
+		shutil.copytree(os.path.join(ROOT, "source", "ada_agent"), os.path.join(directory_navigation, "ada_agent"), ignore=shutil.ignore_patterns("__pycache__"))
+		git_run(directory_navigation, "init", "-q")
+		git_run(directory_navigation, "add", "-A")
+		git_run(directory_navigation, "commit", "-qm", "init")
+		directory_scenario_g = os.path.join(directory_temporary, "scenario_navigation")
+		environment_scenario_g = environment_make(directory_scenario_g, [directory_temporary], name_model=arguments.model)
+		questions = [
+			("Which function calls masks_find, and in which file is masks_find defined? Do not modify files. Be concise.", ["sandbox_prepare", "sandbox.py"]),
+			("List the methods of the IgnoreRules class and the file it is in. Do not modify files. Be concise.", ["hidden_check", "filesystem.py"]),
+			("Which files call tokens_estimate? Do not modify files. Be concise.", ["context.py", "agent.py"]),
+		]
+		steps = []
+		for prompt, texts_expected in questions:
+			step = result_summarize(ada_run(directory_navigation, prompt, environment_scenario_g))
+			step["tools_used"] = tools_used_read(os.path.join(directory_scenario_g, "data", "sessions"))
+			step["correct"] = all(text_expected in (step.get("answer") or "") for text_expected in texts_expected)
+			steps.append(step)
+		results["benchmarks"]["G_navigation"] = {"steps": steps, "symbol_used": sum("symbol" in step["tools_used"] for step in steps),
+												 "all_correct": all(step["correct"] for step in steps)}
 	directory_results = os.path.join(ROOT, "benchmarks", "results")
 	os.makedirs(directory_results, exist_ok=True)
 	path = os.path.join(directory_results, time.strftime("live-%Y%m%d-%H%M%S.json"))

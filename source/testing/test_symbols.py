@@ -187,6 +187,14 @@ class SymbolIndexTests(unittest.TestCase):
 		self.assertNotIn("Model", names)
 		self.assertNotIn("Helper", names)
 
+		# closed bodies give end lines
+
+		spans = {(symbol[0], symbol[2]): symbol[3] for symbol in symbols}
+		self.assertEqual(spans[("swModel", 3)], 9)
+		self.assertEqual(spans[("GetCount", 12)], 16)
+		self.assertEqual(module_symbols._enclosing_mark(symbols, 20), "  [in swHelperFree]")
+		self.assertEqual(module_symbols._enclosing_mark(symbols, 15), "  [in swModel.GetCount]")
+
 	def test_javascript_symbols(self):
 
 		# use to check pattern languages
@@ -213,7 +221,7 @@ class SymbolIndexTests(unittest.TestCase):
 			self.assertIn("similar names: PARSER, Parser, parse", tools.tool_symbol({"operation": "definition", "name": "pars"}))
 			text = tools.tool_symbol({"operation": "references", "name": "Parser"})
 			self.assertIn("source/parser.py:5: class Parser(Base):  [definition]", text)
-			self.assertIn("source/main.py:4:", text)
+			self.assertIn("source/main.py:4: return Parser().parse('x')  [in main]", text)
 			self.assertIn("source/other.py:2:", text)
 			text = tools.tool_symbol({"operation": "outline", "path": "source/parser.py"})
 			self.assertIn("5-12 class class Parser(Base)", text)
@@ -227,6 +235,26 @@ class SymbolIndexTests(unittest.TestCase):
 			lines_map = tools.tool_symbol({"operation": "map"}).splitlines()
 			self.assertTrue(lines_map[0].startswith("source/parser.py: class Parser"), lines_map)
 			self.assertEqual(tools.call_preflight("symbol", {"operation": "map"})["summary"], "symbol map ")
+
+	def test_grep_points_name_searches_at_symbol(self):
+
+		# use to check the grep hint
+
+		with Environment({"source/parser.py": SOURCE_PYTHON, "notes.txt": "Parser notes\n"}) as environment:
+			tools = environment.tools
+			self.assertIn("symbol references Parser gives every use", tools.tool_grep({"pattern": "\\bParser\\b"}))
+			self.assertIn("symbol definition parse gives the exact definition", tools.tool_grep({"pattern": "^\\s*def parse"}))
+
+			# text searches and plain files get none
+
+			self.assertNotIn("symbol", tools.tool_grep({"pattern": "return|import"}))
+			self.assertNotIn("symbol", tools.tool_grep({"pattern": "Parser", "path": "notes.txt"}))
+			self.assertNotIn("symbol", tools.tool_grep({"pattern": "Parser", "mode": "files"}))
+
+		# the instructions name the tool
+
+		from ada_agent import configuration as module_configuration
+		self.assertIn("with symbol before grep", module_configuration.BUILTIN_SYSTEM)
 
 	def test_cache_reuse_and_refresh(self):
 

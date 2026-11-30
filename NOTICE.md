@@ -16,7 +16,7 @@
   - Web, when turned on: the model can read public pages and search the web, asking each time
   - Images: a vision model of your choice describes screenshots and diagrams
   - Diagnostics: an installed language server reports errors and warnings in a file without running it
-  - Code index: the model finds where a name is defined, every place it is used, and the outline of a file
+  - Code index: the model finds where a name is defined, every place it is used, and the outline of a file, and is pointed to it when it searches for a name
   - Repository map: a short summary of the most used files and their functions is read at start, so the model knows its way around
   - Ignore rules: '.gitignore' files are followed everywhere, with '!' to bring a file back and a leading '/' for the top folder only
   - Faster commands: the protected-file scan before each sandboxed command only looks again in folders that changed

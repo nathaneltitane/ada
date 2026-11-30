@@ -42,7 +42,7 @@ Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
 
-## Tools (16 offered by default, about 1,995 tokens estimated; 21 with every optional tool, about 2,280)
+## Tools (16 offered by default, about 2,025 tokens estimated; 21 with every optional tool, about 2,310)
 
 | Tool | Purpose | Default policy |
 |---|---|---|
@@ -51,8 +51,8 @@ never for writable or destructive operations). Remove a line there to be asked a
 | ask | a question to you at the prompt, with numbered suggested answers; in a run with no one to answer the model is told to choose and say what it assumed | allow |
 | task | a helper with its own context and read-only tools (`project`, `list`, `glob`, `grep`, `read`, `git`, `diagnostics`) runs up to `helper_steps` steps and returns a short report; it cannot start helpers or ask anything | allow |
 | list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories | allow |
-| grep | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed | allow |
-| symbol | code index: `definition` of a name or `owner.name` (similar names when none), `references` with the definition marked, `outline` of a file, `map` of the most used files (`path` narrows to a folder); Python with `ast`, about 15 other languages by patterns; refreshed by modification time on every call | allow |
+| grep | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed; a search for a plain name in code ends with the matching `symbol` call | allow |
+| symbol | code index: `definition` of a name or `owner.name` (similar names when none), `references` with the definition marked and each use's enclosing function or class, `outline` of a file, `map` of the most used files (`path` narrows to a folder); Python with `ast`, about 15 other languages by patterns; refreshed by modification time on every call | allow |
 | read | numbered line ranges, explicit truncation with "more available, continue with start=N", binary rejected; a file with more than one hard link asks first | allow |
 | edit | file read first; one exact, unique match (a leading tabs/spaces difference is applied in the file's own indentation), `replace_all`, or several `edits` all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
 | write | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile | allow (replacing asks) |
@@ -162,9 +162,9 @@ the agent read are on disk), statistics. Not persisted: system prompt, model rea
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 228 tests; Bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s source/testing          # 229 tests; Bubblewrap tests skip without it
 python3 benchmarks/benchmark.py offline                      # deterministic tools, no model
-python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-F against your Ollama
+python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-G against your Ollama
 ```
 
 `live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.

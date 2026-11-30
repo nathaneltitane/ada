@@ -459,6 +459,7 @@ def prompt_load(configuration: dict) -> tuple[str, str]:
 BUILTIN_SYSTEM = (
 	"Work directly. Never assume language or framework: call project first for unfamiliar repos.\n"
 	"Prefer bounded, targeted searches (glob, grep, read ranges). Verify findings in source.\n"
+	"Find definitions, callers and file outlines with symbol before grep; grep is for text.\n"
 	"Plan work of three or more steps with plan. Hand wide searches to task. Use ask only for choices that are the user's to make.\n"
 	"Read before editing. Make targeted changes that follow existing conventions.\n"
 	"Verify changes (verify tool) before reporting success. Never fabricate results.\n"

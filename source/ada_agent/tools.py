@@ -65,14 +65,15 @@ TOOLS = [
 	_schema_function("glob", "Find files by name. Example: **/*_test.py", {
 			"pattern": _parameter("string", "** spans folders"), "path": PARAMETER_STRING, "limit": _parameter("integer", "default 100"), "all": _parameter("boolean", "include ignored"),
 		}, ["pattern"]),
-	_schema_function("grep", "Search contents by regex: path:line: text. mode files or count; type such as py,c,js.", {
+	_schema_function("grep", "Search text by regex: path:line: text. mode files or count; type such as py,c,js. Definitions and callers: symbol.", {
 			"pattern": PARAMETER_STRING, "path": PARAMETER_STRING, "include": _parameter("string", "file glob"), "type": PARAMETER_STRING,
 			"mode": {"type": "string", "enum": ["lines", "files", "count"]}, "context": _parameter("integer", "lines around, 0 to 10"),
 			"before": PARAMETER_INTEGER, "after": PARAMETER_INTEGER, "limit": _parameter("integer", "default 50"),
 			"ignore_case": PARAMETER_BOOLEAN, "fixed": _parameter("boolean", "plain text"), "all": _parameter("boolean", "include ignored"),
 		}, ["pattern"]),
 	_schema_function("symbol",
-		"Code symbol index: definition of a name, its references, outline of a file, map of the most used files. "
+		"Use instead of grep for where a function or class is defined, who calls it, or what a file contains. "
+		"Operations: definition, references, outline of a file, map of the most used files. "
 		"Example: {\"operation\": \"definition\", \"name\": \"Parser.parse\"}", {
 			"operation": {"type": "string", "enum": ["definition", "references", "outline", "map"]},
 			"name": _parameter("string", "name, or owner.name"), "path": _parameter("string", "file for outline, folder for map"),
@@ -158,6 +159,20 @@ def _boolean_parse(value) -> bool:
 	return value is True or (isinstance(value, str) and value.lower() == "true")
 
 # tool dispatcher
+
+PATTERN_NAME_PLAIN = re.compile(r"(?:(def|class|function|fn|func|struct|enum|interface|trait|type|sub)\s+)?([A-Za-z_][A-Za-z0-9_]{2,}(?:(?:\.|::)[A-Za-z_][A-Za-z0-9_]*)?)")
+
+def _symbol_hint(pattern: str) -> str:
+
+	# use to point name searches at symbol
+
+	text = re.sub(r"^(\^|\\s\*|\\b)+", "", pattern.strip())
+	text = re.sub(r"(\\b|\\\(|\(|\\s\*|\$)+$", "", text).replace("\\s+", " ").replace("\\.", ".")
+	match = PATTERN_NAME_PLAIN.fullmatch(text)
+	if not match:
+		return ""
+	operation = "definition" if match.group(1) else "references"
+	return f"for code names, symbol {operation} {match.group(2)} gives {'the exact definition' if match.group(1) else 'every use with the definition marked'}"
 
 class Tools:
 	def __init__(self, workspace: Workspace, configuration: dict, directory_data: str, directory_memory: str | None = None):
@@ -550,7 +565,7 @@ class Tools:
 		if paths_matching is not None:
 			paths_candidate, is_ripgrep = paths_matching, True
 		lines_result, count_files_matching, count_scanned, count_matches, is_truncated = [], 0, 0, 0, False
-		notes = []
+		notes, is_code_matched = [], False
 		for path_relative in paths_candidate:
 			if time.monotonic() > deadline:
 				is_truncated = True
@@ -569,6 +584,7 @@ class Tools:
 				continue
 			count_files_matching += 1
 			count_matches += len(numbers_matching)
+			is_code_matched = is_code_matched or bool(module_symbols.language_find(path_relative))
 
 			# files and counts need no lines
 
@@ -599,6 +615,9 @@ class Tools:
 			notes.append(f"{count_hidden} paths hidden by ignore rules (all=true to include)")
 		if is_ripgrep:
 			notes.append("files narrowed by ripgrep")
+		hint_symbol = _symbol_hint(pattern) if is_code_matched and mode == "lines" else ""
+		if hint_symbol:
+			notes.append(hint_symbol)
 		return "\n".join([text_header] + lines_result + ([f"[{'; '.join(notes[-6:])}]"] if notes else []))
 
 	# -- read ---------------------------------------------------------------

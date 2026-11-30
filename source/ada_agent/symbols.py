@@ -14,7 +14,7 @@ import warnings
 
 from .filesystem import PathError, Workspace, file_open
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 # largest file the index reads
 
@@ -198,7 +198,9 @@ def _c_symbols(text: str) -> list[list]:
 	# open braces: container name or none
 
 	scopes: list[str | None] = []
+	scopes_symbol: list[int | None] = []
 	opener_pending: str | None = None
+	index_pending: int | None = None
 	is_comment = False
 	for number_line, line in enumerate(text.splitlines(), 1):
 
@@ -256,12 +258,14 @@ def _c_symbols(text: str) -> list[list]:
 				opener_pending = name if kind in ("class", "namespace") else None
 				if kind in ("function", "method", "enum"):
 					opener_pending = "!body"
+				index_pending = len(symbols) - 1 if opener_pending else None
 				break
 
 		# follow the braces
 
 		for character in line_code:
 			if character == "{":
+				scopes_symbol.append(index_pending if opener_pending else None)
 				if opener_pending == "!body":
 					scopes.append(None)
 				elif opener_pending:
@@ -270,15 +274,21 @@ def _c_symbols(text: str) -> list[list]:
 					scopes.append("")
 				else:
 					scopes.append(None)
-				opener_pending = None
+				opener_pending, index_pending = None, None
 			elif character == "}":
 				if scopes:
 					scopes.pop()
 
+					# a closed body gives its end line
+
+					index_closed = scopes_symbol.pop()
+					if index_closed is not None:
+						symbols[index_closed][3] = number_line
+
 		# a finished statement clears the opener
 
 		if line_code.rstrip().endswith(";") and "{" not in line_code:
-			opener_pending = None
+			opener_pending, index_pending = None, None
 	return symbols
 
 def _pattern_symbols(text: str, language: str) -> list[list]:
@@ -338,6 +348,21 @@ def file_identifiers(text: str) -> list[str]:
 	return list(seen)
 
 # index of one workspace
+
+KINDS_ENCLOSING = {"class", "function", "method", "struct", "interface", "trait", "impl", "module", "object"}
+
+def _enclosing_mark(symbols: list[list], number_line: int) -> str:
+
+	# use to name the body holding a line
+
+	symbol_best = None
+	for symbol in symbols:
+		if symbol[1] in KINDS_ENCLOSING and symbol[2] < number_line <= (symbol[3] or 0):
+			if symbol_best is None or symbol[2] > symbol_best[2]:
+				symbol_best = symbol
+	if symbol_best is None:
+		return ""
+	return f"  [in {symbol_best[4] + '.' if symbol_best[4] else ''}{symbol_best[0]}]"
 
 class SymbolIndex:
 
@@ -519,7 +544,7 @@ class SymbolIndex:
 				is_found = True
 				count_total += 1
 				if len(hits) < limit:
-					mark = "  [definition]" if (path_relative, number_line) in lines_definition else ""
+					mark = "  [definition]" if (path_relative, number_line) in lines_definition else _enclosing_mark(entry[2], number_line)
 					hits.append(f"{path_relative}:{number_line}: {line.strip()[:200]}{mark}")
 			count_files += is_found
 		return hits, count_files, count_total
