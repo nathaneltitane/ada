@@ -111,7 +111,7 @@
 	// "tool_characters": 3000,
 
 	// named checks for the verify tool (project)
-	// range: names, each with an argv list of words and "write": true when the check changes files
+	// range: names, each with an argv list of words, "write": true when the check changes files and "network": true when it needs the internet; network always asks
 	// example:
 	// "verify": {
 	// 	"unit": {
@@ -215,6 +215,20 @@
 	// range: 0 or more; 0 turns the cap off
 
 	// "sandbox_processes": 256,
+
+	// your own tool folders that commands may use, mounted read only at the same place; folders that do not exist are skipped
+	// the rest of your home folder stays hidden, credential files inside these folders stay hidden too, and their bin folders are searched first
+	// for nvm, the newest installed Node is found by itself
+	// range: a list of directories; ~ is expanded; your home folder, a folder above it, ADA's own folders and private folders such as ~/.ssh are refused
+
+	// "sandbox_paths": [
+	// 	"~/.local/bin",
+	// 	"~/.local/lib",
+	// 	"~/.cargo",
+	// 	"~/.rustup",
+	// 	"~/.nvm",
+	// 	"~/go"
+	// ],
 
 	// ── protected paths ──────────────────────────────────────────────────────
 

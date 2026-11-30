@@ -15,7 +15,7 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     ├──> session.py        (atomic JSON sessions)
                     └──> statistics.py     (cumulative statistics)
 ```
-About 8,800 lines of source (plus about 4,900 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
+About 9,000 lines of source (plus about 5,000 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
 Startup measured at about 0.12 s (`ada --version`).
 
 ## Request flow

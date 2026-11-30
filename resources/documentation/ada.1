@@ -33,6 +33,7 @@ ADA is a small coding assistant for the terminal that runs on a local Ollama mod
 It reads, searches and edits the project in the directory you start it in, and asks before anything risky.
 .PP
 Commands it runs for you go through Bubblewrap, in a sandbox without network.
+A command that needs the internet, such as installing dependencies, asks you every time.
 Without Bubblewrap, ADA still reads and edits, but refuses to run commands.
 ADA never deletes anything: files it removes go to the Trash.
 .PP
@@ -272,6 +273,7 @@ for yes,
 for no, or
 .B a
 for always, which stops it asking about that exact action in later sessions too.
+Commands that write, delete or use the network ask every time, even after always.
 To be asked again, remove its line from
 .IR approvals.json .
 .SH TRUSTED DIRECTORIES
@@ -284,6 +286,16 @@ in
 .IR configuration.json :
 shell startup files, autostart and systemd user folders, other agents' settings and the global Git settings by default.
 ADA can still read them, but edits, new files and trash calls are refused, and writable commands see them read only.
+.SH SANDBOX
+Commands see your home folder empty, except the folders in
+.B sandbox_paths
+in
+.IR configuration.json ,
+which they can use but not change:
+.IR ~/.local/bin ", " ~/.local/lib ", " ~/.cargo ", " ~/.rustup ", " ~/.nvm " and " ~/go
+by default, when they exist.
+Their programs are found by name, and credential files inside them stay hidden.
+Commands also see a small user list with only your name, so tools such as Git do not warn.
 .SH FILES
 .TP
 .I ~/.config/ada/configuration.json

@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import time
 
+from . import configuration as module_configuration
 from . import language as module_language
 from . import memory as module_memory
 from . import ollama as module_ollama
@@ -22,7 +23,7 @@ from . import symbols as module_symbols
 from . import web as module_web
 from .filesystem import PROTECTED_DIRECTORIES, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, directory_open, file_open, git_environment_create
 from .permissions import argv_destructive
-from .sandbox import Jobs, bounded_run, sandbox_prepare, sandboxed_run
+from .sandbox import Jobs, bounded_run, sandbox_prepare, sandboxed_run, search_path_build
 
 # stable schemas for prompt cache
 
@@ -95,11 +96,12 @@ TOOLS = [
 			"message": PARAMETER_STRING, "paths": _parameter("array", "files to add before commit", items=PARAMETER_STRING),
 		}, ["operation"]),
 	_schema_function("shell",
-		"Run argv, or a bash command line, in a sandbox without network; workspace read only unless write. directory and environment persist. "
+		"Run argv, or a bash command line, in a sandbox; workspace read only unless write, no network unless network. directory and environment persist. "
 		"background returns a job number; a server and its tests must share one command.", {
 			"argv": PARAMETER_LIST, "command": _parameter("string", "bash line with pipes, instead of argv"),
 			"write": PARAMETER_BOOLEAN, "directory": PARAMETER_STRING, "environment": _parameter("object", "null removes a variable"),
 			"background": PARAMETER_BOOLEAN, "timeout": _parameter("integer", "seconds, 600 at most, 3600 in background"),
+			"network": _parameter("boolean", "internet, such as installs (with write); always asks"),
 		}),
 	_schema_function("job", "New output of a background command, or stop it; no number lists jobs.", {"number": PARAMETER_INTEGER, "stop": PARAMETER_BOOLEAN}),
 	_schema_function("verify", "Run a check by name from project after every change; no name runs syntax and diff checks.", {"name": PARAMETER_STRING}),
@@ -212,7 +214,7 @@ class Tools:
 			names_off |= {"fetch", "search"}
 		if not self.configuration.get("vision_model"):
 			names_off.add("image")
-		if not module_language.servers_available(self.configuration.get("language_servers") or {}):
+		if not module_language.servers_available(self.configuration.get("language_servers") or {}, search_path_build(self._limits_build()["paths_mounted"])):
 			names_off.add("diagnostics")
 		return [tool for tool in TOOLS if tool["function"]["name"] not in names_off]
 
@@ -223,7 +225,7 @@ class Tools:
 		# return paths and caps
 
 		return {"paths_readonly": self.workspace.protected_inside_list(), "memory_megabytes": int(self.configuration.get("sandbox_memory_megabytes") or 0),
-				"processes": int(self.configuration.get("sandbox_processes") or 0)}
+				"processes": int(self.configuration.get("sandbox_processes") or 0), "paths_mounted": module_configuration.sandbox_paths_list(self.configuration)[0]}
 
 	# -- dispatch -----------------------------------------------------------
 
@@ -281,9 +283,10 @@ class Tools:
 				result_preflight["summary"] = "trash " + (" ".join(map(str, paths))[:200] if isinstance(paths, list) else "?")
 			elif name == "shell":
 				argv = _shell_argv(arguments)
-				result_preflight["summary"] = ("shell[write] " if _boolean_parse(arguments.get("write")) else "shell ") + ("background " if _boolean_parse(arguments.get("background")) else "") + \
+				flags = [flag for flag in ("write", "network") if _boolean_parse(arguments.get(flag))]
+				result_preflight["summary"] = "shell" + (f"[{' '.join(flags)}] " if flags else " ") + ("background " if _boolean_parse(arguments.get("background")) else "") + \
 					(arguments["command"] if isinstance(arguments.get("command"), str) and arguments.get("command") else " ".join(map(str, argv or [])))[:200]
-				result_preflight["policy_args"] = {"argv": argv, "write": _boolean_parse(arguments.get("write"))}
+				result_preflight["policy_args"] = {"argv": argv, "write": _boolean_parse(arguments.get("write")), "network": _boolean_parse(arguments.get("network"))}
 
 				# check for discarding commands
 
@@ -315,8 +318,9 @@ class Tools:
 					result_preflight["policy_args"] = {"internal": True}
 					result_preflight["summary"] = f"verify {arguments.get('name') or '(built-in)'}"
 				else:
-					result_preflight["policy_args"] = {"argv": entry_verify["argv"], "write": bool(entry_verify.get("write"))}
-					result_preflight["summary"] = ("verify[write] " if entry_verify.get("write") else "verify ") + " ".join(entry_verify["argv"])
+					flags = [flag for flag in ("write", "network") if entry_verify.get(flag) is True]
+					result_preflight["policy_args"] = {"argv": entry_verify["argv"], "write": bool(entry_verify.get("write")), "network": entry_verify.get("network") is True}
+					result_preflight["summary"] = "verify" + (f"[{' '.join(flags)}] " if flags else " ") + " ".join(entry_verify["argv"])
 
 		# preflight never crashes the loop
 
@@ -1111,7 +1115,7 @@ class Tools:
 
 		if _boolean_parse(arguments.get("background")):
 			prepared = sandbox_prepare(self.workspace.root, argv, _boolean_parse(arguments.get("write")), self.configuration["sandbox_mask_limit"], directory_working=directory_working,
-									environment=self._shell_environment, **self._limits_build())
+									environment=self._shell_environment, network=_boolean_parse(arguments.get("network")), **self._limits_build())
 			if prepared["error"]:
 				return f"error: {prepared['error']}"
 			started = self.jobs.start(prepared, label, _integer_clamp(arguments.get("timeout"), 1800, 1, 3600))
@@ -1123,8 +1127,9 @@ class Tools:
 		# run in the sandbox
 
 		result = sandboxed_run(self.workspace.root, argv, _boolean_parse(arguments.get("write")), timeout, self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"],
-							directory_working=directory_working, environment=self._shell_environment, is_separated=True, **self._limits_build())
+							directory_working=directory_working, environment=self._shell_environment, is_separated=True, network=_boolean_parse(arguments.get("network")), **self._limits_build())
 		output = _root_shorten(_run_format(label, result), self.workspace.root)
+		output += _sandbox_notes(argv, result, _boolean_parse(arguments.get("network")), _boolean_parse(arguments.get("write")))
 
 		# say where it ran
 
@@ -1179,7 +1184,7 @@ class Tools:
 		if not os.path.isfile(path) or binary_check(path):
 			return f"error: not a text file: {arguments.get('path')}"
 		extension = os.path.splitext(path)[1].lower()
-		argv = module_language.server_find(self.configuration.get("language_servers") or {}, extension)
+		argv = module_language.server_find(self.configuration.get("language_servers") or {}, extension, search_path_build(self._limits_build()["paths_mounted"]))
 		if not argv:
 			return f"error: no language server for {extension or 'files without an extension'} files; install one or set language_servers, and use verify instead"
 		with os.fdopen(file_open(self.workspace.root, path), encoding="utf-8", errors="replace") as handle:
@@ -1338,12 +1343,14 @@ class Tools:
 		# run the check sandboxed
 
 		result = sandboxed_run(self.workspace.root, entry["argv"], bool(entry.get("write")), max(self.configuration["shell_timeout"], 120),
-							self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"], **self._limits_build())
+							self.configuration["shell_output_bytes"], self.configuration["sandbox_mask_limit"], network=entry.get("network") is True, **self._limits_build())
 		if result["error"]:
 			return f"FAIL {name}: could not run: {result['error']}"
 		is_passed = result["returncode"] == 0 and not result["timed_out"]
 		status = "PASS" if is_passed else ("FAIL (timeout)" if result["timed_out"] else f"FAIL (exit {result['returncode']})")
-		return f"{status} {name} in {result['duration']:.1f}s\n{_tail_keep(_root_shorten(result['output'], self.workspace.root), 1500)}"
+		note_network = "" if entry.get("network") is True or not _network_note(entry["argv"], result) else \
+			f"\n[network was off: if this check needs the internet, tell the user to add \"network\": true to verify.{name} in configuration.json]"
+		return f"{status} {name} in {result['duration']:.1f}s\n{_tail_keep(_root_shorten(result['output'], self.workspace.root), 1500)}{note_network}"
 
 	def _verify_internal_run(self, name: str) -> str:
 
@@ -1572,6 +1579,44 @@ def _root_shorten(text: str, root: str) -> str:
 	# the root itself becomes a dot
 
 	return re.sub(re.escape(root.rstrip(os.sep)) + r"(?:/|(?![\w.-]))", lambda match: "" if match.group(0).endswith(os.sep) else ".", text)
+
+# signs that a command needed the internet
+
+PATTERN_NETWORK_ERROR = re.compile(r"ENOTFOUND|EAI_AGAIN|getaddrinfo|Temporary failure in name resolution|Name or service not known|Could not resolve host|"
+								   r"Network is unreachable|No address associated|failed to lookup address|dial tcp|NewConnectionError|network unreachable", re.IGNORECASE)
+PATTERN_NETWORK_PROGRAM = re.compile(r"(?<![\w./-])(npm|npx|yarn|pnpm|pip3?|pipx|uv|poetry|cargo|rustup|go|gem|bundle|composer|mvn|gradle|conda|dotnet|git clone|git fetch|git pull)(?![\w-])")
+
+PATTERN_WRITE_ERROR = re.compile(r"Read-only file system|EROFS|syscall mkdir|cannot create|Permission denied|EACCES", re.IGNORECASE)
+
+def _network_note(argv: list[str], result: dict) -> str:
+
+	# use to tell whether the network being off explains a failure
+
+	if result.get("error") or result.get("returncode") == 0 and not result.get("timed_out"):
+		return ""
+	return "network" if PATTERN_NETWORK_ERROR.search(result.get("output", "") + result.get("errors", "")) or \
+		result.get("timed_out") and PATTERN_NETWORK_PROGRAM.search(" ".join(argv)) else ""
+
+def _sandbox_notes(argv: list[str], result: dict, network: bool, write: bool) -> str:
+
+	# use to say which sandbox switch explains a failure and how to turn it on
+
+	if result.get("error") or result.get("returncode") == 0 and not result.get("timed_out"):
+		return ""
+	switches = []
+	if not network and _network_note(argv, result):
+		switches.append("network")
+
+	# package tools and git downloads save what they fetch
+
+	is_fetching = "network" in switches and PATTERN_NETWORK_PROGRAM.search(" ".join(argv))
+	if not write and (is_fetching or PATTERN_WRITE_ERROR.search(result.get("output", "") + result.get("errors", ""))):
+		switches.append("write")
+	if not switches:
+		return ""
+	return (f"\n[{' and '.join(switches)} {'was' if len(switches) == 1 else 'were'} off: if the command needs "
+			+ " and ".join({"network": "the internet", "write": "to save files"}[switch] for switch in switches)
+			+ ", run it again with " + " and ".join(f"{switch} true" for switch in switches) + "; that call asks the user itself]")
 
 def _run_format(label: str, result: dict, show_exit: bool = True) -> str:
 

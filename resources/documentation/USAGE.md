@@ -48,7 +48,7 @@ never for writable or destructive operations). Remove a line there to be asked a
 |---|---|---|
 | project | languages, build manifests, ranked entry points with evidence, verify names (cached) | allow |
 | plan | the model's task list for work of three or more steps: pending, active, done; the latest list is kept whole when the context is trimmed | allow |
-| ask | a question to you at the prompt, with numbered suggested answers; in a run with no one to answer the model is told to choose and say what it assumed | allow |
+| ask | a question to you at the prompt, with numbered suggested answers; in a run with no one to answer the model is told to choose and say what it assumed; a question asking leave for network or write is not asked, the model makes the call and its approval asks | allow |
 | task | a helper with its own context and read-only tools (`project`, `list`, `glob`, `grep`, `read`, `git`, `diagnostics`) runs up to `helper_steps` steps and returns a short report; it cannot start helpers or ask anything | allow |
 | list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories | allow |
 | grep | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed; a search for a plain name in code ends with the matching `symbol` call | allow |
@@ -58,16 +58,16 @@ never for writable or destructive operations). Remove a line there to be asked a
 | write | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile | allow (replacing asks) |
 | trash | moves files or folders to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused | ask |
 | git | status, diff (`ref` against a commit or range), log (`patch` with changes, `path` narrows), show, blame (`start`, `lines`), branch, commit with named paths; hooks, pagers and external diff disabled | allow / commit asks / push denied |
-| shell | `argv`, or `command` as one bash line with pipes and `&&`, in Bubblewrap without network; workspace read-only unless `write`; `directory` and `environment` are kept for later calls; standard error comes in its own section; `background` returns a job number | ask (command lines always ask) |
+| shell | `argv`, or `command` as one bash line with pipes and `&&`, in Bubblewrap without network unless `network` (always asks, never saved as always); workspace read-only unless `write`; `directory` and `environment` are kept for later calls; standard error comes in its own section; `background` returns a job number | ask (command lines always ask) |
 | job | new output of a background command, its exit code, or stops it; no number lists them | allow |
-| verify | named validations; `py_syntax` and `git_diff` built in; PASS only on exit code 0 | built-ins allow, others ask |
+| verify | named validations; `py_syntax` and `git_diff` built in; a check with `"network": true` reaches the internet; PASS only on exit code 0 | built-ins allow, others ask, network always asks |
 | memory | list, read, save or forget a memory topic; a save shows its diff, forget moves the file to the trash | list / read allow, save / forget ask |
 | diagnostics | errors and warnings from a language server for one file, run in the read-only sandbox; offered when one is installed or set in `language_servers` | allow |
 | image | a vision model (`vision_model`) describes a png, jpeg, gif, webp or bmp file; loaded only while it answers | allow |
 | fetch | a public web page as text, 20,000 characters per call, offered with `"web": true` | always asks |
 | search | titles, links and snippets from `search_url` (DuckDuckGo's HTML page by default), offered with `"web": true` | always asks |
 
-Background commands run in their own sandbox, each with its own network-less namespace, so a server started in the background cannot be
+Background commands run in their own sandbox, each with its own namespace (no network unless `network`), so a server started in the background cannot be
 reached by a later command: start a server and its tests in one `command`, such as `python3 -m http.server 8000 & sleep 1; python3 test_client.py`. At most 4 jobs run at once, each stops after its `timeout` (default 1800 seconds, at most 3600),
 and all of them stop when ADA exits.
 
@@ -112,7 +112,7 @@ values and keep every comment; a value with no line yet goes under its commented
 `output`, `shell_timeout`, `request_timeout` and `search_timeout` must be at least 1.
 Precedence, lowest to highest: built-in defaults, `configuration.json`, `<workspace>/.ada/configuration.json`
 (only model, context, output, step_limit, tool_characters, temperature, system, verify, ignore), command line options.
-Project configuration can never change `roots`, `protected_paths` or sandbox limits, and project `permissions.json` can only add
+Project configuration can never change `roots`, `protected_paths`, `sandbox_paths` or sandbox limits, and project `permissions.json` can only add
 `ask`/`deny` rules.
 
 Protected paths: `protected_paths` lists files and directories no tool may change (shell startup files, `~/.config/autostart`,
@@ -123,12 +123,24 @@ Links count under both names. This keeps a trusted home folder from reaching ADA
 Resource caps: every sandboxed command runs in a systemd user scope with `sandbox_memory_megabytes` (default 4096) and `sandbox_processes`
 (default 256); `0` turns a cap off. Without a systemd user session each process gets its own memory limit instead and there is no process cap.
 
+Sandbox paths: commands see an empty home folder, except the folders in `sandbox_paths` (default `~/.local/bin`, `~/.local/lib`,
+`~/.cargo`, `~/.rustup`, `~/.nvm`, `~/go`), mounted read only at the same place when they exist. Their `bin` folders come first in
+`PATH`, and for nvm the newest installed Node is added. Protected names directly inside them (such as `.cargo/credentials.toml`) are hidden.
+Your home folder, a folder above it, ADA's own folders and private folders such as `~/.ssh` are refused. Language servers are found
+in the same `PATH`. Commands also get an `/etc/passwd` and `/etc/group` holding only your user and `nobody`, so Git, ssh and build
+tools find your name without warnings.
+
+Network: a shell call with `network` true, or a verify check with `"network": true`, shares the machine's network and reads its
+name lookup and certificate files. It always asks, even with an `always` rule, is never saved as always, and is refused in runs
+that cannot ask. `"network": "deny"` in `permissions.json` turns it off. The command can reach the internet and services on this
+machine, Ollama included. Refused programs such as `curl`, `wget` and `ssh` stay refused.
+
 Trusted directories: `roots` lists the directories ADA may work in. Starting ADA in a directory outside them asks
 `Add directory? [y]es / [n]o`; yes adds the directory to `roots` in your own `configuration.json` and never asks again
 for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
-Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
+Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling

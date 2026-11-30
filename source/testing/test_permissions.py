@@ -298,5 +298,21 @@ class RemovalDetectionTests(unittest.TestCase):
 
 			self.assertEqual(judge(["git", "rm", "notes.txt"])[0], DENY)
 
+	def test_network_always_asks(self):
+
+		# use to check network asks over allow rules and keeps refusals
+
+		rule_allow = {"action": "allow", "tool": "shell", "argv": ["pip", "install", "requests"]}
+		with Environment(permissions_override={"rules": [rule_allow], "defaults": {"network": "allow"}}) as environment:
+			decide = environment.policy.action_decide
+			self.assertEqual(decide("shell", {"argv": ["pip", "install", "requests"]})[0], ALLOW)
+			action, reason = decide("shell", {"argv": ["pip", "install", "requests"], "network": True})
+			self.assertEqual(action, ASK)
+			self.assertIn("internet", reason)
+			self.assertEqual(decide("verify", {"argv": ["npm", "ci"], "network": True})[0], ASK)
+			self.assertEqual(decide("shell", {"argv": ["curl", "https://example.com"], "network": True})[0], DENY)
+		with Environment(permissions_override={"defaults": {"network": "deny"}}) as environment:
+			self.assertEqual(environment.policy.action_decide("shell", {"argv": ["npm", "ci"], "network": True})[0], DENY)
+
 if __name__ == "__main__":
 	unittest.main()

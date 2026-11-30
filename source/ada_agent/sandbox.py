@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import atexit
+import grp
 import os
+import pwd
 import resource
 import selectors
 import shutil
@@ -128,6 +130,59 @@ def bounded_run(argv: list[str], directory_working: str, environment: dict, time
 		texts.append(text)
 	return {"returncode": None if timed_out else process.returncode, "output": texts[0], "errors": texts[1] if is_separated else "", "timed_out": timed_out,
 			"omitted": count_omitted, "duration": time.monotonic() - time_start, "error": ""}
+
+def files_identity_paths() -> tuple[str, str]:
+
+	# use to get passwd and group files naming only the user
+
+	# tools that look the user up warn without them
+
+	paths = _sandbox_state.get("files_identity")
+	if paths and all(os.path.isfile(path) for path in paths):
+		return paths
+	directory_identity = os.path.dirname(file_empty_path())
+	identifier_user, identifier_group = os.getuid(), os.getgid()
+	try:
+		name_user = pwd.getpwuid(identifier_user).pw_name
+	except KeyError:
+		name_user = "user"
+	try:
+		name_group = grp.getgrgid(identifier_group).gr_name
+	except KeyError:
+		name_group = name_user
+	home = os.path.expanduser("~")
+	texts = (f"{name_user}:x:{identifier_user}:{identifier_group}::{home}:/bin/sh\nnobody:x:65534:65534::/nonexistent:/usr/sbin/nologin\n",
+			 f"{name_group}:x:{identifier_group}:\nnogroup:x:65534:\n")
+	paths = (os.path.join(directory_identity, "passwd"), os.path.join(directory_identity, "group"))
+	for path, text in zip(paths, texts):
+		with open(path, "w", encoding="utf-8") as handle:
+			handle.write(text)
+		os.chmod(path, 0o444)
+	_sandbox_state["files_identity"] = paths
+	return paths
+
+def directories_binary_find(paths_mounted: list[str]) -> list[str]:
+
+	# use to find program folders in mounted paths
+
+	directories = []
+	for path_mounted in paths_mounted:
+		candidates = [path_mounted] if os.path.basename(path_mounted) == "bin" else [os.path.join(path_mounted, "bin")]
+
+		# node versions installed by nvm, newest first
+
+		directory_node = os.path.join(path_mounted, "versions", "node")
+		if os.path.isdir(directory_node):
+			versions = sorted(os.listdir(directory_node), key=lambda name: [int(part) if part.isdigit() else 0 for part in name.lstrip("v").split(".")], reverse=True)
+			candidates += [os.path.join(directory_node, version, "bin") for version in versions[:1]]
+		directories += [candidate for candidate in candidates if os.path.isdir(candidate) and candidate not in directories]
+	return directories
+
+def search_path_build(paths_mounted: list[str] | None = None) -> str:
+
+	# use to build the program search path inside the sandbox
+
+	return ":".join(directories_binary_find(paths_mounted or []) + ["/usr/local/bin", "/usr/bin", "/bin"])
 
 def sandbox_check() -> tuple[bool, str]:
 
@@ -344,13 +399,18 @@ def limits_apply(memory_megabytes: int, processes: int) -> tuple[list[str], obje
 
 	return [], limit_memory_set
 
+FILES_NETWORK = ("/etc/resolv.conf", "/etc/hosts", "/etc/host.conf", "/etc/nsswitch.conf", "/etc/gai.conf", "/etc/services", "/etc/protocols",
+				 "/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/etc/crypto-policies")
+
 def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: list[str], directories_mask: list[str],
-						  paths_readonly: list[str] | None = None, directory_working: str | None = None, environment: dict | None = None) -> list[str]:
+						  paths_readonly: list[str] | None = None, directory_working: str | None = None, environment: dict | None = None,
+						  paths_mounted: list[str] | None = None, network: bool = False) -> list[str]:
 
 	# use to build the bubblewrap command
 
-	command = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
-		   "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin", "--setenv", "HOME", "/tmp",
+	home = os.path.realpath(os.path.expanduser("~"))
+	command = ["bwrap", "--unshare-all"] + (["--share-net"] if network else []) + ["--die-with-parent", "--new-session", "--clearenv",
+		   "--setenv", "PATH", search_path_build(paths_mounted), "--setenv", "HOME", home,
 		   "--setenv", "LANG", "C.UTF-8", "--setenv", "TERM", "dumb", "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
 		   "--ro-bind", "/usr", "/usr"]
 
@@ -366,8 +426,37 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: l
 	for path_system in ("/etc/alternatives", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d"):
 		if os.path.exists(path_system):
 			command += ["--ro-bind", path_system, path_system]
-	command += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-			"--bind" if write else "--ro-bind", root, root]
+
+	# the user's name for tools that look it up
+
+	path_passwd, path_group = files_identity_paths()
+	command += ["--ro-bind", path_passwd, "/etc/passwd", "--ro-bind", path_group, "/etc/group"]
+
+	# name lookup and certificates only with network
+
+	if network:
+		for path_network in FILES_NETWORK:
+			if os.path.exists(path_network):
+				command += ["--ro-bind", os.path.realpath(path_network), path_network]
+	command += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
+
+	# a throwaway home with tool folders read only
+
+	command += ["--tmpfs", home]
+	for path_mounted in paths_mounted or []:
+		command += ["--ro-bind", os.path.realpath(path_mounted), path_mounted]
+
+		# credentials directly inside stay hidden
+
+		try:
+			names_child = os.listdir(path_mounted)
+		except OSError:
+			names_child = []
+		for name_child in names_child:
+			path_child = os.path.join(path_mounted, name_child)
+			if protected_check(name_child):
+				command += ["--tmpfs", path_child] if os.path.isdir(path_child) and not os.path.islink(path_child) else ["--ro-bind", file_empty_path(), path_child]
+	command += ["--bind" if write else "--ro-bind", root, root]
 	directory_git = os.path.join(root, ".git")
 	if os.path.isdir(directory_git):
 		# git directory read only
@@ -402,7 +491,7 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: l
 	return command
 
 def sandbox_prepare(root: str, argv: list[str], write: bool, limit_mask: int, paths_readonly: list[str] | None = None, memory_megabytes: int = 0, processes: int = 0,
-					directory_working: str | None = None, environment: dict | None = None) -> dict:
+					directory_working: str | None = None, environment: dict | None = None, paths_mounted: list[str] | None = None, network: bool = False) -> dict:
 
 	# use to build a sandboxed command
 
@@ -416,7 +505,7 @@ def sandbox_prepare(root: str, argv: list[str], write: bool, limit_mask: int, pa
 
 	# build the sandbox command
 
-	command = bubblewrap_argv_build(root, write, argv, files_masked, directories_masked, paths_readonly, directory_working, environment)
+	command = bubblewrap_argv_build(root, write, argv, files_masked, directories_masked, paths_readonly, directory_working, environment, paths_mounted, network)
 
 	# choose the resource limits
 
@@ -429,11 +518,12 @@ def sandbox_prepare(root: str, argv: list[str], write: bool, limit_mask: int, pa
 
 def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, bytes_maximum: int, limit_mask: int,
 				  paths_readonly: list[str] | None = None, memory_megabytes: int = 0, processes: int = 0,
-				  directory_working: str | None = None, environment: dict | None = None, is_separated: bool = False) -> dict:
+				  directory_working: str | None = None, environment: dict | None = None, is_separated: bool = False,
+				  paths_mounted: list[str] | None = None, network: bool = False) -> dict:
 
 	# use to run argv in the sandbox
 
-	prepared = sandbox_prepare(root, argv, write, limit_mask, paths_readonly, memory_megabytes, processes, directory_working, environment)
+	prepared = sandbox_prepare(root, argv, write, limit_mask, paths_readonly, memory_megabytes, processes, directory_working, environment, paths_mounted, network)
 	if prepared["error"]:
 		return {"returncode": None, "output": "", "errors": "", "error": prepared["error"], "timed_out": False, "omitted": 0, "duration": 0.0}
 

@@ -750,5 +750,32 @@ class ApprovalFlowTests(unittest.TestCase):
 			self.assertEqual(module_ollama.context_resolve(configuration), 8192)
 			server_mock.close()
 
+	def test_network_always_never_saved(self):
+
+		# use to check an always answer for network asks again
+
+		with Environment({"notes.txt": "text"}) as environment:
+			call_network = ("shell", {"argv": ["true"], "network": True})
+			script = [chunks_call(call_network), chunks_call(call_network), chunks_text("reply")]
+			agent, server_mock, interface = agent_make(environment, script, StubInterface(["always", "no"]))
+			agent.turn_run("go")
+			server_mock.close()
+			self.assertEqual(len(interface.asked), 2)
+			self.assertIn("shell[network]", str(interface.asked[0]))
+
+	def test_permission_question_becomes_the_call(self):
+
+		# use to check asking for network or write is turned back to the call
+
+		with Environment({"notes.txt": "text"}) as environment:
+			script = [chunks_call(("ask", {"question": "Network access is disabled. Should I enable network access to install it?", "options": ["Yes", "No"]})),
+					  chunks_call(("ask", {"question": "Which database should the project use?", "options": ["SQLite", "PostgreSQL"]})), chunks_text("reply")]
+			agent, server_mock, interface = agent_make(environment, script, StubInterface([]))
+			agent.turn_run("go")
+			server_mock.close()
+			messages_tool = [message["content"] for message in agent.messages if message.get("role") == "tool"]
+			self.assertIn("make the call with network true", messages_tool[0])
+			self.assertNotIn("make the call", messages_tool[1])
+
 if __name__ == "__main__":
 	unittest.main()

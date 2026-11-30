@@ -26,6 +26,9 @@
   - Exact context size: ADA counts the conversation from the size Ollama measured, so trimming starts at the right moment
   - Trimmed results remember: a tool result taken out of the context leaves a line with its file, lines, verdict and errors behind
   - Shorter paths: command and test output name files relative to your project
+  - Your tools: commands can use what you installed in your home folder, such as Node from nvm, Rust and your own scripts, without seeing the rest of it
+  - Your name: commands know who you are, so Git and other tools stop warning
+  - Internet on request: a command can install dependencies from the internet, and ADA asks you every time
 
   </details>
 

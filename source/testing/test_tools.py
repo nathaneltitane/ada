@@ -1,6 +1,7 @@
 import os, stat, unittest
 from helpers import *  # noqa
 from ada_agent.filesystem import PathError, file_open, protected_check, Workspace
+from ada_agent import tools as module_tools
 
 def file_read(path, mode="r"):
 
@@ -400,6 +401,27 @@ class VerifyTests(unittest.TestCase):
 			output = environment.tools.tool_run("verify", {"name": "check"})
 			self.assertIn("\ninventory/test_stock.py, line 6", output)
 			self.assertNotIn(environment.tools.workspace.root, output)
+
+	def test_network_off_is_named_when_it_explains_a_failure(self):
+
+		# use to check a lookup failure without network says how to ask for it
+
+		script = "import socket; socket.getaddrinfo('example.com', 443)"
+		with Environment({"first.py": "value=1\n"}, configuration_override={"verify": {"check": {"argv": ["python3", "-c", script]}}}) as environment:
+			if not __import__("ada_agent.sandbox", fromlist=["sandbox_check"]).sandbox_check()[0]:
+				self.skipTest("sandbox unavailable")
+			output = environment.tools.tool_run("shell", {"argv": ["python3", "-c", script]})
+			self.assertIn("network was off", output)
+			self.assertIn("run it again with network true; that call asks the user itself", output)
+			output_write = environment.tools.tool_run("shell", {"argv": ["mkdir", "made"]})
+			self.assertIn("write was off", output_write)
+			self.assertIn("run it again with network true and write true", module_tools._sandbox_notes(["npm", "install", "left-pad"], {"returncode": None, "timed_out": True, "output": "", "errors": ""}, False, False))
+			self.assertIn("run it again with write true", output_write)
+			self.assertIn('"network": true to verify.check', environment.tools.tool_run("verify", {"name": "check"}))
+
+			# a plain failure says nothing about network
+
+			self.assertNotIn("network", environment.tools.tool_run("shell", {"argv": ["python3", "-c", "raise SystemExit(3)"]}))
 
 class ProtectedToolTests(unittest.TestCase):
 	def test_protected_paths_refused_by_tools(self):

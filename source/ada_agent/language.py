@@ -33,7 +33,7 @@ LANGUAGE_IDS = {".py": "python", ".pyi": "python", ".c": "c", ".h": "c", ".cc": 
 				".mjs": "javascript", ".cjs": "javascript", ".sh": "shellscript", ".bash": "shellscript"}
 SEVERITIES = {1: "error", 2: "warning", 3: "information", 4: "hint"}
 
-def server_find(configured: dict, extension: str) -> list[str] | None:
+def server_find(configured: dict, extension: str, path_search: str = PATH_SANDBOX) -> list[str] | None:
 
 	# use to pick a server for a file type
 
@@ -46,15 +46,15 @@ def server_find(configured: dict, extension: str) -> list[str] | None:
 	# then installed known servers
 
 	for extensions, argv in SERVERS_KNOWN:
-		if extension in extensions and shutil.which(argv[0], path=PATH_SANDBOX):
+		if extension in extensions and shutil.which(argv[0], path=path_search):
 			return list(argv)
 	return None
 
-def servers_available(configured: dict) -> bool:
+def servers_available(configured: dict, path_search: str = PATH_SANDBOX) -> bool:
 
 	# use to tell whether any server exists
 
-	return bool(configured) or any(shutil.which(argv[0], path=PATH_SANDBOX) for _, argv in SERVERS_KNOWN)
+	return bool(configured) or any(shutil.which(argv[0], path=path_search) for _, argv in SERVERS_KNOWN)
 
 # json rpc over standard input and output
 

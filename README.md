@@ -71,7 +71,11 @@ ADA cannot change its own settings, your shell startup files or other tools' set
 
 **Runs commands in a box ↴**
 
-Commands run in a sandbox that only sees your project, with limits on memory and processes, so one runaway build cannot freeze your machine.
+Commands run in a sandbox that only sees your project, with limits on memory and processes, so one runaway build cannot freeze your machine. They can use the tools you installed in your home folder, like Node or Rust, but cannot change them or see anything else there.
+
+**Internet only when you say so ↴**
+
+Commands have no internet. When one needs it, for example to install a package, ADA asks you first, every single time.
 
 **Knows its way around your code ↴**
 

@@ -289,5 +289,52 @@ class ResourceLimitTests(unittest.TestCase):
 			module_sandbox._sandbox_state.clear()
 			module_sandbox._sandbox_state.update(state_saved)
 
+class SandboxHomeTests(unittest.TestCase):
+	@unittest.skipUnless(BUBBLEWRAP_AVAILABLE, "bubblewrap not available")
+	def test_tool_folders_user_and_network(self):
+
+		# use to check mounted tool folders, the user lookup and network
+
+		with Environment({"file": "content"}) as environment:
+			directory_tools = os.path.join(environment.directory_temporary.name, "tools")
+			tree_make(directory_tools, {"bin/tool_sample": "#!/bin/sh\necho sample ran\n", "credentials.toml": "token", "lib/data": "kept"})
+			os.chmod(os.path.join(directory_tools, "bin", "tool_sample"), 0o755)
+			home = os.path.realpath(os.path.expanduser("~"))
+			script = (f"tool_sample; cat {directory_tools}/lib/data; echo; cat {directory_tools}/credentials.toml; echo [$?]; "
+					  f"touch {directory_tools}/new 2>/dev/null || echo read only; whoami; echo $HOME; ls -A {home} | wc -l; getent hosts localhost >/dev/null; echo lookup $?")
+			result = module_sandbox.sandboxed_run(environment.directory_workspace, ["bash", "-c", script], False, 30, 10000, 1000, paths_mounted=[directory_tools])
+			lines = result["output"].splitlines()
+
+			# the tool runs by name, credentials read empty, nothing is written
+
+			self.assertEqual(lines[:4], ["sample ran", "kept", "[0]", "read only"], result)
+
+			# the user has a name, home is real but empty apart from mounts
+
+			import pwd
+			self.assertEqual(lines[4], pwd.getpwuid(os.getuid()).pw_name)
+			self.assertEqual(lines[5], home)
+			self.assertEqual(lines[6], "0")
+
+			# network files are only there with network
+
+			command_plain = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, False, ["true"], [], [])
+			command_network = module_sandbox.bubblewrap_argv_build(environment.directory_workspace, False, ["true"], [], [], network=True)
+			self.assertNotIn("--share-net", command_plain)
+			self.assertNotIn("/etc/resolv.conf", command_plain)
+			self.assertIn("--share-net", command_network)
+			self.assertEqual("/etc/resolv.conf" in command_network, os.path.exists("/etc/resolv.conf"))
+
+	def test_search_path_finds_bin_and_newest_node(self):
+
+		# use to check program folders and the newest node come first
+
+		with Environment() as environment:
+			directory_base = environment.directory_temporary.name
+			tree_make(directory_base, {"cargo/bin/cargo": "", "local/bin/tool": "", "nvm/versions/node/v9.1.0/bin/node": "", "nvm/versions/node/v20.2.0/bin/node": "", "plain/data": ""})
+			paths = [os.path.join(directory_base, name) for name in ("cargo", "local/bin", "nvm", "plain")]
+			self.assertEqual(module_sandbox.search_path_build(paths).split(":"), [os.path.join(directory_base, "cargo/bin"), os.path.join(directory_base, "local/bin"),
+							 os.path.join(directory_base, "nvm/versions/node/v20.2.0/bin"), "/usr/local/bin", "/usr/bin", "/bin"])
+
 if __name__ == "__main__":
 	unittest.main()

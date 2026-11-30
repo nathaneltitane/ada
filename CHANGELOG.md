@@ -49,10 +49,22 @@
   The digest of dropped requests now lists, under each request, the facts of its results and the first line of its answer, within 2000 characters.
 - Command, job and check output shows paths inside the workspace relative to it, so a traceback names `inventory/test_stock.py` instead of a long
   absolute path the model misread in a live run.
-- 247 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
+- Sandbox home: commands see the real home path, empty, with the folders in the new `sandbox_paths` setting (default `~/.local/bin`,
+  `~/.local/lib`, `~/.cargo`, `~/.rustup`, `~/.nvm`, `~/go`) mounted read only when they exist. Their `bin` folders, and the newest nvm Node,
+  come first in `PATH`; language servers are found there too. Protected names directly inside them are hidden. The home folder, a folder
+  above it, ADA's own folders and private folders such as `~/.ssh` are refused; a project cannot set it.
+- Commands get an `/etc/passwd` and `/etc/group` holding only the user and `nobody`, so Git, ssh and build tools find the user's name.
+- Network: `network` on `shell` and `"network": true` on a verify check share the machine's network and its name lookup and certificate
+  files. New permission `network`: always asks, even over an allow rule, is never saved as always and is refused in unattended runs;
+  `deny` turns it off. Refused programs stay refused. The approval reads `shell[network]` or `shell[write network]`.
+- A failed command without network or write ends with a note naming the switch it needed, when the output shows a lookup failure, a
+  package tool timing out or a file it could not create (in a live run npm waited 60 seconds and the model never learned why).
+- An `ask` question asking leave to turn on network or write is not put to the user; the model is told to make the call, whose approval asks,
+  so an install asks once instead of twice. A package tool or git download that failed without network is told to use network and write together. The instructions say the same: never use ask for permission.
+- 254 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
   plan pruning, ask, helpers, web parsing and address checks, a scripted vision model and a scripted language server, kept reasoning,
   check reminders, empty answers, nested and fallback project instructions, per-line indentation, refusal summaries, closed plans, note edits, edits without a change, checks after a change,
-  measured counts, small growth, counts after pruning, result facts, kept facts and digests, relative paths in command output.
+  measured counts, small growth, counts after pruning, result facts, kept facts and digests, relative paths in command output, mounted tool folders, user lookup, the search path and newest Node, sandbox path refusals, network approvals, notes naming the network or write switch a failure needed, permission questions turned back into the call.
 - Warm-up renamed preload everywhere: `--preload`/`-P` (was `--warm-up`/`-W`), setting `preload_seconds`, login service `ada-preload.service`.
 - Removed the ADA 0.1 carry-over: `--migrate`/`-M`, the installer's session step and older `lib` folder handling, the `stats` session field.
 - Instructions rewritten around a work method (explore, plan, edit, check, report), reasoning rules (know what a call should show, base claims

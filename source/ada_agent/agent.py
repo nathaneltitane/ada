@@ -35,6 +35,10 @@ NOTE_PASSED = "Checks pass. Do what the project instructions still ask for this 
 
 EXTENSIONS_NOTES = {".md", ".markdown", ".txt", ".rst", ".adoc"}
 
+# questions asking leave for network or write
+
+PATTERN_SWITCH_QUESTION = re.compile(r"\b(?:enable|allow|turn on|grant|use)\s+(?:the\s+)?(?:network|internet|write)(?:\s+access)?\b|\b(?:network|internet|write)\s+access\b", re.IGNORECASE)
+
 # refusals allowed in unattended runs
 
 REFUSALS_UNATTENDED = 2
@@ -550,6 +554,13 @@ class Agent:
 		if not isinstance(question, str) or not question.strip():
 			return "error: question required"
 		options = [str(option) for option in arguments.get("options") or [] if str(option).strip()][:9] if isinstance(arguments.get("options"), list) else []
+
+		# permission for a switch is the call's own approval, so the user is not asked twice
+
+		match_switch = PATTERN_SWITCH_QUESTION.search(question)
+		if match_switch:
+			switch = "write" if "write" in match_switch.group(0).lower() else "network"
+			return f"not asked: make the call with {switch} true; its approval asks the user, so a question first would ask twice"
 		answer_function = getattr(self.interface, "question_answer", None)
 		time_asked = time.monotonic()
 		answer = answer_function(question.strip(), options) if answer_function else None
@@ -623,7 +634,7 @@ class Agent:
 
 			# keep only safe approvals
 
-			if answer == "always" and not is_destructive and not (preflight["policy_args"] or {}).get("write"):
+			if answer == "always" and not is_destructive and not (preflight["policy_args"] or {}).get("write") and not (preflight["policy_args"] or {}).get("network"):
 				self.approvals_always.add(key_approval)
 				try:
 					self.policy.approval_save(key_approval)

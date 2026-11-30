@@ -21,12 +21,12 @@ BUILTIN_DEFAULTS = {
 	"destructive": ASK, "verify.internal": ALLOW,
 	"memory.list": ALLOW, "memory.read": ALLOW, "memory.save": ASK, "memory.forget": ASK,
 	"git.show": ALLOW, "git.blame": ALLOW, "git.branch": ALLOW, "job": ALLOW, "plan": ALLOW, "ask": ALLOW, "task": ALLOW,
-	"diagnostics": ALLOW, "image": ALLOW, "fetch": ASK, "search": ASK,
+	"diagnostics": ALLOW, "image": ALLOW, "fetch": ASK, "search": ASK, "network": ASK,
 }
 
 # defaults never loosened to allow
 
-NEVER_ALLOW = {"shell.write", "destructive", "git.commit", "verify.write", "fetch", "search"}
+NEVER_ALLOW = {"shell.write", "destructive", "git.commit", "verify.write", "fetch", "search", "network"}
 
 DENIED_EXECUTABLES = {
 	"sudo", "su", "doas", "pkexec", "chroot", "nsenter", "unshare", "mount", "umount",
@@ -530,6 +530,15 @@ class Policy:
 
 		# use to decide allow ask or deny
 
+		# network always asks, after every other check
+
+		if tool in ("shell", "verify") and (arguments or {}).get("network"):
+			action, reason = self.action_decide(tool, {**arguments, "network": False})
+			if action == DENY:
+				return action, reason
+			if self._action_default_find("network") == DENY:
+				return DENY, "network access is turned off in permissions.json"
+			return ASK, "network access: the command can reach the internet and services on this machine"
 		if tool in ("shell", "verify"):
 			argv = arguments.get("argv")
 			if tool == "shell":

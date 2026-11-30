@@ -196,5 +196,26 @@ class ConfigTests(unittest.TestCase):
 
 			self.assertIn(module_configuration.configuration_locate(), module_configuration.paths_protected_list({"protected_paths": []}))
 
+	def test_sandbox_paths_refused_and_skipped(self):
+
+		# use to check sandbox paths refuse home, private folders and skip missing ones
+
+		with Environment() as environment:
+			directory_tools = os.path.join(environment.directory_temporary.name, "tools")
+			os.makedirs(directory_tools)
+			configuration = dict(environment.configuration, sandbox_paths=[directory_tools, "~", "/", "~/.ssh", environment.directory_configuration, "/missing/folder"])
+			paths_mounted, problems = module_configuration.sandbox_paths_list(configuration)
+			self.assertEqual(paths_mounted, [directory_tools])
+			self.assertEqual(len(problems), 4, problems)
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+				json.dump({"sandbox_paths": ["~"], "roots": [environment.directory_root]}, handle)
+			with self.assertRaises(module_configuration.ConfigurationError) as error_raised:
+				module_configuration.configuration_load(None)
+			self.assertIn("sandbox_paths", str(error_raised.exception))
+
+			# a project cannot set it
+
+			self.assertNotIn("sandbox_paths", module_configuration.KEYS_PROJECT)
+
 if __name__ == "__main__":
 	unittest.main()
