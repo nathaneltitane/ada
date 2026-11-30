@@ -47,7 +47,7 @@ class ContextTests(unittest.TestCase):
 		self.assertTrue(pruned)
 		self.assertEqual(messages_validate(messages), [])
 		self.assertEqual(messages[0]["role"], "system")
-		last_user = [message for message in messages if message["role"] == "user" and not message.get("_digest")][-1]
+		last_user = [message for message in messages if message["role"] == "user"][-1]
 		self.assertEqual(last_user.get("_request", last_user["content"]), before_last_user)
 		self.assertTrue(last_user["content"].endswith(before_last_user))
 		self.assertLessEqual(self.manager_make().tokens_count(messages), 0.55 * 8192 + 200)

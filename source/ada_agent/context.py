@@ -373,7 +373,7 @@ class ContextManager:
 
 		# use to find where turns start
 
-		return [index for index, item in enumerate(messages) if item.get("role") == "user" and not item.get("_digest") and not item.get("_note")]
+		return [index for index, item in enumerate(messages) if item.get("role") == "user" and not item.get("_note")]
 
 	@staticmethod
 	def _thinking_drop(messages: list[dict]) -> int:
@@ -422,12 +422,6 @@ class ContextManager:
 		lines_digest: list[str] = []
 		for index in range(index_head, index_first_kept):
 			item = messages[index]
-
-			# read digests kept as messages
-
-			if item.get("_digest"):
-				lines_digest += (item["content"].split("\n", 1)[1] if "\n" in item["content"] else "").splitlines()
-				continue
 
 			# skip notes added by ada
 
