@@ -15,7 +15,7 @@ ALLOW, ASK, DENY = "allow", "ask", "deny"
 _ORDER = {ALLOW: 0, ASK: 1, DENY: 2}
 
 BUILTIN_DEFAULTS = {
-	"project": ALLOW, "list": ALLOW, "glob": ALLOW, "grep": ALLOW, "read": ALLOW,
+	"project": ALLOW, "list": ALLOW, "glob": ALLOW, "grep": ALLOW, "symbol": ALLOW, "read": ALLOW,
 	"write": ALLOW, "edit": ALLOW, "trash": ASK, "git.status": ALLOW, "git.diff": ALLOW, "git.log": ALLOW,
 	"git.commit": ASK, "shell": ASK, "shell.write": ASK, "verify": ASK, "verify.write": ASK,
 	"destructive": ASK, "verify.internal": ALLOW,

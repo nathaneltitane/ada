@@ -71,12 +71,24 @@ def _pattern_convert(pattern: str) -> re.Pattern:
 			text_regex += "[^/]*"
 		elif character == "?":
 			text_regex += "[^/]"
+
+		# a backslash keeps the next character literal
+
+		elif character == "\\" and index + 1 < len(pattern):
+			text_regex += re.escape(pattern[index + 1])
+			index += 1
 		elif character == "[":
 			index_end = pattern.find("]", index + 1)
 			if index_end == -1:
 				text_regex += re.escape(character)
 			else:
-				text_regex += pattern[index:index_end + 1]
+
+				# gitignore negates sets with !
+
+				text_set = pattern[index + 1:index_end]
+				if text_set.startswith("!"):
+					text_set = "^" + text_set[1:]
+				text_regex += "[" + text_set + "]"
 				index = index_end
 		else:
 			text_regex += re.escape(character)
@@ -89,7 +101,83 @@ def glob_match(pattern: str, path_relative: str) -> bool:
 
 	if "/" not in pattern:
 		return fnmatch.fnmatch(os.path.basename(path_relative), pattern)
-	return bool(_pattern_convert(pattern.lstrip("./")).match(path_relative))
+	# drop a leading ./ or / only
+
+	pattern = pattern[2:] if pattern.startswith("./") else pattern.lstrip("/")
+	return bool(_pattern_convert(pattern).match(path_relative))
+
+# one ignore pattern
+
+class IgnoreRule:
+
+	def __init__(self, pattern: str, base: str = ""):
+
+		# use to parse one pattern line
+
+		# negation and directory only marks
+
+		self.is_negated = pattern.startswith("!")
+		pattern = pattern[1:] if self.is_negated else pattern
+
+		# escaped leading marks stay literal
+
+		if pattern.startswith(("\\!", "\\#")):
+			pattern = pattern[1:]
+		self.is_directory_only = pattern.endswith("/")
+		pattern = pattern.rstrip("/")
+
+		# a slash before the end anchors the pattern
+
+		self.is_anchored = "/" in pattern
+		self.pattern = pattern.lstrip("/")
+		self.base = base.strip("/")
+		self.regex = _pattern_convert(self.pattern)
+
+	def match_check(self, path_relative: str, is_directory: bool) -> bool:
+
+		# use to test one path
+
+		# directory patterns skip files
+
+		if self.is_directory_only and not is_directory:
+			return False
+
+		# nested rules apply below their folder
+
+		if self.base:
+			if not path_relative.startswith(self.base + "/"):
+				return False
+			path_relative = path_relative[len(self.base) + 1:]
+
+		# anchored patterns match the whole path
+
+		if self.is_anchored:
+			return bool(self.regex.match(path_relative))
+
+		# plain patterns match the last name
+
+		return bool(self.regex.match(path_relative.rsplit("/", 1)[-1]))
+
+def ignore_lines_parse(lines: list[str], base: str = "") -> list[IgnoreRule]:
+
+	# use to turn lines into rules
+
+	rules = []
+	for line_raw in lines:
+
+		# trailing spaces are dropped unless escaped
+
+		line = line_raw.rstrip("\n").rstrip("\r")
+		if not line.endswith("\\ "):
+			line = line.rstrip()
+		line = line.lstrip()
+
+		# skip blanks and comments
+
+		if not line or line.startswith("#") or line in ("!", "/", "!/"):
+			continue
+		rules.append(IgnoreRule(line, base))
+	return rules
 
 # ignore patterns like gitignore
 
@@ -99,38 +187,61 @@ class IgnoreRules:
 
 		# use to parse ignore patterns
 
-		self.directories: set[str] = set()
-		self.globs: list[str] = []
-		for pattern_raw in patterns:
-			pattern = pattern_raw.strip()
-			if not pattern or pattern.startswith("#") or pattern.startswith("!"):
-				continue
-			if pattern.endswith("/"):
-				self.directories.add(pattern.strip("/"))
-			else:
-				self.globs.append(pattern)
+		# later rules win over earlier ones
 
-	def hidden_check(self, path_relative: str, is_directory: bool = False) -> bool:
+		self.rules: list[IgnoreRule] = ignore_lines_parse(patterns)
+
+		# directory verdicts by path
+
+		self._directories_seen: dict[str, bool] = {}
+
+	def _rules_evaluate(self, path_relative: str, is_directory: bool, rules: list[IgnoreRule]) -> bool:
+
+		# use to apply the last matching rule
+
+		is_hidden = False
+		for rule in rules:
+			if rule.is_negated == is_hidden and rule.match_check(path_relative, is_directory):
+				is_hidden = not rule.is_negated
+		return is_hidden
+
+	def hidden_check(self, path_relative: str, is_directory: bool = False, rules_git: list[IgnoreRule] | None = None) -> bool:
 
 		# use to check if a path is ignored
 
-		parts = path_relative.split("/")
-		parts_check = parts if is_directory else parts[:-1]
-		if any(name_part in self.directories for name_part in parts_check):
-			return True
-		if not is_directory and any(glob_match(glob_pattern, path_relative) for glob_pattern in self.globs):
-			return True
-		if is_directory and any(glob_match(glob_pattern, path_relative) for glob_pattern in self.globs):
-			return True
-		return False
+		# gitignore first so ada settings win
 
-def ignore_load(directory_configuration: str, patterns_extra: list[str], workspace: str | None = None, use_gitignore: bool = False) -> IgnoreRules:
+		rules_nested = list(rules_git or [])
+		rules = rules_nested + self.rules
+		parts = [name_part for name_part in path_relative.split("/") if name_part]
+
+		# an ignored folder hides everything inside
+
+		for index_part in range(1, len(parts)):
+			path_directory = "/".join(parts[:index_part])
+			is_hidden = self._directories_seen.get(path_directory) if not rules_nested else None
+			if is_hidden is None:
+				is_hidden = self._rules_evaluate(path_directory, True, rules)
+
+				# remember verdicts without nested rules
+
+				if not rules_nested:
+					self._directories_seen[path_directory] = is_hidden
+			if is_hidden:
+				return True
+
+		# the path itself last
+
+		return self._rules_evaluate("/".join(parts), is_directory, rules)
+
+def ignore_load(directory_configuration: str, patterns_extra: list[str]) -> IgnoreRules:
 
 	# use to collect the ignore patterns
 
 	patterns = list(DEFAULT_EXCLUDES)
 	path = os.path.join(directory_configuration, "ignore")
 	if os.path.exists(path):
+
 		# ignore file replaces defaults
 
 		try:
@@ -139,12 +250,6 @@ def ignore_load(directory_configuration: str, patterns_extra: list[str], workspa
 		except OSError:
 			pass
 	patterns += list(patterns_extra)
-	if use_gitignore and workspace:
-		try:
-			with open(os.path.join(workspace, ".gitignore"), encoding="utf-8") as handle:
-				patterns += handle.read().splitlines()
-		except OSError:
-			pass
 	return IgnoreRules(patterns)
 
 # workspace root and paths
@@ -162,11 +267,56 @@ class Workspace:
 			raise OutsideRootsError(path_real)
 		self.root = path_real
 		self.is_git = self._git_detect()
-		self.ignore = ignore_load(directory_ignore, patterns_ignore_extra or [], path_real, use_gitignore=not self.is_git)
+		self.ignore = ignore_load(directory_ignore, patterns_ignore_extra or [])
+
+		# gitignore rules by folder
+
+		self._gitignore_cache: dict[str, tuple[int, list[IgnoreRule]]] = {}
 
 		# store protected paths
 
 		self.paths_protected = list(paths_protected or [])
+
+	def _gitignore_rules(self, directory_relative: str) -> list[IgnoreRule]:
+
+		# use to read one folder's gitignore
+
+		path_file = os.path.join(self.root, directory_relative, ".gitignore") if directory_relative else os.path.join(self.root, ".gitignore")
+
+		# missing or linked files give nothing
+
+		try:
+			metadata = os.lstat(path_file)
+		except OSError:
+			self._gitignore_cache.pop(directory_relative, None)
+			return []
+		if not os.path.isfile(path_file) or os.path.islink(path_file):
+			return []
+
+		# reuse rules until the file changes
+
+		entry_cached = self._gitignore_cache.get(directory_relative)
+		if entry_cached and entry_cached[0] == metadata.st_mtime_ns:
+			return entry_cached[1]
+		try:
+			with open(path_file, encoding="utf-8", errors="replace") as handle:
+				rules = ignore_lines_parse(handle.read().splitlines(), directory_relative)
+		except OSError:
+			rules = []
+		self._gitignore_cache[directory_relative] = (metadata.st_mtime_ns, rules)
+		return rules
+
+	def ignore_check(self, path_relative: str, is_directory: bool = False) -> bool:
+
+		# use to check ignore rules with gitignore files
+
+		# gather gitignore files from the root down
+
+		parts = [name_part for name_part in path_relative.split("/") if name_part]
+		rules_git = []
+		for index_part in range(len(parts)):
+			rules_git += self._gitignore_rules("/".join(parts[:index_part]))
+		return self.ignore.hidden_check(path_relative, is_directory, rules_git)
 
 	@staticmethod
 	def inside_check(path: str, root: str) -> bool:
@@ -339,7 +489,7 @@ class Workspace:
 					# skip links
 
 					continue
-				hidden = self.ignore.hidden_check(path_relative, is_directory)
+				hidden = self.ignore_check(path_relative, is_directory)
 				if is_directory:
 					if hidden and not include_ignored:
 						continue

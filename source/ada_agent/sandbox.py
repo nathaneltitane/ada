@@ -149,37 +149,101 @@ def sandbox_check() -> tuple[bool, str]:
 	_sandbox_state["result"] = result
 	return result
 
+def _masks_directory_scan(path_directory: str, directory_relative: str, names_skip: set[str]) -> dict:
+
+	# use to scan one folder for masks
+
+	entry_scan = {"files": [], "directories": [], "subdirectories": [], "count": 0}
+	try:
+		with os.scandir(path_directory) as iterator_entries:
+			entries = sorted(iterator_entries, key=lambda directory_entry: directory_entry.name)
+	except OSError:
+		return entry_scan
+	for entry in entries:
+		path_relative = f"{directory_relative}/{entry.name}".lstrip("/")
+		try:
+			is_directory = entry.is_dir()
+			is_link = entry.is_symlink()
+		except OSError:
+			continue
+		if is_directory:
+
+			# git directory handled separately
+
+			if entry.name == ".git" and not directory_relative:
+				continue
+
+			# protected folders are masked whole
+
+			if entry.name in PROTECTED_DIRECTORIES:
+				entry_scan["directories"].append(entry.name)
+				continue
+
+			# skipped and linked folders count
+
+			entry_scan["count"] += 1
+			if entry.name in names_skip or is_link:
+				continue
+			entry_scan["subdirectories"].append(entry.name)
+			continue
+
+		# protected files are masked unless linked
+
+		entry_scan["count"] += 1
+		if protected_check(path_relative) and not is_link:
+			entry_scan["files"].append(entry.name)
+	return entry_scan
+
 def masks_find(root: str, count_limit: int) -> tuple[list[str], list[str], bool]:
 
 	# use to find protected paths to hide
 
 	files_masked, directories_masked, count_seen, is_truncated = [], [], 0, False
 	names_skip = {directory_name.strip("/") for directory_name in DEFAULT_EXCLUDES} - {".git"}
-	for directory_base, directory_names, file_names in os.walk(root, followlinks=False):
-		directory_base_relative = os.path.relpath(directory_base, root)
-		directory_base_relative = "" if directory_base_relative == "." else directory_base_relative
-		names_keep = []
-		for directory_name in directory_names:
-			path_relative = f"{directory_base_relative}/{directory_name}".lstrip("/")
-			if directory_name == ".git" and not directory_base_relative:
-				# git directory handled separately
 
-				continue
-			if directory_name in PROTECTED_DIRECTORIES:
-				directories_masked.append(os.path.join(root, path_relative))
-				continue
-			if directory_name in names_skip or os.path.islink(os.path.join(directory_base, directory_name)):
-				continue
-			names_keep.append(directory_name)
-		directory_names[:] = names_keep
-		for file_name in file_names:
-			count_seen += 1
-			if protected_check(f"{directory_base_relative}/{file_name}".lstrip("/")) and not os.path.islink(os.path.join(directory_base, file_name)):
-				files_masked.append(os.path.join(directory_base, file_name))
-		count_seen += len(directory_names)
+	# folder scans kept by modification time
+
+	caches = _sandbox_state.setdefault("masks", {})
+	cache_previous = caches.get(root, {})
+	cache_next = {}
+	stack = [""]
+	while stack:
+		directory_relative = stack.pop()
+		path_directory = os.path.join(root, directory_relative) if directory_relative else root
+
+		# a folder that changed is scanned again
+
+		try:
+			time_modified = os.lstat(path_directory).st_mtime_ns
+		except OSError:
+			continue
+		entry_scan = cache_previous.get(directory_relative)
+		if not entry_scan or entry_scan["modified"] != time_modified or not entry_scan["settled"]:
+			entry_scan = _masks_directory_scan(path_directory, directory_relative, names_skip)
+			entry_scan["modified"] = time_modified
+
+			# recent changes may share a timestamp
+
+			entry_scan["settled"] = time.time_ns() - time_modified > 2_000_000_000
+		cache_next[directory_relative] = entry_scan
+
+		# collect the masks of this folder
+
+		files_masked += [os.path.join(path_directory, name_file) for name_file in entry_scan["files"]]
+		directories_masked += [os.path.join(path_directory, name_directory) for name_directory in entry_scan["directories"]]
+		count_seen += entry_scan["count"]
 		if count_seen > count_limit:
 			is_truncated = True
 			break
+		stack += [f"{directory_relative}/{name_directory}".lstrip("/") for name_directory in reversed(entry_scan["subdirectories"])]
+
+	# keep complete scans for a few roots
+
+	if not is_truncated:
+		caches.pop(root, None)
+		caches[root] = cache_next
+		while len(caches) > 8:
+			caches.pop(next(iter(caches)))
 	return files_masked, directories_masked, is_truncated
 
 def scope_environment_create() -> dict:

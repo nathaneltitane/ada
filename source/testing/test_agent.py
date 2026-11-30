@@ -76,7 +76,7 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(result["text"], "OK")
 			self.assertEqual(result["statistics"].passes, 1)
 			self.assertEqual(server_mock.requests[0]["messages"][0], {"role": "system", "content": "SYSTEM PROMPT"})
-			self.assertEqual(len(server_mock.requests[0]["tools"]), 15)
+			self.assertEqual(len(server_mock.requests[0]["tools"]), 16)
 
 	def test_tool_roundtrip_and_multiple_calls(self):
 

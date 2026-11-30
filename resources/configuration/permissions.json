@@ -55,6 +55,10 @@
 
 		// "grep": "allow",
 
+		// find definitions, uses and outlines of code symbols, and the repository map
+
+		// "symbol": "allow",
+
 		// read a file
 
 		// "read": "allow",

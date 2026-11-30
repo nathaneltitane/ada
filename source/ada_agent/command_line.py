@@ -15,6 +15,7 @@ import threading
 import time
 
 from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
+from . import symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import COLOR_MARKER, INDENT, detail_format, marker_build
@@ -485,12 +486,18 @@ def boolean_type(text: str) -> bool:
 
 PROFILE_TYPES = {"number": int, "decimal": float, "text": str, "duration": keep_alive_type, "boolean": boolean_type}
 
-def instructions_load(configuration: dict, root: str) -> tuple[str, str, list[str]]:
+def instructions_load(configuration: dict, root: str, workspace: Workspace | None = None) -> tuple[str, str, list[str]]:
 
 	# use to build the instructions
 
 	system, system_source = module_configuration.prompt_load(configuration)
-	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate(), root)
+
+	# repository map from the symbol index
+
+	text_map = ""
+	if root and workspace is not None:
+		text_map = module_symbols.map_build(workspace, module_configuration.data_locate(), int(configuration.get("repository_map_characters") or 0))
+	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate(), root, text_map)
 	return text, system_source, sources
 
 TEMPLATE_TOPIC = "Write the rule or fact here.\n\n**Why:** the reason, in the user's list_words when there are some."
@@ -663,7 +670,7 @@ def main(argv: list[str] | None = None) -> int:
 			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"],
 								  module_configuration.paths_protected_list(configuration))
 		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate(), configuration["approvals"])
-		system, system_source, sources = instructions_load(configuration, workspace.root)
+		system, system_source, sources = instructions_load(configuration, workspace.root, workspace)
 		for warning in warnings:
 			message_print("warning", warning)
 
@@ -931,7 +938,7 @@ def main(argv: list[str] | None = None) -> int:
 
 					if workspace:
 						try:
-							agent.system, system_base, sources = instructions_load(configuration, workspace.root)
+							agent.system, system_base, sources = instructions_load(configuration, workspace.root, workspace)
 							system_source = ", ".join([system_base] + sources)
 						except module_configuration.ConfigurationError as error:
 							interface.message_show("warning", f"Instructions kept: {error}")

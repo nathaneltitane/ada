@@ -19,7 +19,7 @@ question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep
 thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
 --keep-alive --step-limit --tool-characters --preview-characters --warm-up-seconds --host --color --approvals --system --system-file --memory
---memory-index-characters --project-file --project-file-characters --prune-at
+--memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
 --prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout
 --web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
@@ -42,7 +42,7 @@ Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
 
-## Tools (15 offered by default, about 1,830 tokens estimated; 20 with every optional tool, about 2,110)
+## Tools (16 offered by default, about 1,995 tokens estimated; 21 with every optional tool, about 2,280)
 
 | Tool | Purpose | Default policy |
 |---|---|---|
@@ -52,6 +52,7 @@ never for writable or destructive operations). Remove a line there to be asked a
 | task | a helper with its own context and read-only tools (`project`, `list`, `glob`, `grep`, `read`, `git`, `diagnostics`) runs up to `helper_steps` steps and returns a short report; it cannot start helpers or ask anything | allow |
 | list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories | allow |
 | grep | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed | allow |
+| symbol | code index: `definition` of a name or `owner.name` (similar names when none), `references` with the definition marked, `outline` of a file, `map` of the most used files (`path` narrows to a folder); Python with `ast`, about 15 other languages by patterns; refreshed by modification time on every call | allow |
 | read | numbered line ranges, explicit truncation with "more available, continue with start=N", binary rejected; a file with more than one hard link asks first | allow |
 | edit | file read first; one exact, unique match (a leading tabs/spaces difference is applied in the file's own indentation), `replace_all`, or several `edits` all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
 | write | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile | allow (replacing asks) |
@@ -95,6 +96,8 @@ index, the note and the tool.
 
 The project instructions file (`project_file`, default `AGENTS.md`, empty turns it off) is read from the top of the workspace at
 start, after `/cd` and on `/reset`, up to `project_file_characters` (default 4000, `0` reads it whole). A linked file is not followed.
+The repository map (the most used files with their top-level symbols, from the `symbol` index) is added at the same times, up to
+`repository_map_characters` (default 2000, `0` turns it off).
 `/configuration` lists every instructions source that was read.
 
 ## Configuration
@@ -124,7 +127,7 @@ for it or anything inside it, no exits with an error. One-shot (`-p`) and piped 
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json (0.1 compatible) > `system.md` > built-in.
 Existing 0.1 keys (`model context output roots step_limit tool_characters system`) are unchanged.
-New keys: `threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
+New keys: `threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
@@ -159,7 +162,7 @@ the agent read are on disk), statistics. Not persisted: system prompt, model rea
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 192 tests; Bubblewrap tests skip without it
+python3 -W ignore -m unittest discover -s source/testing          # 228 tests; Bubblewrap tests skip without it
 python3 benchmarks/benchmark.py offline                      # deterministic tools, no model
 python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-F against your Ollama
 ```

@@ -18,6 +18,7 @@ from . import language as module_language
 from . import memory as module_memory
 from . import ollama as module_ollama
 from . import project as module_project
+from . import symbols as module_symbols
 from . import web as module_web
 from .filesystem import PROTECTED_DIRECTORIES, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, directory_open, file_open, git_environment_create
 from .permissions import argv_destructive
@@ -70,6 +71,13 @@ TOOLS = [
 			"before": PARAMETER_INTEGER, "after": PARAMETER_INTEGER, "limit": _parameter("integer", "default 50"),
 			"ignore_case": PARAMETER_BOOLEAN, "fixed": _parameter("boolean", "plain text"), "all": _parameter("boolean", "include ignored"),
 		}, ["pattern"]),
+	_schema_function("symbol",
+		"Code symbol index: definition of a name, its references, outline of a file, map of the most used files. "
+		"Example: {\"operation\": \"definition\", \"name\": \"Parser.parse\"}", {
+			"operation": {"type": "string", "enum": ["definition", "references", "outline", "map"]},
+			"name": _parameter("string", "name, or owner.name"), "path": _parameter("string", "file for outline, folder for map"),
+			"limit": _parameter("integer", "default 50"),
+		}, ["operation"]),
 	_schema_function("read", "Read a text file with line numbers, 400 lines at most; read before editing.", {
 			"path": PARAMETER_STRING, "start": _parameter("integer", "default 1"), "lines": _parameter("integer", "default 200"),
 		}, ["path"]),
@@ -115,7 +123,7 @@ PATTERN_VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 # tools the helper may use
 
-TOOLS_HELPER = {"project", "list", "glob", "grep", "read", "git", "diagnostics"}
+TOOLS_HELPER = {"project", "list", "glob", "grep", "symbol", "read", "git", "diagnostics"}
 
 # file types for grep
 
@@ -277,6 +285,8 @@ class Tools:
 					(f" {arguments['message'][:50]!r}" if arguments.get("message") else "")
 			elif name in ("fetch", "search"):
 				result_preflight["summary"] = f"{name} {arguments.get('url') or arguments.get('query') or ''}"[:200]
+			elif name == "symbol":
+				result_preflight["summary"] = f"symbol {arguments.get('operation')} " + str(arguments.get("name") or arguments.get("path") or "")[:160]
 			elif name in ("plan", "ask", "task", "diagnostics", "image"):
 				result_preflight["summary"] = f"{name} " + str(arguments.get("path") or arguments.get("question") or arguments.get("prompt") or f"{len(arguments.get('items') or [])} items")[:160]
 			elif name == "memory":
@@ -335,6 +345,71 @@ class Tools:
 		information["verify_configured"] = names_configured
 		return module_project.summary_render(information)
 
+	# -- symbols ------------------------------------------------------------
+
+	def tool_symbol(self, arguments: dict) -> str:
+
+		# use to answer symbol questions
+
+		operation = arguments.get("operation")
+		limit = _integer_clamp(arguments.get("limit"), 50, 1, 200)
+		index = module_symbols.index_get(self.workspace, self.directory_data)
+
+		# refresh changed files first
+
+		index.refresh(float(self.configuration["search_timeout"]))
+		note = index.status_note()
+		name = arguments.get("name")
+		if operation in ("definition", "references") and (not isinstance(name, str) or not name.strip()):
+			return f"error: name required for {operation}"
+
+		# where a name is defined
+
+		if operation == "definition":
+			matches = index.definitions_find(name)
+			if not matches:
+				similar = index.names_similar(name)
+				return f"no definition of {name} in {len(index.files)} indexed source files" + (f"; similar names: {', '.join(similar)}" if similar else "; grep searches every file") + note
+			lines = [f"{path_relative}:{symbol[2]}: {symbol[1]} {symbol[5]}" + (f"  (in {symbol[4]})" if symbol[4] else "") for path_relative, symbol in matches[:limit]]
+			if len(matches) > limit:
+				lines.append(f"[{len(matches) - limit} more definitions; raise limit or use owner.name]")
+			return "\n".join(lines) + note
+
+		# where a name is used
+
+		if operation == "references":
+			hits, count_files, count_total = index.references_find(name, limit)
+			if not hits:
+				return f"no uses of {name} in {len(index.files)} indexed source files; grep searches every file" + note
+			if count_total > len(hits):
+				hits.append(f"[{count_total - len(hits)} more uses; {count_total} in {count_files} files; raise limit or grep with a path]")
+			return "\n".join(hits) + note
+
+		# one file's symbols
+
+		if operation == "outline":
+			path = self.workspace.path_resolve(arguments.get("path"))
+			if os.path.isdir(path):
+				return "error: outline takes a file; map takes a folder"
+			path_relative = self.workspace.path_relativize(path)
+			if not module_symbols.language_find(path_relative):
+				return f"error: no symbol support for {path_relative}; read it instead"
+			text_outline = index.outline_render(path_relative, limit * 4)
+			if not text_outline:
+				return f"error: {path_relative} is not indexed (ignored, too large or binary); read it instead" + note
+			return text_outline + note
+
+		# files ranked by use
+
+		if operation == "map":
+			prefix = ""
+			if arguments.get("path"):
+				path = self.workspace.path_resolve(arguments.get("path"))
+				prefix = "" if path == self.workspace.root else self.workspace.path_relativize(path)
+			text_map = index.map_render(limit * 120, prefix)
+			return (text_map or f"no symbols indexed under {prefix or 'the workspace'}") + note
+		return "error: operation must be definition, references, outline or map"
+
 	# -- list ---------------------------------------------------------------
 
 	def tool_list(self, arguments: dict) -> str:
@@ -365,7 +440,7 @@ class Tools:
 					break
 				count_listed += 1
 				is_dir = entry.is_dir(follow_symlinks=False)
-				hidden = self.workspace.ignore.hidden_check(path_relative, is_dir)
+				hidden = self.workspace.ignore_check(path_relative, is_dir)
 				if entry.is_symlink():
 					lines.append(f"{path_relative}@ -> link")
 				elif is_dir:

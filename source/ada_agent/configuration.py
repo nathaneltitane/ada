@@ -97,6 +97,10 @@ DEFAULTS: dict[str, Any] = {
 	"project_file": "AGENTS.md",
 	"project_file_characters": 4000,
 
+	# repository map in the instructions
+
+	"repository_map_characters": 2000,
+
 	# named verify commands
 
 	"verify": {},
@@ -129,7 +133,7 @@ DEFAULTS: dict[str, Any] = {
 KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature"}
 KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
 			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "warm_up_seconds",
-			"memory_index_characters", "project_file_characters", "diagnostics_timeout", "helper_steps")
+			"memory_index_characters", "project_file_characters", "repository_map_characters", "diagnostics_timeout", "helper_steps")
 
 # settings the command line sets, with their kind and help
 
@@ -152,6 +156,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"memory_index_characters": ("number", "most characters of the memory index read at start, 0 for no limit"),
 	"project_file": ("text", "project instructions file in the workspace, empty turns it off"),
 	"project_file_characters": ("number", "most characters of the project instructions file read, 0 for no limit"),
+	"repository_map_characters": ("number", "most characters of the repository map read at start, 0 turns it off"),
 	"prune_at": ("decimal", "context share that starts pruning"),
 	"prune_to": ("decimal", "context share pruning aims for"),
 	"shell_timeout": ("number", "shell command time limit in seconds"),

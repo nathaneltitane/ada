@@ -73,6 +73,10 @@ ADA can run a whole command line with pipes in one go, after one question. A fol
 
 Searches show the lines around each match, can list just the files or count matches, and get faster when ripgrep is installed.
 
+**Knows its way around your code ↴**
+
+ADA keeps an index of your project, so it can jump to where something is defined, find every place it is used and start each session with a short map of the files that matter most.
+
 **More from Git ↴**
 
 ADA can look at a past commit, see who changed a line, compare against another branch and read a file's history with its changes.

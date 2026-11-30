@@ -29,7 +29,8 @@
   the lines shown are always read by ADA itself. Edits replace the file atomically, which breaks a hard link instead of writing through it.
 - A read-only workspace is not confidentiality: everything readable in the workspace is readable by approved commands. Protected files are masked only if found by a bounded scan
   (`sandbox_mask_limit`, default 50,000 entries; larger workspaces make the shell refuse to run). Files created during a command are not masked. Directories in the default excludes
-  (`node_modules`, `build` ...) are not scanned for secrets.
+  (`node_modules`, `build` ...) are not scanned for secrets. The scan is kept per folder by modification time and a folder is read again only when
+  it changed; a change in the last 2 seconds is never trusted, so a file added during the same second is still found.
 - Shell argument analysis is heuristic (path-looking tokens, interpreter flags). Allow rules match exact argv prefixes only, but a rule like `["make"]` allows whatever the Makefile does.
   Rules for interpreters (`bash`, `python3`, `env`, `find -exec`) with `-c`/`-e`/`-exec` are forced to ask. Removal detection inside interpreter code is a pattern match:
   an approved script file or obfuscated code could still remove files in a writable run, so read writable commands before approving them.

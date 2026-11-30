@@ -1,4 +1,4 @@
-# global search exclusions (gitignore-lite: "name/" = directory anywhere, else glob)
+# global search exclusions, gitignore rules: "name/" folder anywhere, leading "/" top folder only, "!" brings a path back
 .git/
 build/
 dist/

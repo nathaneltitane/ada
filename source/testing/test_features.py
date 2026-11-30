@@ -308,7 +308,7 @@ class AskAndTaskTests(unittest.TestCase):
 			self.assertEqual(request_helper["messages"][-1], {"role": "user", "content": "find settings_load"})
 			self.assertNotIn("SYSTEM", request_helper["messages"][0]["content"])
 			names_helper = {tool["function"]["name"] for tool in request_helper["tools"]}
-			self.assertTrue(names_helper <= {"project", "list", "glob", "grep", "read", "git", "diagnostics"})
+			self.assertTrue(names_helper <= {"project", "list", "glob", "grep", "symbol", "read", "git", "diagnostics"})
 			self.assertNotIn("task", names_helper)
 			self.assertIn("config.py:1", server_mock.requests[2]["messages"][-1]["content"])
 			self.assertIn("helper report:\nconfig.py:1 defines settings_load", server_mock.requests[3]["messages"][-1]["content"])

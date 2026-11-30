@@ -22,7 +22,21 @@
 - Settings `web` (false), `search_url`, `vision_model`, `language_servers`, `diagnostics_timeout` (30), `helper_steps` (20), with options.
 - Permissions: `job`, `plan`, `ask`, `task`, `diagnostics`, `image` allow; `fetch` and `search` ask and are never loosened to allow.
 - The instructions add one line on `plan`, `task` and `ask`.
-- 215 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
+- New tool `symbol` (allow): `definition` of a name or `owner.name`, with similar names when none is found; `references` with the definition
+  marked; `outline` of a file with line ranges and nesting; `map` of the most used files, narrowed by a folder. Python is read with `ast`
+  (a pattern fallback for files that do not parse); C and C++, JavaScript and TypeScript, Rust, Go, Java, Kotlin, C#, Swift, shell, Lua,
+  Ruby and PHP by patterns, C and C++ with brace scopes so statements inside bodies are not definitions. The index is saved under the data
+  folder and each file is read again only when its modification time or size changes; links, protected, ignored and binary files and files
+  over 1 MB are skipped. 16 tools by default, about 1,995 tokens estimated.
+- Repository map: the most used files with their top-level symbols, ranked by how many other files use their names, entry points and roles,
+  joins the instructions at start, on `/cd` and on `/reset`, up to `repository_map_characters` (2000, `0` turns it off, option
+  `--repository-map-characters`). It is not rebuilt between requests, so the cached start stays the same.
+- Ignore rules follow gitignore: last match wins, `!` brings a path back, a leading or middle `/` anchors, a trailing `/` matches folders only,
+  `**`, `[!x]` and backslash escapes; a path inside an ignored folder stays ignored. Outside Git, `.gitignore` files in the root and every folder
+  apply to `list`, `glob`, `grep` and `project`; ADA's own `ignore` patterns win over them. `glob` no longer drops the dot of `.github`.
+- The sandbox's protected-file scan keeps each folder's modification time and reads again only folders that changed (changes from the last
+  2 seconds are never trusted); the limit still refuses to run when a workspace is too large.
+- 228 tests (1 skipped when Bubblewrap is installed): grep modes and ripgrep, git operations, command line checks, kept shell settings, background jobs,
   plan pruning, ask, helpers, web parsing and address checks, a scripted vision model and a scripted language server.
 
 ## 2026-11-29

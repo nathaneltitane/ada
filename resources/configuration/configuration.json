@@ -181,6 +181,12 @@
 
 	// "project_file_characters": 4000,
 
+	// repository map read at start: the most used source files and their classes and functions (--repository-map-characters)
+	// built from the symbol index, kept between sessions and refreshed by file modification time
+	// range: 0 or more; 0 turns it off, every 1000 characters takes about 300 tokens of the context
+
+	// "repository_map_characters": 2000,
+
 	// ── shell sandbox ────────────────────────────────────────────────────────
 
 	// shell command time limit in seconds; a single command may ask for up to 600 (--shell-timeout)

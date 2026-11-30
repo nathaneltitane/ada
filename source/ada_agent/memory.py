@@ -263,7 +263,7 @@ INSTRUCTIONS_MEMORY = (
 	"When the user corrects you or states a lasting rule, save it, updating an existing topic over adding one."
 )
 
-def instructions_build(system: str, configuration: dict, directory_memory: str | None, root: str | None) -> tuple[str, list[str]]:
+def instructions_build(system: str, configuration: dict, directory_memory: str | None, root: str | None, text_map: str = "") -> tuple[str, list[str]]:
 
 	# use to join the prompt parts
 
@@ -280,4 +280,10 @@ def instructions_build(system: str, configuration: dict, directory_memory: str |
 			parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_characters limit]" if is_cut_project else ""))
 			sources.append(f"project {path}" + (" (cut)" if is_cut_project else ""))
 		parts.append(f"Workspace: {root}")
+
+		# repository map after the workspace line
+
+		if text_map:
+			parts.append(text_map)
+			sources.append(f"repository map ({len(text_map)} characters)")
 	return "\n\n".join(parts), sources
