@@ -205,7 +205,7 @@ def project_fingerprint(workspace: Workspace) -> dict:
 		pass
 	return fp
 
-def project_identify(workspace: Workspace, directory_data: str | None = None, budget_s: float = 8.0) -> dict:
+def project_identify(workspace: Workspace, directory_data: str | None = None, budget_seconds: float = 8.0) -> dict:
 
 	# use to identify the project cached
 
@@ -221,7 +221,7 @@ def project_identify(workspace: Workspace, directory_data: str | None = None, bu
 				return cached["result"]
 		except (OSError, ValueError):
 			pass
-	result = _project_identify(workspace, budget_s)
+	result = _project_identify(workspace, budget_seconds)
 	result["cached"] = False
 	if cache_path:
 		try:
@@ -231,11 +231,11 @@ def project_identify(workspace: Workspace, directory_data: str | None = None, bu
 			pass
 	return result
 
-def _project_identify(workspace: Workspace, budget_s: float) -> dict:
+def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 
 	# use to identify the project
 
-	deadline = time.monotonic() + budget_s
+	deadline = time.monotonic() + budget_seconds
 	files, manifests, lang_count, truncated = [], [], {}, False
 	for path_relative, hidden in workspace.files_iterate(deadline=deadline):
 		if hidden:

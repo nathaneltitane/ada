@@ -15,7 +15,7 @@ class DevTaskTests(unittest.TestCase):
 			script = [chunks_call(("grep", {"pattern": "def average"})),
 					  chunks_call(("read", {"path": "package/calculator.py"})),
 					  chunks_call(("edit", {"path": "package/calculator.py", "old": "len(values) + 1", "new": "len(values)"})),
-					  chunks_call(("verify", {"name": "py_syntax"}), ("git", {"op": "diff"})),
+					  chunks_call(("verify", {"name": "py_syntax"}), ("git", {"operation": "diff"})),
 					  chunks_text("Fixed off-by-one in average().")]
 			agent, mock, interface = agent_make(environment, script)
 			result = agent.turn_run("fix average")
@@ -27,8 +27,8 @@ class DevTaskTests(unittest.TestCase):
 			self.assertIn("edited package/calculator.py: +1 -1", tool[2])
 			self.assertTrue(tool[3].startswith("PASS py_syntax"))
 			self.assertIn("-    return sum(values) / (len(values) + 1)", tool[4])
-			self.assertEqual(result["stats"].passes, 5)
-			self.assertEqual(result["stats"].tool_calls, 5)
+			self.assertEqual(result["statistics"].passes, 5)
+			self.assertEqual(result["statistics"].tool_calls, 5)
 
 	def test_failed_verification_is_reported_as_failure(self):
 

@@ -189,7 +189,7 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 APPROVALS_HEADER = (
 	"// ADA approvals: written by ADA each time you answer \"always\"\n"
 	"// \"calls\" count in every directory, \"workspaces\" only in the directory they name.\n"
-	"// The approvals setting in config.json picks the list that is read: general or directory.\n"
+	"// The approvals setting in configuration.json picks the list that is read: general or directory.\n"
 	"// Delete a line to be asked again; ADA rewrites this file and keeps these lines.\n"
 	"\n"
 )
@@ -526,7 +526,7 @@ class Policy:
 				hits = [hit for hit in hits if hit != ALLOW]
 			return self._actions_combine(self._default_find(category), hits), "configured validation command"
 		if tool == "git":
-			operation = arguments.get("op")
+			operation = arguments.get("operation")
 			if operation == "push":
 				return DENY, "git push is denied"
 			category = f"git.{operation}"
@@ -539,9 +539,9 @@ class Policy:
 				hits = [hit for hit in hits if hit != ALLOW]
 			return self._actions_combine(self._default_find(category), hits), "git"
 		if tool == "memory":
-			category = f"memory.{arguments.get('op')}"
+			category = f"memory.{arguments.get('operation')}"
 			if category not in BUILTIN_DEFAULTS:
-				return DENY, f"unsupported memory operation: {arguments.get('op')}"
+				return DENY, f"unsupported memory operation: {arguments.get('operation')}"
 			reason = "changes your memory" if category in ("memory.save", "memory.forget") else "reads your memory"
 			return self._actions_combine(self._default_find(category), self._rules_match("memory", None, None)), reason
 		if tool == "trash":

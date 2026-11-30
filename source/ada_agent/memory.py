@@ -270,14 +270,14 @@ def instructions_build(system: str, configuration: dict, directory_memory: str |
 	parts = [system] if system else []
 	sources = []
 	if configuration.get("memory") and directory_memory:
-		index, cut = index_read(directory_memory, configuration.get("memory_index_chars", 0))
+		index, cut = index_read(directory_memory, configuration.get("memory_index_characters", 0))
 		parts.append(INSTRUCTIONS_MEMORY)
-		parts.append("Memory index:\n" + (index or "(empty)") + ("\n[index cut at the memory_index_chars limit]" if cut else ""))
+		parts.append("Memory index:\n" + (index or "(empty)") + ("\n[index cut at the memory_index_characters limit]" if cut else ""))
 		sources.append(f"memory {os.path.join(directory_memory, NAME_INDEX)}" + (" (cut)" if cut else ""))
 	if root:
-		text, path, cut = project_file_read(root, configuration.get("project_file", ""), configuration.get("project_file_chars", 0))
+		text, path, cut = project_file_read(root, configuration.get("project_file", ""), configuration.get("project_file_characters", 0))
 		if text:
-			parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_chars limit]" if cut else ""))
+			parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_characters limit]" if cut else ""))
 			sources.append(f"project {path}" + (" (cut)" if cut else ""))
 		parts.append(f"Workspace: {root}")
 	return "\n\n".join(parts), sources

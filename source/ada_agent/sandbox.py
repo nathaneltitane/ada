@@ -9,12 +9,12 @@ import signal
 import subprocess
 import time
 
-from .filesystem import DEFAULT_EXCLUDES, PROTECTED_DIRS, protected_check
+from .filesystem import DEFAULT_EXCLUDES, PROTECTED_DIRECTORIES, protected_check
 
 HARD_DRAIN_CAP = 64 * 1024 * 1024
 _sandbox_state: dict = {}
 
-def bounded_run(argv: list[str], cwd: str, env: dict, timeout: float, max_bytes: int, tail_bytes: int = 4000, preexec=None) -> dict:
+def bounded_run(argv: list[str], cwd: str, env: dict, timeout: float, bytes_maximum: int, tail_bytes: int = 4000, preexec=None) -> dict:
 
 	# use to run a process with limits
 
@@ -43,7 +43,7 @@ def bounded_run(argv: list[str], cwd: str, env: dict, timeout: float, max_bytes:
 				if not chunk:
 					break
 				total += len(chunk)
-				room = max_bytes - len(head)
+				room = bytes_maximum - len(head)
 				if room > 0:
 					head += chunk[:room]
 					chunk = chunk[room:]
@@ -75,7 +75,7 @@ def bounded_run(argv: list[str], cwd: str, env: dict, timeout: float, max_bytes:
 		except subprocess.TimeoutExpired:  # pragma: no cover
 			pass
 		process.stdout.close()
-	kept = len(head) + len(tail) if total > max_bytes else len(head)
+	kept = len(head) + len(tail) if total > bytes_maximum else len(head)
 	omitted = max(0, total - kept)
 	text = head.decode("utf-8", "replace")
 	if omitted:
@@ -119,7 +119,7 @@ def masks_find(root: str, limit: int) -> tuple[list[str], list[str], bool]:
 				# git directory handled separately
 
 				continue
-			if directory_name in PROTECTED_DIRS:
+			if directory_name in PROTECTED_DIRECTORIES:
 				directories.append(os.path.join(root, path_relative))
 				continue
 			if directory_name in skip or os.path.islink(os.path.join(base, directory_name)):
@@ -186,13 +186,13 @@ def scope_check() -> bool:
 	_sandbox_state["scope"] = result
 	return result
 
-def limits_apply(memory_mb: int, processes: int) -> tuple[list[str], object]:
+def limits_apply(memory_megabytes: int, processes: int) -> tuple[list[str], object]:
 
 	# use to cap memory and processes
 
 	# nothing to limit
 
-	if memory_mb <= 0 and processes <= 0:
+	if memory_megabytes <= 0 and processes <= 0:
 		return [], None
 
 	# prefer a systemd scope
@@ -205,8 +205,8 @@ def limits_apply(memory_mb: int, processes: int) -> tuple[list[str], object]:
 
 		# add the memory cap - swap would let it grow past
 
-		if memory_mb > 0:
-			prefix += ["-p", f"MemoryMax={memory_mb}M", "-p", "MemorySwapMax=0"]
+		if memory_megabytes > 0:
+			prefix += ["-p", f"MemoryMax={memory_megabytes}M", "-p", "MemorySwapMax=0"]
 
 		# add the process cap
 
@@ -219,7 +219,7 @@ def limits_apply(memory_mb: int, processes: int) -> tuple[list[str], object]:
 
 	# fall back to process limits
 
-	if memory_mb <= 0:
+	if memory_megabytes <= 0:
 		return [], None
 
 	def limits_set():
@@ -228,7 +228,7 @@ def limits_apply(memory_mb: int, processes: int) -> tuple[list[str], object]:
 
 		# cap address space
 
-		resource.setrlimit(resource.RLIMIT_AS, (memory_mb * 1024 * 1024, memory_mb * 1024 * 1024))
+		resource.setrlimit(resource.RLIMIT_AS, (memory_megabytes * 1024 * 1024, memory_megabytes * 1024 * 1024))
 
 	# apply the cap in the child
 
@@ -286,8 +286,8 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], mask_files: l
 	command += ["--chdir", root, "--"] + list(argv)
 	return command
 
-def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, max_bytes: int, mask_limit: int,
-				  paths_readonly: list[str] | None = None, memory_mb: int = 0, processes: int = 0) -> dict:
+def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, bytes_maximum: int, mask_limit: int,
+				  paths_readonly: list[str] | None = None, memory_megabytes: int = 0, processes: int = 0) -> dict:
 
 	# use to run argv in the sandbox
 
@@ -307,7 +307,7 @@ def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, max_b
 
 	# choose the resource limits
 
-	prefix, preexec = limits_apply(memory_mb, processes)
+	prefix, preexec = limits_apply(memory_megabytes, processes)
 
 	# pick the environment
 
@@ -315,4 +315,4 @@ def sandboxed_run(root: str, argv: list[str], write: bool, timeout: float, max_b
 
 	# run with limits applied
 
-	return bounded_run(prefix + command, "/", env, timeout, max_bytes, preexec=preexec)
+	return bounded_run(prefix + command, "/", env, timeout, bytes_maximum, preexec=preexec)

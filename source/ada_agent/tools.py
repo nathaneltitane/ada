@@ -13,7 +13,7 @@ import time
 
 from . import memory as module_memory
 from . import project as module_project
-from .filesystem import PROTECTED_DIRS, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, directory_open, file_open, git_environment_create
+from .filesystem import PROTECTED_DIRECTORIES, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, directory_open, file_open, git_environment_create
 from .permissions import argv_destructive
 from .sandbox import bounded_run, sandboxed_run
 
@@ -73,9 +73,9 @@ TOOLS = [
 		}, ["path", "content"]),
 	_schema_function("trash", "Move files or folders to the trash; the only way to remove anything. Asks first.", {"paths": PARAMETER_LIST}, ["paths"]),
 	_schema_function("git", "Git status, diff, log, or commit of named paths. No push.", {
-			"op": {"type": "string", "enum": ["status", "diff", "log", "commit"]},
-			"path": PARAMETER_STRING, "n": PARAMETER_INTEGER, "staged": PARAMETER_BOOLEAN, "message": PARAMETER_STRING, "paths": _parameter("array", "files to add before commit", items=PARAMETER_STRING),
-		}, ["op"]),
+			"operation": {"type": "string", "enum": ["status", "diff", "log", "commit"]},
+			"path": PARAMETER_STRING, "count": PARAMETER_INTEGER, "staged": PARAMETER_BOOLEAN, "message": PARAMETER_STRING, "paths": _parameter("array", "files to add before commit", items=PARAMETER_STRING),
+		}, ["operation"]),
 	_schema_function("shell",
 		"Run one command in a sandbox without network; no pipes or redirects. The workspace is read only unless write is true (asks). "
 		"Example: {\"argv\": [\"python3\", \"-m\", \"pytest\", \"-q\"]}", {
@@ -86,11 +86,11 @@ TOOLS = [
 			"name": PARAMETER_STRING,
 		}),
 	_schema_function("memory", "The user's saved rules between sessions. Save when the user states a lasting rule or correction.", {
-			"op": {"type": "string", "enum": ["list", "read", "save", "forget"]},
+			"operation": {"type": "string", "enum": ["list", "read", "save", "forget"]},
 			"name": _parameter("string", "lowercase-hyphenated topic"), "description": PARAMETER_STRING,
 			"kind": {"type": "string", "enum": ["user", "feedback", "project", "reference"]},
 			"keywords": PARAMETER_STRING, "content": PARAMETER_STRING,
-		}, ["op"]),
+		}, ["operation"]),
 ]
 
 TOOL_NAMES = [tool["function"]["name"] for tool in TOOLS]
@@ -136,7 +136,7 @@ class Tools:
 
 		# return paths and caps
 
-		return {"paths_readonly": self.workspace.protected_inside_list(), "memory_mb": int(self.configuration.get("sandbox_memory_mb") or 0),
+		return {"paths_readonly": self.workspace.protected_inside_list(), "memory_megabytes": int(self.configuration.get("sandbox_memory_megabytes") or 0),
 				"processes": int(self.configuration.get("sandbox_processes") or 0)}
 
 	# -- dispatch -----------------------------------------------------------
@@ -194,7 +194,7 @@ class Tools:
 				paths = arguments.get("paths")
 				out["summary"] = "trash " + (" ".join(map(str, paths))[:200] if isinstance(paths, list) else "?")
 			elif name == "git":
-				out["summary"] = f"git {arguments.get('op')}" + (f" {arguments['message'][:50]!r}" if arguments.get("message") else "")
+				out["summary"] = f"git {arguments.get('operation')}" + (f" {arguments['message'][:50]!r}" if arguments.get("message") else "")
 			elif name == "shell":
 				out["summary"] = ("shell[write] " if _boolean_parse(arguments.get("write")) else "shell ") + " ".join(map(str, arguments.get("argv") or []))[:200]
 				out["policy_args"] = {"argv": arguments.get("argv"), "write": _boolean_parse(arguments.get("write"))}
@@ -208,9 +208,9 @@ class Tools:
 				if reason_destructive:
 					out["destructive"], out["destructive_reason"] = True, reason_destructive
 			elif name == "memory":
-				out["summary"] = f"memory {arguments.get('op')} {arguments.get('name') or ''}".strip()
-				out["policy_args"] = {"op": arguments.get("op")}
-				if arguments.get("op") == "save" and self.directory_memory:
+				out["summary"] = f"memory {arguments.get('operation')} {arguments.get('name') or ''}".strip()
+				out["policy_args"] = {"operation": arguments.get("operation")}
+				if arguments.get("operation") == "save" and self.directory_memory:
 					out["diff"] = self._memory_diff(arguments)
 			elif name == "verify":
 				entry = self._verify_find(arguments.get("name"))
@@ -745,13 +745,13 @@ class Tools:
 		env.update(env_extra or {})
 		base = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
 				"-c", "core.pager=cat", "-c", "protocol.allow=never", "-c", "diff.external="]
-		return bounded_run(base + argv, self.workspace.root, env, 30, self.configuration["tool_chars"] * 4)
+		return bounded_run(base + argv, self.workspace.root, env, 30, self.configuration["tool_characters"] * 4)
 
 	def _excludes_build(self) -> list[str]:
 
 		# use to exclude protected paths
 
-		excludes = [f":(exclude,glob)**/{pattern}" for pattern in PROTECTED_NAMES] + [f":(exclude)**/{directory_name}" for directory_name in sorted(PROTECTED_DIRS - {".git"})]
+		excludes = [f":(exclude,glob)**/{pattern}" for pattern in PROTECTED_NAMES] + [f":(exclude)**/{directory_name}" for directory_name in sorted(PROTECTED_DIRECTORIES - {".git"})]
 		return excludes
 
 	def tool_git(self, arguments: dict) -> str:
@@ -760,7 +760,7 @@ class Tools:
 
 		if not self.workspace.is_git:
 			return "error: workspace is not a git repository"
-		operation = arguments.get("op")
+		operation = arguments.get("operation")
 		spec = []
 		if arguments.get("path"):
 			spec = [self.workspace.path_relativize(self.workspace.path_resolve(arguments["path"]))]
@@ -769,7 +769,7 @@ class Tools:
 		elif operation == "diff":
 			argv = ["diff", "--no-ext-diff", "--no-textconv", "--no-color"] + (["--staged"] if _boolean_parse(arguments.get("staged")) else []) + ["--"] + (spec or ["."]) + self._excludes_build()
 		elif operation == "log":
-			argv = ["log", "--oneline", "--no-color", "--decorate=no", f"-n{_integer_clamp(arguments.get('n'), 10, 1, 50)}", "--"] + spec
+			argv = ["log", "--oneline", "--no-color", "--decorate=no", f"-n{_integer_clamp(arguments.get('count'), 10, 1, 50)}", "--"] + spec
 		elif operation == "commit":
 			message = arguments.get("message")
 			if not isinstance(message, str) or not message.strip():
@@ -785,7 +785,7 @@ class Tools:
 			result = self._git_run(["commit", "-m", message], self._identity_load())
 			return _run_format("git commit", result)
 		else:
-			return f"error: unsupported git op {operation}"
+			return f"error: unsupported git operation {operation}"
 		return _run_format("git " + operation, self._git_run(argv), show_exit=False)
 
 	def _identity_load(self) -> dict:
@@ -839,7 +839,7 @@ class Tools:
 
 		if not self.directory_memory:
 			return "error: memory is turned off in the settings"
-		operation = arguments.get("op")
+		operation = arguments.get("operation")
 		try:
 			if operation == "list":
 				topics = module_memory.topics_list(self.directory_memory)
@@ -853,7 +853,7 @@ class Tools:
 				return module_memory.topic_forget(self.directory_memory, arguments.get("name"))
 		except module_memory.MemoryError_ as error:
 			return f"error: {error}"
-		return f"error: unsupported memory op {operation}"
+		return f"error: unsupported memory operation {operation}"
 
 	# -- verify -------------------------------------------------------------
 

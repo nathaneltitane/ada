@@ -15,9 +15,9 @@ class PermissionTests(unittest.TestCase):
 			self.assertEqual(decide("write", {"path": "new.py"})[0], ALLOW)
 			self.assertEqual(decide("edit", {"path": "a.py"})[0], ALLOW)
 			for operation in ("status", "diff", "log"):
-				self.assertEqual(decide("git", {"op": operation})[0], ALLOW)
-			self.assertEqual(decide("git", {"op": "commit"})[0], ASK)
-			self.assertEqual(decide("git", {"op": "push"})[0], DENY)
+				self.assertEqual(decide("git", {"operation": operation})[0], ALLOW)
+			self.assertEqual(decide("git", {"operation": "commit"})[0], ASK)
+			self.assertEqual(decide("git", {"operation": "push"})[0], DENY)
 			self.assertEqual(decide("shell", {"argv": ["ls"]})[0], ASK)
 			self.assertEqual(decide("shell", {"argv": ["ls"], "write": True})[0], ASK)
 			self.assertEqual(decide("verify", {"argv": ["pytest"]})[0], ASK)
@@ -64,11 +64,11 @@ class PermissionTests(unittest.TestCase):
 			decide = environment.policy.action_decide
 			for argv in (["sudo", "ls"], ["curl", "http://x"], ["/usr/bin/wget", "x"], ["ssh", "h"], ["git", "push"], ["git", "-C", ".", "push", "origin"]):
 				self.assertEqual(decide("shell", {"argv": argv})[0], DENY, argv)
-			self.assertEqual(decide("git", {"op": "push"})[0], DENY)
+			self.assertEqual(decide("git", {"operation": "push"})[0], DENY)
 
 			# allow default clamped to ask
 
-			self.assertEqual(decide("git", {"op": "commit"})[0], ASK)
+			self.assertEqual(decide("git", {"operation": "commit"})[0], ASK)
 
 	def test_paths_in_shell_arguments(self):
 

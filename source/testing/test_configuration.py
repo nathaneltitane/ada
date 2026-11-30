@@ -1,6 +1,6 @@
 import json, os, unittest
 from helpers import *  # noqa
-from ada_agent import config as module_configuration
+from ada_agent import configuration as module_configuration
 from ada_agent import jsonc
 
 class ConfigTests(unittest.TestCase):
@@ -9,11 +9,11 @@ class ConfigTests(unittest.TestCase):
 		# use to check legacy config compatible
 
 		with Environment() as environment:
-			legacy = {"model": "qwen3-coder:30b-8k", "context": 8192, "output": 512, "roots": [environment.root], "max_steps": 12, "tool_chars": 6000}
-			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
+			legacy = {"model": "qwen3-coder:30b-8k", "context": 8192, "output": 512, "roots": [environment.root], "step_limit": 12, "tool_characters": 6000}
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
 				json.dump(legacy, handle)
 			configuration, warns = module_configuration.configuration_load(None)
-			self.assertEqual(configuration["tool_chars"], 6000)
+			self.assertEqual(configuration["tool_characters"], 6000)
 			self.assertEqual(configuration["temperature"], 0.1)
 			self.assertEqual(configuration["keep_alive"], -1)
 
@@ -22,8 +22,8 @@ class ConfigTests(unittest.TestCase):
 		# use to check validation errors
 
 		with Environment() as environment:
-			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
-				json.dump({"context": "big", "max_steps": 0}, handle)
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+				json.dump({"context": "big", "step_limit": 0}, handle)
 			with self.assertRaises(module_configuration.ConfigError) as cm:
 				module_configuration.configuration_load(None)
 			self.assertIn("context", str(cm.exception))
@@ -33,7 +33,7 @@ class ConfigTests(unittest.TestCase):
 		# use to check bad json is concise error
 
 		with Environment() as environment:
-			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
 				handle.write("{nope")
 			with self.assertRaises(module_configuration.ConfigError):
 				module_configuration.configuration_load(None)
@@ -44,7 +44,7 @@ class ConfigTests(unittest.TestCase):
 
 		with Environment() as environment:
 			os.makedirs(environment.path_join(".ada"))
-			with open(environment.path_join(".ada/config.json"), "w") as handle:
+			with open(environment.path_join(".ada/configuration.json"), "w") as handle:
 				json.dump({"roots": ["/"], "shell_timeout": 9999, "model": "x:1", "ignore": ["gen/"]}, handle)
 			configuration, warns = module_configuration.configuration_load(environment.directory_workspace, {"roots": [environment.root]})
 			self.assertEqual(configuration["roots"], [environment.root])
@@ -54,11 +54,11 @@ class ConfigTests(unittest.TestCase):
 
 	def test_cli_override_wins(self):
 
-		# use to check cli override wins
+		# use to check command line override wins
 
 		with Environment() as environment:
-			configuration, _ = module_configuration.configuration_load(environment.directory_workspace, {"roots": [environment.root], "model": "cli:1"})
-			self.assertEqual(configuration["model"], "cli:1")
+			configuration, _ = module_configuration.configuration_load(environment.directory_workspace, {"roots": [environment.root], "model": "command-line:1"})
+			self.assertEqual(configuration["model"], "command-line:1")
 
 	def test_system_prompt_precedence(self):
 
@@ -103,7 +103,7 @@ class ConfigTests(unittest.TestCase):
 		# use to check saving grows lists
 
 		with Environment() as environment:
-			file_configuration = os.path.join(environment.directory_configuration, "config.json")
+			file_configuration = os.path.join(environment.directory_configuration, "configuration.json")
 			with open(file_configuration, "w") as handle:
 				json.dump({"roots": ["/a"], "context": 1024}, handle)
 			module_configuration.configuration_save({"roots": ["/a", "/b"], "context": 2048, "threads": 4})
@@ -117,7 +117,7 @@ class ConfigTests(unittest.TestCase):
 		with Environment() as environment:
 			configuration, _ = module_configuration.configuration_load(None)
 			self.assertTrue(configuration["context_auto"])
-			self.assertEqual((configuration["context"], configuration["output"], configuration["max_steps"]), (16384, 4096, 50))
+			self.assertEqual((configuration["context"], configuration["output"], configuration["step_limit"]), (16384, 4096, 50))
 			configuration, _ = module_configuration.configuration_load(None, {"context": 4096})
 			self.assertFalse(configuration["context_auto"])
 			self.assertEqual(configuration["output"], 2048)
@@ -129,7 +129,7 @@ class ConfigTests(unittest.TestCase):
 		# use to check commented settings files load
 
 		with Environment() as environment:
-			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
 				handle.write('// header\n{\n\t// "context": 16384,\n\n\t"context": 4096,\n\t"model": "a // not a comment",\n\t"roots": ["/x",],\n}\n')
 			configuration, _ = module_configuration.configuration_load(None)
 			self.assertEqual(configuration["context"], 4096)
@@ -141,7 +141,7 @@ class ConfigTests(unittest.TestCase):
 		# use to check saving changes only the saved values
 
 		with Environment() as environment:
-			file_configuration = os.path.join(environment.directory_configuration, "config.json")
+			file_configuration = os.path.join(environment.directory_configuration, "configuration.json")
 			text = '// header\n\n{\n\t// "roots": [],\n\n\t"roots": [\n\t\t"/a"\n\t],\n\n\t// "model": "m",\n\n\t"model": "a"\n\n\t// "context": 16384,\n\n}\n'
 			with open(file_configuration, "w") as handle:
 				handle.write(text)
@@ -178,7 +178,7 @@ class ConfigTests(unittest.TestCase):
 
 			# caps refuse negatives
 
-			for key in ("sandbox_memory_mb", "sandbox_processes"):
+			for key in ("sandbox_memory_megabytes", "sandbox_processes"):
 				with self.assertRaises(module_configuration.ConfigError, msg=key):
 					module_configuration.configuration_load(None, {key: -1})
 

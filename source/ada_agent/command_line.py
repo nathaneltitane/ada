@@ -14,13 +14,13 @@ import sys
 import threading
 import time
 
-from . import __version__, config as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
+from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import COLOR_MARKER, INDENT, detail_format, marker_build
 from .ollama import OllamaError, OllamaUnreachableError
 from .session import SessionError, SessionStore
-from .stats import Stats
+from .statistics import Statistics
 from .tools import Tools
 
 # login warm-up waits this long for ollama
@@ -28,18 +28,18 @@ from .tools import Tools
 SECONDS_OLLAMA_WAIT = 120
 SECONDS_OLLAMA_RETRY = 5
 
-HELP = """/help         show this help
-/cd [dir]     switch directory and start a new session, a plain 'cd dir' works too
-/stats        statistics for the last request and the session
-/context      context use, measured and estimated
-/reset        start a fresh session in this directory
-/save         save the session now, it also saves after every step
-/sessions     list the sessions of this directory
-/resume [id]  resume the latest or a given session
-/model [m]    show or set the model for this session
-/config       settings and file locations
-/memory [t]   show the memory index, or edit topic t in your editor
-/exit         end the session"""
+HELP = """/help            show this help
+/cd [directory]  switch directory and start a new session, a plain 'cd directory' works too
+/statistics      statistics for the last request and the session
+/context         context use, measured and estimated
+/reset           start a fresh session in this directory
+/save            save the session now, it also saves after every step
+/sessions        list the sessions of this directory
+/resume [id]     resume the latest or a given session
+/model [model]   show or set the model for this session
+/configuration   settings and file locations
+/memory [topic]  show the memory index, or edit a topic in your editor
+/exit            end the session"""
 
 # chat sessions have no folder - the help leaves out the folder commands
 
@@ -335,11 +335,11 @@ class Terminal:
 			print(raw, file=sys.stderr)
 		elif value == 2:
 			first = raw.strip().replace("\n", " ⏎ ")
-			limit = self.configuration["preview_chars"]
+			limit = self.configuration["preview_characters"]
 			more = f" … +{len(first) - limit:,} characters" if len(first) > limit else ""
 			print(INDENT + self._color("2", f"{first[:limit]}{more}"), file=sys.stderr)
 		if value >= 1 and truncated:
-			self.message_show("information", f"Result shortened for the model: {len(raw):,} characters, limit {self.configuration['tool_chars']:,}.")
+			self.message_show("information", f"Result shortened for the model: {len(raw):,} characters, limit {self.configuration['tool_characters']:,}.")
 
 	def denial_show(self, summary: str, reason: str) -> None:
 
@@ -423,7 +423,7 @@ def parser_build() -> argparse.ArgumentParser:
 	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help="resume the latest (or given) session")
 	parser.add_argument("--prompt", "-p", help="run one request non-interactively and exit")
 	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help="0 quiet .. 3 full tool results")
-	parser.add_argument("--json-stats", "-j", action="store_true", help="print request statistics as JSON on exit (with --prompt)")
+	parser.add_argument("--json-statistics", "-j", action="store_true", help="print request statistics as JSON on exit (with --prompt)")
 	parser.add_argument("--no-session", "-n", action="store_true", help="do not persist this run")
 	parser.add_argument("--warm-up", "-W", action="store_true", help="load the model for the latest session's directory and exit (login service)")
 	parser.add_argument("--migrate", "-M", action="store_true", help="import legacy ADA 0.1 session.json and exit")
@@ -431,7 +431,7 @@ def parser_build() -> argparse.ArgumentParser:
 
 	# one option per setting, this run only unless saved
 
-	group_profile = parser.add_argument_group("profile", "settings for this run, on top of config.json; --save keeps them")
+	group_profile = parser.add_argument_group("profile", "settings for this run, on top of configuration.json; --save keeps them")
 	for key, (kind, text_help) in module_configuration.PROFILE_OPTIONS.items():
 		option = "--" + key.replace("_", "-")
 		if kind in module_configuration.CHOICES:
@@ -440,7 +440,7 @@ def parser_build() -> argparse.ArgumentParser:
 			group_profile.add_argument(option, type=PROFILE_TYPES[kind], metavar=kind.upper(), help=text_help)
 	group_profile.add_argument("--root", action="append", metavar="DIRECTORY", help="trust one more directory, repeatable")
 	group_profile.add_argument("--ignore", action="append", metavar="PATTERN", help="ignore one more pattern, repeatable")
-	group_profile.add_argument("--save", "-s", action="store_true", help="keep the model, thinking, verbosity and profile settings given in config.json")
+	group_profile.add_argument("--save", "-s", action="store_true", help="keep the model, thinking, verbosity and profile settings given in configuration.json")
 	return parser
 
 def keep_alive_type(text: str):
@@ -705,7 +705,7 @@ def main(argv: list[str] | None = None) -> int:
 				return error_report(f"Session not found: no earlier session in this {text_place}.")
 			session = store.session_load(id_session, key_session())
 			agent.messages = session["messages"]
-			agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
+			agent.session_statistics = Statistics.dictionary_load(session.get("statistics", {}))
 			if session.get("repairs"):
 				interface.information_show(f"Steps repaired: {session['repairs']} were cut off last time.")
 	except SessionError as error:
@@ -718,7 +718,7 @@ def main(argv: list[str] | None = None) -> int:
 		if arguments.no_session:
 			return
 		session["messages"] = agent.messages
-		session["stats"] = agent.session_stats.dictionary_create()
+		session["statistics"] = agent.session_statistics.dictionary_create()
 		session["model"] = configuration["model"]
 		try:
 			store.session_save(session)
@@ -819,20 +819,20 @@ def main(argv: list[str] | None = None) -> int:
 			interface.message_show("warning", f"Stopped: {result['stop']}")
 		session_persist()
 		if configuration["verbosity"] >= 1:
-			statistics = result["stats"]
-			seconds_inference = statistics.load_s + statistics.prompt_eval_s + statistics.generation_s
+			statistics = result["statistics"]
+			seconds_inference = statistics.load_seconds + statistics.prompt_evaluation_seconds + statistics.generation_seconds
 			if arguments.chat:
-				interface.information_show(f"Done: {statistics.elapsed_s:.1f} seconds, {statistics.generated_tokens:,} tokens out, inference {seconds_inference:.1f} seconds.")
+				interface.information_show(f"Done: {statistics.elapsed_seconds:.1f} seconds, {statistics.generated_tokens:,} tokens out, inference {seconds_inference:.1f} seconds.")
 			else:
-				interface.information_show(f"Done: {statistics.elapsed_s:.1f} seconds, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
-										   f" inference {seconds_inference:.1f} seconds, tools {statistics.tool_s:.1f} seconds, approvals {statistics.approval_s:.1f} seconds.")
+				interface.information_show(f"Done: {statistics.elapsed_seconds:.1f} seconds, {count_build(statistics.passes, 'pass', 'passes')}, {count_build(statistics.tool_calls, 'tool', 'tools')}, {statistics.generated_tokens:,} tokens out,"
+										   f" inference {seconds_inference:.1f} seconds, tools {statistics.tool_seconds:.1f} seconds, approvals {statistics.approval_seconds:.1f} seconds.")
 		return result
 
 	if arguments.prompt is not None:
 		result = request_run(arguments.prompt)
-		if arguments.json_stats and result:
-			print(json.dumps({"stop": result["stop"], "text": result["text"], "stats": result["stats"].dictionary_create(),
-							  "session_stats": agent.session_stats.dictionary_create()}))
+		if arguments.json_statistics and result:
+			print(json.dumps({"stop": result["stop"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
+							  "session_statistics": agent.session_statistics.dictionary_create()}))
 		return 0 if result and result["stop"] == "done" else 1
 
 	try:
@@ -888,14 +888,14 @@ def main(argv: list[str] | None = None) -> int:
 					print(HELP_CHAT if arguments.chat else HELP)
 				elif command == "/cd" and not arguments.chat:
 					workspace_switch(rest.strip("'\""))
-				elif command == "/stats":
+				elif command == "/statistics":
 					if agent.last_turn:
 						print(agent.last_turn.summary_render(configuration["context"], "Last request:", not arguments.chat))
 
 					# session shown once it differs
 
-					if not agent.last_turn or agent.session_stats.passes != agent.last_turn.passes:
-						print(agent.session_stats.summary_render(configuration["context"], "Session:", not arguments.chat))
+					if not agent.last_turn or agent.session_statistics.passes != agent.last_turn.passes:
+						print(agent.session_statistics.summary_render(configuration["context"], "Session:", not arguments.chat))
 				elif command == "/context":
 					estimate = agent.context.tokens_count(agent._messages_full())
 					statistics = agent.last_turn
@@ -933,7 +933,7 @@ def main(argv: list[str] | None = None) -> int:
 						session_persist()
 						session = store.session_load(id_session, key_session())
 						agent.messages = session["messages"]
-						agent.session_stats = Stats.dictionary_load(session.get("stats", {}))
+						agent.session_statistics = Statistics.dictionary_load(session.get("statistics", {}))
 						interface.message_show("success", f"Session resumed: {id_session}, {len(agent.messages)} messages.", sys.stdout)
 					except SessionError as error:
 						interface.message_show("error", str(error))
@@ -955,7 +955,7 @@ def main(argv: list[str] | None = None) -> int:
 						index, _ = module_memory.index_read(directory_memory, 0)
 						state = "on" if configuration["memory"] else "off"
 						print(f"Memory ({state}): {directory_memory}\n\n{index or '(empty: ADA saves topics as you correct it, or type /memory <topic>)'}")
-				elif command == "/config":
+				elif command == "/configuration":
 					print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
 
 					# settings only, not what ADA worked out

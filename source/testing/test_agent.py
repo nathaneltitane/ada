@@ -74,7 +74,7 @@ class AgentLoopTests(unittest.TestCase):
 			result = agent.turn_run("Reply exactly OK.")
 			mock.close()
 			self.assertEqual(result["text"], "OK")
-			self.assertEqual(result["stats"].passes, 1)
+			self.assertEqual(result["statistics"].passes, 1)
 			self.assertEqual(mock.requests[0]["messages"][0], {"role": "system", "content": "SYSTEM PROMPT"})
 			self.assertEqual(len(mock.requests[0]["tools"]), 11)
 
@@ -87,8 +87,8 @@ class AgentLoopTests(unittest.TestCase):
 			agent, mock, interface = agent_make(environment, script)
 			result = agent.turn_run("read both")
 			mock.close()
-			self.assertEqual(result["stats"].passes, 2)
-			self.assertEqual(result["stats"].tool_calls, 2)
+			self.assertEqual(result["statistics"].passes, 2)
+			self.assertEqual(result["statistics"].tool_calls, 2)
 			second = mock.requests[1]["messages"]
 			self.assertEqual([item["role"] for item in second], ["system", "user", "assistant", "tool", "tool"])
 			self.assertIn("1\tx = 1", second[3]["content"])
@@ -97,16 +97,16 @@ class AgentLoopTests(unittest.TestCase):
 
 			# cumulative accounting
 
-			self.assertEqual(result["stats"].prompt_tokens, 800)
-			self.assertEqual(result["stats"].generated_tokens, 24)
-			self.assertAlmostEqual(result["stats"].prompt_eval_s, 4.0)
-			self.assertAlmostEqual(result["stats"].load_s, 0.2)
+			self.assertEqual(result["statistics"].prompt_tokens, 800)
+			self.assertEqual(result["statistics"].generated_tokens, 24)
+			self.assertAlmostEqual(result["statistics"].prompt_evaluation_seconds, 4.0)
+			self.assertAlmostEqual(result["statistics"].load_seconds, 0.2)
 
 			# the second pass reuses the first prompt
 
-			self.assertEqual(result["stats"].cached_tokens, 300)
-			self.assertIn("Prompt tokens processed                     500", result["stats"].summary_render(8192))
-			self.assertGreater(result["stats"].elapsed_s, 0)
+			self.assertEqual(result["statistics"].cached_tokens, 300)
+			self.assertIn("Prompt tokens processed                     500", result["statistics"].summary_render(8192))
+			self.assertGreater(result["statistics"].elapsed_seconds, 0)
 
 	def test_tool_error_recovery(self):
 
@@ -152,7 +152,7 @@ class AgentLoopTests(unittest.TestCase):
 			# curl refused without asking
 
 			self.assertEqual(len(interface.asked), 2)
-			self.assertGreaterEqual(result["stats"].approval_s, 0)
+			self.assertGreaterEqual(result["statistics"].approval_seconds, 0)
 
 	def test_always_allows_identical_call_only(self):
 
@@ -197,7 +197,7 @@ class AgentLoopTests(unittest.TestCase):
 		# use to check safe ops need no approval
 
 		with Environment({"a.py": "x = 1\n"}, git=True) as environment:
-			script = [chunks_call(("project", {}), ("glob", {"pattern": "*.py"}), ("grep", {"pattern": "x"}), ("git", {"op": "status"}), ("write", {"path": "n.txt", "content": "h"}),
+			script = [chunks_call(("project", {}), ("glob", {"pattern": "*.py"}), ("grep", {"pattern": "x"}), ("git", {"operation": "status"}), ("write", {"path": "n.txt", "content": "h"}),
 							("read", {"path": "a.py"}), ("edit", {"path": "a.py", "old": "x = 1", "new": "x = 2"})), chunks_text("done")]
 			agent, mock, interface = agent_make(environment, script)
 			agent.turn_run("go")
@@ -239,13 +239,13 @@ class AgentLoopTests(unittest.TestCase):
 
 		with Environment({"big.txt": "\n".join("y" * 90 for _ in range(300)) + "\n"}) as environment:
 			script = [chunks_call(("read", {"path": "big.txt", "lines": 400})), chunks_text("ok")]
-			agent, mock, interface = agent_make(environment, script, tool_chars=1000)
+			agent, mock, interface = agent_make(environment, script, tool_characters=1000)
 			result = agent.turn_run("go")
 			mock.close()
 			content = agent.messages[2]["content"]
 			self.assertLessEqual(len(content), 1100)
 			self.assertIn("chars omitted", content)
-			self.assertEqual(result["stats"].truncated_results, 1)
+			self.assertEqual(result["statistics"].truncated_results, 1)
 			self.assertIn(("result", True), interface.log)
 
 	def test_repeated_identical_call_guard(self):
@@ -265,14 +265,14 @@ class AgentLoopTests(unittest.TestCase):
 
 		with Environment({"a": "b"}) as environment:
 			script = [chunks_call(("list", {"depth": index + 1})) for index in range(3)]
-			agent, mock, interface = agent_make(environment, script, max_steps=2)
+			agent, mock, interface = agent_make(environment, script, step_limit=2)
 			result = agent.turn_run("go")
 			mock.close()
 			self.assertIn("the most allowed", result["stop"])
 
 			# two steps and the closing report
 
-			self.assertEqual(result["stats"].passes, 3)
+			self.assertEqual(result["statistics"].passes, 3)
 			self.assertEqual(mock.requests[2]["tools"], [])
 			self.assertNotIn("tool_calls", agent.messages[-1])
 			self.assertEqual(messages_validate(agent.messages), [])
@@ -286,12 +286,12 @@ class AgentLoopTests(unittest.TestCase):
 			agent.turn_run("one")
 			agent.turn_run("two")
 			mock.close()
-			stats = agent.session_stats
+			stats = agent.session_statistics
 			self.assertEqual((stats.passes, stats.prompt_tokens, stats.generated_tokens), (2, 1300, 5))
 			self.assertEqual(agent.last_turn.passes, 1)
 			self.assertEqual(stats.cached_tokens, 600)
 			self.assertIn("Cached tokens (estimated)", stats.summary_render(8192))
-			self.assertIn("unavailable", agent_make(environment, [])[0].session_stats.summary_render(8192))
+			self.assertIn("unavailable", agent_make(environment, [])[0].session_statistics.summary_render(8192))
 
 	def test_verify_needs_a_change_first(self):
 
@@ -316,8 +316,8 @@ class AgentLoopTests(unittest.TestCase):
 			mock.close()
 			self.assertEqual(mock.requests[0]["options"]["num_predict"], 1)
 			self.assertEqual(len(mock.requests[0]["messages"]), 1)
-			self.assertEqual(result["stats"].cached_tokens, 900)
-			self.assertEqual(result["stats"].passes, 1)
+			self.assertEqual(result["statistics"].cached_tokens, 900)
+			self.assertEqual(result["statistics"].passes, 1)
 
 	def test_estimated_vs_measured_context_labels(self):
 
@@ -326,12 +326,12 @@ class AgentLoopTests(unittest.TestCase):
 		with Environment() as environment:
 			agent, mock, interface = agent_make(environment, [chunks_text("a", pe=0, ev=2), chunks_text("b", pe=9999, ev=2)])
 			r1 = agent.turn_run("x")
-			self.assertTrue(r1["stats"].context_estimated)
-			self.assertIn("estimated", r1["stats"].summary_render(8192))
+			self.assertTrue(r1["statistics"].context_estimated)
+			self.assertIn("estimated", r1["statistics"].summary_render(8192))
 			r2 = agent.turn_run("y")
 			mock.close()
-			self.assertFalse(r2["stats"].context_estimated)
-			self.assertIn("measured", r2["stats"].summary_render(8192))
+			self.assertFalse(r2["statistics"].context_estimated)
+			self.assertIn("measured", r2["statistics"].summary_render(8192))
 
 	def test_context_pruning_in_loop_and_exhaustion(self):
 
@@ -340,11 +340,11 @@ class AgentLoopTests(unittest.TestCase):
 		files = {f"f{index}.txt": ("z" * 80 + "\n") * 120 for index in range(12)}
 		with Environment(files) as environment:
 			script = [chunks_call(("read", {"path": f"f{index}.txt", "lines": 120})) for index in range(10)] + [chunks_text("done")]
-			agent, mock, interface = agent_make(environment, script, tool_chars=6000, max_steps=12)
+			agent, mock, interface = agent_make(environment, script, tool_characters=6000, step_limit=12)
 			result = agent.turn_run("read everything")
 			mock.close()
 			self.assertEqual(result["text"], "done")
-			self.assertGreaterEqual(result["stats"].prune_events, 1)
+			self.assertGreaterEqual(result["statistics"].prune_events, 1)
 			self.assertEqual(messages_validate(agent.messages), [])
 			self.assertEqual(agent.messages[0]["content"], "read everything")
 		with Environment() as environment:
@@ -530,7 +530,7 @@ class ApprovalFlowTests(unittest.TestCase):
 			mock.close()
 			self.assertIn("needs approval", result["stop"])
 			self.assertIn("shell ls", result["stop"])
-			self.assertEqual(result["stats"].passes, 2)
+			self.assertEqual(result["statistics"].passes, 2)
 
 	def test_failing_target_blocked(self):
 

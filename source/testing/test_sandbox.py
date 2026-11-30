@@ -249,7 +249,7 @@ class ResourceLimitTests(unittest.TestCase):
 			# allocate more than the cap
 
 			result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "x = bytearray(300 * 1024 * 1024); print(len(x))"],
-									 False, 30, 10000, 1000, memory_mb=128)
+									 False, 30, 10000, 1000, memory_megabytes=128)
 
 			# the command must fail - swap and scope limits explain a pass
 
@@ -269,7 +269,7 @@ class ResourceLimitTests(unittest.TestCase):
 		try:
 			with Environment({"a": "b"}) as environment:
 				result = module_sandbox.sandboxed_run(environment.directory_workspace, ["python3", "-c", "x = bytearray(300 * 1024 * 1024); print(len(x))"],
-										 False, 30, 10000, 1000, memory_mb=128)
+										 False, 30, 10000, 1000, memory_megabytes=128)
 				self.assertNotEqual(result["returncode"], 0, result)
 		finally:
 			module_sandbox._sandbox_state.clear()

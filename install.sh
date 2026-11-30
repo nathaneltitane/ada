@@ -180,7 +180,7 @@ name_memory="memory"
 name_index="MEMORY.md"
 
 list_configuration=(
-	config.json
+	configuration.json
 	system.md
 	permissions.json
 	ignore
@@ -439,7 +439,7 @@ session_migrate () {
 		return 0
 	fi
 
-	step_run env ADA_DATA_DIR="${directory_share}" ADA_CONFIG_DIR="${directory_configuration}" "${name_python}" "${file_executable}" --migrate || return
+	step_run env ADA_DATA_DIRECTORY="${directory_share}" ADA_CONFIGURATION_DIRECTORY="${directory_configuration}" "${name_python}" "${file_executable}" --migrate || return
 }
 
 service_install () {

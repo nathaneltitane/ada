@@ -17,7 +17,7 @@ PROTECTED_NAMES = [
 	".netrc", ".npmrc", ".pypirc", ".pgpass", "credentials", "credentials.*", "*.kdbx",
 	".git-credentials", "git-credentials", "git-token", ".credentials.json", "secrets.*",
 ]
-PROTECTED_DIRS = {".git", ".ssh", ".gnupg", ".aws", ".kube", ".ada"}
+PROTECTED_DIRECTORIES = {".git", ".ssh", ".gnupg", ".aws", ".kube", ".ada"}
 PROTECTED_OK = {".env.example", ".env.sample", ".env.template"}
 
 # path outside the workspace
@@ -32,7 +32,7 @@ class OutsideRootsError(PathError):
 
 		# use to keep the refused directory
 
-		super().__init__(f"Directory not trusted: {path}. Start ADA there and answer yes, or add it to 'roots' in config.json.")
+		super().__init__(f"Directory not trusted: {path}. Start ADA there and answer yes, or add it to 'roots' in configuration.json.")
 		self.path = path
 
 def protected_check(path_relative: str) -> bool:
@@ -41,12 +41,12 @@ def protected_check(path_relative: str) -> bool:
 
 	parts = [name_part for name_part in path_relative.replace("\\", "/").split("/") if name_part not in ("", ".")]
 	for part in parts[:-1]:
-		if part in PROTECTED_DIRS:
+		if part in PROTECTED_DIRECTORIES:
 			return True
 	if not parts:
 		return False
 	name = parts[-1]
-	if name in PROTECTED_DIRS:
+	if name in PROTECTED_DIRECTORIES:
 		return True
 	if name in PROTECTED_OK:
 		return False

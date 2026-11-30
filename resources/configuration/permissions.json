@@ -1,4 +1,4 @@
-// ADA permissions: permissions.json in ~/.config/ada (or $ADA_CONFIG_DIR)
+// ADA permissions: permissions.json in ~/.config/ada (or $ADA_CONFIGURATION_DIRECTORY)
 
 // Lines starting with // are comments and are ignored.
 // Every setting is listed with its built-in default, commented out.
@@ -106,7 +106,7 @@
 
 		// ── verify ───────────────────────────────────────────────────────────
 
-		// a check named in the verify setting of config.json
+		// a check named in the verify setting of configuration.json
 
 		// "verify": "ask",
 

@@ -12,7 +12,7 @@ import time
 from .context import messages_repair
 from .messages import detail_format
 
-SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+PATTERN_ID_SAFE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
 # session failure
 
@@ -55,16 +55,16 @@ class SessionStore:
 
 		# use to set up the session directory
 
-		self.dir = os.path.join(directory_data, "sessions")
+		self.directory = os.path.join(directory_data, "sessions")
 		self.directory_data = directory_data
 
-	def path_build(self, session_id: str) -> str:
+	def path_build(self, id_session: str) -> str:
 
 		# use to build a session file path
 
-		if not SAFE_ID.match(session_id or ""):
-			raise SessionError(f"Session name invalid: {session_id}.")
-		return os.path.join(self.dir, session_id + ".json")
+		if not PATTERN_ID_SAFE.match(id_session or ""):
+			raise SessionError(f"Session name invalid: {id_session}.")
+		return os.path.join(self.directory, id_session + ".json")
 
 	def session_save(self, session: dict) -> None:
 
@@ -73,20 +73,25 @@ class SessionStore:
 		session["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S")
 		file_write(self.path_build(session["id"]), json.dumps(session, ensure_ascii=False))
 
-	def session_load(self, session_id: str, workspace: str) -> dict:
+	def session_load(self, id_session: str, workspace: str) -> dict:
 
 		# use to load a session
 
 		try:
-			with open(self.path_build(session_id), encoding="utf-8") as handle:
+			with open(self.path_build(id_session), encoding="utf-8") as handle:
 				session = json.load(handle)
 		except FileNotFoundError:
-			raise SessionError(f"Session not found: {session_id}.")
+			raise SessionError(f"Session not found: {id_session}.")
 		except (OSError, ValueError) as error:
-			raise SessionError(f"Session unreadable: {session_id}, {detail_format(error)}.")
+			raise SessionError(f"Session unreadable: {id_session}, {detail_format(error)}.")
 		if session.get("workspace") != workspace:
 			raise SessionError(f"Session belongs elsewhere: {session.get('workspace')}.")
 		session.setdefault("messages", [])
+
+		# read statistics saved before 0.3
+
+		if "stats" in session:
+			session.setdefault("statistics", session.pop("stats"))
 		session["repairs"] = messages_repair(session["messages"])
 		return session
 
@@ -96,14 +101,14 @@ class SessionStore:
 
 		out = []
 		try:
-			names = os.listdir(self.dir)
+			names = os.listdir(self.directory)
 		except OSError:
 			return out
 		for name in names:
 			if not name.endswith(".json") or name.startswith("."):
 				continue
 			try:
-				with open(os.path.join(self.dir, name), encoding="utf-8") as handle:
+				with open(os.path.join(self.directory, name), encoding="utf-8") as handle:
 					data = json.load(handle)
 			except (OSError, ValueError):
 				continue
@@ -126,7 +131,7 @@ class SessionStore:
 		# use to start a new session
 
 		return {"version": 2, "id": id_create(workspace), "workspace": workspace, "model": model,
-				"created": time.strftime("%Y-%m-%dT%H:%M:%S"), "messages": [], "stats": {}}
+				"created": time.strftime("%Y-%m-%dT%H:%M:%S"), "messages": [], "statistics": {}}
 
 	def legacy_migrate(self, workspace_default: str) -> str | None:
 

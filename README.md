@@ -75,7 +75,7 @@ Answer `a` (always) to a question and ADA stops asking about that exact thing, e
 
 **Settings that explain themselves ↴**
 
-Every setting sits in `config.json` with its default, what it does and the values it takes, right next to it. Remove the `//` in front of one to change it.
+Every setting sits in `configuration.json` with its default, what it does and the values it takes, right next to it. Remove the `//` in front of one to change it.
 
 **Try a setting for one run ↴**
 

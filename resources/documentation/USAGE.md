@@ -9,34 +9,34 @@ step, no background or auxiliary model calls.
 
 ```text
 command ada [-w DIR] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-W] [-M] [-V] [-h]
-          [--setting VALUE ...] [--root DIR] [--ignore PATTERN] [-s]
+          [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
-Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-stats --no-session --warm-up --migrate --version --help`.
+Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-statistics --no-session --warm-up --migrate --version --help`.
 `-c, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
---keep-alive --max-steps --tool-chars --preview-chars --warm-up-seconds --host --color --approvals --system --system-file --memory
---memory-index-chars --project-file --project-file-chars --prune-at
---prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-mb --sandbox-processes --request-timeout`, plus `--root DIR`
+--keep-alive --step-limit --tool-characters --preview-characters --warm-up-seconds --host --color --approvals --system --system-file --memory
+--memory-index-characters --project-file --project-file-characters --prune-at
+--prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout`, plus `--root DIRECTORY`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
-`-s, --save` keeps the model, thinking, verbosity and profile options given in your own `config.json`; `roots` and `ignore`
+`-s, --save` keeps the model, thinking, verbosity and profile options given in your own `configuration.json`; `roots` and `ignore`
 grow without duplicates, the system root is refused.
 `-W, --warm-up` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
 systemd user service `ada-warm-up.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
 start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-warm-up`.
 
-Slash commands: `/help /cd [dir] /stats /context /reset /save /sessions /resume [id] /model [m] /config /memory [topic] /exit`.
+Slash commands: `/help /cd [directory] /statistics /context /reset /save /sessions /resume [id] /model [model] /configuration /memory [topic] /exit`.
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
-`/cd dir` (or a plain `cd dir` line) switches directory and starts a new session; it never goes to the model.
+`/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
 At start and after `/cd`, ADA warms the model up with a countdown (`warm_up_seconds`, default 30, `0` turns it off;
 Ctrl+C skips it), so the first request only reads your message. Skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
-`-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_chars`), 3 full tool results.
+`-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_characters`), 3 full tool results.
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
@@ -62,7 +62,7 @@ The instructions the model gets are built in a fixed order, so the prompt cache 
 (`system.md` or the built-in text), the memory index, the project instructions file, then the workspace line.
 
 Memory lives in `~/.config/ada/memory/`. `MEMORY.md` is the index, one line per topic (`- [name](name.md): description`),
-read at the start of every session up to `memory_index_chars` (default 2000, `0` reads it whole). Each topic is its own file
+read at the start of every session up to `memory_index_characters` (default 2000, `0` reads it whole). Each topic is its own file
 with a short header (`name`, `description`, `kind`: user, feedback, project or reference, optional `keywords`) and the rule
 below it. The `memory` tool reads topics on demand and saves a topic together with its index line, so they never drift apart;
 lines you wrote by hand stay where they are. Before each request ADA compares its words with every topic's name, description and
@@ -73,19 +73,19 @@ kept only once changed. Changes made outside a request count from the next sessi
 index, the note and the tool.
 
 The project instructions file (`project_file`, default `AGENTS.md`, empty turns it off) is read from the top of the workspace at
-start, after `/cd` and on `/reset`, up to `project_file_chars` (default 4000, `0` reads it whole). A linked file is not followed.
-`/config` lists every instructions source that was read.
+start, after `/cd` and on `/reset`, up to `project_file_characters` (default 4000, `0` reads it whole). A linked file is not followed.
+`/configuration` lists every instructions source that was read.
 
 ## Configuration
 
-Files (`~/.config/ada/`): `config.json`, `system.md`, `permissions.json`, `ignore`, `memory/`.
-`config.json` and `permissions.json` list every setting with its built-in default as a `//` comment, with what it does,
+Files (`~/.config/ada/`): `configuration.json`, `system.md`, `permissions.json`, `ignore`, `memory/`.
+`configuration.json` and `permissions.json` list every setting with its built-in default as a `//` comment, with what it does,
 its option and the values it accepts; remove the `//` to change one. Comments and trailing commas are accepted in both
 files, in `approvals.json` and in the project `.ada/` files. `--save` and trusting a directory rewrite only the changed
 values and keep every comment; a value with no line yet goes under its commented default. Counts and time limits
 `output`, `shell_timeout`, `request_timeout` and `search_timeout` must be at least 1.
-Precedence, lowest to highest: built-in defaults, `config.json`, `<workspace>/.ada/config.json`
-(only model, context, output, max_steps, tool_chars, temperature, system, verify, ignore), CLI flags.
+Precedence, lowest to highest: built-in defaults, `configuration.json`, `<workspace>/.ada/configuration.json`
+(only model, context, output, step_limit, tool_characters, temperature, system, verify, ignore), CLI flags.
 Project config can never change `roots`, `protected_paths` or sandbox limits, and project `permissions.json` can only add
 `ask`/`deny` rules.
 
@@ -94,16 +94,16 @@ Protected paths: `protected_paths` lists files and directories no tool may chang
 always added. They stay readable, but `edit`, `write` and `trash` refuse them, and writable shell and verify commands see them read only.
 Links count under both names. This keeps a trusted home folder from reaching ADA's own `permissions.json` and `approvals.json`.
 
-Resource caps: every sandboxed command runs in a systemd user scope with `sandbox_memory_mb` (default 4096) and `sandbox_processes`
+Resource caps: every sandboxed command runs in a systemd user scope with `sandbox_memory_megabytes` (default 4096) and `sandbox_processes`
 (default 256); `0` turns a cap off. Without a systemd user session each process gets its own memory limit instead and there is no process cap.
 
 Trusted directories: `roots` lists the directories ADA may work in. Starting ADA in a directory outside them asks
-`Add directory? [y]es / [n]o`; yes adds the directory to `roots` in your own `config.json` and never asks again
+`Add directory? [y]es / [n]o`; yes adds the directory to `roots` in your own `configuration.json` and never asks again
 for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
-System prompt precedence: `system_file` > non-empty `system` string in config.json (0.1 compatible) > `system.md` > built-in.
-Existing 0.1 keys (`model context output roots max_steps tool_chars system`) are unchanged.
-New keys: `threads think host temperature keep_alive preview_chars verbosity color approvals system_file memory memory_index_chars project_file project_file_chars shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_mb sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
+System prompt precedence: `system_file` > non-empty `system` string in configuration.json (0.1 compatible) > `system.md` > built-in.
+Existing 0.1 keys (`model context output roots step_limit tool_characters system`) are unchanged.
+New keys: `threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
@@ -119,11 +119,11 @@ Example allowing the test runner without prompts:
 {"action": "allow", "tool": "verify", "argv": ["python3", "-B", "-m", "unittest", "-q"]}
 ```
 
-`verify` commands (`config.json`): `"verify": {"unit": {"argv": ["python3","-B","-m","unittest","-q"], "write": false}}`.
+`verify` commands (`configuration.json`): `"verify": {"unit": {"argv": ["python3","-B","-m","unittest","-q"], "write": false}}`.
 
 ## Statistics
 
-`/stats` shows per-request and cumulative figures: passes, tool calls, prompt tokens sent (sum over passes), cached tokens
+`/statistics` shows per-request and cumulative figures: passes, tool calls, prompt tokens sent (sum over passes), cached tokens
 (estimated: Ollama reuses the unchanged start of the previous prompt, so each pass counts the smaller of the two prompt lengths unless
 pruning happened in between), prompt tokens actually processed, latest context (measured when Ollama reports it, else labelled estimated),
 generated tokens, load / prompt-eval / generation / tool / approval-wait / total time, reading and generation rates, truncated results,

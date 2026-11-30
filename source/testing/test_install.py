@@ -57,7 +57,7 @@ class InstallTests(unittest.TestCase):
 			self.assertTrue(os.path.isdir(os.path.join(home, ".local/share/ada/library/ada_agent")))
 			out = subprocess.run([path_ada, "--version"], capture_output=True, text=True, env={**os.environ, "HOME": home})
 			self.assertEqual(out.stdout.strip(), "ada 0.2.1", out.stderr)
-			for name in ("config.json", "system.md", "permissions.json", "ignore", "memory/MEMORY.md"):
+			for name in ("configuration.json", "system.md", "permissions.json", "ignore", "memory/MEMORY.md"):
 				self.assertTrue(os.path.exists(os.path.join(home, ".config/ada", name)), name)
 			sessions = os.listdir(os.path.join(home, ".local/share/ada/sessions"))
 			self.assertTrue(any(session.startswith("legacy-") for session in sessions), result.stdout)
@@ -77,7 +77,7 @@ class InstallTests(unittest.TestCase):
 
 			# user customization survives a re-install
 
-			configuration = os.path.join(home, ".config/ada/config.json")
+			configuration = os.path.join(home, ".config/ada/configuration.json")
 			open(configuration, "w").write('{"model": "custom:1"}')
 			file_index = os.path.join(home, ".config/ada/memory/MEMORY.md")
 			open(file_index, "w").write("- [mine](mine.md): kept\n")
@@ -86,7 +86,7 @@ class InstallTests(unittest.TestCase):
 			self.assertFalse(os.path.exists(file_index + ".default"))
 			self.assertEqual(open(configuration).read(), '{"model": "custom:1"}')
 			self.assertTrue(os.path.exists(configuration + ".default"))
-			self.assertIn("Kept your config.json", result.stdout)
+			self.assertIn("Kept your configuration.json", result.stdout)
 			self.assertIn("Session already migrated", result.stdout)
 			self.assertEqual(len(os.listdir(os.path.join(home, ".local/share/ada/sessions"))), len(sessions))
 
@@ -127,7 +127,7 @@ class InstallTests(unittest.TestCase):
 			self.assertFalse(os.path.exists(directory_library))
 			self.assertFalse(os.path.lexists(os.path.join(home, ".config/systemd/user/default.target.wants/ada-warm-up.service")))
 			self.assertFalse(os.path.exists(os.path.join(home, ".config/systemd/user/ada-warm-up.service")))
-			self.assertTrue(os.path.exists(os.path.join(directory_configuration, "config.json")))
+			self.assertTrue(os.path.exists(os.path.join(directory_configuration, "configuration.json")))
 			self.assertTrue(os.path.isdir(os.path.join(directory_share, "sessions")))
 			self.assertIn("ada", os.listdir(directory_trash))
 			self.assertIn("library", os.listdir(directory_trash))

@@ -12,7 +12,7 @@ from . import ollama as module_ollama
 from .context import ContextManager, tokens_estimate, messages_repair
 from .messages import detail_format
 from .permissions import ALLOW, ASK, DENY, Policy
-from .stats import Stats
+from .statistics import Statistics
 from .tools import TOOLS, Tools
 
 def text_clip(text: str, limit: int) -> tuple[str, bool]:
@@ -100,7 +100,7 @@ def target_name(name: str, arguments: dict) -> str:
 
 	# use to name what a call works on
 
-	for key in ("path", "pattern", "name", "op"):
+	for key in ("path", "pattern", "name", "operation"):
 		if isinstance(arguments.get(key), str) and arguments[key]:
 			return f"{name} {arguments[key]}"
 	argv = arguments.get("argv")
@@ -124,7 +124,7 @@ class Agent:
 		# system message excluded
 
 		self.messages: list[dict] = []
-		self.session_stats = Stats()
+		self.session_statistics = Statistics()
 		self.always: set[str] = policy.approvals_load() if policy else set()
 		self.is_changed = False
 
@@ -136,7 +136,7 @@ class Agent:
 
 		self.prompt_previous = 0
 		self.context = ContextManager(configuration["context"], configuration["output"], configuration["prune_at"], configuration["prune_to"], self.definitions)
-		self.last_turn: Stats | None = None
+		self.last_turn: Statistics | None = None
 
 	def _messages_full(self) -> list[dict]:
 
@@ -169,7 +169,7 @@ class Agent:
 
 		# use to answer one request
 
-		turn = Stats()
+		turn = Statistics()
 		started = time.monotonic()
 		stop = "done"
 		text = ""
@@ -189,7 +189,7 @@ class Agent:
 		hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory else ""
 		self.messages.append({"role": "user", "content": user_text + hint})
 		try:
-			for step in range(self.configuration["max_steps"]):
+			for step in range(self.configuration["step_limit"]):
 				full = self._messages_full()
 				pruned, exhausted = self.context.messages_prune(full)
 				if pruned:
@@ -245,19 +245,19 @@ class Agent:
 					stop = f"needs approval for {', '.join(dict.fromkeys(refusals))}. Run the request interactively, or allow these in permissions.json."
 					break
 			else:
-				stop = f"the request took {self.configuration['max_steps']} steps, the most allowed. Send a follow-up to continue."
+				stop = f"the request took {self.configuration['step_limit']} steps, the most allowed. Send a follow-up to continue."
 				text = self._summary_run(turn) or text
 		except KeyboardInterrupt:
 			messages_repair(self.messages)
 			stop = "interrupted"
 			raise
 		finally:
-			turn.elapsed_s = time.monotonic() - started
+			turn.elapsed_seconds = time.monotonic() - started
 			self.last_turn = turn
-			self.session_stats.statistics_merge(turn)
-		return {"text": text, "stop": stop, "stats": turn}
+			self.session_statistics.statistics_merge(turn)
+		return {"text": text, "stop": stop, "statistics": turn}
 
-	def _pass_run(self, full: list[dict], turn: Stats, definitions: list[dict]) -> tuple[dict, dict]:
+	def _pass_run(self, full: list[dict], turn: Statistics, definitions: list[dict]) -> tuple[dict, dict]:
 
 		# use to send one pass and keep its counts
 
@@ -282,7 +282,7 @@ class Agent:
 		self.messages.append(message)
 		return message, final
 
-	def _summary_run(self, turn: Stats) -> str:
+	def _summary_run(self, turn: Statistics) -> str:
 
 		# use to close a request that ran out of steps with a report
 
@@ -319,7 +319,7 @@ class Agent:
 
 	# -- tool execution -----------------------------------------------------
 
-	def _call_execute(self, name: str, arguments: dict, turn: Stats, seen: dict) -> str:
+	def _call_execute(self, name: str, arguments: dict, turn: Statistics, seen: dict) -> str:
 
 		# use to check and run one tool call
 
@@ -342,7 +342,7 @@ class Agent:
 			self.failures[target] = self.failures.get(target, 0) + 1
 		return result
 
-	def _call_run(self, name: str, arguments: dict, turn: Stats, key: str) -> str:
+	def _call_run(self, name: str, arguments: dict, turn: Statistics, key: str) -> str:
 
 		# use to ask about and run one tool call
 
@@ -375,7 +375,7 @@ class Agent:
 		if action == ASK and approval_key not in self.always:
 			asked = time.monotonic()
 			answer = self.interface.approval_ask(preflight["summary"], reason, preflight.get("diff", ""))
-			turn.approval_s += time.monotonic() - asked
+			turn.approval_seconds += time.monotonic() - asked
 
 			# remember only safe approvals
 
@@ -391,10 +391,10 @@ class Agent:
 		self.interface.tool_announce(preflight["summary"])
 		began = time.monotonic()
 		raw = self.tools.tool_run(name, arguments)
-		turn.tool_s += time.monotonic() - began
+		turn.tool_seconds += time.monotonic() - began
 		if name in ("edit", "write", "shell") and not raw.startswith(("error", "denied")):
 			self.is_changed = True
-		model_text, truncated = text_clip(raw, self.configuration["tool_chars"])
+		model_text, truncated = text_clip(raw, self.configuration["tool_characters"])
 		if truncated:
 			turn.truncated_results += 1
 		self.interface.result_show(raw, truncated, time.monotonic() - began)

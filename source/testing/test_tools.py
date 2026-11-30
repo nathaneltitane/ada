@@ -60,7 +60,7 @@ class FilesystemTests(unittest.TestCase):
 				self.assertIn("protected", environment.tools.tool_run("read", {"path": path_relative}), path_relative)
 				self.assertIn("protected", environment.tools.tool_run("write", {"path": path_relative + ".x", "content": "x"}) + "protected" if path_relative.startswith(".git") else environment.tools.tool_run("edit", {"path": path_relative, "old": "x", "new": "y"}))
 			self.assertIn("protected", environment.tools.tool_run("write", {"path": ".git/hooks/pre-commit", "content": "x"}))
-			self.assertIn("protected", environment.tools.tool_run("write", {"path": ".ada/config.json", "content": "{}"}))
+			self.assertIn("protected", environment.tools.tool_run("write", {"path": ".ada/configuration.json", "content": "{}"}))
 			self.assertNotIn("protected", environment.tools.tool_run("read", {"path": ".env.example"}))
 			listing = environment.tools.tool_run("glob", {"pattern": "**/*", "all": True})
 			self.assertNotIn(".env\n", listing + "\n")
@@ -287,13 +287,13 @@ class GitToolTests(unittest.TestCase):
 		with Environment({"a.py": "x=1\n", ".env": "SECRET=1\n"}, git=True) as environment:
 			open(environment.path_join("a.py"), "w").write("x=2\n")
 			open(environment.path_join(".env"), "w").write("SECRET=2\n")
-			self.assertIn("a.py", environment.tools.tool_run("git", {"op": "status"}))
-			self.assertNotIn(".env", environment.tools.tool_run("git", {"op": "status"}))
-			diff = environment.tools.tool_run("git", {"op": "diff"})
+			self.assertIn("a.py", environment.tools.tool_run("git", {"operation": "status"}))
+			self.assertNotIn(".env", environment.tools.tool_run("git", {"operation": "status"}))
+			diff = environment.tools.tool_run("git", {"operation": "diff"})
 			self.assertIn("+x=2", diff)
 			self.assertNotIn("SECRET", diff)
-			self.assertIn("init", environment.tools.tool_run("git", {"op": "log", "n": 5}))
-			self.assertIn("unsupported", environment.tools.tool_run("git", {"op": "push"}))
+			self.assertIn("init", environment.tools.tool_run("git", {"operation": "log", "count": 5}))
+			self.assertIn("unsupported", environment.tools.tool_run("git", {"operation": "push"}))
 
 	def test_repository_configuration_cannot_execute_helpers(self):
 
@@ -304,8 +304,8 @@ class GitToolTests(unittest.TestCase):
 			with open(environment.path_join(".git/config"), "a") as handle:
 				handle.write(f"[core]\n\tfsmonitor = touch {marker}\n\tpager = touch {marker}\n[diff]\n\texternal = touch {marker}\n")
 			open(environment.path_join("a.py"), "w").write("x=2\n")
-			environment.tools.tool_run("git", {"op": "status"})
-			environment.tools.tool_run("git", {"op": "diff"})
+			environment.tools.tool_run("git", {"operation": "status"})
+			environment.tools.tool_run("git", {"operation": "diff"})
 			self.assertFalse(os.path.exists(marker))
 
 	def test_commit_only_named_paths(self):
@@ -317,17 +317,17 @@ class GitToolTests(unittest.TestCase):
 			environment.tools._identity = environment._ident
 			open(environment.path_join("a.py"), "w").write("x=2\n")
 			open(environment.path_join("b.py"), "w").write("y=2\n")
-			out = environment.tools.tool_run("git", {"op": "commit", "message": "change a", "paths": ["a.py"]})
+			out = environment.tools.tool_run("git", {"operation": "commit", "message": "change a", "paths": ["a.py"]})
 			self.assertIn("exit=0", out)
-			self.assertIn("b.py", environment.tools.tool_run("git", {"op": "status"}))
-			self.assertNotIn(" a.py", environment.tools.tool_run("git", {"op": "status"}).replace("## ", ""))
+			self.assertIn("b.py", environment.tools.tool_run("git", {"operation": "status"}))
+			self.assertNotIn(" a.py", environment.tools.tool_run("git", {"operation": "status"}).replace("## ", ""))
 
 	def test_not_a_repository(self):
 
 		# use to check not a repository
 
 		with Environment({"a": "b"}) as environment:
-			self.assertIn("not a git repository", environment.tools.tool_run("git", {"op": "status"}))
+			self.assertIn("not a git repository", environment.tools.tool_run("git", {"operation": "status"}))
 
 class VerifyTests(unittest.TestCase):
 	def test_python_syntax_pass_and_fail(self):

@@ -1,4 +1,4 @@
-// ADA settings: config.json in ~/.config/ada (or $ADA_CONFIG_DIR)
+// ADA settings: configuration.json in ~/.config/ada (or $ADA_CONFIGURATION_DIRECTORY)
 
 // Lines starting with // are comments and are ignored.
 // Every setting is listed with its built-in default, commented out.
@@ -6,7 +6,7 @@
 // Lines without // are your own values and win over the defaults.
 // "range" gives the values ADA accepts; ADA refuses to start and names the setting when one is out of range.
 
-// Order, lowest to highest: built-in defaults, this file, <workspace>/.ada/config.json (only settings marked "project"), command line options.
+// Order, lowest to highest: built-in defaults, this file, <workspace>/.ada/configuration.json (only settings marked "project"), command line options.
 // Command line options last for one run; add --save to keep them here.
 
 {
@@ -100,15 +100,15 @@
 
 	// ── requests and tools ───────────────────────────────────────────────────
 
-	// most tool steps for one request; at the limit the model reports what is done and what is left (--max-steps, project)
+	// most tool steps for one request; at the limit the model reports what is done and what is left (--step-limit, project)
 	// range: 1 or more; 50 leaves room for a slow model to explore, edit and check
 
-	// "max_steps": 50,
+	// "step_limit": 50,
 
-	// characters of each tool result the model reads; the rest is cut and marked (--tool-chars, project)
+	// characters of each tool result the model reads; the rest is cut and marked (--tool-characters, project)
 	// range: 0 or more; larger values fill the context faster
 
-	// "tool_chars": 3000,
+	// "tool_characters": 3000,
 
 	// named checks for the verify tool (project)
 	// range: names, each with an argv list of words and "write": true when the check changes files
@@ -135,10 +135,10 @@
 
 	// "verbosity": 1,
 
-	// characters of each tool result shown at verbosity 2 (--preview-chars)
+	// characters of each tool result shown at verbosity 2 (--preview-characters)
 	// range: 0 or more
 
-	// "preview_chars": 160,
+	// "preview_characters": 160,
 
 	// colored output (--color)
 	// range: auto colors a terminal only, always, never; the NO_COLOR variable also turns auto off
@@ -166,20 +166,20 @@
 
 	// "memory": true,
 
-	// most characters of the memory index read at start; the rest is cut and marked (--memory-index-chars)
+	// most characters of the memory index read at start; the rest is cut and marked (--memory-index-characters)
 	// range: 0 or more; 0 reads it whole, every 1000 characters takes about 300 tokens of the context
 
-	// "memory_index_chars": 2000,
+	// "memory_index_characters": 2000,
 
 	// project instructions file read from the top of the workspace at start (--project-file)
 	// range: a file name such as AGENTS.md; empty turns it off
 
 	// "project_file": "AGENTS.md",
 
-	// most characters of the project instructions file read; the rest is cut and marked (--project-file-chars)
+	// most characters of the project instructions file read; the rest is cut and marked (--project-file-characters)
 	// range: 0 or more; 0 reads it whole
 
-	// "project_file_chars": 4000,
+	// "project_file_characters": 4000,
 
 	// ── shell sandbox ────────────────────────────────────────────────────────
 
@@ -198,11 +198,11 @@
 
 	// "sandbox_mask_limit": 50000,
 
-	// memory cap in megabytes for each sandboxed command, so one runaway build cannot freeze the machine (--sandbox-memory-mb)
+	// memory cap in megabytes for each sandboxed command, so one runaway build cannot freeze the machine (--sandbox-memory-megabytes)
 	// a systemd user scope caps the whole command; without systemd each process gets its own memory limit
 	// range: 0 or more; 0 turns the cap off
 
-	// "sandbox_memory_mb": 4096,
+	// "sandbox_memory_megabytes": 4096,
 
 	// process cap for each sandboxed command, needs a systemd user scope (--sandbox-processes)
 	// range: 0 or more; 0 turns the cap off

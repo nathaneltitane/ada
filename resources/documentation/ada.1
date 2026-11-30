@@ -68,7 +68,7 @@ Run one request without the interactive prompt, then exit.
 .BR \-v ", " \-\-verbosity " \fI0..3\fR"
 How much of each tool step to show: 0 nothing, 1 one line (default), 2 a preview, 3 everything.
 .TP
-.BR \-j ", " \-\-json\-stats
+.BR \-j ", " \-\-json\-statistics
 With
 .BR \-\-prompt ,
 print the request statistics as JSON on exit.
@@ -90,7 +90,7 @@ Show the version.
 Show help and usage information.
 .SH PROFILE OPTIONS
 Any setting from
-.I config.json
+.I configuration.json
 can be given as an option for one run, on top of your files.
 Values are checked like the files, and a bad one exits with code 2.
 .TP
@@ -109,13 +109,13 @@ Processor threads, 0 keeps the model's own.
 .BI \-\-keep\-alive " duration"
 How long Ollama keeps the model loaded: seconds, a duration such as 10m or 1h30m, or \-1 for always.
 .TP
-.BI \-\-max\-steps " number"
+.BI \-\-step\-limit " number"
 Most tool steps for one request.
 .TP
-.BI \-\-tool\-chars " number"
+.BI \-\-tool\-characters " number"
 Characters of each tool result the model reads.
 .TP
-.BI \-\-preview\-chars " number"
+.BI \-\-preview\-characters " number"
 Characters of each tool result shown at verbosity 2.
 .TP
 .BI \-\-warm\-up\-seconds " number"
@@ -141,13 +141,13 @@ System prompt file.
 .BR \-\-memory " \fItrue\fR|\fIfalse\fR"
 Memory on or off: the memory index read at start and the memory tool.
 .TP
-.BI \-\-memory\-index\-chars " number"
+.BI \-\-memory\-index\-characters " number"
 Most characters of the memory index read at start, 0 for no limit.
 .TP
 .BI \-\-project\-file " name"
 Project instructions file read from the top of the workspace, empty turns it off.
 .TP
-.BI \-\-project\-file\-chars " number"
+.BI \-\-project\-file\-characters " number"
 Most characters of the project instructions file read, 0 for no limit.
 .TP
 .BI \-\-prune\-at " decimal"
@@ -168,7 +168,7 @@ Time limit for a search in seconds.
 .BI \-\-sandbox\-mask\-limit " number"
 Most protected paths the sandbox hides.
 .TP
-.BI \-\-sandbox\-memory\-mb " number"
+.BI \-\-sandbox\-memory\-megabytes " number"
 Memory cap in megabytes for each sandboxed command, 0 turns it off.
 .TP
 .BI \-\-sandbox\-processes " number"
@@ -185,7 +185,7 @@ Ignore one more pattern for this run, repeatable.
 .TP
 .BR \-s ", " \-\-save
 Keep the model, thinking, verbosity and profile options given in your
-.IR config.json .
+.IR configuration.json .
 .SH COMMANDS
 Inside ADA, these commands start with a slash.
 Tab completes them, and
@@ -201,7 +201,7 @@ A plain
 .B cd
 line does the same.
 .TP
-.B /stats
+.B /statistics
 Show statistics for the last request and the session.
 .TP
 .B /context
@@ -222,7 +222,7 @@ Resume the latest or a given session.
 .BR /model " [\fImodel\fR]"
 Show or set the model for this session.
 .TP
-.B /config
+.B /configuration
 Show the settings, file locations and the instructions read.
 .TP
 .BR /memory " [\fItopic\fR]"
@@ -264,12 +264,12 @@ Starting it somewhere new asks to add that directory, and a yes keeps it trusted
 ADA never changes its own settings and data folders, or the files and directories in
 .B protected_paths
 in
-.IR config.json :
+.IR configuration.json :
 shell startup files, autostart and systemd user folders, other agents' settings and the global Git settings by default.
 ADA can still read them, but edits, new files and trash calls are refused, and writable commands see them read only.
 .SH FILES
 .TP
-.I ~/.config/ada/config.json
+.I ~/.config/ada/configuration.json
 Your settings.
 Every setting is listed with its default and the values it accepts; remove the
 .B //
@@ -304,10 +304,10 @@ Settings for one project, on top of yours.
 Saved sessions, one per directory run.
 .SH ENVIRONMENT
 .TP
-.B ADA_CONFIG_DIR
+.B ADA_CONFIGURATION_DIRECTORY
 Use another settings directory.
 .TP
-.B ADA_DATA_DIR
+.B ADA_DATA_DIRECTORY
 Use another directory for sessions, logs and cache.
 .SH EXIT STATUS
 .TP

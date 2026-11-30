@@ -31,17 +31,17 @@ DEFAULTS: dict[str, Any] = {
 
 	"think": None,
 	"roots": [],
-	"max_steps": 50,
+	"step_limit": 50,
 
 	# warm-up countdown, 0 turns it off
 
 	"warm_up_seconds": 30,
 	# model limit per tool result
 
-	"tool_chars": 3000,
+	"tool_characters": 3000,
 	# preview limit per tool result
 
-	"preview_chars": 160,
+	"preview_characters": 160,
 	# output level from 0 to 3
 
 	"verbosity": 1,
@@ -62,7 +62,7 @@ DEFAULTS: dict[str, Any] = {
 
 	# sandbox memory cap in megabytes
 
-	"sandbox_memory_mb": 4096,
+	"sandbox_memory_megabytes": 4096,
 
 	# sandbox process cap
 
@@ -85,9 +85,9 @@ DEFAULTS: dict[str, Any] = {
 	# memory index and project instructions
 
 	"memory": True,
-	"memory_index_chars": 2000,
+	"memory_index_characters": 2000,
 	"project_file": "AGENTS.md",
-	"project_file_chars": 4000,
+	"project_file_characters": 4000,
 	# named verify commands
 
 	"verify": {},
@@ -98,10 +98,10 @@ DEFAULTS: dict[str, Any] = {
 
 # keys a project may set
 
-PROJECT_KEYS = {"model", "context", "output", "max_steps", "tool_chars", "system", "verify", "ignore", "temperature"}
-INT_KEYS = ("context", "output", "max_steps", "tool_chars", "preview_chars", "verbosity", "threads",
-			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_mb", "sandbox_processes", "request_timeout", "warm_up_seconds",
-			"memory_index_chars", "project_file_chars")
+PROJECT_KEYS = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature"}
+INT_KEYS = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
+			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "warm_up_seconds",
+			"memory_index_characters", "project_file_characters")
 
 # settings the command line sets, with their kind and help
 
@@ -111,9 +111,9 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"temperature": ("decimal", "sampling temperature, 0 keeps answers steady"),
 	"threads": ("number", "processor threads, 0 keeps the model's own"),
 	"keep_alive": ("duration", "how long Ollama keeps the model loaded: seconds, a duration such as 10m, or -1 for always"),
-	"max_steps": ("number", "most tool steps for one request"),
-	"tool_chars": ("number", "characters of each tool result the model reads"),
-	"preview_chars": ("number", "characters of each tool result shown at verbosity 2"),
+	"step_limit": ("number", "most tool steps for one request"),
+	"tool_characters": ("number", "characters of each tool result the model reads"),
+	"preview_characters": ("number", "characters of each tool result shown at verbosity 2"),
 	"warm_up_seconds": ("number", "warm-up countdown in seconds, 0 turns it off"),
 	"host": ("text", "Ollama address"),
 	"color": ("color", "colored output"),
@@ -121,16 +121,16 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"system": ("text", "system prompt text"),
 	"system_file": ("text", "system prompt file"),
 	"memory": ("boolean", "memory index and memory tool: true or false"),
-	"memory_index_chars": ("number", "most characters of the memory index read at start, 0 for no limit"),
+	"memory_index_characters": ("number", "most characters of the memory index read at start, 0 for no limit"),
 	"project_file": ("text", "project instructions file in the workspace, empty turns it off"),
-	"project_file_chars": ("number", "most characters of the project instructions file read, 0 for no limit"),
+	"project_file_characters": ("number", "most characters of the project instructions file read, 0 for no limit"),
 	"prune_at": ("decimal", "context share that starts pruning"),
 	"prune_to": ("decimal", "context share pruning aims for"),
 	"shell_timeout": ("number", "shell command time limit in seconds"),
 	"shell_output_bytes": ("number", "shell output kept in bytes"),
 	"search_timeout": ("number", "search time limit in seconds"),
 	"sandbox_mask_limit": ("number", "most protected paths the sandbox masks"),
-	"sandbox_memory_mb": ("number", "memory cap for each sandboxed command in megabytes, 0 turns it off"),
+	"sandbox_memory_megabytes": ("number", "memory cap for each sandboxed command in megabytes, 0 turns it off"),
 	"sandbox_processes": ("number", "process cap for each sandboxed command, 0 turns it off"),
 	"request_timeout": ("number", "model request time limit in seconds"),
 }
@@ -156,13 +156,13 @@ def configuration_locate() -> str:
 
 	# use to find the configuration directory
 
-	return os.environ.get("ADA_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".config", "ada")
+	return os.environ.get("ADA_CONFIGURATION_DIRECTORY") or os.path.join(os.path.expanduser("~"), ".config", "ada")
 
 def data_locate() -> str:
 
 	# use to find the data directory
 
-	return os.environ.get("ADA_DATA_DIR") or os.path.join(os.path.expanduser("~"), ".local", "share", "ada")
+	return os.environ.get("ADA_DATA_DIRECTORY") or os.path.join(os.path.expanduser("~"), ".local", "share", "ada")
 
 def paths_protected_list(configuration: dict) -> list[str]:
 
@@ -240,8 +240,8 @@ def configuration_validate(configuration: dict) -> list[str]:
 	if isinstance(configuration.get("context"), int) and 0 < configuration["context"] < 512:
 		problems.append("'context' must be 0 or at least 512")
 
-	if isinstance(configuration.get("max_steps"), int) and configuration["max_steps"] < 1:
-		problems.append("'max_steps' must be at least 1")
+	if isinstance(configuration.get("step_limit"), int) and configuration["step_limit"] < 1:
+		problems.append("'step_limit' must be at least 1")
 	for key in ("output", "shell_timeout", "request_timeout", "search_timeout"):
 		if isinstance(configuration.get(key), int) and not isinstance(configuration[key], bool) and configuration[key] < 1:
 			problems.append(f"'{key}' must be at least 1")
@@ -290,9 +290,9 @@ def configuration_load(workspace: str | None = None, overrides: dict | None = No
 
 	configuration = json.loads(json.dumps(DEFAULTS))
 	warnings: list[str] = []
-	configuration.update(_json_load(os.path.join(configuration_locate(), "config.json")))
+	configuration.update(_json_load(os.path.join(configuration_locate(), "configuration.json")))
 	if workspace:
-		project = _json_load(os.path.join(workspace, ".ada", "config.json"))
+		project = _json_load(os.path.join(workspace, ".ada", "configuration.json"))
 		for key, value in project.items():
 			if key in PROJECT_KEYS:
 				if key == "ignore":
@@ -327,7 +327,7 @@ def configuration_save(values: dict) -> str:
 
 	# use to keep settings in the user's own file
 
-	file_configuration = os.path.join(configuration_locate(), "config.json")
+	file_configuration = os.path.join(configuration_locate(), "configuration.json")
 	file_temporary = file_configuration + ".tmp"
 	configuration = _json_load(file_configuration)
 	try:
@@ -390,7 +390,7 @@ def prompt_load(configuration: dict) -> tuple[str, str]:
 		except OSError as error:
 			raise ConfigError(f"Instructions unreadable: {path}, {detail_format(error)}.")
 	if isinstance(configuration.get("system"), str) and configuration["system"].strip():
-		return configuration["system"].strip(), "config.json:system"
+		return configuration["system"].strip(), "configuration.json:system"
 	default_path = os.path.join(configuration_locate(), "system.md")
 	try:
 		with open(default_path, encoding="utf-8") as handle:

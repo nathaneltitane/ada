@@ -34,5 +34,5 @@ The real number depends on Qwen's tokenizer and chat template; benchmark A repor
 ADA 0.2 is expected to be above 0.1's 603 because it exposes 10 tools instead of 4.
 
 ## To produce the real numbers
-`python3 benchmarks/benchmark.py live --repository /path/to/repository --cold` (needs Ollama and bubblewrap). Compare complete-request `wall_s`
+`python3 benchmarks/benchmark.py live --repository /path/to/repository --cold` (needs Ollama and bubblewrap). Compare complete-request `wall_seconds`
 (not final-pass timings) against the 0.1 and OpenCode figures in the spec, which only cover the final pass or are not strictly comparable.

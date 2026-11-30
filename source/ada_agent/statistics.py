@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, asdict
 
-NS = 1e-9
+SECONDS_PER_NANOSECOND = 1e-9
 
 # rows only tools fill
 
@@ -14,7 +14,7 @@ ROWS_TOOLS = ("Tool calls", "Tool execution", "Approval waiting", "Truncated too
 # turn statistics
 
 @dataclass
-class Stats:
+class Statistics:
 	passes: int = 0
 	tool_calls: int = 0
 
@@ -26,12 +26,12 @@ class Stats:
 	# none when not reported
 
 	cached_tokens: int | None = None
-	load_s: float = 0.0
-	prompt_eval_s: float = 0.0
-	generation_s: float = 0.0
-	tool_s: float = 0.0
-	approval_s: float = 0.0
-	elapsed_s: float = 0.0
+	load_seconds: float = 0.0
+	prompt_evaluation_seconds: float = 0.0
+	generation_seconds: float = 0.0
+	tool_seconds: float = 0.0
+	approval_seconds: float = 0.0
+	elapsed_seconds: float = 0.0
 	truncated_results: int = 0
 	prune_events: int = 0
 
@@ -47,9 +47,9 @@ class Stats:
 		self.passes += 1
 		self.prompt_tokens += int(final.get("prompt_eval_count") or 0)
 		self.generated_tokens += int(final.get("eval_count") or 0)
-		self.load_s += (final.get("load_duration") or 0) * NS
-		self.prompt_eval_s += (final.get("prompt_eval_duration") or 0) * NS
-		self.generation_s += (final.get("eval_duration") or 0) * NS
+		self.load_seconds += (final.get("load_duration") or 0) * SECONDS_PER_NANOSECOND
+		self.prompt_evaluation_seconds += (final.get("prompt_eval_duration") or 0) * SECONDS_PER_NANOSECOND
+		self.generation_seconds += (final.get("eval_duration") or 0) * SECONDS_PER_NANOSECOND
 		if final.get("prompt_eval_count") is not None:
 			self.latest_context_tokens = int(final.get("prompt_eval_count") or 0) + int(final.get("eval_count") or 0)
 			self.context_estimated = False
@@ -60,7 +60,7 @@ class Stats:
 
 		self.cached_tokens = (self.cached_tokens or 0) + count
 
-	def statistics_merge(self, other: "Stats") -> None:
+	def statistics_merge(self, other: "Statistics") -> None:
 
 		# use to add another set of statistics
 
@@ -77,7 +77,7 @@ class Stats:
 
 		# use to compute tokens per second
 
-		return self.generated_tokens / self.generation_s if self.generation_s > 0 else None
+		return self.generated_tokens / self.generation_seconds if self.generation_seconds > 0 else None
 
 	def summary_render(self, context_limit: int, title: str = "", is_tools: bool = True) -> str:
 
@@ -85,11 +85,11 @@ class Stats:
 
 		cached = "unavailable" if self.cached_tokens is None else str(self.cached_tokens)
 		processed = self.prompt_tokens - (self.cached_tokens or 0)
-		rate_prompt = processed / self.prompt_eval_s if self.prompt_eval_s > 0 else None
+		rate_prompt = processed / self.prompt_evaluation_seconds if self.prompt_evaluation_seconds > 0 else None
 		rate = self.rate_compute()
-		util = 100.0 * self.latest_context_tokens / context_limit if context_limit else 0.0
+		utilization = 100.0 * self.latest_context_tokens / context_limit if context_limit else 0.0
 		kind = "estimated" if self.context_estimated else "measured"
-		inference_s = self.load_s + self.prompt_eval_s + self.generation_s
+		seconds_inference = self.load_seconds + self.prompt_evaluation_seconds + self.generation_seconds
 		rows = [
 			("Inference passes", self.passes),
 			("Tool calls", self.tool_calls),
@@ -97,15 +97,15 @@ class Stats:
 			("Cached tokens (estimated)", cached),
 			("Prompt tokens processed", processed),
 			(f"Latest context tokens ({kind})", self.latest_context_tokens),
-			("Context utilization", f"{util:.1f}% of {context_limit}"),
+			("Context utilization", f"{utilization:.1f}% of {context_limit}"),
 			("Generated tokens", self.generated_tokens),
-			("Model loading", f"{self.load_s:.2f} seconds"),
-			("Prompt evaluation", f"{self.prompt_eval_s:.2f} seconds"),
-			("Generation", f"{self.generation_s:.2f} seconds"),
-			("Inference total", f"{inference_s:.2f} seconds"),
-			("Tool execution", f"{self.tool_s:.2f} seconds"),
-			("Approval waiting", f"{self.approval_s:.2f} seconds"),
-			("Total elapsed", f"{self.elapsed_s:.2f} seconds"),
+			("Model loading", f"{self.load_seconds:.2f} seconds"),
+			("Prompt evaluation", f"{self.prompt_evaluation_seconds:.2f} seconds"),
+			("Generation", f"{self.generation_seconds:.2f} seconds"),
+			("Inference total", f"{seconds_inference:.2f} seconds"),
+			("Tool execution", f"{self.tool_seconds:.2f} seconds"),
+			("Approval waiting", f"{self.approval_seconds:.2f} seconds"),
+			("Total elapsed", f"{self.elapsed_seconds:.2f} seconds"),
 			("Reading rate", "not measured" if rate_prompt is None else f"{rate_prompt:.1f} tokens/s"),
 			("Generation rate", "not measured" if rate is None else f"{rate:.1f} tokens/s"),
 			("Truncated tool responses", self.truncated_results),
@@ -113,8 +113,8 @@ class Stats:
 		]
 		if not is_tools:
 			rows = [row for row in rows if row[0] not in ROWS_TOOLS]
-		head = f"{title}\n" if title else ""
-		return head + "\n".join(f"  {row_name:<44}{row_value}" for row_name, row_value in rows)
+		heading = f"{title}\n" if title else ""
+		return heading + "\n".join(f"  {row_name:<44}{row_value}" for row_name, row_value in rows)
 
 	def dictionary_create(self) -> dict:
 
@@ -123,7 +123,7 @@ class Stats:
 		return asdict(self)
 
 	@classmethod
-	def dictionary_load(cls, data: dict) -> "Stats":
+	def dictionary_load(cls, data: dict) -> "Statistics":
 
 		# use to import from a dictionary
 

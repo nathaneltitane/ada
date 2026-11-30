@@ -1,7 +1,7 @@
 import json, os, stat, unittest
 from helpers import *  # noqa
 from ada_agent.context import ContextManager, tokens_estimate, messages_repair, messages_validate
-from ada_agent.session import SessionStore, SessionError, SAFE_ID
+from ada_agent.session import SessionStore, SessionError, PATTERN_ID_SAFE
 from ada_agent.tools import TOOLS
 
 def exchange_build(index, size=3000):
@@ -157,8 +157,8 @@ class SessionTests(unittest.TestCase):
 			store.session_save(session_data)
 			path = store.path_build(session_data["id"])
 			self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
-			self.assertEqual(stat.S_IMODE(os.stat(store.dir).st_mode), 0o700)
-			self.assertEqual([entry_name for entry_name in os.listdir(store.dir) if entry_name.startswith(".tmp")], [])
+			self.assertEqual(stat.S_IMODE(os.stat(store.directory).st_mode), 0o700)
+			self.assertEqual([entry_name for entry_name in os.listdir(store.directory) if entry_name.startswith(".tmp")], [])
 			self.assertEqual(store.session_load(session_data["id"], environment.directory_workspace)["messages"][0]["content"], "hi")
 
 	def test_failed_write_leaves_previous_intact(self):
@@ -179,7 +179,7 @@ class SessionTests(unittest.TestCase):
 			finally:
 				os.replace = orig
 			self.assertEqual(store.session_load(session_data["id"], environment.directory_workspace)["messages"][0]["content"], "v1")
-			self.assertEqual([entry_name for entry_name in os.listdir(store.dir) if entry_name.startswith(".tmp")], [])
+			self.assertEqual([entry_name for entry_name in os.listdir(store.directory) if entry_name.startswith(".tmp")], [])
 
 	def test_workspace_validation_and_safe_ids(self):
 
@@ -194,7 +194,7 @@ class SessionTests(unittest.TestCase):
 			for bad in ("../x", "a/b", "", "a b", "x" * 200):
 				with self.assertRaises(SessionError):
 					store.path_build(bad)
-			self.assertTrue(SAFE_ID.match(session_data["id"]))
+			self.assertTrue(PATTERN_ID_SAFE.match(session_data["id"]))
 
 	def test_recovery_of_interrupted_session(self):
 

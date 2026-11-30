@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from ada_agent import config as module_configuration  # noqa: E402
+from ada_agent import configuration as module_configuration  # noqa: E402
 from ada_agent import ollama as module_ollama  # noqa: E402
 from ada_agent import permissions as module_permissions  # noqa: E402
 from ada_agent.filesystem import Workspace  # noqa: E402
@@ -57,7 +57,7 @@ class Environment:
 		self.directory_configuration = os.path.join(base, "cfg")
 		self.datadir = os.path.join(base, "data")
 		os.makedirs(self.directory_configuration)
-		os.environ["ADA_CONFIG_DIR"], os.environ["ADA_DATA_DIR"] = self.directory_configuration, self.datadir
+		os.environ["ADA_CONFIGURATION_DIRECTORY"], os.environ["ADA_DATA_DIRECTORY"] = self.directory_configuration, self.datadir
 		tree_make(self.directory_workspace, files or {})
 		if git:
 			git_initialize(self.directory_workspace)

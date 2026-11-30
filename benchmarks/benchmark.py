@@ -9,7 +9,7 @@ text_description = """ADA benchmark utility.
   benchmark.py offline                      deterministic measurements, no model needed
   benchmark.py live [--repository PATH] [--cold]  benchmarks A-F against the local Ollama instance
 
-Live runs drive the real `ada` executable with `-p ... --json-stats`, so they measure
+Live runs drive the real `ada` executable with `-p ... --json-statistics`, so they measure
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,
 tools and approvals), alongside the final-pass inference numbers for comparison with
 ADA 0.1 and OpenCode figures. Nothing here modifies a real repository: C, E and F use
@@ -24,7 +24,7 @@ def ada_run(path_workspace, prompt, environment_run, extra=(), timeout=900):
 	# use to run one prompt through ada
 
 	time_begin = time.monotonic()
-	process = subprocess.run([sys.executable, ADA, "-w", path_workspace, "-p", prompt, "--json-stats", "-v", "1", *extra],
+	process = subprocess.run([sys.executable, ADA, "-w", path_workspace, "-p", prompt, "--json-statistics", "-v", "1", *extra],
 						  capture_output=True, text=True, env=environment_run, timeout=timeout)
 	seconds_wall = time.monotonic() - time_begin
 	data = None
@@ -34,7 +34,7 @@ def ada_run(path_workspace, prompt, environment_run, extra=(), timeout=900):
 			break
 		except ValueError:
 			continue
-	return {"rc": process.returncode, "wall_s": round(seconds_wall, 2), "data": data, "stderr": process.stderr[-800:]}
+	return {"rc": process.returncode, "wall_seconds": round(seconds_wall, 2), "data": data, "stderr": process.stderr[-800:]}
 
 def result_summarize(result):
 
@@ -42,21 +42,21 @@ def result_summarize(result):
 
 	if not result["data"]:
 		return {"error": result["stderr"] or "no output", "rc": result["rc"]}
-	stats = result["data"]["stats"]
-	return {"rc": result["rc"], "stop": result["data"]["stop"], "answer": result["data"]["text"][:300], "wall_s": result["wall_s"],
+	stats = result["data"]["statistics"]
+	return {"rc": result["rc"], "stop": result["data"]["stop"], "answer": result["data"]["text"][:300], "wall_seconds": result["wall_seconds"],
 			"passes": stats["passes"], "tool_calls": stats["tool_calls"], "prompt_tokens_sum": stats["prompt_tokens"],
 			"generated": stats["generated_tokens"], "latest_context": stats["latest_context_tokens"],
-			"context_estimated": stats["context_estimated"], "load_s": round(stats["load_s"], 2),
-			"prompt_eval_s": round(stats["prompt_eval_s"], 2), "generation_s": round(stats["generation_s"], 2),
-			"tool_s": round(stats["tool_s"], 2), "approval_s": round(stats["approval_s"], 2),
-			"elapsed_s": round(stats["elapsed_s"], 2), "truncated": stats["truncated_results"], "prunes": stats["prune_events"],
+			"context_estimated": stats["context_estimated"], "load_seconds": round(stats["load_seconds"], 2),
+			"prompt_evaluation_seconds": round(stats["prompt_evaluation_seconds"], 2), "generation_seconds": round(stats["generation_seconds"], 2),
+			"tool_seconds": round(stats["tool_seconds"], 2), "approval_seconds": round(stats["approval_seconds"], 2),
+			"elapsed_seconds": round(stats["elapsed_seconds"], 2), "truncated": stats["truncated_results"], "prunes": stats["prune_events"],
 			"cached_tokens": "unavailable" if stats["cached_tokens"] is None else stats["cached_tokens"]}
 
 def environment_make(temporary, roots, rules=(), verify=None, model=None):
 
 	# use to build an isolated environment
 
-	from ada_agent import config as module_configuration, jsonc as module_jsonc
+	from ada_agent import configuration as module_configuration, jsonc as module_jsonc
 	directory_configuration = os.path.join(temporary, "configuration")
 	os.makedirs(directory_configuration, exist_ok=True)
 	base = {}
@@ -64,7 +64,7 @@ def environment_make(temporary, roots, rules=(), verify=None, model=None):
 	# the user's settings file may hold comments
 
 	directory_user = module_configuration.configuration_locate()
-	configuration_user = os.path.join(directory_user, "config.json")
+	configuration_user = os.path.join(directory_user, "configuration.json")
 	if os.path.exists(configuration_user):
 		base = module_jsonc.text_parse(open(configuration_user).read())
 	base["roots"] = list(roots) + base.get("roots", [])
@@ -72,12 +72,12 @@ def environment_make(temporary, roots, rules=(), verify=None, model=None):
 		base["verify"] = verify
 	if model:
 		base["model"] = model
-	json.dump(base, open(os.path.join(directory_configuration, "config.json"), "w"))
+	json.dump(base, open(os.path.join(directory_configuration, "configuration.json"), "w"))
 	json.dump({"version": 1, "autonomy": "guided", "defaults": {}, "rules": list(rules)}, open(os.path.join(directory_configuration, "permissions.json"), "w"))
 	for name in ("system.md", "ignore"):
 		source = os.path.join(directory_user, name)
 		shutil.copy(source if os.path.exists(source) else os.path.join(ROOT, "resources", "configuration", name), os.path.join(directory_configuration, name))
-	return {**os.environ, "ADA_CONFIG_DIR": directory_configuration, "ADA_DATA_DIR": os.path.join(temporary, "data")}
+	return {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(temporary, "data")}
 
 def git_run(cwd, *arguments):
 
@@ -92,12 +92,12 @@ def benchmark_offline(arguments):
 
 	# use to time the tools without model
 
-	from ada_agent import config, project, tools as module_tools, context
+	from ada_agent import configuration as module_configuration, project, tools as module_tools, context
 	from ada_agent.filesystem import Workspace
 	measurements = {}
 	time_begin = time.monotonic()
 	subprocess.run([sys.executable, ADA, "--version"], capture_output=True)
-	measurements["startup_s"] = round(time.monotonic() - time_begin, 3)
+	measurements["startup_seconds"] = round(time.monotonic() - time_begin, 3)
 	system = open(os.path.join(ROOT, "resources", "configuration", "system.md")).read() + "\nWorkspace: /home/user/projects/example"
 	measurements["initial_prompt_tokens_estimated"] = context.tokens_estimate([{"role": "system", "content": system}], module_tools.TOOLS)
 	measurements["tool_schema_chars"] = len(json.dumps(module_tools.TOOLS, separators=(",", ":")))
@@ -115,8 +115,8 @@ def benchmark_offline(arguments):
 		git_run(repository, "init", "-q")
 		git_run(repository, "add", "-A")
 		git_run(repository, "commit", "-qm", "x")
-		configuration, _ = config.configuration_load(None, {"roots": [temporary]})
-		workspace = Workspace(repository, configuration["roots"], config.configuration_locate())
+		configuration, _ = module_configuration.configuration_load(None, {"roots": [temporary]})
+		workspace = Workspace(repository, configuration["roots"], module_configuration.configuration_locate())
 		tools = module_tools.Tools(workspace, configuration, os.path.join(temporary, "data"))
 		def duration_measure(label, function):
 
@@ -163,7 +163,7 @@ def benchmark_live(arguments):
 		rules = [{"action": "allow", "tool": "shell", "argv": ["git", "status", "--short"]}]
 		environment_benchmark = environment_make(temporary, [temporary] + ([arguments.repository] if arguments.repository else []), rules, model=arguments.model)
 		if arguments.cold:
-			model = arguments.model or json.load(open(os.path.join(environment_benchmark["ADA_CONFIG_DIR"], "config.json"))).get("model", "qwen3-coder:30b")
+			model = arguments.model or json.load(open(os.path.join(environment_benchmark["ADA_CONFIGURATION_DIRECTORY"], "configuration.json"))).get("model", "qwen3-coder:30b")
 			subprocess.run(["ollama", "stop", model], capture_output=True)
 		results["benchmarks"]["A_initial"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
 		results["benchmarks"]["B_warm"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))

@@ -1,16 +1,16 @@
 # Architecture
 
 ```
-ada (launcher) -> cli.py ──> agent.py ──> ollama.py (stdlib http.client, NDJSON stream)
-                    │            ├──> context.py   (estimate, calibrate, prune, validate/repair)
-                    │            ├──> permissions.py    (policy: hard denies, rules, defaults)
-                    │            └──> tools.py ──> filesystem.py  (workspace, protected paths, ignore, Git-aware enumeration)
-                    │                          ├─> project.py  (manifest parsing, entry-point ranking, cache)
-                    │                          ├─> sandbox.py  (bwrap argv, masks, bounded runner)
-                    │                          └─> memory.py   (memory topics, index, project file)
-                    ├──> config.py  (defaults, precedence, validation)
-                    ├──> session.py (atomic JSON sessions, migration)
-                    └──> stats.py   (cumulative statistics)
+ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard library http.client, NDJSON stream)
+                    │                    ├──> context.py      (estimate, calibrate, prune, validate and repair)
+                    │                    ├──> permissions.py  (policy: hard denies, rules, defaults)
+                    │                    └──> tools.py ──> filesystem.py  (workspace, protected paths, ignore, Git-aware enumeration)
+                    │                                  ├─> project.py     (manifest parsing, entry-point ranking, cache)
+                    │                                  ├─> sandbox.py     (Bubblewrap command, masks, bounded runner)
+                    │                                  └─> memory.py      (memory topics, index, project file)
+                    ├──> configuration.py  (defaults, precedence, validation)
+                    ├──> session.py        (atomic JSON sessions, migration)
+                    └──> statistics.py     (cumulative statistics)
 ```
 About 2,600 lines of source (plus about 1,600 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
 Startup measured at about 0.06 s (`ada --version`).
@@ -21,7 +21,7 @@ Startup measured at about 0.06 s (`ada --version`).
    (ask) -> run -> clip for the model -> append the tool message. Arguments that are not a JSON object come back as an error quoting them.
    Tool calls written in the answer text (`<tool_call>` JSON, `<function=…>` blocks, or a bare JSON call) are read and run; an unreadable one
    gets up to two requests to send it again.
-2. Stops on: a reply without tool calls, `max_steps` (followed by one pass without tools that reports what is done and left), output limit,
+2. Stops on: a reply without tool calls, `step_limit` (followed by one pass without tools that reports what is done and left), output limit,
    context exhaustion, two refusals in a run with no one to approve, or interrupt. Each stop reason is reported.
 3. Loop guards: the third identical tool call in a turn is refused, and a tool that failed three times on the same target (path, pattern,
    command) is refused for the rest of the request.
@@ -29,8 +29,8 @@ Startup measured at about 0.06 s (`ada --version`).
    drops before any output; a full `request_timeout` is not repeated.
 
 ## Prompt and cache design
-Rules + memory instructions and index (up to `memory_index_chars`, about 600 tokens at the default 2000) + project file (up to
-`project_file_chars`, about 1,150 tokens at the default 4000) + workspace line + 11 tool schemas (about 850 tokens estimated).
+Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + project file (up to
+`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + 11 tool schemas (about 850 tokens estimated).
 Built once per session (again on `/cd` and `/reset`) and ordered identically on every request; a memory saved mid-session counts from the next one.
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no repository map, no per-turn metadata. History is append-only until pruning triggers; pruning is deterministic and hysteretic

@@ -6,7 +6,7 @@
 | Filesystem scope | Workspace must be inside configured `roots` (realpath). All tools resolve paths with `realpath` and reject escapes, including via symlinked files or directories. |
 | Protected paths | `.git/`, `.ssh`, `.aws`, `.gnupg`, `.kube`, `.ada/`, `.env*` (except `.env.example/.sample/.template`), `*.pem`, `*.key`, `id_*`, `.netrc`, `.npmrc`, `.pypirc`, credentials/secrets files, `git-credentials`, `git-token`, `.credentials.json`: rejected by read/edit/write/list/grep/glob/git; masked inside the sandbox. |
 | Shell | Bubblewrap `--unshare-all` (network, pid, ipc, uts), `--clearenv`, `--die-with-parent`, `--new-session`, no home mount, `/usr` and system dirs read-only, fresh `/tmp`, workspace read-only unless `write=true` (always asks), `.git` read-only even when writable and `.git/config` masked. No bwrap or failed self-check: refuses to run (no unsandboxed fallback). |
-| Execution limits | Wall-time timeout, bounded output (head+tail capture), process-group kill on every exit path; a systemd user scope caps memory (`sandbox_memory_mb`, 4096) and processes (`sandbox_processes`, 256), with a per-process memory limit when systemd is missing. |
+| Execution limits | Wall-time timeout, bounded output (head+tail capture), process-group kill on every exit path; a systemd user scope caps memory (`sandbox_memory_megabytes`, 4096) and processes (`sandbox_processes`, 256), with a per-process memory limit when systemd is missing. |
 | Protected locations | ADA's settings and data folders and `protected_paths` (shell startup files, autostart, systemd user units, `.config/claude`, `.config/ollama`, `.gitconfig`) can be read but never changed: edit, write and trash refuse them, writable sandbox runs mount them read-only. Compared under their real and link names. |
 | Network | None inside the sandbox; `curl wget nc ssh scp ...` and `git push` are hard-denied before the sandbox. |
 | Privilege | `sudo su doas pkexec chroot nsenter mount ...` hard-denied. |
@@ -31,7 +31,7 @@
   run during `status`/`diff`; the agent cannot edit `.git`. `git commit` skips repository hooks by design.
 - Sessions on disk (0600) contain tool outputs, which may include source code. Protected files are never read by tools, so their contents are not persisted via tools.
 - The memory index and the project file (`AGENTS.md`) go into the instructions as the user's own words. A project file in a cloned repository
-  is read only when its directory is trusted, is never followed through a link and is cut at `project_file_chars`; read it before trusting a directory
+  is read only when its directory is trusted, is never followed through a link and is cut at `project_file_characters`; read it before trusting a directory
   you did not write. Memory topics live in the settings folder (`~/.config/ada/memory/`); the memory tool asks before saving or forgetting one, and the file tools can read that folder but never change it, even when your home folder is a trusted directory.
 - Approval prompts show a summary; always read the argv before approving.
 - Not implemented: syntax highlighting, per-command network allowlists, processor time caps beyond the wall-time timeout.

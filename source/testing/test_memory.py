@@ -126,11 +126,11 @@ class InstructionsTests(unittest.TestCase):
 		with Environment(files={"AGENTS.md": "Use tabs.\n" * 100}) as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
 			topic_save(directory)
-			configuration = {**environment.configuration, "project_file_chars": 50}
+			configuration = {**environment.configuration, "project_file_characters": 50}
 			text, sources = module_memory.instructions_build("RULES", configuration, directory, environment.directory_workspace)
 			positions = [text.index(part) for part in ("RULES", "Memory index:", "(code.md)", "Project instructions from the user's AGENTS.md", "Workspace: ")]
 			self.assertEqual(positions, sorted(positions))
-			self.assertIn("[cut at the project_file_chars limit]", text)
+			self.assertIn("[cut at the project_file_characters limit]", text)
 			self.assertEqual(len(sources), 2)
 			self.assertTrue(text.endswith(f"Workspace: {environment.directory_workspace}"))
 
@@ -162,8 +162,8 @@ class MemoryToolTests(unittest.TestCase):
 		with Environment() as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
 			tools = Tools(environment.workspace, environment.configuration, environment.datadir, directory)
-			arguments_save = {"op": "save", "name": "code", "description": "Naming", "kind": "feedback", "content": "Full words."}
-			mock = MockOllama([chunks_call(("memory", arguments_save)), chunks_call(("memory", {"op": "read", "name": "code"})), chunks_text("ok")])
+			arguments_save = {"operation": "save", "name": "code", "description": "Naming", "kind": "feedback", "content": "Full words."}
+			mock = MockOllama([chunks_call(("memory", arguments_save)), chunks_call(("memory", {"operation": "read", "name": "code"})), chunks_text("ok")])
 			environment.configuration["host"] = mock.url
 			interface = StubInterface(answers=["yes"])
 			agent = Agent(environment.configuration, tools, environment.policy, interface, "SYSTEM")
@@ -201,7 +201,7 @@ class MemoryToolTests(unittest.TestCase):
 			tools = Tools(environment.workspace, environment.configuration, environment.datadir, "/nonexistent")
 			agent = Agent(environment.configuration, tools, environment.policy, StubInterface(), "SYSTEM")
 			self.assertNotIn("memory", [tool["function"]["name"] for tool in agent.definitions])
-			self.assertIn("turned off", tools.tool_run("memory", {"op": "list"}))
+			self.assertIn("turned off", tools.tool_run("memory", {"operation": "list"}))
 
 	def test_policy_categories(self):
 
@@ -209,11 +209,11 @@ class MemoryToolTests(unittest.TestCase):
 
 		with Environment() as environment:
 			decide = environment.policy.action_decide
-			self.assertEqual(decide("memory", {"op": "read"})[0], "allow")
-			self.assertEqual(decide("memory", {"op": "list"})[0], "allow")
-			self.assertEqual(decide("memory", {"op": "save"})[0], "ask")
-			self.assertEqual(decide("memory", {"op": "forget"})[0], "ask")
-			self.assertEqual(decide("memory", {"op": "wipe"})[0], "deny")
+			self.assertEqual(decide("memory", {"operation": "read"})[0], "allow")
+			self.assertEqual(decide("memory", {"operation": "list"})[0], "allow")
+			self.assertEqual(decide("memory", {"operation": "save"})[0], "ask")
+			self.assertEqual(decide("memory", {"operation": "forget"})[0], "ask")
+			self.assertEqual(decide("memory", {"operation": "wipe"})[0], "deny")
 
 if __name__ == "__main__":
 	unittest.main()
