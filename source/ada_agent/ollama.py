@@ -180,6 +180,34 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 		message["tool_calls"] = calls_tool
 	return message, chunk_final
 
+def models_list(configuration: dict) -> list[str] | None:
+
+	# use to list the installed models, none when unreachable
+
+	url_parsed = urllib.parse.urlparse(configuration["host"])
+	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
+	connection = class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=10)
+	try:
+		connection.request("GET", "/api/tags")
+		response = connection.getresponse()
+		if response.status != 200:
+			return None
+		information_tags = json.loads(response.read(5_000_000) or b"{}")
+	except (OSError, http.client.HTTPException, ValueError):
+		return None
+	finally:
+		connection.close()
+	return sorted(str(entry_model.get("name") or "") for entry_model in information_tags.get("models") or [] if isinstance(entry_model, dict))
+
+def model_find(name: str, names_installed: list[str]) -> str | None:
+
+	# use to match a model name, a missing tag means latest
+
+	if name in names_installed:
+		return name
+	name_tagged = name if ":" in name else name + ":latest"
+	return name_tagged if name_tagged in names_installed else None
+
 def context_resolve(configuration: dict) -> int:
 
 	# use to read the context of the model

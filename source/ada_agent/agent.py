@@ -158,7 +158,7 @@ class HelperInterface:
 		if hasattr(self.parent, "tool_announce"):
 			self.parent.tool_announce("helper: " + summary)
 
-	def approval_ask(self, summary: str, reason: str, text_diff: str) -> str:
+	def approval_ask(self, summary: str, reason: str, text_diff: str, details: dict | None = None) -> str:
 
 		# use to refuse asking calls
 
@@ -629,8 +629,18 @@ class Agent:
 			return f"denied: {reason}. Do not retry this operation."
 		if action == ASK and key_approval not in self.approvals_always:
 			time_asked = time.monotonic()
-			answer = self.interface.approval_ask(preflight["summary"], reason, preflight.get("diff", ""))
+
+			# full diff and content for the choices
+
+			details = {name_key: preflight[name_key] for name_key in ("diff_full", "content", "path") if name_key in preflight}
+			answer = self.interface.approval_ask(preflight["summary"], reason, preflight.get("diff", ""), details)
 			turn.approval_seconds += time.monotonic() - time_asked
+
+			# the user's version replaces the proposal
+
+			if answer == "edited":
+				self.tools.content_edited_set(arguments, details["content_edited"])
+				answer = "yes"
 
 			# keep only safe approvals
 

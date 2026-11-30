@@ -95,6 +95,10 @@ DEFAULTS: dict[str, Any] = {
 	"prune_to": 0.55,
 	"request_timeout": 600,
 
+	# saved sessions kept, oldest trashed
+
+	"sessions_keep": 100,
+
 	# memory and project instructions
 
 	"memory": True,
@@ -137,7 +141,7 @@ DEFAULTS: dict[str, Any] = {
 
 KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature"}
 KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
-			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "preload_seconds",
+			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "preload_seconds", "sessions_keep",
 			"memory_index_characters", "project_file_characters", "repository_map_characters", "diagnostics_timeout", "helper_steps")
 
 # settings the command line sets, with their kind and help
@@ -171,6 +175,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"sandbox_memory_megabytes": ("number", "memory cap for each sandboxed command in megabytes, 0 turns it off"),
 	"sandbox_processes": ("number", "process cap for each sandboxed command, 0 turns it off"),
 	"request_timeout": ("number", "model request time limit in seconds"),
+	"sessions_keep": ("number", "most saved sessions kept, the oldest go to the Trash, 0 keeps all"),
 	"web": ("boolean", "web fetch and search tools, each call asks: true or false"),
 	"search_url": ("text", "search page address with {query} where the words go"),
 	"vision_model": ("text", "Ollama model that reads images for the image tool, empty turns it off"),

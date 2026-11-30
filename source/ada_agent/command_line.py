@@ -20,6 +20,7 @@ from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import COLOR_MARKER, INDENT, detail_format, marker_build
 from .ollama import OllamaError, OllamaUnreachableError
+from .render import MarkdownRender
 from .session import SessionError, SessionStore
 from .statistics import Statistics
 from .tools import Tools
@@ -141,6 +142,15 @@ def color_check(stream) -> bool:
 
 	return stream.isatty() and "NO_COLOR" not in os.environ
 
+def editor_find() -> list[str]:
+
+	# use to find the user's editor command
+
+	command_editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "")
+	if not command_editor or not shutil.which(command_editor[0]):
+		return []
+	return command_editor
+
 def message_print(kind: str, text: str, stream=None) -> None:
 
 	# use to print a message outside the terminal interface
@@ -164,11 +174,11 @@ def sentence_build(text: str) -> str:
 # terminal interface
 
 class Terminal:
-	def __init__(self, configuration: dict, interactive: bool = True, approve: str = "ask"):
+	def __init__(self, configuration: dict, interactive: bool = True):
 
 		# use to set up the terminal
 
-		self.configuration, self.interactive, self.approve = configuration, interactive, approve
+		self.configuration, self.interactive = configuration, interactive
 		setting_color = configuration.get("color", "auto")
 		self.color = setting_color == "always" or (setting_color == "auto" and sys.stdout.isatty() and "NO_COLOR" not in os.environ)
 		self._streaming = False
@@ -185,6 +195,10 @@ class Terminal:
 		self._column = 0
 		self._word = ""
 		self._spaces = ""
+
+		# markdown styling on color terminals
+
+		self.render = MarkdownRender()
 
 	def block_space(self) -> None:
 
@@ -221,6 +235,7 @@ class Terminal:
 			self.block_space()
 			self._streaming = True
 			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
+			self.render.state_reset()
 		if self.is_indented:
 			text = self.text_indent(text)
 		sys.stdout.write(text)
@@ -261,6 +276,7 @@ class Terminal:
 				list_parts.append(self.word_flush())
 				list_parts.append("\n")
 				self._line_start, self._column, self._spaces = True, 0, ""
+				self.render.line_end()
 			elif character == " ":
 				list_parts.append(self.word_flush())
 				self._spaces += " "
@@ -284,13 +300,30 @@ class Terminal:
 		text_word, self._word = self._word, ""
 		if not text_word:
 			return ""
+		is_line_start = self._line_start
 		text = self.line_begin()
 		text_spaces, self._spaces = self._spaces, ""
-		if self._column > len(INDENT) and self._column + len(text_spaces) + len(text_word) > shutil.get_terminal_size().columns:
+
+		# spaces after a hidden marker go
+
+		if self.render.is_spaces_dropped:
+			text_spaces = ""
+		length_word = len(text_word)
+
+		# answers get markdown styling, thinking stays plain
+
+		is_rendered = self.color and not self._thinking
+		if is_rendered:
+			text_word, length_word = self.render.word_render(text_word, is_line_start)
+
+		# code lines keep their length
+
+		is_wrapped = not (is_rendered and (self.render.is_fenced or self.render.is_fence_line))
+		if is_wrapped and self._column > len(INDENT) and self._column + len(text_spaces) + length_word > shutil.get_terminal_size().columns:
 			text += "\n" + INDENT
 			self._column = len(INDENT)
 			text_spaces = ""
-		self._column += len(text_spaces) + len(text_word)
+		self._column += len(text_spaces) + length_word
 		return text + text_spaces + text_word
 
 	def stream_end(self) -> None:
@@ -348,21 +381,75 @@ class Terminal:
 
 		self.message_show("error", f"Refused: {summary}, {detail_format(reason)}.")
 
-	def approval_ask(self, summary: str, reason: str, text_diff: str) -> str:
+	def approval_ask(self, summary: str, reason: str, text_diff: str, details: dict | None = None) -> str:
 
 		# use to ask for approval
 
+		details = details if details is not None else {}
 		self.message_show("question", f"{summary}\n{sentence_build(reason)}")
-		if text_diff:
-			print("\n".join(INDENT + line_diff for line_diff in text_diff.splitlines()[:30]), file=sys.stderr)
+		lines_diff = text_diff.splitlines()[:LINES_DIFF_SHOWN]
+		if lines_diff:
+			print("\n".join(INDENT + line_diff for line_diff in lines_diff), file=sys.stderr)
 		if not self.interactive:
 			self.message_show("warning", "Declined: no one to ask in a non-interactive run.")
 			return "no"
+
+		# offer the full diff when some is hidden
+
+		lines_full = str(details.get("diff_full") or "").splitlines()
+		is_longer = len(lines_full) > len(lines_diff)
+
+		# offer editing for file changes
+
+		is_editable = isinstance(details.get("content"), str) and bool(editor_find())
+		text_choices = "[y]es / [n]o / [a]lways for this exact call" + (" / [d]iff in full" if is_longer else "") + (" / [e]dit first" if is_editable else "")
+		while True:
+			try:
+				answer = input(f"{INDENT}Allow? {text_choices}: ").strip().lower()
+			except (EOFError, KeyboardInterrupt):
+				return "no"
+			if is_longer and answer in ("d", "diff"):
+				print("\n".join(INDENT + line_diff for line_diff in lines_full), file=sys.stderr)
+				continue
+			if is_editable and answer in ("e", "edit"):
+				text_edited = self.content_edit(details["content"], str(details.get("path") or ""))
+
+				# a failed edit asks again
+
+				if text_edited is None:
+					continue
+
+				# an unchanged draft is a plain yes
+
+				if text_edited == details["content"]:
+					return "yes"
+				details["content_edited"] = text_edited
+				return "edited"
+			return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
+
+	def content_edit(self, text: str, path: str) -> str | None:
+
+		# use to let the user change a proposed file
+
+		directory_draft = os.path.join(module_configuration.data_locate(), "cache")
+
+		# keep the extension for editor highlighting
+
+		path_draft = os.path.join(directory_draft, "approval-draft" + os.path.splitext(path)[1])
 		try:
-			answer = input(f"{INDENT}Allow? [y]es / [n]o / [a]lways for this exact call: ").strip().lower()
-		except (EOFError, KeyboardInterrupt):
-			return "no"
-		return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
+			os.makedirs(directory_draft, mode=0o700, exist_ok=True)
+			with open(path_draft, "w", encoding="utf-8") as handle:
+				handle.write(text)
+			result_editor = subprocess.run(editor_find() + [path_draft])
+			with open(path_draft, encoding="utf-8") as handle:
+				text_edited = handle.read()
+		except (OSError, UnicodeDecodeError) as error:
+			self.message_show("error", f"Edit dropped: {detail_format(error)}. Answer again.")
+			return None
+		if result_editor.returncode != 0:
+			self.message_show("error", f"Edit dropped: the editor ended with code {result_editor.returncode}. Answer again.")
+			return None
+		return text_edited
 
 	def question_answer(self, question: str, options: list[str]) -> str | None:
 
@@ -384,6 +471,10 @@ class Terminal:
 		if answer.isdigit() and 1 <= int(answer) <= len(options):
 			return options[int(answer) - 1]
 		return answer
+
+# diff lines shown before the question
+
+LINES_DIFF_SHOWN = 30
 
 PATTERN_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
@@ -511,8 +602,8 @@ def memory_edit(name: str, interface) -> None:
 	except module_memory.MemoryTopicError as error:
 		interface.message_show("error", f"Topic not opened: {error}.")
 		return
-	command_editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "")
-	if not command_editor or not shutil.which(command_editor[0]):
+	command_editor = editor_find()
+	if not command_editor:
 		interface.message_show("error", "Topic not opened: no editor set. Set VISUAL or EDITOR, or edit the file directly.")
 		return
 	path = os.path.join(directory, name + ".md")
@@ -562,6 +653,12 @@ def lists_collect(arguments: argparse.Namespace) -> dict:
 	if arguments.ignore:
 		lists["ignore"] = list(arguments.ignore)
 	return lists
+
+def model_missing_text(name: str, names_installed: list[str]) -> str:
+
+	# use to word a model that is not installed
+
+	return f"Model not found: {name}, installed are {', '.join(names_installed) or 'none'}. Pull it with 'ollama pull {name}', then try again."
 
 def error_report(message: str, code: int = 2) -> int:
 
@@ -696,6 +793,13 @@ def main(argv: list[str] | None = None) -> int:
 		if list_candidates:
 			return error_report(str(error_last))
 
+	# a model given must be installed
+
+	if arguments.model and not arguments.preload:
+		names_installed = module_ollama.models_list(configuration)
+		if names_installed is not None and module_ollama.model_find(arguments.model, names_installed) is None:
+			return error_report(model_missing_text(arguments.model, names_installed))
+
 	# save settings once they load
 
 	if arguments.save:
@@ -714,6 +818,7 @@ def main(argv: list[str] | None = None) -> int:
 	text_place = "chat" if arguments.chat else "directory"
 	if arguments.preload:
 		return model_preload_wait(agent, configuration, session_key_find())
+	store.count_keep = configuration["sessions_keep"]
 	session = store.session_create(session_key_find(), configuration["model"])
 	try:
 		if arguments.resume:
@@ -960,16 +1065,26 @@ def main(argv: list[str] | None = None) -> int:
 					except SessionError as error:
 						interface.message_show("error", str(error))
 				elif command == "/model":
-					if text_rest:
+
+					# installed models, none when unreachable
+
+					names_installed = module_ollama.models_list(configuration)
+					if text_rest and names_installed is not None and module_ollama.model_find(text_rest, names_installed) is None:
+						interface.message_show("error", model_missing_text(text_rest, names_installed))
+					elif text_rest:
 						configuration["model"] = text_rest
 
 						# zero context follows the model
 
 						agent.context.limit = module_ollama.context_resolve(configuration)
 						agent.context.calibration_reset()
-						interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
+						if names_installed is None:
+							interface.message_show("warning", f"Model set unchecked: {configuration['model']}, Ollama did not answer. The next request shows whether it exists.")
+						else:
+							interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
 					else:
-						print(f"Model: {configuration['model']}")
+						text_installed = f"\nInstalled: {', '.join(names_installed) or 'none'}" if names_installed is not None else ""
+						print(f"Model: {configuration['model']}{text_installed}")
 				elif command == "/memory" and not arguments.chat:
 					if text_rest:
 						memory_edit(text_rest, interface)

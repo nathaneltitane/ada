@@ -162,8 +162,9 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(output_json["statistics"]["tool_calls"], 1)
 			self.assertEqual(output_json["text"], "it is x")
 			self.assertIn("[  ▷  ] read module.py", result.stderr)
-			files = os.listdir(os.path.join(environment.directory_data, "sessions"))
-			self.assertEqual(len(files), 1)
+			files = sorted(os.listdir(os.path.join(environment.directory_data, "sessions")))
+			self.assertEqual(len(files), 2)
+			self.assertEqual(files[1], "index.json")
 			result_second = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--json-statistics"], server_mock=server_mock)
 			self.assertEqual(result_second.returncode, 0, result_second.stderr)
 			sent = server_mock.requests[2]["messages"]
@@ -189,13 +190,15 @@ class CommandLineTests(unittest.TestCase):
 		# use to check interactive slash commands
 
 		with Environment() as environment:
-			server_mock = MockOllama([chunks_text("hello", count_prompt=500, count_generated=3)])
-			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/statistics\n/context\n/sessions\n/model foo:1\n/configuration\n/reset\n/bogus\n/exit\n", server_mock=server_mock)
+			server_mock = MockOllama([chunks_text("hello", count_prompt=500, count_generated=3)], models=["foo:1", "qwen3-coder:30b"])
+			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/statistics\n/context\n/sessions\n/model\n/model bar:2\n/model foo:1\n/configuration\n/reset\n/bogus\n/exit\n", server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "Context: about", "Model set: foo:1.", "Instructions: built-in", "Session started:"):
 				self.assertIn(needle, result.stdout, needle)
 			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
+			self.assertIn("Installed: foo:1, qwen3-coder:30b", result.stdout)
+			self.assertIn("Model not found: bar:2, installed are foo:1, qwen3-coder:30b.", result.stderr)
 
 	def test_chat_has_no_tools_or_folder(self):
 

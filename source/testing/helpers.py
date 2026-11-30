@@ -105,12 +105,13 @@ def environment_protect(environment, paths_relative: list) -> None:
 
 class MockOllama:
 
-	def __init__(self, script, parameters=""):
+	def __init__(self, script, parameters="", models=None):
 
-		# use to script chat replies
+		# use to script chat replies, models answer the tags list
 
 		self.script, self.requests = list(script), []
 		self.parameters, self.shows = parameters, []
+		self.models = models
 		mock_server = self
 
 		# scripted chat handler
@@ -121,6 +122,18 @@ class MockOllama:
 				# use to keep requests quiet
 
 				pass
+
+			def do_GET(self):
+
+				# use to list models when some are given
+
+				if self.path != "/api/tags" or mock_server.models is None:
+					self.send_response(404)
+					self.end_headers()
+					return
+				self.send_response(200)
+				self.end_headers()
+				self.wfile.write(json.dumps({"models": [{"name": name_model} for name_model in mock_server.models]}).encode())
 
 			def do_POST(self):
 
@@ -237,7 +250,7 @@ class StubInterface:
 
 		self.events.append(("denied", reason))
 
-	def approval_ask(self, summary, reason, text_diff):
+	def approval_ask(self, summary, reason, text_diff, details=None):
 
 		# use to ask for approval
 

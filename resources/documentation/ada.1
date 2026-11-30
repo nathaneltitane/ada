@@ -177,6 +177,9 @@ Process cap for each sandboxed command, 0 turns it off.
 .BI \-\-request\-timeout " number"
 Time limit for a model request in seconds.
 .TP
+.BI \-\-sessions\-keep " number"
+Most saved sessions kept; past it the oldest go to the Trash, 0 keeps all.
+.TP
 .BR \-\-web " \fItrue\fR|\fIfalse\fR"
 Web fetch and search tools; every call asks first.
 .TP
@@ -235,7 +238,9 @@ List the sessions of this directory.
 Resume the latest or a given session.
 .TP
 .BR /model " [\fImodel\fR]"
-Show or set the model for this session.
+Show the model and the installed ones, or set the model for this session.
+A model that is not installed is refused, and so is one given with
+.BR \-\-model .
 .TP
 .B /configuration
 Show the settings, file locations and the instructions read.
@@ -273,6 +278,16 @@ for yes,
 for no, or
 .B a
 for always, which stops it asking about that exact action in later sessions too.
+When part of a change is hidden,
+.B d
+shows the whole diff and asks again.
+For a file change,
+.B e
+opens the proposed file in your editor
+.RB ( VISUAL
+or
+.BR EDITOR );
+what you save is written instead, and ADA is told to read the file again.
 Commands that write, delete or use the network ask every time, even after always.
 To be asked again, remove its line from
 .IR approvals.json .
@@ -332,7 +347,10 @@ is read where there is none.
 Settings for one project, on top of yours.
 .TP
 .I ~/.local/share/ada/sessions/
-Saved sessions, one per directory run.
+Saved sessions, one per directory run, with an index of them.
+The oldest go to the Trash past
+.B sessions_keep
+(100 by default).
 .SH ENVIRONMENT
 .TP
 .B ADA_CONFIGURATION_DIRECTORY

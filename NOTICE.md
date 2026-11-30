@@ -3,6 +3,14 @@
   <details open>
   <summary>2026-11-30</summary>
 
+  - Styled answers: headings, bold, lists, quotes and code blocks with colored keywords, text and comments, right in the terminal
+  - Full diff on request: when a change is longer than what is shown, d shows all of it before you answer
+  - Edit before applying: e opens the proposed file in your editor, and your version is what gets written
+  - Known models only: /model lists the models you have and refuses a name Ollama does not know, and so does --model
+  - Tidy sessions: the last 100 sessions are kept and older ones go to the Trash, set with sessions_keep
+  - Faster session list: a small index means /sessions no longer opens every saved session
+  - Clear requirements: ADA says plainly when Python is older than 3.9, and is tested on every version from 3.9 to 3.14
+  - Real model check: every change is tried against a small real model before release
   - Sharper search: grep shows lines around each match, lists matching files or counts, filters by file type, and uses ripgrep when it is installed
   - Paging: long files and pages end with where to continue reading
   - More Git: show a commit, blame lines, compare against a branch or commit, list branches, and see a file's history with its changes

@@ -8,6 +8,7 @@ text_description = """ADA benchmark utility.
 
   benchmark.py offline                      deterministic measurements, no model needed
   benchmark.py live [--repository PATH] [--cold]  benchmarks A-G against the local Ollama instance
+  benchmark.py smoke --model MODEL          one real tool call through Ollama, for continuous integration
 
 Live runs drive the real `ada` executable with `-p ... --json-statistics`, so they measure
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,
@@ -79,12 +80,18 @@ def environment_make(directory_temporary, list_roots, list_rules=(), checks_veri
 		shutil.copy(path_source if os.path.exists(path_source) else os.path.join(ROOT, "resources", "configuration", name_file), os.path.join(directory_configuration, name_file))
 	return {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(directory_temporary, "data")}
 
+def sessions_find(directory_sessions):
+
+	# list session files without the index
+
+	return [name for name in os.listdir(directory_sessions) if name.endswith(".json") and name != "index.json" and not name.startswith(".")]
+
 def tools_used_read(directory_sessions):
 
 	# list tools called in the newest session
 
 	try:
-		name_session = max(os.listdir(directory_sessions), key=lambda name: os.path.getmtime(os.path.join(directory_sessions, name)))
+		name_session = max(sessions_find(directory_sessions), key=lambda name: os.path.getmtime(os.path.join(directory_sessions, name)))
 		session = json.load(open(os.path.join(directory_sessions, name_session)))
 	except (OSError, ValueError):
 		return []
@@ -223,7 +230,7 @@ def benchmark_live(arguments):
 		history_valid = None
 		if os.path.isdir(directory_sessions):
 			from ada_agent.context import messages_validate
-			name_session = sorted(os.listdir(directory_sessions))[-1]
+			name_session = sorted(sessions_find(directory_sessions))[-1]
 			session = json.load(open(os.path.join(directory_sessions, name_session)))
 			history_valid = messages_validate(session["messages"]) == []
 		results["benchmarks"]["F_endurance"] = {"steps": steps, "history_valid": history_valid,
@@ -259,6 +266,48 @@ def benchmark_live(arguments):
 	print(json.dumps(results, indent=1))
 	print("saved", path)
 
+def benchmark_smoke(arguments):
+
+	# check one real tool call end to end
+
+	text_token = "marigold-" + str(int(time.time()) % 100000)
+	checks = {}
+	with tempfile.TemporaryDirectory() as directory_temporary:
+		directory_temporary = os.path.realpath(directory_temporary)
+		directory_workspace = os.path.join(directory_temporary, "workspace")
+		directory_configuration = os.path.join(directory_temporary, "configuration")
+		os.makedirs(directory_workspace)
+		os.makedirs(directory_configuration)
+		with open(os.path.join(directory_workspace, "token.txt"), "w") as handle:
+			handle.write(text_token + "\n")
+
+		# small context for a small model
+
+		settings = {"model": arguments.model, "roots": [directory_temporary], "context": 8192, "output": 512, "temperature": 0, "color": "never", "memory": False}
+		with open(os.path.join(directory_configuration, "configuration.json"), "w") as handle:
+			json.dump(settings, handle)
+		environment_process = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(directory_temporary, "data")}
+
+		# an unknown model is refused before any request
+
+		result_missing = subprocess.run([sys.executable, ADA, "-w", directory_workspace, "--model", "missing-model:0b", "-p", "hi"], capture_output=True, text=True, env=environment_process, timeout=120)
+		checks["missing model refused"] = result_missing.returncode == 2 and "Model not found: missing-model:0b" in result_missing.stderr
+
+		# the model decides, so a few attempts
+
+		attempts = []
+		for index_attempt in range(arguments.attempts):
+			result = ada_run(directory_workspace, "Use the read tool on token.txt, then reply with its exact contents and nothing else.", environment_process, seconds_timeout=600)
+			summary = result_summarize(result)
+			tools_used = tools_used_read(os.path.join(directory_temporary, "data", "sessions"))
+			is_passed = summary.get("return_code") == 0 and summary.get("stop_reason") == "done" and "read" in tools_used and text_token in summary.get("answer", "")
+			attempts.append({"attempt": index_attempt + 1, "passed": is_passed, "tools": tools_used, **summary})
+			if is_passed:
+				break
+		checks["tool call read and answered"] = any(entry_attempt["passed"] for entry_attempt in attempts)
+	print(json.dumps({"model": arguments.model, "token": text_token, "checks": checks, "attempts": attempts}, indent=2))
+	sys.exit(0 if all(checks.values()) else 1)
+
 def main():
 
 	# parse arguments and run
@@ -272,8 +321,11 @@ def main():
 	parser_live.add_argument("--expect", default="source/application/sw_main.cpp")
 	parser_live.add_argument("--model")
 	parser_live.add_argument("--cold", action="store_true", help="run `ollama stop MODEL` first")
+	parser_smoke = subparsers.add_parser("smoke")
+	parser_smoke.add_argument("--model", required=True)
+	parser_smoke.add_argument("--attempts", type=int, default=3)
 	arguments = parser.parse_args()
-	benchmark_offline(arguments) if arguments.command == "offline" else benchmark_live(arguments)
+	{"offline": benchmark_offline, "live": benchmark_live, "smoke": benchmark_smoke}[arguments.command](arguments)
 
 if __name__ == "__main__":
 	main()

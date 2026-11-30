@@ -1,7 +1,9 @@
-import json, os, stat, unittest
+import json, os, stat, tempfile, unittest
 from helpers import *  # noqa
 from ada_agent.context import ContextManager, tokens_estimate, messages_repair, messages_validate, result_fact, DIGEST_CHARACTERS, SEED_WEIGHT
 from ada_agent.session import SessionStore, SessionError, PATTERN_ID_SAFE
+from unittest import mock as module_mock
+import ada_agent.session as module_session
 from ada_agent.tools import TOOLS
 
 def exchange_build(index, size=3000):
@@ -354,6 +356,128 @@ class SessionTests(unittest.TestCase):
 			self.assertEqual([entry["id"] for entry in store.sessions_list(environment.directory_workspace)], ["first-1"])
 			self.assertEqual(store.latest_find(environment.directory_workspace), "first-1")
 			self.assertIsNone(store.latest_find("/missing"))
+
+def trash_fake(directory_trash):
+
+	# use to move files aside like gio trash
+
+	def run_fake(command, **arguments):
+
+		# use to move every given path
+
+		for path in command[command.index("--") + 1:]:
+			os.rename(path, os.path.join(directory_trash, os.path.basename(path)))
+		return module_mock.Mock(returncode=0)
+	return run_fake
+
+class SessionIndexTests(unittest.TestCase):
+	def session_add(self, store, workspace, text):
+
+		# use to save one session, ids apart within a second
+
+		session_data = store.session_create(workspace, "example:1")
+		session_data["id"] += "-" + str(len(os.listdir(store.directory)) if os.path.isdir(store.directory) else 0)
+		session_data["messages"] = [{"role": "user", "content": text}]
+		store.session_save(session_data)
+		return session_data
+
+	def test_index_written_on_save(self):
+
+		# use to check the index follows saves
+
+		with Environment() as environment:
+			store = SessionStore(environment.directory_data)
+			session_data = self.session_add(store, environment.directory_workspace, "first request")
+			with open(store.path_index) as handle:
+				entries = json.load(handle)["sessions"]
+			self.assertEqual(entries[session_data["id"]]["preview"], "first request")
+			self.assertEqual(store.sessions_list()[0]["id"], session_data["id"])
+
+	def test_unchanged_files_are_not_read(self):
+
+		# use to check listing reads only changes
+
+		with Environment() as environment:
+			store = SessionStore(environment.directory_data)
+			self.session_add(store, environment.directory_workspace, "one")
+			store.sessions_list()
+
+			# same size and time, unreadable text
+
+			path_session = store.path_build(store.sessions_list()[0]["id"])
+			status_file = os.stat(path_session)
+			with open(path_session, "w") as handle:
+				handle.write("x" * status_file.st_size)
+			os.utime(path_session, ns=(status_file.st_atime_ns, status_file.st_mtime_ns))
+			self.assertEqual([entry["preview"] for entry in store.sessions_list()], ["one"])
+
+	def test_index_rebuilt_and_pruned(self):
+
+		# use to check outside changes are noticed
+
+		with Environment() as environment:
+			store = SessionStore(environment.directory_data)
+			session_first = self.session_add(store, environment.directory_workspace, "one")
+			session_second = self.session_add(store, environment.directory_workspace, "two")
+			os.rename(store.path_index, store.path_index + ".old")
+			self.assertEqual({entry["id"] for entry in store.sessions_list()}, {session_first["id"], session_second["id"]})
+			os.rename(store.path_build(session_first["id"]), os.path.join(environment.directory_data, "moved.json"))
+			self.assertEqual([entry["id"] for entry in store.sessions_list()], [session_second["id"]])
+
+	def test_index_name_is_reserved(self):
+
+		# use to check the index is not a session
+
+		with Environment() as environment:
+			with self.assertRaises(SessionError):
+				SessionStore(environment.directory_data).path_build("index")
+
+	def test_rotation_trashes_the_oldest(self):
+
+		# use to check the count limit
+
+		with Environment() as environment, tempfile.TemporaryDirectory() as directory_trash:
+			store = SessionStore(environment.directory_data, count_keep=2)
+			with module_mock.patch.object(module_session.shutil, "which", return_value="/usr/bin/gio"), module_mock.patch.object(module_session.subprocess, "run", side_effect=trash_fake(directory_trash)):
+				ids_saved = []
+				for index in range(3):
+					session_data = self.session_add(store, environment.directory_workspace, f"request {index}")
+					session_data["updated"] = f"2026-01-0{index + 1}"
+					ids_saved.append(session_data["id"])
+
+					# give each a distinct time
+
+					entries = store.index_load()
+					entries[session_data["id"]]["updated"] = f"2026-01-0{index + 1}T00:00:00"
+					store.index_save(entries)
+
+				# saving again rotates nothing
+
+				store.session_save(session_data)
+			self.assertEqual(sorted(os.listdir(directory_trash)), [ids_saved[0] + ".json"])
+			self.assertEqual({entry["id"] for entry in store.sessions_list()}, set(ids_saved[1:]))
+
+	def test_no_gio_keeps_every_session(self):
+
+		# use to check nothing is lost without gio
+
+		with Environment() as environment:
+			store = SessionStore(environment.directory_data, count_keep=1)
+			with module_mock.patch.object(module_session.shutil, "which", return_value=None):
+				for index in range(3):
+					self.session_add(store, environment.directory_workspace, f"request {index}")
+			self.assertEqual(len(store.sessions_list()), 3)
+
+	def test_zero_keeps_every_session(self):
+
+		# use to check 0 turns rotation off
+
+		with Environment() as environment:
+			store = SessionStore(environment.directory_data, count_keep=0)
+			with module_mock.patch.object(module_session.subprocess, "run", side_effect=AssertionError("trash called")):
+				for index in range(3):
+					self.session_add(store, environment.directory_workspace, f"request {index}")
+			self.assertEqual(len(store.sessions_list()), 3)
 
 if __name__ == "__main__":
 	unittest.main()

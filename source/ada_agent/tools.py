@@ -144,6 +144,14 @@ TYPES_ALIAS = {"python": "py", "javascript": "js", "typescript": "ts", "c++": "c
 
 TOOL_NAMES = [tool["function"]["name"] for tool in TOOLS]
 
+# diff lines a result or question shows
+
+LINES_DIFF = 40
+
+# result note after the user's own version
+
+NOTE_EDITED = "the user changed your proposal before it was written, so the file differs from what you sent; read it again before changing it"
+
 def _integer_clamp(value, default, minimum, maximum):
 
 	# use to read a bounded integer
@@ -188,6 +196,10 @@ class Tools:
 		# approved edit plans
 
 		self._plans_pending: dict[str, dict] = {}
+
+		# user's version of a proposed file
+
+		self._contents_edited: dict[str, str] = {}
 
 		# paths edit and write may change
 
@@ -264,6 +276,10 @@ class Tools:
 
 				result_preflight.update({name_key: value for name_key, value in plan.items() if not name_key.startswith("_")})
 
+				# the whole proposed file for editing
+
+				result_preflight.update({"content": plan["_updated"], "path": str(arguments.get("path") or "")})
+
 				# remember the plan
 
 				self._plans_pending = {self._plan_key(arguments): plan}
@@ -273,6 +289,11 @@ class Tools:
 				# show the diff when replacing
 
 				plan = self._write_plan(arguments)
+
+				# the proposed file for editing
+
+				if isinstance(arguments.get("content"), str):
+					result_preflight.update({"content": arguments["content"], "path": str(arguments.get("path") or "")})
 				if plan:
 					result_preflight["summary"] = f"write {arguments.get('path')}, replacing it ({len(arguments.get('content') or '')} chars)"
 					result_preflight.update({name_key: value for name_key, value in plan.items() if not name_key.startswith("_")})
@@ -744,11 +765,12 @@ class Tools:
 		before, after = text.splitlines(), updated.splitlines()
 		removed = max(0, len(before) - len(after))
 		destructive = any(entry_edit["new"].strip() == "" for entry_edit in edits) or removed >= 20 or (len(before) >= 10 and removed * 2 > len(before))
-		diff = "\n".join(list(difflib.unified_diff(before, after, "a", "b", lineterm="", n=1))[2:42])
+		diff, diff_full = _diff_build(before, after)
 
-		# include the content digest
+		# include the original and its digest
 
-		return {"destructive": destructive, "diff": diff, "notes": notes, "_path": path, "_updated": updated, "_digest": hashlib.sha256(bytes_raw).hexdigest()}
+		return {"destructive": destructive, "diff": diff, "diff_full": diff_full, "notes": notes, "_path": path, "_updated": updated, "_text": text,
+				"_digest": hashlib.sha256(bytes_raw).hexdigest()}
 
 	def _write_plan(self, arguments: dict) -> dict | None:
 
@@ -781,8 +803,14 @@ class Tools:
 		before, after = bytes_raw.decode("utf-8", "replace").splitlines(), content.splitlines()
 		removed = max(0, len(before) - len(after))
 		destructive = content.strip() == "" or removed >= 20 or (len(before) >= 10 and removed * 2 > len(before))
-		diff = "\n".join(list(difflib.unified_diff(before, after, "a", "b", lineterm="", n=1))[2:42])
-		return {"destructive": destructive, "diff": diff, "_path": path, "_digest": hashlib.sha256(bytes_raw).hexdigest()}
+		diff, diff_full = _diff_build(before, after)
+		return {"destructive": destructive, "diff": diff, "diff_full": diff_full, "_path": path, "_digest": hashlib.sha256(bytes_raw).hexdigest()}
+
+	def content_edited_set(self, arguments: dict, text: str) -> None:
+
+		# use to take the user's version of a proposed file
+
+		self._contents_edited = {self._plan_key(arguments): text}
 
 	@staticmethod
 	def _plan_key(arguments: dict) -> str:
@@ -800,11 +828,18 @@ class Tools:
 		# reuse the approved plan
 
 		plan = self._plans_pending.pop(self._plan_key(arguments), None) or self._edit_plan(arguments)
+		text_edited = self._contents_edited.pop(self._plan_key(arguments), None)
 
 		# drop stale plans
 
-		self._plans_pending = {}
+		self._plans_pending, self._contents_edited = {}, {}
 		path = plan["_path"]
+
+		# the user's version replaces the proposal
+
+		if text_edited is not None:
+			diff, diff_full = _diff_build(plan["_text"].splitlines(), text_edited.splitlines())
+			plan = {**plan, "_updated": text_edited, "notes": [], "diff": diff, "diff_full": diff_full}
 
 		# refuse protected paths
 
@@ -835,12 +870,18 @@ class Tools:
 		# replace the file atomically
 
 		_file_replace(self.workspace.root, path, plan["_updated"].encode("utf-8"), mode)
-		added = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("+") and not diff_line.startswith("+++"))
-		dropped = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("-") and not diff_line.startswith("---"))
+
+		# count every changed line
+
+		lines_full = plan.get("diff_full", plan["diff"]).splitlines()
+		added = sum(1 for diff_line in lines_full if diff_line.startswith("+") and not diff_line.startswith("+++"))
+		dropped = sum(1 for diff_line in lines_full if diff_line.startswith("-") and not diff_line.startswith("---"))
 
 		# say when indentation was adjusted
 
 		notes = "".join(f" ({note})" for note in dict.fromkeys(plan.get("notes") or []))
+		if text_edited is not None:
+			notes += f" ({NOTE_EDITED})"
 		return f"edited {self.workspace.path_relativize(path)}: +{added} -{dropped} lines{notes}\n{plan['diff']}"
 
 	# -- write --------------------------------------------------------------
@@ -852,6 +893,13 @@ class Tools:
 		content = arguments.get("content")
 		if not isinstance(content, str):
 			return "error: content must be a string"
+
+		# the user's version replaces the proposal
+
+		text_edited = self._contents_edited.pop(self._plan_key(arguments), None)
+		self._contents_edited = {}
+		text_note = f" ({NOTE_EDITED})" if text_edited is not None else ""
+		content = text_edited if text_edited is not None else content
 		if len(content.encode("utf-8")) > 1_000_000:
 			return "error: content over 1 MB"
 		path = self.workspace.path_resolve(arguments.get("path"), must_exist=False)
@@ -865,7 +913,7 @@ class Tools:
 
 			return f"error: {refusal}; change it yourself outside ADA"
 		if os.path.lexists(path):
-			return self._file_overwrite(arguments, path, content)
+			return self._file_overwrite(arguments, path, content) + text_note
 		parent = os.path.dirname(path)
 		if not Workspace.inside_check(os.path.realpath(parent), self.workspace.root):
 			return "error: path escapes workspace"
@@ -918,7 +966,7 @@ class Tools:
 		# a new file may be changed again
 
 		self._paths_read.add(path)
-		return f"created {self.workspace.path_relativize(path)} ({len(content.splitlines())} lines)"
+		return f"created {self.workspace.path_relativize(path)} ({len(content.splitlines())} lines){text_note}"
 
 	def _file_overwrite(self, arguments: dict, path: str, content: str) -> str:
 
@@ -937,8 +985,12 @@ class Tools:
 		if hashlib.sha256(bytes_raw).hexdigest() != plan["_digest"]:
 			return f"error: {self.workspace.path_relativize(path)} changed while waiting for approval; read it again"
 		_file_replace(self.workspace.root, path, content.encode("utf-8"), mode)
-		added = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("+") and not diff_line.startswith("+++"))
-		dropped = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("-") and not diff_line.startswith("---"))
+
+		# count from what was written
+
+		diff_full = _diff_build(bytes_raw.decode("utf-8", "replace").splitlines(), content.splitlines())[1]
+		added = sum(1 for diff_line in diff_full.splitlines() if diff_line.startswith("+") and not diff_line.startswith("+++"))
+		dropped = sum(1 for diff_line in diff_full.splitlines() if diff_line.startswith("-") and not diff_line.startswith("---"))
 		return f"replaced {self.workspace.path_relativize(path)}: +{added} -{dropped} lines ({len(content.splitlines())} lines now)"
 
 	# -- trash --------------------------------------------------------------
@@ -1400,6 +1452,13 @@ def _shell_argv(arguments: dict) -> list[str] | None:
 	if isinstance(argv, list) and argv and all(isinstance(argument, str) for argument in argv):
 		return list(argv)
 	return None
+
+def _diff_build(before: list[str], after: list[str]) -> tuple[str, str]:
+
+	# use to build the shown and the full diff
+
+	lines_diff = list(difflib.unified_diff(before, after, "a", "b", lineterm="", n=1))[2:]
+	return "\n".join(lines_diff[:LINES_DIFF]), "\n".join(lines_diff)
 
 def plan_render(plan: list[dict]) -> str:
 

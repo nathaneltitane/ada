@@ -20,7 +20,7 @@ thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
 --keep-alive --step-limit --tool-characters --preview-characters --preload-seconds --host --color --approvals --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
---prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout
+--prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout --sessions-keep
 --web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
@@ -41,6 +41,13 @@ The built-in `verify` checks only run after an edit, write or shell change in th
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
+`d` shows the whole diff when the first 30 lines leave some out, then asks again. `e` (file changes, with `VISUAL` or `EDITOR` set)
+opens the proposed file in the editor through a draft in the cache folder: saving it unchanged is a yes, a changed draft is written
+instead of the proposal and the model is told to read the file again; an editor that fails asks again. Neither is kept as always.
+`/model` lists the installed models from Ollama's `/api/tags` and refuses one that is not installed (a missing tag means `latest`);
+`--model` is checked the same way at start. When Ollama does not answer, `/model` sets it with a warning and `--model` is not checked.
+With color on, answers are styled as they stream: headings, bold, inline code, bullets, quotes, and code blocks with keywords,
+strings, numbers and comments highlighted; code lines are not wrapped. Model reasoning and color off stay plain text.
 
 ## Tools (16 offered by default, about 2,025 tokens estimated; 21 with every optional tool, about 2,310)
 
@@ -140,7 +147,7 @@ Trusted directories: `roots` lists the directories ADA may work in. Starting ADA
 for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
-Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout verify ignore`.
+Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
@@ -171,6 +178,9 @@ pruning events. The session block is left out while it matches the last request.
 `~/.local/share/ada/sessions/<id>.json` (0600, atomic writes), one per workspace run, validated against the workspace on resume.
 Interrupted tool exchanges are repaired on load. Persisted: user/assistant/tool messages including tool outputs (so source snippets
 the agent read are on disk), statistics. Not persisted: system prompt, model reasoning. Nothing from other sessions is injected.
+Each file stays bounded by the context, since pruning trims the saved messages too. `sessions_keep` (default 100, `0` keeps all) caps
+the count: saving a new session past it sends the oldest to the Trash through gio, never the current one, and keeps them all without gio.
+`sessions/index.json` holds one summary per session, so `/sessions` and `--resume latest` read only files that changed since.
 
 ## Tests and benchmarks
 

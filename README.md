@@ -59,7 +59,7 @@ After changing code, ADA runs your tests before it says it is done. If it skips 
 
 **Asks before anything risky ↴**
 
-Reading is free, but writing, running commands and committing follow rules you set. You see the exact change before you say yes, and that exact change is what gets written.
+Reading is free, but writing, running commands and committing follow rules you set. You see the exact change before you say yes, and that exact change is what gets written. You can open the whole diff, or fix the change in your own editor first and have your version written instead.
 
 **Nothing gets deleted ↴**
 
@@ -124,6 +124,18 @@ ADA retries when Ollama hiccups, catches tool calls the model wrote as plain tex
 **Finds mistakes without running code ↴**
 
 When a language server is installed, ADA asks it for errors and warnings in a file before it reports back.
+
+**Easy to read answers ↴**
+
+Answers show headings, bold text, lists and code blocks with colors for keywords, text and comments, right in the terminal.
+
+**Picks only models you have ↴**
+
+Switching models with `/model` lists the ones Ollama has installed and refuses a name it does not know, so a typo never ends in a failed request.
+
+**Sessions that stay tidy ↴**
+
+ADA keeps your last 100 sessions and sends older ones to the Trash, and lists them quickly from a small index instead of opening every file.
 
 **Reads pictures ↴**
 

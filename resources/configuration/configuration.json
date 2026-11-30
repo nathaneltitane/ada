@@ -67,6 +67,11 @@
 
 	// "request_timeout": 600,
 
+	// most saved sessions kept; when a new one is saved past it the oldest go to the Trash through gio (--sessions-keep)
+	// range: 0 or more; 0 keeps every session, without gio every session is kept
+
+	// "sessions_keep": 100,
+
 	// ── directories ──────────────────────────────────────────────────────────
 
 	// trusted directories: ADA only works inside these and asks before adding one (--root adds one for a run)

@@ -1,6 +1,25 @@
 # Changelog
 
 ## 2026-11-30
+- Answers are styled as they stream when color is on (`render.py`): headings without their marks, bold, inline code, bullets as `•`, quotes as `│`,
+  and fenced code blocks highlighted by language (keywords, strings, numbers, comments with `#`, `//` or `--`); code lines are not wrapped and
+  markers left open end with the line. Reasoning and color off stay plain.
+- Approval prompt: `d` shows the whole diff when the 30 lines shown leave some out (plans now carry `diff_full`); `e` opens the proposed file
+  of an `edit` or `write` in `VISUAL` or `EDITOR` through `cache/approval-draft<extension>`. An unchanged draft is a yes, a changed one is written
+  instead of the proposal (still checked against the approved digest) with a result note telling the model to read the file again, and a failed
+  editor asks again. Neither is ever kept as always. Line counts in `edit` and `write` results now come from the whole diff, not the first 40 lines.
+- `/model` checks the name against Ollama's `/api/tags` (a missing tag means `latest`) and lists the installed models; an unknown one is refused
+  with the installed names and `ollama pull`. When Ollama does not answer it is set with a warning. `--model` is checked the same way at start.
+- Sessions: `sessions/index.json` keeps a summary per session (updated, workspace, preview, modification time, size), so `/sessions` and
+  `--resume latest` read only files that changed; files that vanished drop out. New setting `sessions_keep` (100, `0` keeps all,
+  `--sessions-keep`): saving a new session past it sends the oldest to the Trash through gio, never the current one; without gio all are kept.
+  `index` is no longer a valid session name.
+- `Terminal` no longer takes the unused `approve` argument.
+- Python 3.9 is the stated and checked minimum: the launcher refuses older versions, and tests check that the launcher, `install.sh`, README and
+  USAGE agree and that every source parses with the 3.9 grammar.
+- CI runs the tests on Python 3.9 to 3.14, and a smoke job installs Ollama, pulls `qwen2.5:1.5b` and runs `benchmark.py smoke`: a missing model is
+  refused, and a real `read` tool call returns a file's token (up to 3 attempts, each reported). Releases wait for both.
+- Benchmark session readers skip `index.json`. Stale bytecode of removed modules was cleared from the repository.
 - `grep`: `context`, `before` and `after` (0 to 10) show lines around matches as `path-N- text` beside `path:N: text`, with `--` between groups;
   `mode` `files` lists matching files and `count` counts matches per file; `type` takes file types such as `py,c,js` (with aliases such as
   `python`, `markdown`); the 10-matches-per-file cap is now said in the footer. With `rg` on the path, ripgrep picks the matching files first

@@ -3,6 +3,12 @@
 import os
 import sys
 
+# oldest python that runs ada, as in install.sh
+
+VERSION_PYTHON = (3, 9)
+if sys.version_info < VERSION_PYTHON:
+	sys.exit(f"ada: error: Python {VERSION_PYTHON[0]}.{VERSION_PYTHON[1]} or newer required, this is {sys.version_info[0]}.{sys.version_info[1]}")
+
 directory_launcher = os.path.dirname(os.path.realpath(__file__))
 for directory_candidate in (os.environ.get("ADA_LIBRARY", ""),
 				  os.path.join(directory_launcher, "source"),

@@ -11,25 +11,66 @@ permissions:
 jobs:
   unittest:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest supported Python to the newest
+        python-version: [ "3.9", "3.10", "3.11", "3.12", "3.13", "3.14" ]
     steps:
     - uses: actions/checkout@v4
 
     - uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
+        python-version: ${{ matrix.python-version }}
 
     - name: Install bubblewrap
       run: sudo apt-get update && sudo apt-get install --yes bubblewrap libglib2.0-bin
 
     - name: Run tests
-      run: python3 -B -W ignore -m unittest discover -s source/testing
+      run: python -B -W ignore -m unittest discover -s source/testing
 
     - name: Run offline benchmark
-      run: python3 benchmarks/benchmark.py offline --files 2000
+      run: python -B benchmarks/benchmark.py offline --files 2000
+
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      # small enough for a runner, steady with tools
+      NAME_MODEL: qwen2.5:1.5b
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install bubblewrap
+      run: sudo apt-get update && sudo apt-get install --yes bubblewrap libglib2.0-bin
+
+    - name: Install Ollama
+      run: |
+        curl --fail --silent --show-error --location https://ollama.com/install.sh | sh
+        # the service may not start on a runner
+        if ! curl --silent --fail http://127.0.0.1:11434/api/tags > /dev/null
+        then
+          nohup ollama serve > "${RUNNER_TEMP}/ollama.log" 2>&1 &
+        fi
+        for index_wait in $(seq 1 30)
+        do
+          curl --silent --fail http://127.0.0.1:11434/api/tags > /dev/null && break
+          sleep 2
+        done
+        ollama --version
+
+    - name: Pull model
+      run: ollama pull "${NAME_MODEL}"
+
+    - name: Run smoke check
+      run: python -B benchmarks/benchmark.py smoke --model "${NAME_MODEL}"
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [ unittest ]
+    needs: [ unittest, smoke ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
