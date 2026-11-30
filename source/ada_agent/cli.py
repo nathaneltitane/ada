@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 
-from . import __version__, config as module_configuration, memory as module_memory, permissions as module_permissions
+from . import __version__, config as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import COLOR_MARKER, INDENT, detail_format, marker_build
@@ -609,6 +609,10 @@ def main(argv: list[str] | None = None) -> int:
 		configuration, warnings = configuration_open(None)
 		for warning in warnings:
 			message_print("warning", warning)
+
+		# context 0 takes the model's own
+
+		module_ollama.context_resolve(configuration)
 		interface = Terminal(configuration, interactive=is_interactive)
 		agent = Agent(configuration, None, None, interface, "")
 		return configuration, None, "none in a chat", interface, agent
@@ -641,6 +645,10 @@ def main(argv: list[str] | None = None) -> int:
 		system, system_source, sources = instructions_load(configuration, workspace.root)
 		for warning in warnings:
 			message_print("warning", warning)
+
+		# context 0 takes the model's own
+
+		module_ollama.context_resolve(configuration)
 		interface = Terminal(configuration, interactive=is_interactive)
 		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate(), module_configuration.memory_locate()), policy, interface, system)
 		return configuration, workspace, ", ".join([system_source] + sources), interface, agent
@@ -932,6 +940,10 @@ def main(argv: list[str] | None = None) -> int:
 				elif command == "/model":
 					if rest:
 						configuration["model"] = rest
+
+						# context 0 follows the new model
+
+						agent.context.limit = module_ollama.context_resolve(configuration)
 						interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
 					else:
 						print(f"Model: {configuration['model']}")
@@ -945,7 +957,10 @@ def main(argv: list[str] | None = None) -> int:
 						print(f"Memory ({state}): {directory_memory}\n\n{index or '(empty: ADA saves topics as you correct it, or type /memory <topic>)'}")
 				elif command == "/config":
 					print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
-					print(json.dumps({key: value for key, value in configuration.items() if key != "system"}, indent=1))
+
+					# settings only, not what ADA worked out
+
+					print(json.dumps({key: value for key, value in configuration.items() if key not in ("system", "context_auto", "output_set")}, indent=1))
 				else:
 					interface.message_show("error", f"Not a command: {command}. Type '/help' to see them all.")
 				continue

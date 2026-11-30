@@ -18,9 +18,15 @@ Startup measured at about 0.06 s (`ada --version`).
 ## Request flow
 1. `run_turn` appends the user message. Each step: prune if the calibrated estimate exceeds `prune_at`; one streaming `/api/chat` call;
    append the assistant message; for each structured tool call: `preflight` (summary, destructive flag, policy args) -> `Policy.decide` ->
-   (ask) -> run -> clip for the model -> append the tool message.
-2. Stops on: a reply without tool calls, `max_steps`, output limit, context exhaustion, or interrupt. Each stop reason is reported.
-3. Loop guard: the third identical tool call in a turn is refused with an instruction to change approach.
+   (ask) -> run -> clip for the model -> append the tool message. Arguments that are not a JSON object come back as an error quoting them.
+   Tool calls written in the answer text (`<tool_call>` JSON, `<function=…>` blocks, or a bare JSON call) are read and run; an unreadable one
+   gets up to two requests to send it again.
+2. Stops on: a reply without tool calls, `max_steps` (followed by one pass without tools that reports what is done and left), output limit,
+   context exhaustion, two refusals in a run with no one to approve, or interrupt. Each stop reason is reported.
+3. Loop guards: the third identical tool call in a turn is refused, and a tool that failed three times on the same target (path, pattern,
+   command) is refused for the rest of the request.
+4. Ollama requests are tried again up to three times (after 1, 3 and 8 seconds) when the service cannot be reached, answers 500 to 504, or
+   drops before any output; a full `request_timeout` is not repeated.
 
 ## Prompt and cache design
 Rules + memory instructions and index (up to `memory_index_chars`, about 600 tokens at the default 2000) + project file (up to
@@ -29,11 +35,12 @@ Built once per session (again on `/cd` and `/reset`) and ordered identically on 
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no repository map, no per-turn metadata. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
-Initial overhead without memory or project file is an estimate (chars/3.5): about 1,120 tokens. Measure the real figure with `bench.py live` (benchmark A, `prompt_tokens_sum`).
+Initial overhead without memory or project file is an estimate (chars/3.5): about 1,630 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
-`estimate_tokens` (chars/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. Pruning order: (1) replace old tool
-results (all but the last two) with a one-line stub, (2) drop whole old turns, leaving one digest of earlier user requests, (3) stub more of
+`estimate_tokens` (chars/3.5) is calibrated by the measured `prompt_eval_count` when it is plausible. `prune_at` and `prune_to` are shares
+of the prompt budget (context minus `output`), the same limit the hard stop uses. Pruning order: (1) replace old tool
+results (all but the last two) with a one-line stub, (2) drop whole old turns, putting a digest of earlier user requests at the top of the kept request, so user and assistant messages keep alternating, (3) stub more of
 the current turn's results. The current user request is never touched. Assistant tool-call messages are never separated from their results.
 If it still does not fit, the turn stops with an explicit "context exhausted" message.
 Note: if Ollama's `prompt_eval_count` excludes cached prompt tokens, measured counts can be lower than the true prompt size; ADA then

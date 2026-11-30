@@ -425,7 +425,10 @@ def _project_identify(workspace: Workspace, budget_s: float) -> dict:
 	names = []
 	if lang_count.get("Python"):
 		names.append("py_syntax")
-	if any(build_entry.get("system") == "python" for build_entry in builds) and any(path_relative.startswith(("tests/", "test/")) for path_relative in files):
+
+	# python test files anywhere, build file or not
+
+	if lang_count.get("Python") and any(re.match(r"(test_.*|.*_test)\.py$", os.path.basename(path_relative)) or path_relative.startswith(("tests/", "test/")) for path_relative in files):
 		names.append("pytest")
 	if any(build_entry["system"] == "cargo" for build_entry in builds):
 		names += ["cargo_check", "cargo_test"]
@@ -455,5 +458,9 @@ def summary_render(information: dict) -> str:
 		lines.append(f" {rank}. {candidate['path']} score={candidate['score']} [{'; '.join(candidate['evidence'])}]")
 	if information["tests"]:
 		lines.append("test manifests: " + ", ".join(information["tests"]))
-	lines.append("verify names: " + ", ".join(information["verify"]))
+
+	# configured checks are marked
+
+	configured = information.get("verify_configured") or []
+	lines.append("verify names: " + ", ".join(name + (" (configured)" if name in configured else "") for name in information["verify"]))
 	return "\n".join(lines)

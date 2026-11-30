@@ -24,7 +24,7 @@ and no copy of the 0.1 `ada` source**. Anything needing those was not run. Nothi
 | StudWorx entry-point benchmark without hints (D) | **Not run.** Deterministic `project` ranking passes on a synthetic repo; whether the model then reports the right file is unmeasured |
 | Controlled development task (E), context endurance (F) | Plumbing passed with a scripted model; **not run with the real model** |
 
-## Measured here (`benchmarks/bench.py offline`, 2 vCPU sandbox, 20,000-file synthetic Git repo)
+## Measured here (`benchmarks/benchmark.py offline`, 2 vCPU sandbox, 20,000-file synthetic Git repo)
 Startup 0.06 s. `project` cold 0.38 s, cached ~0 s. `list` 1 ms. `glob **/*.cpp` 0.06 s. `grep` over all 20,000 files 0.5 s.
 Raw file: `benchmarks/results/offline-*.json`.
 
@@ -34,5 +34,5 @@ The real number depends on Qwen's tokenizer and chat template; benchmark A repor
 ADA 0.2 is expected to be above 0.1's 603 because it exposes 10 tools instead of 4.
 
 ## To produce the real numbers
-`python3 benchmarks/bench.py live --repo /path/to/repository --cold` (needs Ollama and bubblewrap). Compare complete-request `wall_s`
+`python3 benchmarks/benchmark.py live --repository /path/to/repository --cold` (needs Ollama and bubblewrap). Compare complete-request `wall_s`
 (not final-pass timings) against the 0.1 and OpenCode figures in the spec, which only cover the final pass or are not strictly comparable.

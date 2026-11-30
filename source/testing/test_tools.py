@@ -160,9 +160,9 @@ class FilesystemTests(unittest.TestCase):
 			self.assertIn("line cut", environment.tools.tool_run("read", {"path": "long.txt"}))
 			self.assertIn("beyond end", environment.tools.tool_run("read", {"path": "big.txt", "start": 5000}))
 
-	def test_write_creates_never_overwrites(self):
+	def test_write_creates_and_refuses_unread(self):
 
-		# use to check write creates never overwrites
+		# use to check write creates and refuses unread files
 
 		with Environment({"old.txt": "keep"}) as environment:
 			self.assertIn("created", environment.tools.tool_run("write", {"path": "new/dir/f.py", "content": "a\nb\n"}))
@@ -177,6 +177,8 @@ class FilesystemTests(unittest.TestCase):
 
 		with Environment({"f.py": "a = 1\nb = 2\nb = 2\n"}) as environment:
 			os.chmod(environment.path_join("f.py"), 0o750)
+			self.assertIn("read f.py before editing", environment.tools.tool_run("edit", {"path": "f.py", "old": "a = 1", "new": "a = 10"}))
+			environment.tools.tool_run("read", {"path": "f.py"})
 			self.assertIn("matches 2 places", environment.tools.tool_run("edit", {"path": "f.py", "old": "b = 2", "new": "b = 3"}))
 			self.assertIn("not found", environment.tools.tool_run("edit", {"path": "f.py", "old": "zzz", "new": "q"}))
 			self.assertIn("whitespace", environment.tools.tool_run("edit", {"path": "f.py", "old": "a   =   1", "new": "q"}))
@@ -192,6 +194,7 @@ class FilesystemTests(unittest.TestCase):
 
 		with Environment() as environment:
 			open(environment.path_join("w.txt"), "wb").write(b"one\r\ntwo\r\n")
+			environment.tools.tool_run("read", {"path": "w.txt"})
 			environment.tools.tool_run("edit", {"path": "w.txt", "old": "one\ntwo", "new": "uno\ndos"})
 			self.assertEqual(open(environment.path_join("w.txt"), "rb").read(), b"uno\r\ndos\r\n")
 			original = os.replace
@@ -210,6 +213,7 @@ class FilesystemTests(unittest.TestCase):
 
 		body = "\n".join(f"item{index:03d}" for index in range(60)) + "\n"
 		with Environment({"f.txt": body}) as environment:
+			environment.tools.tool_run("read", {"path": "f.txt"})
 			small = environment.tools.call_preflight("edit", {"path": "f.txt", "old": "item001", "new": "itemX"})
 			self.assertFalse(small["destructive"])
 			empty = environment.tools.call_preflight("edit", {"path": "f.txt", "old": "item001", "new": ""})
@@ -218,6 +222,62 @@ class FilesystemTests(unittest.TestCase):
 			big = environment.tools.call_preflight("edit", {"path": "f.txt", "old": chunk, "new": "item010"})
 			self.assertTrue(big["destructive"])
 			self.assertIn("-item011", big["diff"])
+
+	def test_edit_whitespace_tolerant(self):
+
+		# use to check tabs against spaces apply in file style
+
+		with Environment({"t.py": "def f():\n\tif x:\n\t\treturn 1\n\treturn 2\n"}) as environment:
+			environment.tools.tool_run("read", {"path": "t.py"})
+			out = environment.tools.tool_run("edit", {"path": "t.py", "old": "    if x:\n        return 1\n", "new": "    if x:\n        y = 1\n        return y\n"})
+			self.assertIn("indentation kept", out)
+			self.assertEqual(open(environment.path_join("t.py")).read(), "def f():\n\tif x:\n\t\ty = 1\n\t\treturn y\n\treturn 2\n")
+
+	def test_edit_replace_all_and_several(self):
+
+		# use to check replace all and several edits
+
+		with Environment({"f.py": "a = 1\nb = 1\nb = 1\n"}) as environment:
+			environment.tools.tool_run("read", {"path": "f.py"})
+			self.assertIn("edited", environment.tools.tool_run("edit", {"path": "f.py", "old": "b = 1", "new": "b = 2", "replace_all": True}))
+			self.assertEqual(open(environment.path_join("f.py")).read(), "a = 1\nb = 2\nb = 2\n")
+
+			# one failing edit leaves the file alone
+
+			out = environment.tools.tool_run("edit", {"path": "f.py", "edits": [{"old": "a = 1", "new": "a = 3"}, {"old": "zzz", "new": "q"}]})
+			self.assertIn("edit 2 of 2", out)
+			self.assertEqual(open(environment.path_join("f.py")).read(), "a = 1\nb = 2\nb = 2\n")
+			out = environment.tools.tool_run("edit", {"path": "f.py", "edits": [{"old": "a = 1", "new": "a = 3"}, {"old": "b = 2\nb = 2", "new": "b = 4"}]})
+			self.assertIn("edited", out)
+			self.assertEqual(open(environment.path_join("f.py")).read(), "a = 3\nb = 4\n")
+			self.assertIn("non-empty list", environment.tools.tool_run("edit", {"path": "f.py", "edits": []}))
+
+	def test_write_replaces_read_file(self):
+
+		# use to check write replaces only a file it read
+
+		body = "\n".join(f"line{index}" for index in range(30)) + "\n"
+		with Environment({"r.txt": body}) as environment:
+			os.chmod(environment.path_join("r.txt"), 0o640)
+			self.assertIn("read it before replacing", environment.tools.tool_run("write", {"path": "r.txt", "content": "x\n"}))
+			environment.tools.tool_run("read", {"path": "r.txt"})
+			preflight = environment.tools.call_preflight("write", {"path": "r.txt", "content": "x\n"})
+			self.assertEqual(preflight["caution"], "this replaces the whole file")
+			self.assertTrue(preflight["destructive"])
+			self.assertIn("-line5", preflight["diff"])
+			small = environment.tools.call_preflight("write", {"path": "r.txt", "content": body + "more\n"})
+			self.assertFalse(small["destructive"])
+			self.assertIn("replaced r.txt", environment.tools.tool_run("write", {"path": "r.txt", "content": body + "more\n"}))
+			self.assertEqual(open(environment.path_join("r.txt")).read(), body + "more\n")
+			self.assertEqual(stat.S_IMODE(os.stat(environment.path_join("r.txt")).st_mode), 0o640)
+
+			# a change after approval is refused
+
+			arguments = {"path": "r.txt", "content": "y\n"}
+			environment.tools.call_preflight("write", arguments)
+			open(environment.path_join("r.txt"), "w").write("outside\n")
+			self.assertIn("changed while waiting", environment.tools.tool_run("write", arguments))
+			self.assertEqual(open(environment.path_join("r.txt")).read(), "outside\n")
 
 class GitToolTests(unittest.TestCase):
 	def test_status_diff_log_and_no_secret_leak(self):
@@ -370,6 +430,7 @@ class ApprovedDiffTests(unittest.TestCase):
 
 		with Environment({"a.txt": "one\n"}) as environment:
 			arguments = {"path": "a.txt", "old": "one", "new": "two"}
+			environment.tools.tool_run("read", {"path": "a.txt"})
 
 			# approve then run
 
@@ -386,6 +447,7 @@ class ApprovedDiffTests(unittest.TestCase):
 
 		with Environment({"a.txt": "one\n"}) as environment:
 			arguments = {"path": "a.txt", "old": "one", "new": "two"}
+			environment.tools.tool_run("read", {"path": "a.txt"})
 
 			# approve the plan
 

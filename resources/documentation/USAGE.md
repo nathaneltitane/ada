@@ -48,8 +48,8 @@ never for writable or destructive operations). Remove a line there to be asked a
 | project | languages, build manifests, ranked entry points with evidence, verify names (cached) | allow |
 | list / glob / grep | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored dirs | allow |
 | read | numbered line ranges, explicit truncation, binary rejected; a file with more than one hard link asks first | allow |
-| edit | one exact, unique match; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
-| write | new files only | allow |
+| edit | file read first; one exact, unique match (a leading tabs/spaces difference is applied in the file's own indentation), `replace_all`, or several `edits` all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
+| write | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile | allow (replacing asks) |
 | trash | moves files or folders to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused | ask |
 | git | status, diff, log (hooks/pagers/external diff disabled), commit with named paths | allow / commit asks / push denied |
 | shell | argv array in Bubblewrap, no network, workspace read-only unless `write` | ask |
@@ -104,6 +104,10 @@ is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in config.json (0.1 compatible) > `system.md` > built-in.
 Existing 0.1 keys (`model context output roots max_steps tool_chars system`) are unchanged.
 New keys: `threads think host temperature keep_alive preview_chars verbosity color approvals system_file memory memory_index_chars project_file project_file_chars shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_mb sandbox_processes protected_paths prune_at prune_to request_timeout verify ignore`.
+`context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
+when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
+`temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
+settings still come from the model file, so plain `ollama run` can answer differently.
 `threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model).
 `think` is `true`, `false` or `null` (the model decides).
 
@@ -135,8 +139,8 @@ the agent read are on disk), stats. Not persisted: system prompt, model reasonin
 
 ```bash
 python3 -W ignore -m unittest discover -s source/testing          # 178 tests; bubblewrap tests skip without it
-python3 benchmarks/bench.py offline                      # deterministic tools, no model
-python3 benchmarks/bench.py live --repo /path/to/repository --cold   # A-F against your Ollama
+python3 benchmarks/benchmark.py offline                      # deterministic tools, no model
+python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-F against your Ollama
 ```
 
 `live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.

@@ -11,9 +11,14 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from ada_agent import config as module_configuration  # noqa: E402
+from ada_agent import ollama as module_ollama  # noqa: E402
 from ada_agent import permissions as module_permissions  # noqa: E402
 from ada_agent.filesystem import Workspace  # noqa: E402
 from ada_agent.tools import Tools  # noqa: E402
+
+# no waiting between tries in tests
+
+module_ollama.RETRY_DELAYS = (0, 0, 0)
 
 def tree_make(root: str, files: dict) -> None:
 
@@ -93,11 +98,12 @@ def environment_protect(environment, paths_relative: list) -> None:
 
 class MockOllama:
 
-	def __init__(self, script):
+	def __init__(self, script, parameters=""):
 
-		# use to script chat replies
+		# use to script chat replies - model settings answer separately
 
 		self.script, self.requests = list(script), []
+		self.parameters, self.shows = parameters, []
 		outer = self
 
 		# scripted chat handler
@@ -114,6 +120,15 @@ class MockOllama:
 				# use to do post
 
 				body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+
+				# model settings never use the script
+
+				if self.path == "/api/show":
+					outer.shows.append(body)
+					self.send_response(200)
+					self.end_headers()
+					self.wfile.write(json.dumps({"parameters": outer.parameters}).encode())
+					return
 				outer.requests.append(body)
 				if not outer.script:
 					self.send_response(500)

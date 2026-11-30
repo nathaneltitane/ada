@@ -9,13 +9,17 @@ from typing import Any
 
 from . import jsonc as module_jsonc
 from .messages import detail_format
+from .ollama import CONTEXT_FALLBACK
 
 
 DEFAULTS: dict[str, Any] = {
 	"model": "qwen3-coder:30b",
 	"host": "http://127.0.0.1:11434",
-	"context": 16384,
-	"output": 512,
+
+	# context in tokens, 0 reads the model's own
+
+	"context": 0,
+	"output": 4096,
 	"temperature": 0.1,
 	"keep_alive": -1,
 
@@ -27,7 +31,7 @@ DEFAULTS: dict[str, Any] = {
 
 	"think": None,
 	"roots": [],
-	"max_steps": 12,
+	"max_steps": 50,
 
 	# warm-up countdown, 0 turns it off
 
@@ -102,7 +106,7 @@ INT_KEYS = ("context", "output", "max_steps", "tool_chars", "preview_chars", "ve
 # settings the command line sets, with their kind and help
 
 PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
-	"context": ("number", "context window in tokens"),
+	"context": ("number", "context window in tokens, 0 reads the model's own"),
 	"output": ("number", "longest answer in tokens"),
 	"temperature": ("decimal", "sampling temperature, 0 keeps answers steady"),
 	"threads": ("number", "processor threads, 0 keeps the model's own"),
@@ -233,8 +237,9 @@ def configuration_validate(configuration: dict) -> list[str]:
 		value = configuration.get(key)
 		if isinstance(value, bool) or not isinstance(value, int) or value < 0:
 			problems.append(f"'{key}' must be a whole number of 0 or more")
-	if isinstance(configuration.get("context"), int) and configuration["context"] < 512:
-		problems.append("'context' must be at least 512")
+	if isinstance(configuration.get("context"), int) and 0 < configuration["context"] < 512:
+		problems.append("'context' must be 0 or at least 512")
+
 	if isinstance(configuration.get("max_steps"), int) and configuration["max_steps"] < 1:
 		problems.append("'max_steps' must be at least 1")
 	for key in ("output", "shell_timeout", "request_timeout", "search_timeout"):
@@ -305,6 +310,17 @@ def configuration_load(workspace: str | None = None, overrides: dict | None = No
 	problems = configuration_validate(configuration)
 	if problems:
 		raise ConfigError("Settings invalid: " + ", ".join(problems) + ".")
+
+	# 0 reads the model's own once ollama answers
+
+	configuration["context_auto"] = configuration["context"] == 0
+	if configuration["context_auto"]:
+		configuration["context"] = CONTEXT_FALLBACK
+
+	# answers keep half the context for the prompt
+
+	configuration["output_set"] = configuration["output"]
+	configuration["output"] = min(configuration["output"], configuration["context"] // 2)
 	return configuration, warnings
 
 def configuration_save(values: dict) -> str:

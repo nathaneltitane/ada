@@ -19,30 +19,80 @@ from .sandbox import bounded_run, sandboxed_run
 
 # stable schemas for prompt cache
 
-def _schema_function(name, desc, props, req=()):
+def _schema_function(name, description, properties, required=()):
 
 	# use to describe one tool
 
-	return {"type": "function", "function": {"name": name, "description": desc,
-			"parameters": {"type": "object", "properties": props, "required": list(req)}}}
+	return {"type": "function", "function": {"name": name, "description": description,
+			"parameters": {"type": "object", "properties": properties, "required": list(required)}}}
 
-_S, _I, _B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
+def _parameter(kind: str, description: str, **extra) -> dict:
+
+	# use to describe one parameter
+
+	return {"type": kind, "description": description, **extra}
+
+# plain parameter kinds
+
+PARAMETER_STRING, PARAMETER_INTEGER, PARAMETER_BOOLEAN = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
+PARAMETER_LIST = {"type": "array", "items": PARAMETER_STRING}
+
 TOOLS = [
-	_schema_function("project", "Languages, build files, ranked entry points, verify names.", {}),
-	_schema_function("list", "List a directory.", {"path": _S, "depth": _I, "limit": _I}),
-	_schema_function("glob", "Find files by glob (**/*.cpp).", {"pattern": _S, "path": _S, "limit": _I, "all": _B}, ["pattern"]),
-	_schema_function("grep", "Regex search: path:line:text.", {"pattern": _S, "path": _S, "include": _S, "limit": _I, "ignore_case": _B, "fixed": _B, "all": _B}, ["pattern"]),
-	_schema_function("read", "Read numbered lines.", {"path": _S, "start": _I, "lines": _I}, ["path"]),
-	_schema_function("edit", "Replace one exact occurrence.", {"path": _S, "old": _S, "new": _S}, ["path", "old", "new"]),
-	_schema_function("write", "Create a new file.", {"path": _S, "content": _S}, ["path", "content"]),
-	_schema_function("trash", "Move paths to the trash; the only removal.", {"paths": {"type": "array", "items": _S}}, ["paths"]),
-	_schema_function("git", "Git status/diff/log/commit.", {"op": {"type": "string", "enum": ["status", "diff", "log", "commit"]}, "path": _S, "n": _I, "staged": _B, "message": _S, "paths": {"type": "array", "items": _S}}, ["op"]),
-	_schema_function("shell", "Run argv in sandbox (no network).", {"argv": {"type": "array", "items": _S}, "write": _B, "timeout": _I}, ["argv"]),
-	_schema_function("verify", "Run a named check; no name = built-ins.", {"name": _S}),
-	_schema_function("memory", "User's saved rules: list, read, save, forget.",
-					 {"op": {"type": "string", "enum": ["list", "read", "save", "forget"]}, "name": _S, "description": _S,
-					  "kind": {"type": "string", "enum": ["user", "feedback", "project", "reference"]}, "keywords": _S, "content": _S}, ["op"]),
+	_schema_function("project",
+		"Workspace overview: languages, build files, entry points and the check names verify accepts. Call it first in an unfamiliar workspace.", {}),
+	_schema_function("list",
+		"List a folder with sizes. Use glob to find files by name.", {
+			"path": PARAMETER_STRING, "depth": _parameter("integer", "levels, 1 to 4"), "limit": PARAMETER_INTEGER,
+		}),
+	_schema_function("glob",
+		"Find files by name. Example: {\"pattern\": \"**/*_test.py\"}", {
+			"pattern": PARAMETER_STRING, "path": PARAMETER_STRING, "limit": PARAMETER_INTEGER, "all": _parameter("boolean", "include ignored folders"),
+		}, ["pattern"]),
+	_schema_function("grep",
+		"Search file contents with a Python regular expression; returns path:line: text. "
+		"Example: {\"pattern\": \"def parse_\", \"include\": \"*.py\"}", {
+			"pattern": PARAMETER_STRING, "path": PARAMETER_STRING, "include": _parameter("string", "file glob"), "limit": PARAMETER_INTEGER,
+			"ignore_case": PARAMETER_BOOLEAN, "fixed": _parameter("boolean", "plain text pattern"), "all": _parameter("boolean", "include ignored folders"),
+		}, ["pattern"]),
+	_schema_function("read",
+		"Read a text file with line numbers, at most 400 lines per call; the footer gives the next start. "
+		"Read a file before editing or replacing it. Example: {\"path\": \"main.py\", \"start\": 120, \"lines\": 80}", {
+			"path": PARAMETER_STRING, "start": PARAMETER_INTEGER, "lines": PARAMETER_INTEGER,
+		}, ["path"]),
+	_schema_function("edit",
+		"Replace text in a file read first. old must match once, copied from read without line numbers; "
+		"a match differing only in tabs or spaces is applied with the file's indentation. "
+		"edits applies several replacements, all or none. Example: {\"path\": \"a.py\", \"old\": \"return x + 1\", \"new\": \"return x + 2\"}", {
+			"path": PARAMETER_STRING, "old": _parameter("string", "exact text, enough lines to be unique"), "new": PARAMETER_STRING,
+			"replace_all": _parameter("boolean", "replace every occurrence"),
+			"edits": {"type": "array", "items": {"type": "object", "properties": {"old": PARAMETER_STRING, "new": PARAMETER_STRING, "replace_all": PARAMETER_BOOLEAN}, "required": ["old", "new"]}},
+		}, ["path"]),
+	_schema_function("write",
+		"Create a file, or replace a whole file read first (asks). Prefer edit for partial changes.", {
+			"path": PARAMETER_STRING, "content": _parameter("string", "complete file content"),
+		}, ["path", "content"]),
+	_schema_function("trash", "Move files or folders to the trash; the only way to remove anything. Asks first.", {"paths": PARAMETER_LIST}, ["paths"]),
+	_schema_function("git", "Git status, diff, log, or commit of named paths. No push.", {
+			"op": {"type": "string", "enum": ["status", "diff", "log", "commit"]},
+			"path": PARAMETER_STRING, "n": PARAMETER_INTEGER, "staged": PARAMETER_BOOLEAN, "message": PARAMETER_STRING, "paths": _parameter("array", "files to add before commit", items=PARAMETER_STRING),
+		}, ["op"]),
+	_schema_function("shell",
+		"Run one command in a sandbox without network; no pipes or redirects. The workspace is read only unless write is true (asks). "
+		"Example: {\"argv\": [\"python3\", \"-m\", \"pytest\", \"-q\"]}", {
+			"argv": PARAMETER_LIST, "write": PARAMETER_BOOLEAN, "timeout": _parameter("integer", "seconds, at most 600"),
+		}, ["argv"]),
+	_schema_function("verify",
+		"Run a check by name, configured ones from project first. Run after every change, before the final answer; no name runs syntax and diff checks.", {
+			"name": PARAMETER_STRING,
+		}),
+	_schema_function("memory", "The user's saved rules between sessions. Save when the user states a lasting rule or correction.", {
+			"op": {"type": "string", "enum": ["list", "read", "save", "forget"]},
+			"name": _parameter("string", "lowercase-hyphenated topic"), "description": PARAMETER_STRING,
+			"kind": {"type": "string", "enum": ["user", "feedback", "project", "reference"]},
+			"keywords": PARAMETER_STRING, "content": PARAMETER_STRING,
+		}, ["op"]),
 ]
+
 TOOL_NAMES = [tool["function"]["name"] for tool in TOOLS]
 
 def _integer_clamp(value, default, minimum, maximum):
@@ -75,6 +125,10 @@ class Tools:
 		# approved edit plans
 
 		self._plans_pending: dict[str, dict] = {}
+
+		# files read or written, the only ones edit and write may change
+
+		self._paths_read: set[str] = set()
 
 	def _limits_build(self) -> dict:
 
@@ -127,6 +181,15 @@ class Tools:
 				self._plans_pending = {self._plan_key(arguments): plan}
 			elif name == "write":
 				out["summary"] = f"write {arguments.get('path')} ({len(arguments.get('content') or '')} chars)"
+
+				# replacing a file shows its diff and asks
+
+				plan = self._write_plan(arguments)
+				if plan:
+					out["summary"] = f"write {arguments.get('path')}, replacing it ({len(arguments.get('content') or '')} chars)"
+					out.update({key: value for key, value in plan.items() if not key.startswith("_")})
+					out["caution"] = "this replaces the whole file"
+					self._plans_pending = {self._plan_key(arguments): plan}
 			elif name == "trash":
 				paths = arguments.get("paths")
 				out["summary"] = "trash " + (" ".join(map(str, paths))[:200] if isinstance(paths, list) else "?")
@@ -191,7 +254,14 @@ class Tools:
 
 		# use to identify the project
 
-		return module_project.summary_render(module_project.project_identify(self.workspace, self.directory_data))
+		information = dict(module_project.project_identify(self.workspace, self.directory_data))
+
+		# configured checks come first
+
+		names_configured = sorted(self.configuration.get("verify", {}))
+		information["verify"] = names_configured + [name for name in information["verify"] if name not in names_configured]
+		information["verify_configured"] = names_configured
+		return module_project.summary_render(information)
 
 	# -- list ---------------------------------------------------------------
 
@@ -357,6 +427,10 @@ class Tools:
 				if start <= total < start + count:
 					text = line.rstrip("\r\n")
 					out.append(f"{total}\t{text[:500]}" + ("…[line cut]" if len(text) > 500 else ""))
+
+		# edit and write may now change it
+
+		self._paths_read.add(path)
 		if total == 0:
 			return "(empty file)"
 		if start > total:
@@ -369,14 +443,33 @@ class Tools:
 
 	def _edit_plan(self, arguments: dict, preview: bool = False) -> dict:
 
-		# use to plan an exact replacement
+		# use to plan one or several replacements
 
 		path = self.workspace.path_resolve(arguments.get("path"))
-		old, new = arguments.get("old"), arguments.get("new")
-		if not (isinstance(old, str) and isinstance(new, str)) or old == "":
-			raise PathError("old and new must be strings; old must be non-empty")
+		edits = arguments.get("edits")
+
+		# a single replacement is a list of one
+
+		if edits is None:
+			edits = [{"old": arguments.get("old"), "new": arguments.get("new"), "replace_all": arguments.get("replace_all")}]
+		if not isinstance(edits, list) or not edits or not all(isinstance(item, dict) for item in edits):
+			raise PathError("edits must be a non-empty list of objects with old and new")
+		for item in edits:
+			if not (isinstance(item.get("old"), str) and isinstance(item.get("new"), str)) or item["old"] == "":
+				raise PathError("old and new must be strings; old must be non-empty")
 		if not os.path.isfile(path) or binary_check(path):
 			raise PathError("not an editable text file")
+
+		# refuse protected paths before anything else
+
+		refusal = self.workspace.change_check(path)
+		if refusal:
+			raise PathError(f"{refusal}; change it yourself outside ADA")
+
+		# the old text must come from the file
+
+		if path not in self._paths_read:
+			raise PathError(f"read {self.workspace.path_relativize(path)} before editing it, then copy old from what read shows")
 
 		# open without following links
 
@@ -386,27 +479,66 @@ class Tools:
 		# decode errors become results
 
 		text = raw.decode("utf-8")
-		crlf = "\r\n" in text
-		if crlf and "\r" not in old:
-			old, new = old.replace("\n", "\r\n"), new.replace("\n", "\r\n")
-		count = text.count(old)
-		if count != 1:
-			hint = ""
-			if count == 0:
-				squeezed = re.sub(r"\s+", " ", old).strip()
-				if squeezed and squeezed in re.sub(r"\s+", " ", text):
-					hint = " (a match exists that differs only in whitespace; copy exact text from read)"
-				raise PathError(f"old text not found{hint}")
-			raise PathError(f"old text matches {count} places; include more surrounding lines")
-		updated = text.replace(old, new, 1)
+
+		# windows line ends are worked on as plain ones
+
+		is_crlf = "\r\n" in text and text.count("\n") == text.count("\r\n")
+		working = text.replace("\r\n", "\n") if is_crlf else text
+		notes = []
+		for index, item in enumerate(edits, 1):
+			old, new = (item["old"].replace("\r\n", "\n"), item["new"].replace("\r\n", "\n")) if is_crlf else (item["old"], item["new"])
+			try:
+				working, note = _replacement_apply(working, old, new, _boolean_parse(item.get("replace_all")))
+			except PathError as error:
+
+				# name the failing replacement of several
+
+				raise PathError(f"edit {index} of {len(edits)}: {error}" if len(edits) > 1 else str(error))
+			if note:
+				notes.append(note)
+		updated = working.replace("\n", "\r\n") if is_crlf else working
 		before, after = text.splitlines(), updated.splitlines()
-		removed = max(0, len(old.splitlines()) - len(new.splitlines()))
-		destructive = new.strip() == "" or removed >= 20 or (len(before) >= 10 and removed * 2 > len(before))
+		removed = max(0, len(before) - len(after))
+		destructive = any(item["new"].strip() == "" for item in edits) or removed >= 20 or (len(before) >= 10 and removed * 2 > len(before))
 		diff = "\n".join(list(difflib.unified_diff(before, after, "a", "b", lineterm="", n=1))[2:42])
 
 		# include the content digest
 
-		return {"destructive": destructive, "diff": diff, "_path": path, "_updated": updated, "_digest": hashlib.sha256(raw).hexdigest()}
+		return {"destructive": destructive, "diff": diff, "notes": notes, "_path": path, "_updated": updated, "_digest": hashlib.sha256(raw).hexdigest()}
+
+	def _write_plan(self, arguments: dict) -> dict | None:
+
+		# use to plan replacing a whole file - none for a new file
+
+		content = arguments.get("content")
+		if not isinstance(content, str):
+			return None
+		path = self.workspace.path_resolve(arguments.get("path"), must_exist=False)
+		if not os.path.lexists(path):
+			return None
+
+		# refuse protected paths before anything else
+
+		refusal = self.workspace.change_check(path)
+		if refusal:
+			raise PathError(f"{refusal}; change it yourself outside ADA")
+		if os.path.islink(path) or not os.path.isfile(path) or binary_check(path):
+			raise PathError(f"{self.workspace.path_relativize(path)} is not a regular text file; write replaces only those")
+
+		# the model must know what it replaces
+
+		if path not in self._paths_read:
+			raise PathError(f"{self.workspace.path_relativize(path)} exists; read it before replacing it, or use edit")
+
+		# open without following links
+
+		with os.fdopen(file_open(self.workspace.root, path), "rb") as handle:
+			raw = handle.read()
+		before, after = raw.decode("utf-8", "replace").splitlines(), content.splitlines()
+		removed = max(0, len(before) - len(after))
+		destructive = content.strip() == "" or removed >= 20 or (len(before) >= 10 and removed * 2 > len(before))
+		diff = "\n".join(list(difflib.unified_diff(before, after, "a", "b", lineterm="", n=1))[2:42])
+		return {"destructive": destructive, "diff": diff, "_path": path, "_digest": hashlib.sha256(raw).hexdigest()}
 
 	@staticmethod
 	def _plan_key(arguments: dict) -> str:
@@ -461,7 +593,11 @@ class Tools:
 		_file_replace(self.workspace.root, path, plan["_updated"].encode("utf-8"), mode)
 		added = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("+") and not diff_line.startswith("+++"))
 		dropped = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("-") and not diff_line.startswith("---"))
-		return f"edited {self.workspace.path_relativize(path)}: +{added} -{dropped} lines\n{plan['diff']}"
+
+		# say when indentation was adjusted
+
+		notes = "".join(f" ({note})" for note in dict.fromkeys(plan.get("notes") or []))
+		return f"edited {self.workspace.path_relativize(path)}: +{added} -{dropped} lines{notes}\n{plan['diff']}"
 
 	# -- write --------------------------------------------------------------
 
@@ -485,7 +621,7 @@ class Tools:
 
 			return f"error: {refusal}; change it yourself outside ADA"
 		if os.path.lexists(path):
-			return f"error: {self.workspace.path_relativize(path)} exists; use edit (write never overwrites)"
+			return self._file_overwrite(arguments, path, content)
 		parent = os.path.dirname(path)
 		if not Workspace.inside_check(os.path.realpath(parent), self.workspace.root):
 			return "error: path escapes workspace"
@@ -534,7 +670,32 @@ class Tools:
 			# release the held parent
 
 			os.close(descriptor_parent)
+
+		# a new file may be changed again
+
+		self._paths_read.add(path)
 		return f"created {self.workspace.path_relativize(path)} ({len(content.splitlines())} lines)"
+
+	def _file_overwrite(self, arguments: dict, path: str, content: str) -> str:
+
+		# use to replace a whole file that was read
+
+		# reuse the approved plan
+
+		plan = self._plans_pending.pop(self._plan_key(arguments), None) or self._write_plan(arguments)
+		self._plans_pending = {}
+
+		# keep the mode and compare against the approved digest
+
+		with os.fdopen(file_open(self.workspace.root, path), "rb") as handle:
+			raw = handle.read()
+			mode = os.fstat(handle.fileno()).st_mode & 0o7777
+		if hashlib.sha256(raw).hexdigest() != plan["_digest"]:
+			return f"error: {self.workspace.path_relativize(path)} changed while waiting for approval; read it again"
+		_file_replace(self.workspace.root, path, content.encode("utf-8"), mode)
+		added = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("+") and not diff_line.startswith("+++"))
+		dropped = sum(1 for diff_line in plan["diff"].splitlines() if diff_line.startswith("-") and not diff_line.startswith("---"))
+		return f"replaced {self.workspace.path_relativize(path)}: +{added} -{dropped} lines ({len(content.splitlines())} lines now)"
 
 	# -- trash --------------------------------------------------------------
 
@@ -776,6 +937,87 @@ class Tools:
 			return ""
 		real = self.workspace.path_resolve(path)
 		return "" if real == self.workspace.root else self.workspace.path_relativize(real)
+
+def _indent_width(line: str) -> int:
+
+	# use to measure leading whitespace with tabs as 4
+
+	width = 0
+	for character in line:
+		if character == "\t":
+			width += 4 - width % 4
+		elif character == " ":
+			width += 1
+		else:
+			break
+	return width
+
+def _line_key(line: str) -> str:
+
+	# use to compare lines without their whitespace
+
+	return line.strip()
+
+def _indentation_match(text: str, old: str, new: str) -> str | None:
+
+	# use to apply a replacement whose only difference is whitespace
+
+	lines_text, lines_old, lines_new = text.split("\n"), old.split("\n"), new.split("\n")
+
+	# a final line end belongs to both sides
+
+	if len(lines_old) > 1 and lines_old[-1] == "":
+		lines_old.pop()
+		if len(lines_new) > 1 and lines_new[-1] == "":
+			lines_new.pop()
+	keys_old = [_line_key(line) for line in lines_old]
+	if not any(keys_old):
+		return None
+	count_old = len(lines_old)
+	matches = [index for index in range(len(lines_text) - count_old + 1)
+			   if all(_line_key(lines_text[index + offset]) == keys_old[offset] for offset in range(count_old))]
+	if len(matches) != 1:
+		return None
+	index = matches[0]
+	block = lines_text[index:index + count_old]
+
+	# shift from the first line with text
+
+	first = next(offset for offset, key in enumerate(keys_old) if key)
+	shift = _indent_width(block[first]) - _indent_width(lines_old[first])
+	is_tabs = any(line.startswith("\t") for line in block)
+	lines_out = []
+	for line in lines_new:
+		if not line.strip():
+			lines_out.append("")
+			continue
+
+		# the file's own indentation style
+
+		width = max(0, _indent_width(line) + shift)
+		indentation = "\t" * (width // 4) + " " * (width % 4) if is_tabs else " " * width
+		lines_out.append(indentation + line.lstrip(" \t"))
+	return "\n".join(lines_text[:index] + lines_out + lines_text[index + count_old:])
+
+def _replacement_apply(text: str, old: str, new: str, is_all: bool) -> tuple[str, str]:
+
+	# use to apply one replacement and say how it matched
+
+	count = text.count(old)
+	if count == 1 or (is_all and count > 1):
+		return text.replace(old, new) if is_all else text.replace(old, new, 1), ""
+	if count > 1:
+		raise PathError(f"old text matches {count} places; include more surrounding lines, or set replace_all to change them all")
+
+	# tabs against spaces still apply
+
+	updated = _indentation_match(text, old, new)
+	if updated is not None:
+		return updated, "matched ignoring whitespace, indentation kept as in the file"
+	squeezed = re.sub(r"\s+", " ", old).strip()
+	if squeezed and squeezed in re.sub(r"\s+", " ", text):
+		raise PathError("old text not found; a match differing only in whitespace spans several places or breaks lines differently, copy exact lines from read")
+	raise PathError("old text not found; read the file again and copy the exact lines")
 
 def _size_format(n: int) -> str:
 

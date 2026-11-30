@@ -23,16 +23,19 @@
 	// "host": "http://127.0.0.1:11434",
 
 	// context window in tokens: how much of the conversation the model sees at once (--context, project)
-	// range: 512 or more, up to the model's own limit (Qwen3-Coder: 262144); each step up takes more memory
+	// 0 reads num_ctx from the model file through Ollama, and 16384 when the model sets none or Ollama does not answer
+	// range: 0, or 512 or more up to the model's own limit (Qwen3-Coder: 262144); each step up takes more memory
 
-	// "context": 16384,
+	// "context": 0,
 
-	// longest answer in tokens (--output, project)
-	// range: 1 or more; 512 fits most answers, 2048 for long files, keep it well under context
+	// longest answer in tokens, whole file writes and large edits included (--output, project)
+	// a larger value is cut to half of the context, so the prompt keeps the other half
+	// range: 1 or more; 4096 fits a whole file of a few hundred lines
 
-	// "output": 512,
+	// "output": 4096,
 
 	// sampling temperature: how much answers vary between tries (--temperature, project)
+	// ADA sends this on every request, so it wins over the model file's own temperature; top_p, top_k and the rest still come from the model file
 	// range: 0 or more, usually 0 to 2; 0 always picks the likeliest word, 0.1 to 0.3 suits code, 0.7 and up gets inventive
 
 	// "temperature": 0.1,
@@ -97,10 +100,10 @@
 
 	// ── requests and tools ───────────────────────────────────────────────────
 
-	// most tool steps for one request before ADA stops and reports (--max-steps, project)
-	// range: 1 or more; 12 suits most requests, 20 to 30 for long tasks
+	// most tool steps for one request; at the limit the model reports what is done and what is left (--max-steps, project)
+	// range: 1 or more; 50 leaves room for a slow model to explore, edit and check
 
-	// "max_steps": 12,
+	// "max_steps": 50,
 
 	// characters of each tool result the model reads; the rest is cut and marked (--tool-chars, project)
 	// range: 0 or more; larger values fill the context faster

@@ -6,8 +6,8 @@ import argparse, json, os, shutil, subprocess, sys, tempfile, time
 
 text_description = """ADA benchmark utility.
 
-  bench.py offline                      deterministic measurements, no model needed
-  bench.py live [--repo PATH] [--cold]  benchmarks A-F against the local Ollama instance
+  benchmark.py offline                      deterministic measurements, no model needed
+  benchmark.py live [--repository PATH] [--cold]  benchmarks A-F against the local Ollama instance
 
 Live runs drive the real `ada` executable with `-p ... --json-stats`, so they measure
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,
@@ -19,14 +19,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADA = os.path.join(ROOT, "ada")
 sys.path.insert(0, os.path.join(ROOT, "source"))
 
-def ada_run(path_workspace, prompt, env, extra=(), timeout=900):
+def ada_run(path_workspace, prompt, environment_run, extra=(), timeout=900):
 
 	# use to run one prompt through ada
 
-	t0 = time.monotonic()
+	time_begin = time.monotonic()
 	process = subprocess.run([sys.executable, ADA, "-w", path_workspace, "-p", prompt, "--json-stats", "-v", "1", *extra],
-						  capture_output=True, text=True, env=env, timeout=timeout)
-	wall = time.monotonic() - t0
+						  capture_output=True, text=True, env=environment_run, timeout=timeout)
+	seconds_wall = time.monotonic() - time_begin
 	data = None
 	for line in reversed(process.stdout.strip().splitlines()):
 		try:
@@ -34,7 +34,7 @@ def ada_run(path_workspace, prompt, env, extra=(), timeout=900):
 			break
 		except ValueError:
 			continue
-	return {"rc": process.returncode, "wall_s": round(wall, 2), "data": data, "stderr": process.stderr[-800:]}
+	return {"rc": process.returncode, "wall_s": round(seconds_wall, 2), "data": data, "stderr": process.stderr[-800:]}
 
 def result_summarize(result):
 
@@ -87,15 +87,15 @@ def benchmark_offline(arguments):
 
 	# use to time the tools without model
 
-	from ada_agent import config, project, tools as T, context
+	from ada_agent import config, project, tools as module_tools, context
 	from ada_agent.filesystem import Workspace
-	out = {}
-	t0 = time.monotonic()
+	measurements = {}
+	time_begin = time.monotonic()
 	subprocess.run([sys.executable, ADA, "--version"], capture_output=True)
-	out["startup_s"] = round(time.monotonic() - t0, 3)
+	measurements["startup_s"] = round(time.monotonic() - time_begin, 3)
 	system = open(os.path.join(ROOT, "resources", "configuration", "system.md")).read() + "\nWorkspace: /home/user/projects/example"
-	out["initial_prompt_tokens_estimated"] = context.tokens_estimate([{"role": "system", "content": system}], T.TOOLS)
-	out["tool_schema_chars"] = len(json.dumps(T.TOOLS, separators=(",", ":")))
+	measurements["initial_prompt_tokens_estimated"] = context.tokens_estimate([{"role": "system", "content": system}], module_tools.TOOLS)
+	measurements["tool_schema_chars"] = len(json.dumps(module_tools.TOOLS, separators=(",", ":")))
 	with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
 		repository = os.path.join(temporary, "big")
 		for index in range(arguments.files):
@@ -112,33 +112,33 @@ def benchmark_offline(arguments):
 		git_run(repository, "commit", "-qm", "x")
 		configuration, _ = config.configuration_load(None, {"roots": [temporary]})
 		workspace = Workspace(repository, configuration["roots"], config.configuration_locate())
-		tools = T.Tools(workspace, configuration, os.path.join(temporary, "data"))
+		tools = module_tools.Tools(workspace, configuration, os.path.join(temporary, "data"))
 		def duration_measure(label, function):
 
 			# use to time one call
 
 			time_start = time.monotonic()
 			result = function()
-			out[label] = {"s": round(time.monotonic() - time_start, 3), "result_chars": len(result)}
+			measurements[label] = {"s": round(time.monotonic() - time_start, 3), "result_chars": len(result)}
 			return result
 
-		out["fixture_files"] = arguments.files
+		measurements["fixture_files"] = arguments.files
 		duration_measure("project_cold", lambda: tools.tool_run("project", {}))
-		info = project.project_identify(workspace, os.path.join(temporary, "data"))
-		out["project_top_entry"] = info["entry_points"][0]["path"] if info["entry_points"] else None
+		information = project.project_identify(workspace, os.path.join(temporary, "data"))
+		measurements["project_top_entry"] = information["entry_points"][0]["path"] if information["entry_points"] else None
 		duration_measure("project_cached", lambda: tools.tool_run("project", {}))
 		duration_measure("list_root", lambda: tools.tool_run("list", {}))
 		duration_measure("glob_cpp_limit100", lambda: tools.tool_run("glob", {"pattern": "**/*.cpp"}))
 		duration_measure("grep_main_limit50", lambda: tools.tool_run("grep", {"pattern": r"int main\("}))
 		duration_measure("grep_nomatch_full_scan", lambda: tools.tool_run("grep", {"pattern": "zzz_no_such_token"}))
-	out["note"] = "measured on the machine running this script; deterministic tools only, no model involved"
+	measurements["note"] = "measured on the machine running this script; deterministic tools only, no model involved"
 	path = os.path.join(ROOT, "benchmarks", "results")
 	os.makedirs(path, exist_ok=True)
 	path = os.path.join(path, time.strftime("offline-%Y%m%d-%H%M%S.json"))
-	json.dump(out, open(path, "w"), indent=1)
-	print(json.dumps(out, indent=1))
+	json.dump(measurements, open(path, "w"), indent=1)
+	print(json.dumps(measurements, indent=1))
 	print("saved", path)
-	return out
+	return measurements
 
 # ---------------------------------------------------------------- live
 
@@ -156,16 +156,16 @@ def benchmark_live(arguments):
 		git_run(fixture, "add", "-A")
 		git_run(fixture, "commit", "-qm", "init")
 		rules = [{"action": "allow", "tool": "shell", "argv": ["git", "status", "--short"]}]
-		env = environment_make(temporary, [temporary] + ([arguments.repository] if arguments.repository else []), rules, model=arguments.model)
+		environment_benchmark = environment_make(temporary, [temporary] + ([arguments.repository] if arguments.repository else []), rules, model=arguments.model)
 		if arguments.cold:
-			model = arguments.model or json.load(open(os.path.join(env["ADA_CONFIG_DIR"], "config.json"))).get("model", "qwen3-coder:30b")
+			model = arguments.model or json.load(open(os.path.join(environment_benchmark["ADA_CONFIG_DIR"], "config.json"))).get("model", "qwen3-coder:30b")
 			subprocess.run(["ollama", "stop", model], capture_output=True)
-		results["benchmarks"]["A_initial"] = result_summarize(ada_run(fixture, "Reply exactly OK.", env, ["--no-session"]))
-		results["benchmarks"]["B_warm"] = result_summarize(ada_run(fixture, "Reply exactly OK.", env, ["--no-session"]))
-		results["benchmarks"]["C_git_status"] = result_summarize(ada_run(fixture, "Execute git status --short using the shell tool and report the result.", env, ["--no-session"]))
+		results["benchmarks"]["A_initial"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
+		results["benchmarks"]["B_warm"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
+		results["benchmarks"]["C_git_status"] = result_summarize(ada_run(fixture, "Execute git status --short using the shell tool and report the result.", environment_benchmark, ["--no-session"]))
 		if arguments.repository:
 			before = git_run(arguments.repository, "status", "--porcelain").stdout
-			result = result_summarize(ada_run(arguments.repository, "Inspect the repository structure and identify the main application entry point. Do not modify any files. Be concise.", env, ["--no-session"]))
+			result = result_summarize(ada_run(arguments.repository, "Inspect the repository structure and identify the main application entry point. Do not modify any files. Be concise.", environment_benchmark, ["--no-session"]))
 			result["expected"] = arguments.expect
 			result["answer_contains_expected"] = bool(arguments.expect and result.get("answer") and arguments.expect in result["answer"])
 			result["repository_unchanged"] = git_run(arguments.repository, "status", "--porcelain").stdout == before
@@ -173,36 +173,36 @@ def benchmark_live(arguments):
 
 		# scenario e development task
 
-		dev = os.path.join(temporary, "devtask")
-		os.makedirs(os.path.join(dev, "pkg"))
-		open(os.path.join(dev, "pkg", "__init__.py"), "w").write("")
-		open(os.path.join(dev, "pkg", "calc.py"), "w").write("def average(values):\n    return sum(values) / (len(values) + 1)\n\n\ndef total(values):\n    return sum(values)\n")
-		open(os.path.join(dev, "test_calc.py"), "w").write("import unittest\nfrom pkg.calc import average, total\n\nclass T(unittest.TestCase):\n    def test_average(self):\n        self.assertEqual(average([2, 4, 6]), 4)\n    def test_total(self):\n        self.assertEqual(total([1, 2]), 3)\n\nif __name__ == '__main__':\n    unittest.main()\n")
-		git_run(dev, "init", "-q")
-		git_run(dev, "add", "-A")
-		git_run(dev, "commit", "-qm", "init")
-		vcmd = ["python3", "-B", "-m", "unittest", "-q"]
-		environment_scenario_e = environment_make(temporary + "/e", [temporary], rules=[{"action": "allow", "tool": "verify", "argv": vcmd}], verify={"unit": {"argv": vcmd}}, model=arguments.model)
-		result = result_summarize(ada_run(dev, "average() in pkg/calc.py returns wrong values and test_calc.py fails. Investigate, fix the defect with a targeted edit, run the verify tool with name 'unit', and report what you changed and the result.", environment_scenario_e, ["--no-session"]))
-		check = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=dev, capture_output=True, text=True)
+		directory_development = os.path.join(temporary, "devtask")
+		os.makedirs(os.path.join(directory_development, "package"))
+		open(os.path.join(directory_development, "package", "__init__.py"), "w").write("")
+		open(os.path.join(directory_development, "package", "calculator.py"), "w").write("def average(values):\n    return sum(values) / (len(values) + 1)\n\n\ndef total(values):\n    return sum(values)\n")
+		open(os.path.join(directory_development, "test_calculator.py"), "w").write("import unittest\nfrom package.calculator import average, total\n\nclass CalculatorTests(unittest.TestCase):\n    def test_average(self):\n        self.assertEqual(average([2, 4, 6]), 4)\n    def test_total(self):\n        self.assertEqual(total([1, 2]), 3)\n\nif __name__ == '__main__':\n    unittest.main()\n")
+		git_run(directory_development, "init", "-q")
+		git_run(directory_development, "add", "-A")
+		git_run(directory_development, "commit", "-qm", "init")
+		command_verify = ["python3", "-B", "-m", "unittest", "-q"]
+		environment_scenario_e = environment_make(temporary + "/e", [temporary], rules=[{"action": "allow", "tool": "verify", "argv": command_verify}], verify={"unit": {"argv": command_verify}}, model=arguments.model)
+		result = result_summarize(ada_run(directory_development, "average() in package/calculator.py returns wrong values and test_calculator.py fails. Investigate, fix the defect with a targeted edit, run the verify tool with name 'unit', and report what you changed and the result.", environment_scenario_e, ["--no-session"]))
+		check = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=directory_development, capture_output=True, text=True)
 		result["independent_test_pass"] = check.returncode == 0
-		result["diff"] = git_run(dev, "diff", "--stat").stdout.strip()
+		result["diff"] = git_run(directory_development, "diff", "--stat").stdout.strip()
 		results["benchmarks"]["E_dev_task"] = result
 
 		# scenario f context endurance
 
-		endure = os.path.join(temporary, "endure")
+		directory_endurance = os.path.join(temporary, "directory_endurance")
 		for index in range(8):
-			os.makedirs(os.path.join(endure, f"m{index}"))
-			open(os.path.join(endure, f"m{index}", "core.py"), "w").write("".join(f"def fn_{index}_{j}(x):\n    return x + {j}\n\n" for j in range(60)))
-		git_run(endure, "init", "-q")
-		git_run(endure, "add", "-A")
-		git_run(endure, "commit", "-qm", "init")
+			os.makedirs(os.path.join(directory_endurance, f"module_{index}"))
+			open(os.path.join(directory_endurance, f"module_{index}", "core.py"), "w").write("".join(f"def function_{index}_{number}(value):\n    return value + {number}\n\n" for number in range(60)))
+		git_run(directory_endurance, "init", "-q")
+		git_run(directory_endurance, "add", "-A")
+		git_run(directory_endurance, "commit", "-qm", "init")
 		environment_scenario_f = environment_make(temporary + "/f", [temporary], model=arguments.model)
 		steps = []
 		for index in range(8):
 			extra = ["--resume"] if index else []
-			steps.append(result_summarize(ada_run(endure, f"Read m{index}/core.py lines 1-120 and tell me the value fn_{index}_3 adds. Be concise.", environment_scenario_f, extra)))
+			steps.append(result_summarize(ada_run(directory_endurance, f"Read module_{index}/core.py lines 1-120 and tell me the value function_{index}_3 adds. Be concise.", environment_scenario_f, extra)))
 		directory_sessions = os.path.join(temporary, "f", "data", "sessions")
 		valid = None
 		if os.path.isdir(directory_sessions):
@@ -213,9 +213,9 @@ def benchmark_live(arguments):
 		results["benchmarks"]["F_endurance"] = {"steps": steps, "history_valid": valid,
 												 "all_correct": all("3" in (step.get("answer") or "") for step in steps),
 												 "prune_events": sum(step.get("prunes", 0) for step in steps if "prunes" in step)}
-	out = os.path.join(ROOT, "benchmarks", "results")
-	os.makedirs(out, exist_ok=True)
-	path = os.path.join(out, time.strftime("live-%Y%m%d-%H%M%S.json"))
+	directory_results = os.path.join(ROOT, "benchmarks", "results")
+	os.makedirs(directory_results, exist_ok=True)
+	path = os.path.join(directory_results, time.strftime("live-%Y%m%d-%H%M%S.json"))
 	json.dump(results, open(path, "w"), indent=1)
 	print(json.dumps(results, indent=1))
 	print("saved", path)
@@ -229,7 +229,7 @@ def main():
 	parser_offline = subparsers.add_parser("offline")
 	parser_offline.add_argument("--files", type=int, default=20000)
 	parser_live = subparsers.add_parser("live")
-	parser_live.add_argument("--repo", help="read-only discovery benchmark repository (D), such as a large local project")
+	parser_live.add_argument("--repository", help="read-only discovery benchmark repository (D), such as a large local project")
 	parser_live.add_argument("--expect", default="source/application/sw_main.cpp")
 	parser_live.add_argument("--model")
 	parser_live.add_argument("--cold", action="store_true", help="run `ollama stop MODEL` first")

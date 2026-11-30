@@ -1,7 +1,7 @@
 import json, os, unittest
 from helpers import *  # noqa
 from ada_agent.agent import Agent, text_clip
-from ada_agent import ollama as O
+from ada_agent import ollama as module_ollama
 from ada_agent.context import messages_validate
 
 def agent_make(environment, script, interface=None, **configuration_override):
@@ -23,14 +23,14 @@ class OllamaTransportTests(unittest.TestCase):
 			mock = MockOllama([chunks_text("Hel", "lo", pe=618, ev=2)])
 			environment.configuration["host"] = mock.url
 			seen = []
-			message, fin = O.chat_request(environment.configuration, [{"role": "user", "content": "hi", "_private": 1}], [], seen.append)
+			message, fin = module_ollama.chat_request(environment.configuration, [{"role": "user", "content": "hi", "_private": 1}], [], seen.append)
 			mock.close()
 			self.assertEqual(seen, ["Hel", "lo"])
 			self.assertEqual(message["content"], "Hello")
 			self.assertEqual(fin["prompt_eval_count"], 618)
 			req = mock.requests[0]
 			self.assertTrue(req["stream"])
-			self.assertEqual(req["options"], {"num_ctx": 16384, "num_predict": 512, "temperature": 0.1})
+			self.assertEqual(req["options"], {"num_ctx": 16384, "num_predict": 4096, "temperature": 0.1})
 			self.assertEqual(req["keep_alive"], -1)
 			self.assertNotIn("_private", req["messages"][0])
 
@@ -41,7 +41,7 @@ class OllamaTransportTests(unittest.TestCase):
 		with Environment() as environment:
 			mock = MockOllama([chunks_call(("read", {"path": "a"}), ("grep", {"pattern": "x"}))])
 			environment.configuration["host"] = mock.url
-			message, _ = O.chat_request(environment.configuration, [], [], None)
+			message, _ = module_ollama.chat_request(environment.configuration, [], [], None)
 			mock.close()
 			self.assertEqual([call["function"]["name"] for call in message["tool_calls"]], ["read", "grep"])
 
@@ -51,16 +51,16 @@ class OllamaTransportTests(unittest.TestCase):
 
 		with Environment() as environment:
 			environment.configuration["host"] = "http://127.0.0.1:1"
-			with self.assertRaises(O.OllamaError) as cm:
-				O.chat_request(environment.configuration, [], [], None)
+			with self.assertRaises(module_ollama.OllamaError) as cm:
+				module_ollama.chat_request(environment.configuration, [], [], None)
 			self.assertIn("Ollama not reachable", str(cm.exception))
 			mock = MockOllama([(404, {"error": "model 'x' not found"}), [{"message": {"content": "partial"}, "done": False}]])
 			environment.configuration["host"] = mock.url
-			with self.assertRaises(O.OllamaError) as cm:
-				O.chat_request(environment.configuration, [], [], None)
+			with self.assertRaises(module_ollama.OllamaError) as cm:
+				module_ollama.chat_request(environment.configuration, [], [], None)
 			self.assertIn("ollama pull", str(cm.exception))
-			with self.assertRaises(O.OllamaError) as cm:
-				O.chat_request(environment.configuration, [], [], None)
+			with self.assertRaises(module_ollama.OllamaError) as cm:
+				module_ollama.chat_request(environment.configuration, [], [], None)
 			self.assertIn("stopped before the end", str(cm.exception))
 			mock.close()
 
@@ -198,7 +198,7 @@ class AgentLoopTests(unittest.TestCase):
 
 		with Environment({"a.py": "x = 1\n"}, git=True) as environment:
 			script = [chunks_call(("project", {}), ("glob", {"pattern": "*.py"}), ("grep", {"pattern": "x"}), ("git", {"op": "status"}), ("write", {"path": "n.txt", "content": "h"}),
-							("edit", {"path": "a.py", "old": "x = 1", "new": "x = 2"})), chunks_text("done")]
+							("read", {"path": "a.py"}), ("edit", {"path": "a.py", "old": "x = 1", "new": "x = 2"})), chunks_text("done")]
 			agent, mock, interface = agent_make(environment, script)
 			agent.turn_run("go")
 			mock.close()
@@ -212,13 +212,26 @@ class AgentLoopTests(unittest.TestCase):
 
 		body = "\n".join(f"item{index:03d}" for index in range(40)) + "\n"
 		with Environment({"f.txt": body}) as environment:
-			script = [chunks_call(("edit", {"path": "f.txt", "old": "item005", "new": ""})), chunks_text("x")]
+			script = [chunks_call(("read", {"path": "f.txt"}), ("edit", {"path": "f.txt", "old": "item005", "new": ""})), chunks_text("x")]
 			agent, mock, interface = agent_make(environment, script, StubInterface(["no"]))
 			agent.turn_run("go")
 			mock.close()
 			self.assertEqual(len(interface.asked), 1)
 			self.assertIn("destructive", interface.asked[0][1])
 			self.assertIn("item005", open(environment.path_join("f.txt")).read())
+
+	def test_write_over_file_asks(self):
+
+		# use to check replacing a file asks even when write is allowed
+
+		with Environment({"a.py": "x = 1\n"}) as environment:
+			script = [chunks_call(("read", {"path": "a.py"}), ("write", {"path": "a.py", "content": "x = 2\n"})), chunks_text("done")]
+			agent, mock, interface = agent_make(environment, script, StubInterface(["yes"]))
+			agent.turn_run("go")
+			mock.close()
+			self.assertEqual(len(interface.asked), 1)
+			self.assertIn("replaces the whole file", interface.asked[0][1])
+			self.assertEqual(open(environment.path_join("a.py")).read(), "x = 2\n")
 
 	def test_tool_result_truncated_for_model_and_counted(self):
 
@@ -256,7 +269,12 @@ class AgentLoopTests(unittest.TestCase):
 			result = agent.turn_run("go")
 			mock.close()
 			self.assertIn("the most allowed", result["stop"])
-			self.assertEqual(result["stats"].passes, 2)
+
+			# two steps and the closing report
+
+			self.assertEqual(result["stats"].passes, 3)
+			self.assertEqual(mock.requests[2]["tools"], [])
+			self.assertNotIn("tool_calls", agent.messages[-1])
 			self.assertEqual(messages_validate(agent.messages), [])
 
 	def test_session_stats_accumulate_across_turns(self):
@@ -454,6 +472,123 @@ class ApprovalFlowTests(unittest.TestCase):
 
 			self.assertEqual(len(interface.asked), 1)
 			self.assertEqual(interface.asked[0][1], "the file is linked elsewhere and may expose another file")
+
+	def test_bad_arguments_quoted_back(self):
+
+		# use to check malformed arguments come back as an error
+
+		with Environment({"a": "b"}) as environment:
+			script = [[{"message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "read", "arguments": "{\"path\": \"a"}}]}, "done": False}, chunk_final()],
+					  chunks_text("ok")]
+			agent, mock, interface = agent_make(environment, script)
+			agent.turn_run("go")
+			mock.close()
+			result = [item for item in agent.messages if item["role"] == "tool"][0]["content"]
+			self.assertIn("not valid JSON", result)
+			self.assertIn('{"path": "a', result)
+
+	def test_text_tool_calls_run(self):
+
+		# use to check tool calls written as text run
+
+		with Environment({"a.txt": "alpha\n"}) as environment:
+			text_call = "<tool_call>\n<function=read>\n<parameter=path>\na.txt\n</parameter>\n</function>\n</tool_call>"
+			tagged = '<tool_call>{"name": "read", "arguments": {"path": "a.txt", "lines": 5}}</tool_call>'
+			bare = '```json\n{"name": "read", "arguments": "{\\"path\\": \\"a.txt\\"}"}\n```'
+			script = [chunks_text(text_call), chunks_text(tagged), chunks_text(bare), chunks_text("done")]
+			agent, mock, interface = agent_make(environment, script)
+			result = agent.turn_run("go")
+			mock.close()
+			results = [item["content"] for item in agent.messages if item["role"] == "tool"]
+			self.assertEqual(len(results), 3)
+			self.assertTrue(all("alpha" in item for item in results))
+			self.assertEqual(result["text"], "done")
+			self.assertEqual(messages_validate(agent.messages), [])
+
+	def test_unreadable_text_call_nudged(self):
+
+		# use to check an unreadable written call gets another try
+
+		with Environment({"a": "b"}) as environment:
+			script = [chunks_text("<tool_call>{broken</tool_call>"), chunks_text("plain answer")]
+			agent, mock, interface = agent_make(environment, script)
+			result = agent.turn_run("go")
+			mock.close()
+			self.assertEqual(result["text"], "plain answer")
+			self.assertIn("could not be read", mock.requests[1]["messages"][-1]["content"])
+
+	def test_unattended_run_stops_after_refusals(self):
+
+		# use to check a run with no one to ask stops
+
+		with Environment({"a": "b"}) as environment:
+			script = [chunks_call(("shell", {"argv": ["ls"]})), chunks_call(("shell", {"argv": ["cat", "a"]})), chunks_text("never reached")]
+			interface = StubInterface()
+			interface.interactive = False
+			agent, mock, interface = agent_make(environment, script, interface)
+			result = agent.turn_run("go")
+			mock.close()
+			self.assertIn("needs approval", result["stop"])
+			self.assertIn("shell ls", result["stop"])
+			self.assertEqual(result["stats"].passes, 2)
+
+	def test_failing_target_blocked(self):
+
+		# use to check repeated failures on one target are blocked
+
+		with Environment({"a": "b"}) as environment:
+			script = [chunks_call(("read", {"path": "missing.txt", "start": index + 1})) for index in range(4)] + [chunks_text("stop")]
+			agent, mock, interface = agent_make(environment, script)
+			agent.turn_run("go")
+			mock.close()
+			results = [item["content"] for item in agent.messages if item["role"] == "tool"]
+			self.assertIn("failed 3 times", results[3])
+
+	def test_transient_errors_retried(self):
+
+		# use to check a loading model is tried again
+
+		with Environment() as environment:
+			mock = MockOllama([(503, {"error": "loading model"}), chunks_text("OK")])
+			environment.configuration["host"] = mock.url
+			message, _ = module_ollama.chat_request(environment.configuration, [], [], None)
+			self.assertEqual(message["content"], "OK")
+
+			# a missing model is not tried again
+
+			mock.script = [(404, {"error": "model not found"}), chunks_text("never")]
+			with self.assertRaises(module_ollama.OllamaError):
+				module_ollama.chat_request(environment.configuration, [], [], None)
+			self.assertEqual(len(mock.script), 1)
+
+			# a cut after output is not repeated
+
+			mock.script = [[{"message": {"content": "part"}, "done": False}], chunks_text("never")]
+			with self.assertRaises(module_ollama.OllamaError):
+				module_ollama.chat_request(environment.configuration, [], [], None)
+			self.assertEqual(len(mock.script), 1)
+			mock.close()
+
+	def test_context_read_from_model(self):
+
+		# use to check context 0 takes the model's num_ctx
+
+		with Environment() as environment:
+			mock = MockOllama([], parameters="temperature 0.7\nnum_ctx                        32768")
+			configuration = {**environment.configuration, "host": mock.url, "context_auto": True}
+			self.assertEqual(module_ollama.context_resolve(configuration), 32768)
+			self.assertEqual(configuration["output"], 4096)
+
+			# no num_ctx keeps the fallback
+
+			mock.parameters = "temperature 0.7"
+			self.assertEqual(module_ollama.context_resolve(configuration), module_ollama.CONTEXT_FALLBACK)
+
+			# a set context is kept
+
+			configuration.update({"context_auto": False, "context": 8192})
+			self.assertEqual(module_ollama.context_resolve(configuration), 8192)
+			mock.close()
 
 if __name__ == "__main__":
 	unittest.main()

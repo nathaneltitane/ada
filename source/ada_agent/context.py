@@ -140,23 +140,40 @@ class ContextManager:
 		dropped = messages[1:first_kept] if messages and messages[0].get("role") == "system" else messages[:first_kept]
 		requests = []
 		for item in dropped:
+
+			# older sessions kept the digest as its own message
+
 			if item.get("_digest"):
 				requests.append(item["content"].split("\n", 1)[1] if "\n" in item["content"] else "")
-			elif item.get("role") == "user":
-				requests.append("- " + (item.get("content") or "").strip().replace("\n", " ")[:100])
-		digest = {"role": "user", "_digest": True,
-				  "content": "[earlier requests pruned from context]\n" + "\n".join(request for request in requests if request)[-1500:]}
+				continue
+
+			# an earlier digest rides on its request
+
+			if item.get("_digest_text"):
+				requests.append(item["_digest_text"])
+			if item.get("role") == "user":
+				requests.append("- " + (item.get("_request", item.get("content")) or "").strip().replace("\n", " ")[:100])
+		text_digest = "\n".join(request for request in requests if request)[-1500:]
+		kept = messages[first_kept]
+		request = kept.get("_request", kept.get("content") or "")
+
+		# one user message, so roles keep alternating
+
+		messages[first_kept] = {**kept, "_digest_text": text_digest, "_request": request,
+								"content": f"[earlier requests pruned from context]\n{text_digest}\n\n[current request]\n{request}"}
 		head = messages[:1] if messages and messages[0].get("role") == "system" else []
-		messages[:] = head + [digest] + messages[first_kept:]
+		messages[:] = head + messages[first_kept:]
 		return len(dropped)
 
 	def messages_prune(self, messages: list[dict]) -> tuple[bool, bool]:
 
 		# use to fit messages in the budget
 
-		if self.tokens_count(messages) <= self.prune_at * self.limit:
+		# shares of the prompt budget, the same limit as the hard stop
+
+		if self.tokens_count(messages) <= self.prune_at * self.budget_compute():
 			return False, False
-		target = self.prune_to * self.limit
+		target = self.prune_to * self.budget_compute()
 		pruned = False
 		steps = (
 			lambda: self._results_stub(messages, keep_last=2),

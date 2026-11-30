@@ -1,6 +1,6 @@
 import json, os, unittest
 from helpers import *  # noqa
-from ada_agent import config as C
+from ada_agent import config as module_configuration
 from ada_agent import jsonc
 
 class ConfigTests(unittest.TestCase):
@@ -12,7 +12,7 @@ class ConfigTests(unittest.TestCase):
 			legacy = {"model": "qwen3-coder:30b-8k", "context": 8192, "output": 512, "roots": [environment.root], "max_steps": 12, "tool_chars": 6000}
 			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
 				json.dump(legacy, handle)
-			configuration, warns = C.configuration_load(None)
+			configuration, warns = module_configuration.configuration_load(None)
 			self.assertEqual(configuration["tool_chars"], 6000)
 			self.assertEqual(configuration["temperature"], 0.1)
 			self.assertEqual(configuration["keep_alive"], -1)
@@ -24,8 +24,8 @@ class ConfigTests(unittest.TestCase):
 		with Environment() as environment:
 			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
 				json.dump({"context": "big", "max_steps": 0}, handle)
-			with self.assertRaises(C.ConfigError) as cm:
-				C.configuration_load(None)
+			with self.assertRaises(module_configuration.ConfigError) as cm:
+				module_configuration.configuration_load(None)
 			self.assertIn("context", str(cm.exception))
 
 	def test_bad_json_is_concise_error(self):
@@ -35,8 +35,8 @@ class ConfigTests(unittest.TestCase):
 		with Environment() as environment:
 			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
 				handle.write("{nope")
-			with self.assertRaises(C.ConfigError):
-				C.configuration_load(None)
+			with self.assertRaises(module_configuration.ConfigError):
+				module_configuration.configuration_load(None)
 
 	def test_project_config_cannot_expand_roots_or_security(self):
 
@@ -46,7 +46,7 @@ class ConfigTests(unittest.TestCase):
 			os.makedirs(environment.path_join(".ada"))
 			with open(environment.path_join(".ada/config.json"), "w") as handle:
 				json.dump({"roots": ["/"], "shell_timeout": 9999, "model": "x:1", "ignore": ["gen/"]}, handle)
-			configuration, warns = C.configuration_load(environment.directory_workspace, {"roots": [environment.root]})
+			configuration, warns = module_configuration.configuration_load(environment.directory_workspace, {"roots": [environment.root]})
 			self.assertEqual(configuration["roots"], [environment.root])
 			self.assertEqual(configuration["model"], "x:1")
 			self.assertIn("gen/", configuration["ignore"])
@@ -57,7 +57,7 @@ class ConfigTests(unittest.TestCase):
 		# use to check cli override wins
 
 		with Environment() as environment:
-			configuration, _ = C.configuration_load(environment.directory_workspace, {"roots": [environment.root], "model": "cli:1"})
+			configuration, _ = module_configuration.configuration_load(environment.directory_workspace, {"roots": [environment.root], "model": "cli:1"})
 			self.assertEqual(configuration["model"], "cli:1")
 
 	def test_system_prompt_precedence(self):
@@ -66,28 +66,28 @@ class ConfigTests(unittest.TestCase):
 
 		with Environment() as environment:
 			configuration = dict(environment.configuration)
-			self.assertEqual(C.prompt_load(configuration)[1], "built-in")
+			self.assertEqual(module_configuration.prompt_load(configuration)[1], "built-in")
 			with open(os.path.join(environment.directory_configuration, "system.md"), "w") as handle:
 				handle.write("from file")
-			self.assertEqual(C.prompt_load(configuration), ("from file", os.path.join(environment.directory_configuration, "system.md")))
+			self.assertEqual(module_configuration.prompt_load(configuration), ("from file", os.path.join(environment.directory_configuration, "system.md")))
 			configuration["system"] = "legacy string"
-			self.assertEqual(C.prompt_load(configuration)[0], "legacy string")
+			self.assertEqual(module_configuration.prompt_load(configuration)[0], "legacy string")
 			path_alternate = os.path.join(environment.directory_configuration, "alt.md")
 			with open(path_alternate, "w") as handle:
 				handle.write("explicit")
 			configuration["system_file"] = path_alternate
-			self.assertEqual(C.prompt_load(configuration)[0], "explicit")
+			self.assertEqual(module_configuration.prompt_load(configuration)[0], "explicit")
 
 	def test_keep_alive_values(self):
 
 		# use to check keep-alive values
 
-		self.assertEqual(C.keep_alive_parse("-1"), -1)
-		self.assertEqual(C.keep_alive_parse("300"), 300)
-		self.assertEqual(C.keep_alive_parse("1h30m"), "1h30m")
-		self.assertEqual(C.keep_alive_parse("1.5s"), "1.5s")
+		self.assertEqual(module_configuration.keep_alive_parse("-1"), -1)
+		self.assertEqual(module_configuration.keep_alive_parse("300"), 300)
+		self.assertEqual(module_configuration.keep_alive_parse("1h30m"), "1h30m")
+		self.assertEqual(module_configuration.keep_alive_parse("1.5s"), "1.5s")
 		for value in ("", "m", "10x", "10m5", True, None):
-			self.assertIsNone(C.keep_alive_parse(value), value)
+			self.assertIsNone(module_configuration.keep_alive_parse(value), value)
 
 	def test_profile_validation(self):
 
@@ -95,8 +95,8 @@ class ConfigTests(unittest.TestCase):
 
 		with Environment() as environment:
 			for override in ({"color": "pink"}, {"approvals": "nowhere"}, {"keep_alive": "soon"}, {"threads": -1}, {"think": "yes"}, {"host": ""}):
-				with self.assertRaises(C.ConfigError, msg=override):
-					C.configuration_load(None, override)
+				with self.assertRaises(module_configuration.ConfigError, msg=override):
+					module_configuration.configuration_load(None, override)
 
 	def test_save_merges_lists(self):
 
@@ -106,9 +106,23 @@ class ConfigTests(unittest.TestCase):
 			file_configuration = os.path.join(environment.directory_configuration, "config.json")
 			with open(file_configuration, "w") as handle:
 				json.dump({"roots": ["/a"], "context": 1024}, handle)
-			C.configuration_save({"roots": ["/a", "/b"], "context": 2048, "threads": 4})
+			module_configuration.configuration_save({"roots": ["/a", "/b"], "context": 2048, "threads": 4})
 			saved = jsonc.text_parse(open(file_configuration).read())
 			self.assertEqual(saved, {"roots": ["/a", "/b"], "context": 2048, "threads": 4})
+
+	def test_context_zero_and_output_limit(self):
+
+		# use to check context 0 waits for the model and output keeps half the context
+
+		with Environment() as environment:
+			configuration, _ = module_configuration.configuration_load(None)
+			self.assertTrue(configuration["context_auto"])
+			self.assertEqual((configuration["context"], configuration["output"], configuration["max_steps"]), (16384, 4096, 50))
+			configuration, _ = module_configuration.configuration_load(None, {"context": 4096})
+			self.assertFalse(configuration["context_auto"])
+			self.assertEqual(configuration["output"], 2048)
+			with self.assertRaises(module_configuration.ConfigError):
+				module_configuration.configuration_load(None, {"context": 100})
 
 	def test_comments_and_trailing_commas_read(self):
 
@@ -117,7 +131,7 @@ class ConfigTests(unittest.TestCase):
 		with Environment() as environment:
 			with open(os.path.join(environment.directory_configuration, "config.json"), "w") as handle:
 				handle.write('// header\n{\n\t// "context": 16384,\n\n\t"context": 4096,\n\t"model": "a // not a comment",\n\t"roots": ["/x",],\n}\n')
-			configuration, _ = C.configuration_load(None)
+			configuration, _ = module_configuration.configuration_load(None)
 			self.assertEqual(configuration["context"], 4096)
 			self.assertEqual(configuration["model"], "a // not a comment")
 			self.assertEqual(configuration["roots"], ["/x"])
@@ -131,9 +145,9 @@ class ConfigTests(unittest.TestCase):
 			text = '// header\n\n{\n\t// "roots": [],\n\n\t"roots": [\n\t\t"/a"\n\t],\n\n\t// "model": "m",\n\n\t"model": "a"\n\n\t// "context": 16384,\n\n}\n'
 			with open(file_configuration, "w") as handle:
 				handle.write(text)
-			C.configuration_save({"context": 4096})
-			C.root_add("/b")
-			C.configuration_save({"threads": 2})
+			module_configuration.configuration_save({"context": 4096})
+			module_configuration.root_add("/b")
+			module_configuration.configuration_save({"threads": 2})
 			saved = open(file_configuration).read()
 			self.assertEqual(jsonc.text_parse(saved), {"model": "a", "context": 4096, "roots": ["/a", "/b"], "threads": 2})
 			self.assertIn('// "context": 16384,\n\n\t"context": 4096,', saved)
@@ -147,8 +161,8 @@ class ConfigTests(unittest.TestCase):
 
 		with Environment():
 			for key in ("output", "shell_timeout", "request_timeout", "search_timeout"):
-				with self.assertRaises(C.ConfigError, msg=key):
-					C.configuration_load(None, {key: 0})
+				with self.assertRaises(module_configuration.ConfigError, msg=key):
+					module_configuration.configuration_load(None, {key: 0})
 
 	def test_protected_paths_and_caps_validated(self):
 
@@ -159,14 +173,14 @@ class ConfigTests(unittest.TestCase):
 			# protected paths must be strings
 
 			for value in ("~/.bashrc", [1], [""]):
-				with self.assertRaises(C.ConfigError, msg=repr(value)):
-					C.configuration_load(None, {"protected_paths": value})
+				with self.assertRaises(module_configuration.ConfigError, msg=repr(value)):
+					module_configuration.configuration_load(None, {"protected_paths": value})
 
 			# caps refuse negatives
 
 			for key in ("sandbox_memory_mb", "sandbox_processes"):
-				with self.assertRaises(C.ConfigError, msg=key):
-					C.configuration_load(None, {key: -1})
+				with self.assertRaises(module_configuration.ConfigError, msg=key):
+					module_configuration.configuration_load(None, {key: -1})
 
 	def test_configuration_directory_protected(self):
 
@@ -176,11 +190,11 @@ class ConfigTests(unittest.TestCase):
 
 			# list holds the configuration directory
 
-			self.assertIn(C.configuration_locate(), C.paths_protected_list(environment.configuration))
+			self.assertIn(module_configuration.configuration_locate(), module_configuration.paths_protected_list(environment.configuration))
 
 			# list holds it without settings
 
-			self.assertIn(C.configuration_locate(), C.paths_protected_list({"protected_paths": []}))
+			self.assertIn(module_configuration.configuration_locate(), module_configuration.paths_protected_list({"protected_paths": []}))
 
 if __name__ == "__main__":
 	unittest.main()

@@ -1,6 +1,6 @@
 import json, os, unittest
 from helpers import *  # noqa
-from ada_agent import permissions as P
+from ada_agent import permissions as module_permissions
 from ada_agent.permissions import ALLOW, ASK, DENY
 
 class PermissionTests(unittest.TestCase):
@@ -33,8 +33,8 @@ class PermissionTests(unittest.TestCase):
 			environment.policy.approval_save("one")
 			environment.policy.approval_save("two")
 			text = open(environment.policy.path_approvals).read()
-			self.assertTrue(text.startswith(P.APPROVALS_HEADER))
-			self.assertEqual(text.count(P.APPROVALS_HEADER), 1)
+			self.assertTrue(text.startswith(module_permissions.APPROVALS_HEADER))
+			self.assertEqual(text.count(module_permissions.APPROVALS_HEADER), 1)
 			self.assertEqual(environment.policy.approvals_load(), {"one", "two"})
 
 	def test_removal_denied_trash_asks(self):
@@ -147,7 +147,7 @@ class PermissionTests(unittest.TestCase):
 			os.makedirs(environment.path_join(".ada"))
 			json.dump({"rules": [{"action": "allow", "tool": "shell", "argv": ["rm"]}, {"action": "deny", "tool": "read", "path": "secret/**"}]},
 					  open(environment.path_join(".ada/permissions.json"), "w"))
-			data = P.permissions_load(environment.directory_configuration, environment.directory_workspace)
+			data = module_permissions.permissions_load(environment.directory_configuration, environment.directory_workspace)
 			self.assertEqual([rule["action"] for rule in data["rules"]], ["deny"])
 
 	def test_invalid_permissions_file(self):
@@ -156,8 +156,8 @@ class PermissionTests(unittest.TestCase):
 
 		with Environment() as environment:
 			open(os.path.join(environment.directory_configuration, "permissions.json"), "w").write('{"rules":[{"action":"maybe"}]}')
-			with self.assertRaises(P.PermissionError_):
-				P.permissions_load(environment.directory_configuration)
+			with self.assertRaises(module_permissions.PermissionError_):
+				module_permissions.permissions_load(environment.directory_configuration)
 
 class ProtectedPathTests(unittest.TestCase):
 	def test_protected_changes_denied(self):
@@ -244,12 +244,12 @@ class RemovalDetectionTests(unittest.TestCase):
 
 		for argv in (["git", "checkout", "--", "a"], ["git", "checkout", "."], ["git", "restore", "a"], ["git", "reset", "--hard"],
 					 ["git", "stash", "drop"], ["git", "switch", "-f", "main"]):
-			self.assertIsNotNone(P.argv_destructive(argv), argv)
+			self.assertIsNotNone(module_permissions.argv_destructive(argv), argv)
 
 		# safe commands give none
 
 		for argv in (["git", "restore", "--staged", "a"], ["git", "checkout", "main"], ["git", "status"]):
-			self.assertIsNone(P.argv_destructive(argv), argv)
+			self.assertIsNone(module_permissions.argv_destructive(argv), argv)
 
 	def test_in_place_and_interpreter_reasons(self):
 

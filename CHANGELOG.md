@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 (in progress)
+- Tool arguments that are not a JSON object come back to the model as an error quoting them, instead of running the tool with none.
+- Tool calls written in the answer text are read and run: `<tool_call>` JSON, `<function=…>` blocks with `<parameter=…>`, or a bare
+  JSON call; an unreadable one is sent back up to two times with a request to try again.
+- Ollama requests are tried again up to three times (after 1, 3 and 8 seconds) when the service cannot be reached, answers 500 to 504
+  while a model loads, or drops before any output. A full `request_timeout` and a 404 are not repeated.
+- A run with no one to approve (`-p`, piped input) stops after two refused calls with "needs approval for …" instead of looping.
+- A tool that failed three times on the same target (path, pattern or command) is refused for the rest of the request.
+- Context pruning puts the digest of dropped requests at the top of the kept request instead of a separate user message, and
+  `prune_at`/`prune_to` are shares of the prompt budget (context minus `output`), the same limit as the hard stop.
+- Defaults: `output` 4096 (cut to half of the context), `max_steps` 50, and `context` 0, which reads `num_ctx` from the model file through
+  `/api/show` at start and on `/model` (16384 when the model sets none). At the step limit the model writes a short report without tools.
+- `project` lists the checks configured under `verify`, marked "(configured)", and detects `pytest` from `test_*.py` and `*_test.py` files anywhere.
+- Tool descriptions say when to use each tool and give an example call; plain parameters stay bare to keep the schema near 1,400 tokens.
+- `edit` needs the file read first in the request. A match differing only in leading tabs or spaces is applied, with the replacement
+  re-indented in the file's own style. `replace_all` changes every occurrence, and `edits` takes several replacements, all or none.
+- `write` may replace a file read first: it always asks, shows the diff, writes exactly what was approved, keeps the file mode, and is
+  marked destructive when it removes most of the file.
+- `benchmarks/bench.py` is now `benchmarks/benchmark.py`, and its `--repo` option is `--repository`.
+- Documentation: ADA's `temperature` wins over the model file's own; `top_p`, `top_k` and the rest still come from the model file.
+
 ## 0.2.1
 - Protected locations: ADA's settings and data folders and the new `protected_paths` list (shell startup files, `~/.config/autostart`,
   `~/.config/systemd`, `~/.config/claude`, `~/.config/ollama`, `~/.gitconfig`) stay readable but are refused by `edit`, `write`

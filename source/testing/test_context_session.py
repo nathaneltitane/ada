@@ -47,7 +47,9 @@ class ContextTests(unittest.TestCase):
 		self.assertTrue(pruned)
 		self.assertEqual(messages_validate(messages), [])
 		self.assertEqual(messages[0]["role"], "system")
-		self.assertEqual([item for item in messages if item["role"] == "user" and not item.get("_digest")][-1]["content"], before_last_user)
+		last_user = [item for item in messages if item["role"] == "user" and not item.get("_digest")][-1]
+		self.assertEqual(last_user.get("_request", last_user["content"]), before_last_user)
+		self.assertTrue(last_user["content"].endswith(before_last_user))
 		self.assertLessEqual(self.manager_make().tokens_count(messages), 0.55 * 8192 + 200)
 
 	def test_old_turns_dropped_with_digest_when_stubbing_is_not_enough(self):
@@ -58,15 +60,22 @@ class ContextTests(unittest.TestCase):
 		pruned, exhausted = self.manager_make().messages_prune(messages)
 		self.assertTrue(pruned and not exhausted)
 		self.assertEqual(messages_validate(messages), [])
-		digest = [item for item in messages if item.get("_digest")]
+
+
+		# the digest rides on the kept request, so no two user messages follow each other
+
+		digest = [item for item in messages if item.get("_digest_text")]
 		self.assertEqual(len(digest), 1)
-		self.assertIn("task 0", digest[0]["content"]) if "task 0" in digest[0]["content"] else self.assertIn("task", digest[0]["content"])
-		self.assertIn("task 79", [item for item in messages if item["role"] == "user" and not item.get("_digest")][-1]["content"])
+		self.assertIn("task", digest[0]["_digest_text"])
+		self.assertIn("task 79", digest[0]["content"])
+		self.assertIn("[current request]", digest[0]["content"])
+		roles = [item["role"] for item in messages]
+		self.assertFalse(any(first == second == "user" for first, second in zip(roles, roles[1:])))
 
 		# second prune changes nothing
 
 		self.manager_make().messages_prune(messages)
-		self.assertEqual(len([item for item in messages if item.get("_digest")]), 1)
+		self.assertEqual(len([item for item in messages if item.get("_digest_text")]), 1)
 
 	def test_current_turn_results_stubbed_not_dropped(self):
 
@@ -134,7 +143,7 @@ class ContextTests(unittest.TestCase):
 		# use to check tool schema budget
 
 		total = tokens_estimate([{"role": "system", "content": open(os.path.join(os.path.dirname(__file__), "..", "..", "resources", "configuration", "system.md")).read() + "\nWorkspace: /home/user/projects/example"}], TOOLS)
-		self.assertLess(total, 1200, f"initial overhead estimate {total}")
+		self.assertLess(total, 1700, f"initial overhead estimate {total}")
 
 class SessionTests(unittest.TestCase):
 	def test_atomic_roundtrip_permissions(self):

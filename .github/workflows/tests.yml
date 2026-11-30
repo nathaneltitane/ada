@@ -25,4 +25,4 @@ jobs:
       run: python3 -B -W ignore -m unittest discover -s source/testing
 
     - name: Run offline benchmark
-      run: python3 benchmarks/bench.py offline --files 2000
+      run: python3 benchmarks/benchmark.py offline --files 2000

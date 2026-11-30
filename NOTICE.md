@@ -7,6 +7,14 @@
   - Safer commands: emptying a file, moving files out of the workspace or discarding uncommitted Git changes is refused or always asks
   - Approved edits: the change you approve is exactly the change written, and it is refused if the file changed while you looked
   - Resource caps: each sandboxed command gets a memory and process cap, so one runaway build cannot freeze the machine
+  - Steadier tool use: a malformed or text-written tool call is caught and corrected instead of lost
+  - Retries: a loading or briefly unreachable Ollama is tried again before a request fails
+  - Unattended runs: a '-p' run stops and says what needs approval instead of running into its time limit
+  - Longer work: answers may be 4096 tokens, a request may take 50 steps and ends with a report, and the context follows the model's own size
+  - Project overview: the checks you configured are listed, so the model runs them after an edit
+  - Clearer tools: each tool says when to use it and shows an example call
+  - Sturdier edits: a file must be read before it is edited, tabs against spaces no longer break a match, and several changes go in one call
+  - Whole-file rewrites: a file that was read can be replaced after you approve the diff
 
   </details>
 
