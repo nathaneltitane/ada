@@ -487,7 +487,7 @@ class Workspace:
 
 	# -- enumeration --------------------------------------------------------
 
-	def files_iterate(self, path_subdirectory: str = "", include_ignored: bool = False, deadline: float | None = None) -> Iterator[tuple[str, bool]]:
+	def files_iterate(self, path_subdirectory: str = "", include_ignored: bool = False, deadline: float | None = None, *, skip_hidden_directories: bool = False) -> Iterator[tuple[str, bool]]:
 
 		# use to list workspace files
 
@@ -508,7 +508,7 @@ class Workspace:
 						continue
 					yield path_relative, False
 				return
-		yield from self._tree_walk(prefix, include_ignored, deadline)
+		yield from self._tree_walk(prefix, include_ignored, deadline, skip_hidden_directories)
 
 	def _git_files_list(self, prefix: str) -> list[str] | None:
 
@@ -528,7 +528,7 @@ class Workspace:
 		names = sorted({entry_name for entry_name in result_process.stdout.decode("utf-8", "replace").split("\x00") if entry_name})
 		return [entry_name for entry_name in names if os.path.lexists(os.path.join(self.root, entry_name))]
 
-	def _tree_walk(self, prefix: str, include_ignored: bool, deadline: float | None) -> Iterator[tuple[str, bool]]:
+	def _tree_walk(self, prefix: str, include_ignored: bool, deadline: float | None, skip_hidden_directories: bool) -> Iterator[tuple[str, bool]]:
 
 		# use to walk the tree without git
 
@@ -558,7 +558,7 @@ class Workspace:
 					continue
 				hidden = self.ignore_check(path_relative, is_directory)
 				if is_directory:
-					if hidden and not include_ignored:
+					if (hidden and not include_ignored) or (skip_hidden_directories and entry.name.startswith(".")):
 						continue
 					subdirectories.append(path_relative)
 				elif is_regular:

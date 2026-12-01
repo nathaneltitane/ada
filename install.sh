@@ -200,6 +200,11 @@ directory_logs="${directory_share}/logs"
 directory_cache="${directory_share}/cache"
 directory_configuration="${directory_home}/.config/ada"
 directory_memory="${directory_configuration}/${name_memory}"
+state_configuration_existing="false"
+if [ -f "${directory_configuration}/configuration.json" ]
+then
+	state_configuration_existing="${state_true}"
+fi
 directory_service="${directory_home}/.config/systemd/user"
 directory_target="${directory_service}/${name_target}"
 directory_manual="${directory_home}/.local/share/man/man1"
@@ -297,6 +302,44 @@ dependencies_check () {
 	if [ -z "${path_ollama}" ]
 	then
 		frobulator.wrn "Ollama not found - expected at" "[ ${url_ollama} ]"
+	fi
+}
+
+installation_sessions_check () {
+
+	local path_arguments
+	local path_launcher
+	local index_launcher
+	local pid_session
+	local -a list_arguments=()
+	local -a list_sessions=()
+
+	for path_arguments in /proc/[0-9]*/cmdline
+	do
+		[ -O "${path_arguments}" ] || continue
+		mapfile -d '' -t list_arguments 2>/dev/null < "${path_arguments}" || continue
+
+		index_launcher=0
+		if [[ ${list_arguments[0]##*/} == python* ]]
+		then
+			index_launcher=1
+		fi
+		path_launcher="${list_arguments[index_launcher]}"
+		if [[ "${path_launcher}" == "${file_executable}" ]] ||
+		   { [[ -n "${path_launcher}" && "${path_launcher##*/}" == "${name_executable}" ]] &&
+		     { [ "${path_launcher}" -ef "${file_executable}" ] ||
+		       [ "${path_arguments%/cmdline}/cwd/${path_launcher}" -ef "${file_executable}" ]; }; }
+		then
+			pid_session="${path_arguments%/cmdline}"
+			list_sessions+=("${pid_session##*/}")
+		fi
+	done
+
+	if (( ${#list_sessions[@]} ))
+	then
+		frobulator.err "Close the running ADA sessions before replacing the installation" "[ PIDs ${list_sessions[*]} ]"
+
+		return 1
 	fi
 }
 
@@ -442,6 +485,11 @@ service_start () {
 
 	step_run "${name_systemctl}" --user daemon-reload || return
 
+	if [ "${state_configuration_existing}" != "${state_true}" ]
+	then
+		return 0
+	fi
+
 	step_run "${name_systemctl}" --user start --no-block "${name_service}" || return
 
 	frobulator.scs "Preload started" "[ ${name_service} ]"
@@ -571,6 +619,8 @@ then
 	trash_check
 	frobulator.complete halt
 
+	installation_sessions_check || exit 1
+
 	program_remove
 	frobulator.complete halt
 
@@ -589,6 +639,8 @@ fi
 
 dependencies_check
 frobulator.complete halt
+
+installation_sessions_check || exit 1
 
 installation_backup
 frobulator.complete halt

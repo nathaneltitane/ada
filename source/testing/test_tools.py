@@ -588,7 +588,7 @@ class MissingPathTests(unittest.TestCase):
 		with Environment({"token.txt": "x\n"}, configuration_override={"mode": "lenient"}) as environment:
 			for path_wrong in ("/tmp/parent/token.txt", "workspace/token.txt", "/token.txt"):
 				output = environment.tools.tool_run("read", {"path": path_wrong})
-				self.assertIn(f"note: {path_wrong} is not there, so this is token.txt", output)
+				self.assertIn(f"[Read token.txt for missing path {path_wrong}.]", output)
 				self.assertIn("1→x", output)
 
 			# paths that exist outside are never redirected
@@ -610,7 +610,7 @@ class MissingPathTests(unittest.TestCase):
 
 		with Environment({".local/share/tool/main.py": "value = 1\n"}, configuration_override={"mode": "lenient"}) as environment:
 			output = environment.tools.tool_run("read", {"path": "/local/share/tool/main.py"})
-			self.assertIn("note: /local/share/tool/main.py is not there, so this is .local/share/tool/main.py", output)
+			self.assertIn("[Read .local/share/tool/main.py for missing path /local/share/tool/main.py.]", output)
 			self.assertIn("1→value = 1", output)
 
 	def test_strict_reads_exact_paths_only(self):

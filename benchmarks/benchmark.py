@@ -318,11 +318,14 @@ def benchmark_smoke(arguments):
 
 		attempts = []
 		for index_attempt in range(arguments.attempts):
-			result = ada_run(directory_workspace, "Use the read tool on token.txt, then reply with its exact contents and nothing else.", environment_process, seconds_timeout=600)
+			directory_attempt = os.path.join(directory_temporary, f"attempt-{index_attempt + 1}")
+			environment_attempt = {**environment_process, "ADA_DATA_DIRECTORY": directory_attempt}
+			result = ada_run(directory_workspace, "Read the relative path token.txt with the read tool. Reply with the line shown inside the file.", environment_attempt, seconds_timeout=600)
 			summary = result_summarize(result)
-			calls = tool_calls_read(os.path.join(directory_temporary, "data", "sessions"))
+			calls = tool_calls_read(os.path.join(directory_attempt, "sessions"))
 			tools_used = [entry_call["name"] for entry_call in calls]
-			is_passed = summary.get("return_code") == 0 and summary.get("stop_reason") == "done" and "read" in tools_used and text_token in summary.get("answer", "")
+			read_succeeded = any(entry_call["name"] == "read" and text_token in entry_call["result"] for entry_call in calls)
+			is_passed = summary.get("return_code") == 0 and summary.get("stop_reason") == "done" and read_succeeded and text_token in summary.get("answer", "")
 			attempts.append({"attempt": index_attempt + 1, "passed": is_passed, "tools": tools_used, "calls": calls, **summary})
 			if is_passed:
 				break

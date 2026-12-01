@@ -84,6 +84,14 @@ class ProjectTests(unittest.TestCase):
 			languages_count = dict(result_project["languages"])
 			self.assertGreater(languages_count["C++"], languages_count["Python"])
 
+	def test_plain_folder_overview_ignores_hidden_tool_directories(self):
+
+		with Environment({"main.py": "print(1)\n", ".codex/skills/tool.py": "print(2)\n"}) as environment:
+			result = module_project.project_identify(environment.workspace)
+			self.assertEqual(result["files_scanned"], 1)
+			self.assertEqual(dict(result["languages"]), {"Python": 1})
+			self.assertIn((".codex/skills/tool.py", False), list(environment.workspace.files_iterate()))
+
 	def test_folder_of_repositories_is_named_plainly(self):
 
 		# use to check a folder holding repositories is not called one

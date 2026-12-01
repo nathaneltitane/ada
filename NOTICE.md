@@ -7,7 +7,10 @@
   - Room to read: tool results, approvals, questions and their answers each sit apart by a blank line
   - Quick folder changes: a cd no longer makes the model read everything again, so Ready comes back fast
   - Right folder: asking where you are gives the real path, and a folder full of projects is described as a folder, with the projects inside named
-  - Questions wait for you: an answer that ends in a question to you ends the request, and nothing runs beside it
+  - Questions directed at you pause the request, while a rhetorical question followed by a work step lets the tool run
+  - The installer checks for running ADA sessions and starts the updated preload only when your settings are already present
+  - Project discovery skips hidden folders when scanning a plain folder, keeping tool caches out of the overview
+  - Running the version helper by hand shows usage immediately
   - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
 
   </details>

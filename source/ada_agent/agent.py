@@ -31,7 +31,10 @@ def question_asks(text: str) -> bool:
 
 	# use to tell an answer that asks the user something, code left out
 
-	return bool(PATTERN_QUESTION.search(PATTERN_CODE.sub("", text)))
+	text_plain = PATTERN_CODE.sub("", text).strip()
+	return text_plain.endswith("?") or any(
+		PATTERN_QUESTION_USER.search(question) for question in PATTERN_QUESTION.findall(text_plain)
+	)
 
 def text_clip(text: str, limit: int) -> tuple[str, bool]:
 
@@ -100,7 +103,8 @@ PATTERN_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.S)
 # a question to the user anywhere in an answer, code left out
 
 PATTERN_CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
-PATTERN_QUESTION = re.compile(r"\?(?:\s|$)")
+PATTERN_QUESTION = re.compile(r"[^.!?\n]+\?(?=\s|$)")
+PATTERN_QUESTION_USER = re.compile(r"\b(?:you|your|yours)\b", re.IGNORECASE)
 
 # a tool call tag left at the end of an answer with nothing inside
 

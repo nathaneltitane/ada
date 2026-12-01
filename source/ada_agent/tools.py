@@ -719,7 +719,7 @@ class Tools:
 			path_corrected = self.workspace.path_correct(arguments.get("path")) if is_lenient and str(error).startswith("not found") else None
 			if not path_corrected:
 				raise
-			return f"note: {arguments.get('path')} is not there, so this is {path_corrected}; paths are relative to the workspace folder\n" + self.tool_read({**arguments, "path": path_corrected})
+			return self.tool_read({**arguments, "path": path_corrected}) + f"\n[Read {path_corrected} for missing path {arguments.get('path')}.]"
 		if not os.path.isfile(path):
 			return f"error: not a regular file: {arguments.get('path')}"
 		size_bytes = os.path.getsize(path)

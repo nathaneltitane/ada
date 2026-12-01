@@ -50,7 +50,7 @@ ROLE_TOKENS = {
 }
 ROLE_PENALTY = {"test": 50, "vendored": 50, "generated": 40, "website": 40, "integration": 30, "example": 30}
 SKIP_LANGUAGE_ROLES = {"vendored", "generated"}
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 
 # repositories named inside a folder that is no repository itself
 
@@ -241,7 +241,7 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 
 	deadline = time.monotonic() + budget_seconds
 	files, manifests, counts_language, truncated = [], [], {}, False
-	for path_relative, hidden in workspace.files_iterate(deadline=deadline):
+	for path_relative, hidden in workspace.files_iterate(deadline=deadline, skip_hidden_directories=not workspace.is_git):
 		if hidden:
 			continue
 		files.append(path_relative)

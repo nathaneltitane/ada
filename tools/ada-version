@@ -13,6 +13,11 @@ version="2026-11-29"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
+if [ "$#" -eq 0 ]
+then
+	set -- --help
+fi
+
 state_set=0
 
 list_positional=()
@@ -38,7 +43,7 @@ do
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "Note:                Without an option, runs as the git pre-push hook bump."
+			echo -e "Note:                Git invokes the pre-push hook with a remote name and URL."
 			echo
 			echo -e "-d, --date [date]    Move the version to a [d]ate, yyyy-mm-dd, today by default."
 			echo

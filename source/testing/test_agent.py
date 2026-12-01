@@ -376,7 +376,7 @@ class AgentLoopTests(unittest.TestCase):
 
 	def test_question_inside_an_answer_drops_the_call(self):
 
-		# use to check a question anywhere in the answer waits, code in backticks does not count (Screenshot-20261201-085427)
+		# use to check a question directed at the user waits, rhetorical questions and code do not count (Screenshot-20261201-085427)
 
 		text_greeting = "Hello! I'm ADA.\n\nAre you looking for help with testing something specific?\n\nI'll use tools to explore and make changes as needed."
 		with Environment({"notes.txt": "x\n"}) as environment:
@@ -386,11 +386,12 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(len(server_mock.requests), 1)
 			self.assertEqual(result["statistics"].tool_calls, 0)
 		with Environment({"notes.txt": "x\n"}) as environment:
-			agent, server_mock, interface = agent_make(environment, [chunks_call(("read", {"path": "notes.txt"}), text="Reading where `a ? b : c` is set."), chunks_text("It holds x.")])
+			agent, server_mock, interface = agent_make(environment, [chunks_call(("read", {"path": "notes.txt"}), text="Why does the check fail? I’ll read where `a ? b : c` is set."), chunks_text("It holds x.")])
 			result = agent.turn_run("read notes.txt")
 			server_mock.close()
 			self.assertEqual(result["statistics"].tool_calls, 1)
-		self.assertTrue(question_asks("Which one?\nI can look."))
+		self.assertTrue(question_asks("Which one?"))
+		self.assertFalse(question_asks("Why did it fail? I can read the log."))
 		self.assertFalse(question_asks("Run `ls -d */?` now."))
 
 	def test_empty_trailing_tag_is_dropped(self):
