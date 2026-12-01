@@ -941,8 +941,14 @@
 
 			/* terminal panels on narrow screens */
 
-			@container (max-width: 860px) {
+			@container (max-width: 1090px) {
 				.terminal-help {
+					display: none;
+				}
+			}
+
+			@container (max-width: 800px) {
+				.terminal-memory {
 					display: none;
 				}
 			}
@@ -1327,14 +1333,51 @@
 						const label_coding = 'Coding with model' ;
 						const is_still = window.matchMedia ( '(prefers-reduced-motion: reduce)' ).matches ;
 
-						const rows_help = [
-							[ '/help', 'all commands' ],
-							[ '/cd', 'switch directory' ],
-							[ '/statistics', 'statistics' ],
-							[ '/reset', 'fresh session' ],
-							[ '/save', 'save session' ],
-							[ '/model', 'show or set model' ],
-							[ '/exit', 'exit session' ]
+						// two help views taking turns every 40 ticks, as in the wrapper
+
+						const views_help = [
+							[
+								[ '/help', 'all commands' ],
+								[ '/cd', 'switch directory' ],
+								[ '/statistics', 'statistics' ],
+								[ '/reset', 'fresh session' ],
+								[ '/save', 'save session' ],
+								[ '/model', 'show or set model' ],
+								[ '/exit', 'exit session' ]
+							],
+							[
+								[ '/help', 'all commands' ],
+								[ '/cd', 'switch directory' ],
+								[ '/context', 'context occupancy' ],
+								[ '/resume', 'resume session' ],
+								[ '/sessions', 'list sessions' ],
+								[ '/configuration', 'configuration' ],
+								[ '/exit', 'exit session' ]
+							]
+						] ;
+
+						const ticks_view = 40 ;
+
+						// memory bar cells and sizes in gigabytes
+
+						const columns_bar = 22 ;
+						const rows_bar = 7 ;
+						const size_total = 31.1 + 8.0 ;
+						const size_model = 19.9 ;
+						const size_card = 2.0 ;
+						const size_cache = 3.2 ;
+						const size_cache_card = 0.3 ;
+						const tokens_context = 32768 ;
+						const tokens_instructions = 2380 ;
+
+						// weights in memory, weights on the card, cache filled, cache reserved, free
+
+						const segments_bar = [
+							[ '█', '#af87ff' ],
+							[ '▓', '#5fd7d7' ],
+							[ '▒', '#d7afff' ],
+							[ '▒', '#5f5f87' ],
+							[ '░', '#3a3a3a' ]
 						] ;
 
 						const lines_reply = [
@@ -1370,6 +1413,10 @@
 						let span_ticker = null ;
 						let span_label = null ;
 						let panel_status = null ;
+						let panel_help = null ;
+						let panel_bar = null ;
+						let index_view = 0 ;
+						let tokens_cache = 0 ;
 						let span_typed = null ;
 						let entry_prompt = null ;
 
@@ -1475,6 +1522,106 @@
 
 						}
 
+						function frames_row ( index_row, count_rows ) {
+
+							// frame glyphs for a row's place in its panel
+
+							if ( index_row === 0 ) {
+
+								return [ '⎡', '⎤' ] ;
+
+							}
+
+							if ( index_row === count_rows - 1 ) {
+
+								return [ '⎣', '⎦' ] ;
+
+							}
+
+							return [ '⎢', '⎥' ] ;
+
+						}
+
+						function bar_draw ( ) {
+
+							// memory bar filled bottom up, empty until the model is loaded
+
+							if ( ! panel_bar ) {
+
+								return ;
+
+							}
+
+							const count_cells = columns_bar * rows_bar ;
+							const size_cache_filled = size_cache * tokens_cache / tokens_context ;
+							const sizes = state_loaded ? [ size_model - size_cache - ( size_card - size_cache_card ), size_card - size_cache_card, size_cache_filled, size_cache - size_cache_filled ] : [ 0, 0, 0, 0 ] ;
+							const limits = [] ;
+							let sum = 0 ;
+
+							for ( const size of sizes ) {
+
+								sum += size ;
+								limits.push ( Math.round ( sum * count_cells / size_total ) ) ;
+
+							}
+
+							limits.push ( count_cells ) ;
+
+							panel_bar.replaceChildren ( ) ;
+
+							for ( let index_row = 0 ; index_row < rows_bar ; index_row ++ ) {
+
+								const [ frame_left, frame_right ] = frames_row ( index_row, rows_bar ) ;
+
+								panel_bar.append ( span_make ( frame_left + ' ', 'terminal-mark' ) ) ;
+
+								// runs of the same segment share one span
+
+								let index_last = -1 ;
+								let span_run = null ;
+
+								for ( let index_column = 0 ; index_column < columns_bar ; index_column ++ ) {
+
+									const index_cell = ( rows_bar - 1 - index_row ) * columns_bar + index_column ;
+									let index_segment = 0 ;
+
+									while ( index_cell >= limits [ index_segment ] ) {
+
+										index_segment += 1 ;
+
+									}
+
+									if ( index_segment !== index_last ) {
+
+										span_run = span_make ( '' ) ;
+										span_run.style.color = segments_bar [ index_segment ] [ 1 ] ;
+										panel_bar.append ( span_run ) ;
+										index_last = index_segment ;
+
+									}
+
+									span_run.textContent += segments_bar [ index_segment ] [ 0 ] ;
+
+								}
+
+								panel_bar.append ( span_make ( ' ' + frame_right, 'terminal-mark' ), '\n' ) ;
+
+							}
+
+						}
+
+						function help_draw ( ) {
+
+							// current help view
+
+							if ( panel_help ) {
+
+								panel_fill ( panel_help, views_help [ index_view ], 16, 17 ) ;
+
+							}
+
+						}
+
 						function panel_fill ( panel, rows, width_label, width_value ) {
 
 							// framed rows with the value pushed right, frame glyphs as in the wrapper
@@ -1483,20 +1630,7 @@
 
 							for ( const [ index_row, [ label, value ] ] of rows.entries ( ) ) {
 
-								let frame_left = '⎢' ;
-								let frame_right = '⎥' ;
-
-								if ( index_row === 0 ) {
-
-									frame_left = '⎡' ;
-									frame_right = '⎤' ;
-
-								} else if ( index_row === rows.length - 1 ) {
-
-									frame_left = '⎣' ;
-									frame_right = '⎦' ;
-
-								}
+								const [ frame_left, frame_right ] = frames_row ( index_row, rows.length ) ;
 
 								panel.append (
 									span_make ( frame_left + ' ', 'terminal-mark' ),
@@ -1542,6 +1676,8 @@
 								[ 'Session', clock_text ( ) ]
 							], 11, 36 ) ;
 
+							bar_draw ( ) ;
+
 						}
 
 						function banner_add ( ) {
@@ -1550,22 +1686,26 @@
 
 							const banner = document.createElement ( 'div' ) ;
 							const panels = document.createElement ( 'div' ) ;
-							const panel_help = document.createElement ( 'div' ) ;
 
 							banner.className = 'terminal-banner' ;
 							panels.className = 'terminal-panels' ;
+
+							panel_help = document.createElement ( 'div' ) ;
 							panel_help.className = 'terminal-help' ;
 
 							panel_status = document.createElement ( 'div' ) ;
 							panel_status.className = 'terminal-status' ;
 
+							panel_bar = document.createElement ( 'div' ) ;
+							panel_bar.className = 'terminal-memory' ;
+
 							banner.innerHTML = '<svg class="terminal-critter" aria-hidden="true" focusable="false"><use href="#critter"/></svg>' ;
 
-							panel_fill ( panel_help, rows_help, 13, 17 ) ;
+							help_draw ( ) ;
 
 							status_draw ( ) ;
 
-							panels.append ( panel_help, panel_status ) ;
+							panels.append ( panel_help, panel_status, panel_bar ) ;
 
 							banner.append ( panels ) ;
 
@@ -1594,6 +1734,17 @@
 							}
 
 							index_frame += 1 ;
+
+							// help view turns over like the wrapper's cheatsheet
+
+							const index_next = Math.floor ( index_frame / ticks_view ) % views_help.length ;
+
+							if ( index_next !== index_view ) {
+
+								index_view = index_next ;
+								help_draw ( ) ;
+
+							}
 
 						}
 
@@ -1679,6 +1830,11 @@
 
 							working_set ( false ) ;
 
+							// prompt and reply now held in the cache
+
+							tokens_cache += count_tokens + 12 ;
+							bar_draw ( ) ;
+
 							// time taken, as long as a real reply when motion is reduced
 
 							const seconds = ( is_still ? 2 + count_tokens / 6 : ( Date.now ( ) - time_answer ) / 1000 ).toFixed ( 1 ) ;
@@ -1724,7 +1880,7 @@
 
 							} else if ( name_command === '/help' ) {
 
-								entry_add ( 'i', '' ).textContent = rows_help.map ( ( [ label, value ] ) => label.padEnd ( 14 ) + value ).join ( '\n' ) ;
+								entry_add ( 'i', '' ).textContent = [ ...new Map ( views_help.flat ( ) ) ].map ( ( [ label, value ] ) => label.padEnd ( 16 ) + value ).join ( '\n' ) ;
 
 							} else if ( name_command === '/model' ) {
 
@@ -1743,6 +1899,9 @@
 								rule_add ( 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace, session_id ( ) ) ;
 
 								entry_add ( 'i', '' ).textContent = 'Fresh session.' ;
+
+								tokens_cache = tokens_instructions ;
+								bar_draw ( ) ;
 
 							} else if ( name_command === '/cd' || name_command === '/exit' ) {
 
@@ -1768,6 +1927,7 @@
 
 							state_live = false ;
 							state_loaded = false ;
+							tokens_cache = 0 ;
 							count_session = 0 ;
 							time_start = Date.now ( ) ;
 
@@ -1799,6 +1959,7 @@
 							span_session.textContent = 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace ;
 
 							state_loaded = true ;
+							tokens_cache = tokens_instructions ;
 
 							span_label.textContent = label_coding ;
 
