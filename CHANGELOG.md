@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01
+- Questions wait for you: an answer that ends in a question to you ends the request, and nothing runs beside it
+- Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
+
 ## 2026-11-30
 - Conversation first, project context on demand. "teest" and "test" in the home folder still answered and called project, list and read.
   The cause was the routing, not missing small talk words: the base prompt called ADA a coding agent and said to call project first, the

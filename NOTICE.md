@@ -1,6 +1,14 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-01</summary>
+
+  - Questions wait for you: an answer that ends in a question to you ends the request, and nothing runs beside it
+  - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
+
+  </details>
+
+  <details>
   <summary>2026-11-30</summary>
 
   - The project page covers setup, usage and features, with recent changes and animated critters
