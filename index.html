@@ -785,8 +785,6 @@
 				position: relative;
 				height: 600px;
 				overflow-y: auto;
-				scrollbar-width: thin;
-				scrollbar-color: #4b5162 transparent;
 				padding: 10px 20px 20px 20px;
 				color: #c8ccd0;
 				font-family: 'DejaVu Sans Mono', Menlo, Consolas, monospace;
@@ -828,6 +826,35 @@
 				overflow: hidden;
 				white-space: nowrap;
 				vertical-align: bottom;
+			}
+
+			/* terminal scrollbar without arrows, clear of the corner radii by 10px */
+
+			.terminal-screen::-webkit-scrollbar {
+				width: 8px;
+			}
+
+			.terminal-screen::-webkit-scrollbar-button {
+				display: none;
+			}
+
+			.terminal-screen::-webkit-scrollbar-track {
+				margin: 10px 0px 30px 0px;
+				background: transparent;
+			}
+
+			.terminal-screen::-webkit-scrollbar-thumb {
+				border-radius: 4px;
+				background: #4b5162;
+			}
+
+			/* terminal scrollbar where the pieces above are not supported */
+
+			@supports not selector(::-webkit-scrollbar) {
+				.terminal-screen {
+					scrollbar-width: thin;
+					scrollbar-color: #4b5162 transparent;
+				}
 			}
 
 			/* terminal banner */
