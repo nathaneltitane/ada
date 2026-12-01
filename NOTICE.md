@@ -15,8 +15,8 @@
   - An explicitly named configured check stays in the edit-and-check workflow when the model tries a Python test through shell
   - Upgrades refresh the previous bundled system prompt when its contents still match the original
   - The CI smoke check uses a tool-capable model to read a fresh token from a file
-  - Changing folders skips a new warmup when the model and shared instructions stay the same
-  - Startup shows the warmup request, elapsed wait, and reported Ollama timings when it is ready
+  - Changing folders skips a new preload when the model and shared instructions stay the same
+  - Startup shows the preload request, elapsed wait, and reported Ollama timings when it is ready
   - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
 
   </details>
@@ -33,7 +33,7 @@
   - Strict or lenient: strict (the default) takes paths exactly and maps only projects; lenient lets the model decide, fixes near-miss paths and maps any folder, your home too
   - Mapping you can follow: when reading a folder takes a while, ADA shows the folder, the files read so far and the seconds as it goes
   - Loading in the session line: the countdown sits in the line above the conversation and turns into the folder path when the model is ready
-  - Honest start: Ready waits until the model can answer, also when the login preload is still warming it
+  - Honest start: Ready waits until the model can answer, including while the login preload is still running
   - Waiting shown: the Done line and /statistics say how long a request waited for a busy model
   - Bytes per token: how many bytes of prompt each token holds, in the Done line and /statistics
   - Readable Done line: dot separated

@@ -27,7 +27,7 @@ with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, 
 `-s, --save` keeps the model, thinking, verbosity and profile options given in your own `configuration.json`; `roots` and `ignore`
 grow without duplicates, the system root is refused.
 `-l, --preload` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
-systemd user service `ada-preload.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so interactive warmup at
+systemd user service `ada-preload.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so interactive preload at
 start usually finishes in a few seconds. It also starts the service right after installing, so an update reads the new instructions
 in the background. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
 
@@ -36,21 +36,21 @@ Slash commands: `/help /cd [directory] /statistics /context /reset /save /sessio
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
-ADA warms the model on interactive startup and after a directory change that changes the warmup profile.
-`preload_seconds` is a legacy setting name. A positive value enables interactive warmup and `0` disables it.
-The session line shows when ADA requests warmup and how long it has been waiting for Ollama. That wait can include time in the queue, model setup, and prompt evaluation. When the model is ready, the line returns to showing the path and ADA reports the elapsed time and any available Ollama timings.
+ADA preloads the model on interactive startup and after a directory change that changes the preload profile.
+`preload_seconds` is a legacy setting name. A positive value enables interactive preload and `0` disables it.
+The session line shows when ADA requests preload and how long it has been waiting for Ollama. That wait can include time in the queue, model setup, and prompt evaluation. When the model is ready, the line returns to showing the path and ADA reports the elapsed time and any available Ollama timings.
 
 For example, the session line changes in place and the Ready message appears below it.
 
 ```text
-[ ADA · ada · Workspace and startup instructions ready · requesting Ollama warmup ]
-[ ADA · ada · Waiting for Ollama warmup · 42 seconds elapsed ]
+[ ADA · ada · Workspace and startup instructions ready · requesting Ollama preload ]
+[ ADA · ada · Waiting for Ollama preload · 42 seconds elapsed ]
 [ ADA · ada · /path/to/workspace ]
 [  i  ] Ready: 68.7 seconds. Ollama reported model setup 7.8 s, prompt evaluation 60.2 s.
 [  >  ]
 ```
 
-Typing remains hidden until the prompt appears. Ctrl+C skips the startup wait. Interactive warmup is skipped with `--resume`, `-p` and piped input.
+Typing remains hidden until the prompt appears. Ctrl+C skips the startup wait. Interactive preload is skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
 `-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_characters`), 3 full tool results.
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with

@@ -34,7 +34,7 @@ DEFAULTS: dict[str, Any] = {
 	"roots": [],
 	"step_limit": 50,
 
-	# interactive warmup switch, positive values from older settings still enable it
+	# interactive preload switch, positive values from older settings still enable it
 
 	"preload_seconds": 1,
 
@@ -159,7 +159,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"step_limit": ("number", "most tool steps for one request"),
 	"tool_characters": ("number", "characters of each tool result the model reads"),
 	"preview_characters": ("number", "characters of each tool result shown at verbosity 2"),
-	"preload_seconds": ("number", "interactive warmup, 0 turns it off and any positive value enables it"),
+	"preload_seconds": ("number", "interactive preload, 0 turns it off and any positive value enables it"),
 	"host": ("text", "Ollama address"),
 	"color": ("color", "colored output"),
 	"approvals": ("approvals", "where always answers count: general for every directory, directory for the one they were given in"),

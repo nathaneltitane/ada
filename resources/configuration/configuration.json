@@ -57,7 +57,7 @@
 
 	// "threads": 0,
 
-	// interactive warmup with elapsed progress at start (--preload-seconds)
+	// interactive preload with elapsed progress at start (--preload-seconds)
 	// 0 turns it off; any positive value enables it
 
 	// "preload_seconds": 1,

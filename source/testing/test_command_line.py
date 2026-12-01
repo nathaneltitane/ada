@@ -203,7 +203,7 @@ class CommandLineTests(unittest.TestCase):
 
 	def test_preload_progress_lives_in_the_session_line(self):
 
-		# use to check elapsed warmup progress and the available timings
+		# use to check elapsed preload progress and the available timings
 
 		import pty, select
 		def chunks_delayed():
@@ -234,8 +234,8 @@ class CommandLineTests(unittest.TestCase):
 			process.wait(timeout=30)
 			os.close(descriptor_primary)
 			server_mock.close()
-			self.assertIn("Workspace and startup instructions ready · requesting Ollama warmup", text_output)
-			self.assertRegex(text_output, r"Waiting for Ollama warmup · [1-9][0-9]* seconds? elapsed")
+			self.assertIn("Workspace and startup instructions ready · requesting Ollama preload", text_output)
+			self.assertRegex(text_output, r"Waiting for Ollama preload · [1-9][0-9]* seconds? elapsed")
 			self.assertIn("Ollama reported model setup 0.1 s, prompt evaluation 0.4 s.", text_output)
 			self.assertNotIn("any moment now", text_output)
 			self.assertNotIn("30 seconds", text_output)
@@ -245,7 +245,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(server_mock.requests[-1]["options"]["num_ctx"], 4096)
 			self.assertTrue(server_mock.requests[-1]["messages"][-1]["content"].endswith("/other"))
 			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready:"))
-			self.assertGreater(index_final, text_output.index("requesting Ollama warmup"))
+			self.assertGreater(index_final, text_output.index("requesting Ollama preload"))
 			self.assertNotIn("[  i  ] Loading", text_output)
 
 	def test_mapping_progress_shown_as_it_happens(self):
