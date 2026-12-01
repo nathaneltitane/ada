@@ -164,7 +164,8 @@ name_trash="gio"
 command_trash="trash"
 pattern_python="*.py"
 extension_default=".default"
-hash_system_previous="b7498cbdb6dede025c36e23a8ad1137ce2dc97e7bc0fd3a9ae614159a5f2653d"
+hash_system_previous="2f0c8a24153e56b379916425fe795fe81219d02eb2f93032507e222f56fc55ce"
+hash_system_earlier="b7498cbdb6dede025c36e23a8ad1137ce2dc97e7bc0fd3a9ae614159a5f2653d"
 stamp_backup="$(date +%Y%m%d-%H%M%S)"
 version_python_major="3"
 version_python_minor="10"
@@ -418,7 +419,7 @@ configuration_install () {
 		then
 			hash_target="$(sha256sum -- "${file_target}")"
 
-			if [ "${hash_target%% *}" = "${hash_system_previous}" ]
+			if [ "${hash_target%% *}" = "${hash_system_previous}" ] || [ "${hash_target%% *}" = "${hash_system_earlier}" ]
 			then
 				step_run cp -- "${file_source}" "${file_target}" || return
 

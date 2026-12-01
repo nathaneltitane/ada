@@ -50,14 +50,14 @@ PARAMETER_LIST = {"type": "array", "items": PARAMETER_STRING}
 GIT_READING = ["status", "diff", "log", "show", "blame", "branch"]
 
 TOOLS = [
-	_schema_function("project", "Workspace overview and the check names verify accepts. Call when a task needs a workspace you have not looked at yet.", {}),
+	_schema_function("project", "Workspace overview and named checks. Use on first workspace task.", {}),
 	_schema_function("plan", "Task list for work of three or more steps: send every item each time, one active.", {
 			"items": {"type": "array", "items": {"type": "object", "properties": {"text": PARAMETER_STRING, "status": {"type": "string", "enum": ["pending", "active", "done"]}}, "required": ["text", "status"]}},
 		}),
 	_schema_function("ask", "Ask the user to choose when only they can decide; not for permission.", {
 			"question": PARAMETER_STRING, "options": _parameter("array", "suggested answers", items=PARAMETER_STRING),
 		}, ["question"]),
-	_schema_function("task", "A helper with read-only tools searches widely and reports back, keeping this context small.", {
+	_schema_function("task", "Delegate wide read-only searches.", {
 			"prompt": _parameter("string", "complete instructions; it sees nothing else"),
 		}, ["prompt"]),
 	_schema_function("list", "List a folder with sizes.", {
@@ -73,8 +73,7 @@ TOOLS = [
 			"ignore_case": PARAMETER_BOOLEAN, "fixed": _parameter("boolean", "plain text"), "all": _parameter("boolean", "include ignored"),
 		}, ["pattern"]),
 	_schema_function("symbol",
-		"Use instead of grep for where a function or class is defined, who calls it, or what a file contains. "
-		"Operations: definition, references, outline of a file, map of the most used files. "
+		"Find definitions, callers, file outlines or a repository map. "
 		"Example: {\"operation\": \"definition\", \"name\": \"Parser.parse\"}", {
 			"operation": {"type": "string", "enum": ["definition", "references", "outline", "map"]},
 			"name": _parameter("string", "name, or owner.name"), "path": _parameter("string", "file for outline, folder for map"),

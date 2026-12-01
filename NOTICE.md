@@ -3,6 +3,7 @@
   <details open>
   <summary>2026-12-01</summary>
 
+  - Shorter workspace instructions and tool descriptions reduce how much Ollama reads during preload
   - Opening a terminal during a matching login preload shares the work and shows how long you have been waiting
   - Tool calls say so: each one shows as Tool · name · what it works on, and the Done line names the tools used
   - Room to read: tool results, approvals, questions and their answers each sit apart by a blank line
