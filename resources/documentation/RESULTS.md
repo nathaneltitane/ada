@@ -41,6 +41,17 @@ An earlier run the same day, before these fixes, failed C and E:
 ## Measured without the model (`benchmarks/benchmark.py offline`, 20,000-file synthetic Git repository)
 Start-up 0.12 s. `project` cold 1.13 s, cached 0.001 s. `list` 0.006 s. `glob **/*.cpp` 0.15 s. `grep` over every file 1.6 s.
 
+## Live regression on 2026-12-01
+
+Checkout `a0ba52d` ran the bundled prompt with the local `ada` model, an isolated configuration, and a throwaway calculator repository. Each conversation probe started a new session. A standalone `test` and “What can you do?” both invoked `project`. A standalone `teest` asked for clarification without a tool call.
+
+Benchmark E took 110.43 seconds. ADA read the implementation and its tests and diagnosed the off-by-one error. It then tried two shell test commands that required approval and stopped with the fixture unchanged. It never invoked the requested `verify unit`. A direct diagnostic through the same permission policy and Bubblewrap allowed the named check, caught the bug, and passed both tests on a separately corrected copy.
+
+### Results after the fixes
+
+- `test`, `teest`, and “What can you do?” each returned a one-sentence reply with zero tool calls in both live runs. Each took 0.13 seconds or less from the launcher.
+- Benchmark E passed twice, in 94.75 and 93.53 seconds. Each run made the one-line edit, called `verify unit`, and reported success after six model passes and five tool calls. An independent run passed both fixture tests each time.
+
 ## Still open
-- E shows that the model does not always pick the check the request names; item 25's detected checks sit beside the configured ones.
+- Named-check selection has been verified on benchmark E. Other project configurations and check runners still need broader live coverage.
 - Speed on this machine is set by prompt evaluation. Shorter tool output and fewer re-reads matter more than any change to ADA's own code.

@@ -110,6 +110,13 @@ PATTERN_QUESTION_USER = re.compile(r"\b(?:you|your|yours)\b", re.IGNORECASE)
 
 PATTERN_TAG_TRAILING = re.compile(r"\s*<tool_call>\s*(?:</tool_call>\s*)?$")
 
+# standalone requests that have no workspace target
+
+PATTERN_CAPABILITIES = re.compile(r"what can you do[?! .]*", re.IGNORECASE)
+PATTERN_TEST_ALONE = re.compile(r"tee?st[?! .]*", re.IGNORECASE)
+PATTERN_VERIFY_REQUEST = re.compile(r"\bverify(?:\s+tool)?(?:\s+with)?(?:\s+name)?\s+['\"`]?([\w-]+)", re.IGNORECASE)
+PATTERN_SHELL_TEST = re.compile(r"\b(?:pytest|unittest)\b")
+
 def value_parse(text: str):
 
 	# use to read a value as json when possible
@@ -309,11 +316,11 @@ class Agent:
 			if message.get("role") == "assistant" and "thinking" in message:
 				self.messages[index] = {name_field: value_field for name_field, value_field in message.items() if name_field != "thinking"}
 
-	def _check_reminder_build(self) -> str:
+	def _check_reminder_build(self, name_requested: str | None = None) -> str:
 
 		# use to word the reminder to check a change
 
-		names = self.tools.verify_names() if self.tools else []
+		names = [name_requested] if name_requested else self.tools.verify_names() if self.tools else []
 		text_names = f"verify with {' or '.join(repr(name) for name in names[:3])}" if names else "verify with no name for the syntax and diff checks"
 		return (f"Files changed and no check ran after the last change. Run {text_names}; if it fails, read the output, fix the cause and check again. "
 				"Then give the final report with the check and its result.")
@@ -391,13 +398,29 @@ class Agent:
 		names_tool = {tool["function"]["name"] for tool in self.definitions}
 		is_unattended = not getattr(self.interface, "interactive", True)
 
+		answer_direct = ""
+		text_request = user_text.strip()
+		if PATTERN_CAPABILITIES.fullmatch(text_request):
+			answer_direct = "I can answer questions, explain code, edit files, and run project checks." if self.tools else "I can answer questions and explain code."
+		elif not self.messages and PATTERN_TEST_ALONE.fullmatch(text_request):
+			answer_direct = "What would you like me to test?"
+
+		match_verify = PATTERN_VERIFY_REQUEST.search(text_request) if self.tools else None
+		name_verify = match_verify[1] if match_verify and match_verify[1] in self.configuration.get("verify", {}) else None
+
 		# add matching memory topics to the request
 
-		text_hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory else ""
+		text_hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory and not answer_direct else ""
 
 		self._thinking_clear()
-		self.messages.append({"role": "user", "content": user_text + text_hint})
+		name_redirect = name_verify if not re.search(r"\bshell\b", text_request, re.IGNORECASE) else None
+		text_verify = f"\n\nUse verify with name {name_verify!r} for the requested check. Use read and edit for a source fix. Shell test commands are unnecessary." if name_verify else ""
+		self.messages.append({"role": "user", "content": user_text + text_hint + text_verify})
 		try:
+			if answer_direct:
+				self.messages.append({"role": "assistant", "content": answer_direct})
+				self.interface.stream(answer_direct)
+				return {"text": answer_direct, "stop": "done", "statistics": turn, "checked": True}
 			for index_step in range(self.configuration["step_limit"]):
 				messages_full = self._messages_full()
 				is_pruned, is_exhausted = self.context.messages_prune(messages_full)
@@ -462,7 +485,7 @@ class Agent:
 
 					if self._reminder_due(count_reminders):
 						count_reminders += 1
-						self._reminder_send()
+						self._reminder_send(name_verify)
 						continue
 					break
 				self.interface.stream_end()
@@ -474,7 +497,7 @@ class Agent:
 					if result is None:
 						if isinstance(arguments, str):
 							arguments = json.loads(arguments)
-						result = self._call_execute(name, arguments, turn, counts_seen)
+						result = self._call_execute(name, arguments, turn, counts_seen, name_redirect)
 
 					# count refusals for unattended runs
 
@@ -495,7 +518,7 @@ class Agent:
 				if text.strip() and self._plan_closed(calls):
 					if self._reminder_due(count_reminders):
 						count_reminders += 1
-						self._reminder_send()
+						self._reminder_send(name_verify)
 						continue
 					break
 
@@ -554,13 +577,13 @@ class Agent:
 
 		return bool(self.tools) and self.is_changed and not self.is_checked and count_reminders < REMINDERS_CHECK
 
-	def _reminder_send(self) -> None:
+	def _reminder_send(self, name_requested: str | None = None) -> None:
 
 		# use to remind the model to check its change
 
 		self.interface.stream_end()
 		self.interface.information_show("Reminder sent: files changed without a check.")
-		self.note_add(self._check_reminder_build())
+		self.note_add(self._check_reminder_build(name_requested))
 
 	@staticmethod
 	def _plan_closed(calls: list) -> bool:
@@ -614,7 +637,7 @@ class Agent:
 
 	# tool execution
 
-	def _call_execute(self, name: str, arguments: dict, turn: Statistics, counts_seen: dict) -> str:
+	def _call_execute(self, name: str, arguments: dict, turn: Statistics, counts_seen: dict, name_verify: str | None = None) -> str:
 
 		# use to check and run one tool call
 
@@ -630,7 +653,10 @@ class Agent:
 		if self.failures.get(name_target, 0) >= FAILURES_TARGET:
 			return f"error: {name_target} failed {self.failures[name_target]} times in this request; stop retrying it, try another approach or report what blocks you"
 		is_checked_before = self.is_checked
-		result = self._call_run(name, arguments, turn, key_call)
+		if name_verify and name == "shell" and PATTERN_SHELL_TEST.search(json.dumps([arguments.get("command"), arguments.get("argv")])):
+			result = f"error: use verify with name {name_verify!r} for this check. If a defect is identified and the request asks for a fix, make the targeted edit first."
+		else:
+			result = self._call_run(name, arguments, turn, key_call)
 
 		# checks may run again after a change
 

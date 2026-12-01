@@ -363,7 +363,7 @@ class AgentLoopTests(unittest.TestCase):
 		for mode in ("strict", "lenient"):
 			with Environment({"notes.txt": "x\n"}) as environment:
 				agent, server_mock, interface = agent_make(environment, [chunks_call(("project", {}), text=text_question), chunks_text("Explored.")], mode=mode)
-				agent.turn_run("teest")
+				agent.turn_run("teest please")
 				server_mock.close()
 				self.assertEqual(len(server_mock.requests), 1)
 				self.assertNotIn("tool_calls", agent.messages[-1])
@@ -381,7 +381,7 @@ class AgentLoopTests(unittest.TestCase):
 		text_greeting = "Hello! I'm ADA.\n\nAre you looking for help with testing something specific?\n\nI'll use tools to explore and make changes as needed."
 		with Environment({"notes.txt": "x\n"}) as environment:
 			agent, server_mock, interface = agent_make(environment, [chunks_call(("project", {}), text=text_greeting), chunks_text("Explored.")])
-			result = agent.turn_run("test")
+			result = agent.turn_run("testing")
 			server_mock.close()
 			self.assertEqual(len(server_mock.requests), 1)
 			self.assertEqual(result["statistics"].tool_calls, 0)
@@ -393,6 +393,45 @@ class AgentLoopTests(unittest.TestCase):
 		self.assertTrue(question_asks("Which one?"))
 		self.assertFalse(question_asks("Why did it fail? I can read the log."))
 		self.assertFalse(question_asks("Run `ls -d */?` now."))
+
+	def test_standalone_conversation_never_calls_project(self):
+
+		with Environment() as environment:
+			for prompt, expected in (("test", "What would you like me to test?"), ("teest", "What would you like me to test?"), ("What can you do?", "I can answer questions")):
+				agent, server_mock, _ = agent_make(environment, [chunks_call(("project", {}))])
+				try:
+					result = agent.turn_run(prompt)
+					self.assertTrue(result["text"].startswith(expected))
+					self.assertEqual(result["statistics"].tool_calls, 0)
+					self.assertEqual(server_mock.requests, [])
+				finally:
+					server_mock.close()
+
+	def test_named_verify_redirects_shell_test_and_keeps_edit(self):
+
+		command = ["python3", "-m", "unittest"]
+		with Environment({"calculator.py": "value = 1\n"}, configuration_override={"verify": {"unit": {"argv": command}}},
+						 permissions_override={"rules": [{"action": "allow", "tool": "verify", "argv": command}]}) as environment:
+			agent, server_mock, interface = agent_make(environment, [
+				chunks_call(("read", {"path": "calculator.py"})),
+				chunks_call(("shell", {"command": "python -m pytest -q"})),
+				chunks_call(("edit", {"path": "calculator.py", "old": "value = 1", "new": "value = 2"})),
+				chunks_text("Edited."),
+				chunks_call(("verify", {"name": "unit"})),
+				chunks_text("Done."),
+			])
+			environment.tools.tool_verify = lambda arguments: "PASS unit" if arguments == {"name": "unit"} else "FAIL unexpected check"
+			try:
+				result = agent.turn_run("Fix calculator.py, run the verify tool with name 'unit', and report.")
+				with open(environment.path_join("calculator.py")) as handle:
+					self.assertEqual(handle.read(), "value = 2\n")
+				self.assertTrue(any("use verify with name 'unit'" in m.get("content", "") for m in agent.messages))
+				self.assertTrue(any("Run verify with 'unit'" in m.get("content", "") for m in agent.messages))
+				self.assertEqual(interface.asked, [])
+				self.assertTrue(result["checked"])
+				self.assertTrue(any(m.get("content", "").startswith("PASS unit\n") for m in agent.messages))
+			finally:
+				server_mock.close()
 
 	def test_empty_trailing_tag_is_dropped(self):
 

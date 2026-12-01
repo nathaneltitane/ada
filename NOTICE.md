@@ -11,6 +11,8 @@
   - The installer checks for running ADA sessions and starts preload in the background after a fresh install or upgrade
   - Project discovery skips hidden folders when scanning a plain folder, keeping tool caches out of the overview
   - Running the version helper by hand shows usage immediately
+  - A standalone test prompt asks what to test, and a standalone capabilities question answers without opening the workspace
+  - An explicitly named configured check stays in the edit-and-check workflow when the model tries a Python test through shell
   - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
 
   </details>
