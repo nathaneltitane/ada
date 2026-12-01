@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ada-cli.run/sitemap.xml
