@@ -13,6 +13,7 @@
   - Running the version helper by hand shows usage immediately
   - A standalone test prompt asks what to test, and a standalone capabilities question answers without opening the workspace
   - An explicitly named configured check stays in the edit-and-check workflow when the model tries a Python test through shell
+  - Upgrades refresh the previous bundled system prompt when its contents still match the original
   - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
 
   </details>

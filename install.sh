@@ -164,6 +164,7 @@ name_trash="gio"
 command_trash="trash"
 pattern_python="*.py"
 extension_default=".default"
+hash_system_previous="b7498cbdb6dede025c36e23a8ad1137ce2dc97e7bc0fd3a9ae614159a5f2653d"
 stamp_backup="$(date +%Y%m%d-%H%M%S)"
 version_python_major="3"
 version_python_minor="10"
@@ -391,6 +392,7 @@ configuration_install () {
 	local file_source
 	local file_target
 	local status_compare
+	local hash_target
 
 	step_run mkdir --parents "${directory_configuration}" || return
 
@@ -411,6 +413,20 @@ configuration_install () {
 		cmp --silent "${file_source}" "${file_target}"
 
 		status_compare="${?}"
+
+		if [ "${status_compare}" -ne 0 ] && [ "${name_file}" = "system.md" ] && [ ! -L "${file_target}" ]
+		then
+			hash_target="$(sha256sum -- "${file_target}")"
+
+			if [ "${hash_target%% *}" = "${hash_system_previous}" ]
+			then
+				step_run cp -- "${file_source}" "${file_target}" || return
+
+				frobulator.inf "Updated the previous default system prompt" "[ ${file_target} ]"
+
+				continue
+			fi
+		fi
 
 		if [ "${status_compare}" -ne 0 ]
 		then
