@@ -2248,11 +2248,11 @@ bash ada/install.sh</code></pre>
 				<details open>
 					<summary>2026-12-01</summary>
 					<ul>
+						<li>Opening a terminal during a matching login preload shares the work and shows how long you have been waiting</li>
 						<li>Tool calls say so: each one shows as Tool · name · what it works on, and the Done line names the tools used</li>
 						<li>Room to read: tool results, approvals, questions and their answers each sit apart by a blank line</li>
 						<li>Quick folder changes: a cd no longer makes the model read everything again, so Ready comes back fast</li>
 						<li>Right folder: asking where you are gives the real path, and a folder full of projects is described as a folder, with the projects inside named</li>
-						<li>Questions directed at you pause the request, while a rhetorical question followed by a work step lets the tool run</li>
 					</ul>
 				</details>
 
@@ -2305,10 +2305,36 @@ bash ada/install.sh</code></pre>
 
 				footer_navigation.classList.toggle (
 					'footer-scroll',
-					footer_navigation.scrollWidth > footer_navigation.clientWidth
+					footer_navigation.scrollWidth > footer_navigation.clientWidth + 1
 				) ;
 
 			}
+
+			function button_reveal ( button ) {
+
+				// scroll the footer to a button out of view
+
+				const left = button.offsetLeft - footer_navigation.offsetLeft ;
+				const right = left + button.offsetWidth ;
+
+				if (
+					left >= footer_navigation.scrollLeft &&
+					right <= footer_navigation.scrollLeft + footer_navigation.clientWidth
+				) {
+
+					return ;
+
+				}
+
+				footer_navigation.scrollTo ( {
+					left: left - ( footer_navigation.clientWidth - button.offsetWidth ) / 2,
+					behavior: 'smooth'
+				} ) ;
+
+			}
+
+			let button_marked = null ;
+			let end_marked = false ;
 
 			function section_mark ( ) {
 
@@ -2347,7 +2373,54 @@ bash ada/install.sh</code></pre>
 
 				}
 
+				// keep the current button in view, the footer end at the page end
+
+				if ( button_current === button_marked && is_end === end_marked ) {
+
+					return ;
+
+				}
+
+				button_marked = button_current ;
+				end_marked = is_end ;
+
+				if ( is_end ) {
+
+					footer_navigation.scrollTo ( {
+						left: footer_navigation.scrollWidth,
+						behavior: 'smooth'
+					} ) ;
+
+				}
+				else {
+
+					button_reveal ( button_current ) ;
+
+				}
+
 			}
+
+			// scroll the footer sideways with the mouse wheel
+
+			footer_navigation.addEventListener ( 'wheel', ( event ) => {
+
+				if ( event.deltaY === 0 || Math.abs ( event.deltaX ) > Math.abs ( event.deltaY ) ) {
+
+					return ;
+
+				}
+
+				if ( footer_navigation.scrollWidth <= footer_navigation.clientWidth + 1 ) {
+
+					return ;
+
+				}
+
+				event.preventDefault ( ) ;
+
+				footer_navigation.scrollLeft += event.deltaY ;
+
+			}, { passive: false } ) ;
 
 			// reveal sections as they scroll in
 
