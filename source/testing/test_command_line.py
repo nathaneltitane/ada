@@ -201,14 +201,19 @@ class CommandLineTests(unittest.TestCase):
 			self.assertIn("Installed: foo:1, qwen3-coder:30b", result.stdout)
 			self.assertIn("Model not found: bar:2, installed are foo:1, qwen3-coder:30b.", result.stderr)
 
-	def test_preload_countdown_lives_in_the_session_line(self):
+	def test_preload_progress_lives_in_the_session_line(self):
 
-		# use to check the countdown is drawn in the session line and replaced when ready
+		# use to check elapsed warmup progress and the available timings
 
 		import pty, select
+		def chunks_delayed():
+
+			time.sleep(1.3)
+			yield from chunks_text("", count_prompt=10, count_generated=1, load_duration=100_000_000, prompt_eval_duration=400_000_000)
+
 		with Environment({"other/.ada/configuration.json": '{"context": 4096}', "same/readme.txt": "same settings"}) as environment:
-			server_mock = MockOllama([chunks_text("", count_prompt=10, count_generated=1)] * 2)
-			configuration = {"roots": [environment.directory_root], "host": server_mock.url, "color": "never"}
+			server_mock = MockOllama([chunks_delayed(), chunks_text("", count_prompt=10, count_generated=1)])
+			configuration = {"roots": [environment.directory_root], "host": server_mock.url, "color": "never", "preload_seconds": 30}
 			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
 				json.dump(configuration, handle)
 			environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, "COLUMNS": "200"}
@@ -229,14 +234,18 @@ class CommandLineTests(unittest.TestCase):
 			process.wait(timeout=30)
 			os.close(descriptor_primary)
 			server_mock.close()
-			self.assertIn("loading and reading instructions · 30 seconds", text_output)
+			self.assertIn("Workspace and startup instructions ready · requesting Ollama warmup", text_output)
+			self.assertRegex(text_output, r"Waiting for Ollama warmup · [1-9][0-9]* seconds? elapsed")
+			self.assertIn("Ollama reported model setup 0.1 s, prompt evaluation 0.4 s.", text_output)
+			self.assertNotIn("any moment now", text_output)
+			self.assertNotIn("30 seconds", text_output)
 			self.assertEqual(text_output.count("Ready:"), 2)
 			self.assertIn(os.path.join(environment.directory_workspace, "same"), text_output)
 			self.assertEqual(len(server_mock.requests), 2)
 			self.assertEqual(server_mock.requests[-1]["options"]["num_ctx"], 4096)
 			self.assertTrue(server_mock.requests[-1]["messages"][-1]["content"].endswith("/other"))
 			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready:"))
-			self.assertGreater(index_final, text_output.index("loading and reading instructions"))
+			self.assertGreater(index_final, text_output.index("requesting Ollama warmup"))
 			self.assertNotIn("[  i  ] Loading", text_output)
 
 	def test_mapping_progress_shown_as_it_happens(self):

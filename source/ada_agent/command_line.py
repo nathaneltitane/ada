@@ -171,9 +171,9 @@ def input_redraw() -> None:
 NAME_ROW_SESSION = "ADA_ROW_SESSION"
 SIGNAL_SESSION_REDRAW = getattr(signal, "SIGUSR1", None)
 
-def session_redraw_setup(header_show: Callable[[], None], is_counting: Callable[[], bool] = lambda: False) -> bool:
+def session_redraw_setup(header_show: Callable[[], None], is_warming: Callable[[], bool] = lambda: False) -> bool:
 
-	# use to redraw the session line on its row when the wrapper asks, true when set up; a running countdown keeps the cursor there
+	# use to redraw the session line on its row when the wrapper asks, true when set up; a running warmup keeps the cursor there
 
 	text_row = os.environ.get(NAME_ROW_SESSION, "")
 	if SIGNAL_SESSION_REDRAW is None or not text_row.isdigit() or not sys.stdout.isatty():
@@ -181,9 +181,9 @@ def session_redraw_setup(header_show: Callable[[], None], is_counting: Callable[
 
 	def session_redraw(number_signal: int, frame_stack: object) -> None:
 
-		# save the cursor, draw on the row, put the cursor back and redraw a waiting prompt, unless the countdown goes on drawing there
+		# save the cursor, draw on the row, put the cursor back and redraw a waiting prompt, unless warmup continues drawing there
 
-		if is_counting():
+		if is_warming():
 			sys.stdout.write(f"\033[{text_row};1H")
 			header_show()
 		else:
@@ -848,7 +848,7 @@ def model_preload_wait(agent: Agent, configuration: dict, path_workspace: str) -
 	time_deadline = time.monotonic() + SECONDS_OLLAMA_WAIT
 	while True:
 		try:
-			seconds = agent.preload()
+			seconds, _ = agent.preload()
 		except OllamaError as error:
 
 			# wait only for a missing service
@@ -1022,20 +1022,19 @@ def main(argv: list[str] | None = None) -> int:
 		except OSError as error:
 			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
 
-	# the session line's countdown status, for a redraw after a resize
+	# the session line's warmup status, for a redraw after a resize
 
-	state_header = {"status": "", "is_counting": False}
+	state_header = {"status": "", "is_warming": False}
 
 	def model_preload(root: str, is_spaced: bool = True) -> None:
 
-		# use to preload the model, its countdown shown in the session line
+		# use to preload the model, its progress shown in the session line
 
 		def header_show(text_status: str = "", is_final: bool = True) -> None:
-			state_header["status"], state_header["is_counting"] = text_status, not is_final
+			state_header["status"], state_header["is_warming"] = text_status, not is_final
 			header_print(configuration["model"], root, session["id"], interface.color, text_status, is_final)
 
-		seconds_countdown = configuration["preload_seconds"]
-		if not seconds_countdown or not sys.stdin.isatty() or not sys.stderr.isatty() or not sys.stdout.isatty():
+		if not configuration["preload_seconds"] or not sys.stdin.isatty() or not sys.stderr.isatty() or not sys.stdout.isatty():
 			header_show()
 			return
 		result_preload: dict = {}
@@ -1046,19 +1045,21 @@ def main(argv: list[str] | None = None) -> int:
 			# use to preload in the background
 
 			try:
-				result_preload["seconds"] = agent.preload()
+				result_preload["seconds"], result_preload["timings"] = agent.preload()
 			except Exception as error:
 				result_preload["error"] = error
 			event_finished.set()
 
-		threading.Thread(target=preload_run, daemon=True).start()
-		text_start = "loading" if arguments.chat else "loading and reading instructions"
+		text_ready = "Settings ready" if arguments.chat else "Workspace and startup instructions ready"
 		settings_terminal = echo_set(False)
 		try:
-			while not event_finished.wait(0 if seconds_countdown == configuration["preload_seconds"] else 1):
-				text_left = count_build(seconds_countdown, "second", "seconds") if seconds_countdown > 0 else "any moment now"
-				header_show(f"{text_start}{SEPARATOR_VALUES}{text_left}", False)
-				seconds_countdown -= 1
+			header_show(f"{text_ready}{SEPARATOR_VALUES}requesting Ollama warmup", False)
+			time_started = time.monotonic()
+			threading.Thread(target=preload_run, daemon=True).start()
+			while not event_finished.wait(1):
+				seconds_elapsed = int(time.monotonic() - time_started)
+				text_elapsed = count_build(seconds_elapsed, "second", "seconds")
+				header_show(f"Waiting for Ollama warmup{SEPARATOR_VALUES}{text_elapsed} elapsed", False)
 		except KeyboardInterrupt:
 			header_show()
 			interface.information_show("Loading skipped: the first answer may take longer.")
@@ -1077,7 +1078,16 @@ def main(argv: list[str] | None = None) -> int:
 			if is_spaced:
 				interface.line_space()
 			return
-		interface.information_show(f"Ready: {result_preload['seconds']:.1f} seconds.")
+		text_result = f"Ready: {result_preload['seconds']:.1f} seconds."
+		timings = result_preload["timings"]
+		parts_timing = [
+			f"{label} {nanoseconds / 1_000_000_000:.1f} s"
+			for key, label in (("load_duration", "model setup"), ("prompt_eval_duration", "prompt evaluation"))
+			if isinstance(nanoseconds := timings.get(key), (int, float))
+		]
+		if parts_timing:
+			text_result += " Ollama reported " + ", ".join(parts_timing) + "."
+		interface.information_show(text_result)
 		if is_spaced:
 			interface.line_space()
 
@@ -1185,7 +1195,7 @@ def main(argv: list[str] | None = None) -> int:
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
 	session_redraw_setup(lambda: header_print(configuration["model"], session_key_find(), session["id"], interface.color, state_header["status"], False),
-						 lambda: state_header["is_counting"])
+						 lambda: state_header["is_warming"])
 	if arguments.resume:
 		header_print(configuration["model"], session_key_find(), session["id"], interface.color)
 	else:

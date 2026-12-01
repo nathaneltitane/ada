@@ -286,21 +286,20 @@ class Agent:
 
 		return self._messages_head() + self.messages
 
-	def preload(self) -> float:
+	def preload(self) -> tuple[float, dict]:
 
 		# use to load the model and cache the instructions
 
 		time_started = time.monotonic()
 		messages_base = self._messages_head() if self.system else [MESSAGE_PRELOAD]
 		_, chunk_final = self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)
-		if not self.system:
-			return time.monotonic() - time_started
-		self.prompt_previous = int(chunk_final.get("prompt_eval_count") or 0)
+		if self.system:
 
-		# the exact size of the instructions calibrates counts
+			# the exact size of the instructions calibrates counts
 
-		self.context.measure_record(messages_base, self.definitions, self.prompt_previous)
-		return time.monotonic() - time_started
+			self.prompt_previous = int(chunk_final.get("prompt_eval_count") or 0)
+			self.context.measure_record(messages_base, self.definitions, self.prompt_previous)
+		return time.monotonic() - time_started, chunk_final
 
 	def note_add(self, text: str, **fields) -> None:
 

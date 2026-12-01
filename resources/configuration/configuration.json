@@ -57,10 +57,10 @@
 
 	// "threads": 0,
 
-	// preload countdown in seconds at start, while the model loads (--preload-seconds)
-	// range: 0 or more; 0 turns the preload off
+	// interactive warmup with elapsed progress at start (--preload-seconds)
+	// 0 turns it off; any positive value enables it
 
-	// "preload_seconds": 30,
+	// "preload_seconds": 1,
 
 	// model request time limit in seconds (--request-timeout)
 	// range: 1 or more; a slow machine with a large context needs more
