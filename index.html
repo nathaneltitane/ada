@@ -564,7 +564,7 @@
 				animation: reveal-footer 0.75s ease 0.75s forwards;
 			}
 
-			/* backdrop under the footer */
+			/* backdrop under the footer, landing color down to the landing edge */
 
 			.footer-backdrop {
 				position: fixed;
@@ -572,20 +572,14 @@
 				right: 0px;
 				bottom: 0px;
 				height: 30px;
-				background: #303030;
+				--position-landing: 0px;
+				background: linear-gradient(to bottom, #232627 var(--position-landing), #303030 var(--position-landing));
 				-webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000000 20px);
 				mask-image: linear-gradient(to bottom, transparent 0px, #000000 20px);
 				pointer-events: none;
 				z-index: 19;
 				transform: translateY(120px);
 				animation: reveal-footer 0.75s ease 0.75s forwards;
-				transition: background 0.25s ease;
-			}
-
-			/* backdrop over the landing */
-
-			.footer-backdrop.landing-shown {
-				background: #232627;
 			}
 
 			/* footer slide in */
@@ -2731,11 +2725,13 @@ bash ada/install.sh</code></pre>
 
 			function backdrop_mark ( ) {
 
-				// use to match the backdrop to the landing behind it
+				// use to split the backdrop color at the landing edge behind it
 
-				element_backdrop.classList.toggle (
-					'landing-shown',
-					element_landing.getBoundingClientRect ( ).bottom > window.innerHeight - element_backdrop.offsetHeight
+				const position_landing = element_landing.getBoundingClientRect ( ).bottom - element_backdrop.getBoundingClientRect ( ).top ;
+
+				element_backdrop.style.setProperty (
+					'--position-landing',
+					Math.min ( Math.max ( position_landing, 0 ), element_backdrop.offsetHeight ) + 'px'
 				) ;
 
 			}
@@ -2787,6 +2783,7 @@ bash ada/install.sh</code></pre>
 			window.addEventListener ( 'resize', section_mark ) ;
 			window.addEventListener ( 'scroll', backdrop_mark, { passive: true } ) ;
 			window.addEventListener ( 'resize', backdrop_mark ) ;
+			element_backdrop.addEventListener ( 'animationend', backdrop_mark ) ;
 
 			ends_toggle ( ) ;
 			section_mark ( ) ;
