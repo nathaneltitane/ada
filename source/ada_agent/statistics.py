@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 
 SECONDS_PER_NANOSECOND = 1e-9
 
@@ -44,6 +44,18 @@ class Statistics:
 	latest_context_tokens: int = 0
 	context_estimated: bool = False
 
+	# tools called, each name once in calling order
+
+	tool_names: list[str] = field(default_factory=list)
+
+	def tool_add(self, name: str) -> None:
+
+		# use to count one tool call
+
+		self.tool_calls += 1
+		if name not in self.tool_names:
+			self.tool_names.append(name)
+
 	def inference_add(self, chunk_final: dict, count_bytes: int = 0) -> None:
 
 		# use to add one inference pass
@@ -71,13 +83,14 @@ class Statistics:
 		# use to add other statistics
 
 		for name_field, value_field in asdict(statistics_other).items():
-			if name_field in ("cached_tokens", "latest_context_tokens", "context_estimated"):
+			if name_field in ("cached_tokens", "latest_context_tokens", "context_estimated", "tool_names"):
 				continue
 			setattr(self, name_field, getattr(self, name_field) + value_field)
 		if statistics_other.cached_tokens is not None:
 			self.cache_add(statistics_other.cached_tokens)
 		self.latest_context_tokens = statistics_other.latest_context_tokens or self.latest_context_tokens
 		self.context_estimated = statistics_other.context_estimated
+		self.tool_names += [name for name in statistics_other.tool_names if name not in self.tool_names]
 
 	def rate_compute(self) -> float | None:
 

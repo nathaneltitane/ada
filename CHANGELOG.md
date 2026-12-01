@@ -1,6 +1,21 @@
 # Changelog
 
 ## 2026-12-01
+- Tool calls are labelled: each call shows as `[  ▷  ] Tool · shell · pwd` (`LABEL_TOOL` in `COLOR_LABEL`, tan; the tool name bold,
+  `PATTERN_SUMMARY` splits a summary into name with flags and argument). The Done line names the tools called
+  (`3 tools (shell, read, project)`, `Statistics.tool_names` filled by `tool_add`).
+- Blank lines everywhere: a result preview sits apart from its call (blank line above and below), the approval diff and the Allow prompt
+  sit apart from the question, a full diff from the prompt, question options and the Answer prompt from the question, and `/statistics`
+  and `/configuration` part their blocks.
+- `cd` no longer reloads the model for a minute: `Workspace: <path>` sat at the end of the system prompt, which Ollama's template places
+  before the tool definitions, so a new folder changed the cached start at about token 811 and made Ollama read about 2,845 tokens again
+  (60 s at 47 tokens a second). The line is now a head message after the tools (`TEMPLATE_WORKSPACE`, `Agent._messages_head`, marked
+  `_head`, kept by trimming through `context.head_count`, never a turn); `instructions_build` and `instructions_load` lose their root.
+- `pwd` names the folder: `_root_shorten` turned the workspace path itself into ".", so the model reported "." as the folder. The path
+  stays whole now and only paths inside it are shortened.
+- A folder of repositories is named as one: the project overview called /media/internal/Git a git repository holding StudWorx. The first
+  line now gives the full path and "a folder, not a git repository", and lists the separate repositories inside (`repositories_find`,
+  up to `REPOSITORIES_LISTED`); cache version 4.
 - Quieter Done line: the summary after each request is indented without a marker and drawn in the faded color, the same as the empty part of the panel bars
 - Questions wait for you: an answer that ends in a question to you ends the request, and nothing runs beside it
 - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context

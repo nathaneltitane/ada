@@ -3,6 +3,10 @@
   <details open>
   <summary>2026-12-01</summary>
 
+  - Tool calls say so: each one shows as Tool · name · what it works on, and the Done line names the tools used
+  - Room to read: tool results, approvals, questions and their answers each sit apart by a blank line
+  - Quick folder changes: a cd no longer makes the model read everything again, so Ready comes back fast
+  - Right folder: asking where you are gives the real path, and a folder full of projects is described as a folder, with the projects inside named
   - Questions wait for you: an answer that ends in a question to you ends the request, and nothing runs beside it
   - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
 

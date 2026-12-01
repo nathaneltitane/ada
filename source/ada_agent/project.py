@@ -50,7 +50,11 @@ ROLE_TOKENS = {
 }
 ROLE_PENALTY = {"test": 50, "vendored": 50, "generated": 40, "website": 40, "integration": 30, "example": 30}
 SKIP_LANGUAGE_ROLES = {"vendored", "generated"}
-CACHE_VERSION = 3
+CACHE_VERSION = 4
+
+# repositories named inside a folder that is no repository itself
+
+REPOSITORIES_LISTED = 24
 
 def path_classify(path_relative: str) -> str:
 
@@ -438,17 +442,32 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 		names_verify.append("npm_test")
 	names_verify.append("git_diff")
 	return {
-		"root": workspace.root, "git": workspace.is_git, "files_scanned": len(files), "truncated": truncated,
+		"root": workspace.root, "git": workspace.is_git, "repositories": [] if workspace.is_git else repositories_find(workspace.root),
+		"files_scanned": len(files), "truncated": truncated,
 		"languages": languages[:6], "primary_language": primary, "builds": builds[:12],
 		"entry_points": ranked[:5], "confidence": confidence, "tests": tests[:5], "verify": names_verify,
 	}
+
+def repositories_find(root: str) -> list[str]:
+
+	# use to name the git repositories one level inside a folder
+
+	try:
+		entries = sorted(os.scandir(root), key=lambda entry: entry.name.lower())
+	except OSError:
+		return []
+	return [entry.name for entry in entries if not entry.name.startswith(".") and entry.is_dir(follow_symlinks=False) and os.path.exists(os.path.join(entry.path, ".git"))]
 
 def summary_render(information: dict) -> str:
 
 	# use to describe the project
 
-	lines = [f"root: {os.path.basename(information['root'])} ({'git' if information['git'] else 'no git'}), files count_scanned: {information['files_scanned']}"
-			 + (" (truncated)" if information.get("truncated") else "")]
+	text_kind = "a git repository" if information["git"] else "a folder, not a git repository"
+	lines = [f"root: {information['root']} ({text_kind}), files count_scanned: {information['files_scanned']}" + (" (truncated)" if information.get("truncated") else "")]
+	repositories = information.get("repositories") or []
+	if repositories:
+		text_more = f" and {len(repositories) - REPOSITORIES_LISTED} more" if len(repositories) > REPOSITORIES_LISTED else ""
+		lines.append(f"separate repositories inside ({len(repositories)}): " + ", ".join(repositories[:REPOSITORIES_LISTED]) + text_more)
 	lines.append("languages: " + ", ".join(f"{language_name} {candidate_entry}" for language_name, candidate_entry in information["languages"]) if information["languages"] else "languages: none detected")
 	for build in information["builds"]:
 		parts_build = [f"{field_name}={field_value}" for field_name, field_value in build.items() if field_name not in ("manifest", "system", "role") and field_value not in (None, [], "")]

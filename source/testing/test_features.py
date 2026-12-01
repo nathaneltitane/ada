@@ -197,7 +197,7 @@ class ShellSandboxTests(unittest.TestCase):
 			self.assertIn("exit=3", output)
 			self.assertLess(output.index("normal"), output.index("[standard error]"))
 			self.assertLess(output.index("[standard error]"), output.index("broken"))
-			self.assertEqual(environment.tools.tool_run("shell", {"argv": ["pwd"]}).splitlines()[-1], ".")
+			self.assertEqual(environment.tools.tool_run("shell", {"argv": ["pwd"]}).splitlines()[-1], environment.workspace.root)
 
 	def test_background_jobs(self):
 

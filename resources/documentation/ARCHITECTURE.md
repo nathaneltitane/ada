@@ -44,11 +44,14 @@ Startup measured at about 0.12 s (`ada --version`).
    drops before any output; a full `request_timeout` is not repeated.
 
 ## Prompt and cache design
-Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + workspace line + 16 tool schemas by default (about 2,025 tokens estimated; `fetch`, `search`, `image` and `diagnostics` are offered only when
+Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + 16 tool schemas by default (about 2,025 tokens estimated; `fetch`, `search`, `image` and `diagnostics` are offered only when
 turned on or installed, about 280 more). The project file (up to `project_file_characters`, about 1,150 tokens at the default 4000) and
 the repository map (up to `repository_map_characters`, about 570 tokens at the default 2000) wait for the first workspace call, so
 conversation pays for neither and the start stays cached.
-Built once per session (again on `/cd` and `/reset`) and ordered identically on every request; a memory saved mid-session counts from the next one.
+The workspace line (`Workspace: <path>`) is the first user message, marked `_head`, after the system prompt and tool schemas: Ollama's
+template puts the tools after the system text, so a path inside the system prompt made every `cd` read about 2,800 tokens again. Trimming
+keeps it with the system prompt (`context.head_count`) and it never counts as a turn.
+Built once per session (again on `/reset`; `cd` changes only the workspace line) and ordered identically on every request; a memory saved mid-session counts from the next one.
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no per-turn metadata; the repository map is not rebuilt between requests. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.

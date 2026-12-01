@@ -35,6 +35,11 @@ STYLE_BOLD = "1"
 
 COLOR_MARKER = COLOR_LAVENDER
 COLOR_FADED = COLOR_SLATE
+COLOR_LABEL = COLOR_TAN
+
+# label that opens every tool call line
+
+LABEL_TOOL = "Tool"
 
 # separator between statistic items
 

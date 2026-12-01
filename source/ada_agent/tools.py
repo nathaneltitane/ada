@@ -1685,9 +1685,9 @@ def _root_shorten(text: str, root: str) -> str:
 	if not root or root == os.sep:
 		return text
 
-	# the root itself becomes a dot
+	# the root itself stays whole, so a pwd or an absolute path names the real folder
 
-	return re.sub(re.escape(root.rstrip(os.sep)) + r"(?:/|(?![\w.-]))", lambda match: "" if match.group(0).endswith(os.sep) else ".", text)
+	return re.sub(re.escape(root.rstrip(os.sep)) + os.sep + r"(?=[\w.-])", "", text)
 
 # signs that a command needed the internet
 

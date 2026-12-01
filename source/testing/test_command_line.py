@@ -161,15 +161,16 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(output_json["statistics"]["passes"], 2)
 			self.assertEqual(output_json["statistics"]["tool_calls"], 1)
 			self.assertEqual(output_json["text"], "it is x")
-			self.assertIn("[  ▷  ] read module.py", result.stderr)
+			self.assertIn("[  ▷  ] Tool · read · module.py\n\n", result.stderr)
+			self.assertIn(" · 1 tool (read) · ", result.stderr)
 			files = sorted(os.listdir(os.path.join(environment.directory_data, "sessions")))
 			self.assertEqual(len(files), 2)
 			self.assertEqual(files[1], "index.json")
 			result_second = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--json-statistics"], server_mock=server_mock)
 			self.assertEqual(result_second.returncode, 0, result_second.stderr)
 			sent = server_mock.requests[2]["messages"]
-			self.assertEqual([message["role"] for message in sent], ["system", "user", "assistant", "tool", "assistant", "user"])
-			self.assertIn("Workspace:", sent[0]["content"])
+			self.assertEqual([message["role"] for message in sent], ["system", "user", "user", "assistant", "tool", "assistant", "user"])
+			self.assertEqual(sent[1]["content"], f"Workspace: {environment.directory_workspace}")
 			with open(os.path.join(environment.directory_data, "sessions", files[0])) as handle:
 				session_saved = json.load(handle)
 			self.assertEqual(session_saved["statistics"]["passes"], 3)
@@ -387,7 +388,26 @@ class CommandLineTests(unittest.TestCase):
 			terminal.stream("the answer")
 			terminal.stream_end()
 			terminal.information_show("Done.")
-		self.assertEqual(output.getvalue(), "[  ?  ] shell pwd\n        Arbitrary command.\n\n[  ▷  ] shell pwd\n\nthe answer\n\n[  i  ] Done.\n")
+
+		# the mocked input writes no prompt line, so the blank lines around it meet
+
+		self.assertEqual(output.getvalue(), "[  ?  ] shell pwd\n        Arbitrary command.\n\n\n[  ▷  ] Tool · shell · pwd\n\nthe answer\n\n[  i  ] Done.\n")
+
+	def test_results_and_questions_sit_apart(self):
+
+		# use to check results, options and answers get blank lines around them
+
+		import io
+		from unittest import mock as module_mock
+		from ada_agent.command_line import Terminal
+		from ada_agent.messages import INDENT
+		terminal = Terminal({"color": "never", "verbosity": 2, "preview_characters": 80, "tool_characters": 1000}, interactive=True)
+		output = io.StringIO()
+		with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", return_value="1"):
+			terminal.tool_announce("shell[network] pwd")
+			terminal.result_show("/media/internal/Git\n", False, 0.1)
+			terminal.question_answer("Which one?", ["first", "second"])
+		self.assertEqual(output.getvalue(), f"[  ▷  ] Tool · shell[network] · pwd\n\n{INDENT}/media/internal/Git\n\n[  ?  ] Which one?\n\n{INDENT}1. first\n{INDENT}2. second\n\n")
 
 	def test_session_line_fills_the_width(self):
 
@@ -479,7 +499,11 @@ class CommandLineTests(unittest.TestCase):
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn(f"Loaded qwen3-coder:30b for {directory_other}", result.stdout)
-			self.assertIn(f"Workspace: {directory_other}", server_mock.requests[1]["messages"][0]["content"])
+			# the workspace line follows the system prompt and tools, so the cached prefix holds in every folder
+
+			messages_preload = server_mock.requests[1]["messages"]
+			self.assertNotIn("Workspace: ", messages_preload[0]["content"])
+			self.assertEqual(messages_preload[1], {"role": "user", "content": f"Workspace: {directory_other}"})
 
 	def test_preload_flag_gives_up_on_errors(self):
 

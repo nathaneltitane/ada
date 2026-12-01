@@ -84,6 +84,15 @@ class ProjectTests(unittest.TestCase):
 			languages_count = dict(result_project["languages"])
 			self.assertGreater(languages_count["C++"], languages_count["Python"])
 
+	def test_folder_of_repositories_is_named_plainly(self):
+
+		# use to check a folder holding repositories is not called one
+
+		with Environment({"first/main.py": "print(1)\n", "first/.git/HEAD": "ref: refs/heads/main\n", "second/.git/HEAD": "ref: refs/heads/main\n", "notes/readme.md": "x\n"}) as environment:
+			text = module_project.summary_render(module_project.project_identify(environment.workspace))
+			self.assertIn(f"root: {environment.workspace.root} (a folder, not a git repository)", text)
+			self.assertIn("separate repositories inside (2): first, second", text)
+
 	def test_cmake_executables_and_tests(self):
 
 		# use to check cmake executables and tests

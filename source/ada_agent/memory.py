@@ -318,9 +318,9 @@ INSTRUCTIONS_MEMORY = (
 	"When the user corrects you or states a lasting rule, save it, updating an existing topic over adding one."
 )
 
-def instructions_build(system: str, configuration: dict, directory_memory: str | None, root: str | None) -> tuple[str, list[str]]:
+def instructions_build(system: str, configuration: dict, directory_memory: str | None) -> tuple[str, list[str]]:
 
-	# use to join the base prompt parts, project context waits for the first workspace call
+	# use to join the base prompt parts, the same in every folder; the workspace line and project context come after the tools
 
 	parts = [system] if system else []
 	sources = []
@@ -329,8 +329,6 @@ def instructions_build(system: str, configuration: dict, directory_memory: str |
 		parts.append(INSTRUCTIONS_MEMORY)
 		parts.append("Memory index:\n" + (text_index or "(empty)") + ("\n[index cut at the memory_index_characters limit]" if is_cut_index else ""))
 		sources.append(f"memory {os.path.join(directory_memory, NAME_INDEX)}" + (" (cut)" if is_cut_index else ""))
-	if root:
-		parts.append(f"Workspace: {root}")
 	return "\n\n".join(parts), sources
 
 def workspace_context_build(root: str, configuration: dict, text_map: str = "") -> tuple[str, list[str]]:

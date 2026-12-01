@@ -19,7 +19,7 @@ from . import __version__, configuration as module_configuration, memory as modu
 from . import symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
-from .messages import COLOR_FADED, COLOR_MARKER, INDENT, SEPARATOR_VALUES, detail_format, marker_build
+from .messages import COLOR_FADED, COLOR_LABEL, COLOR_MARKER, INDENT, LABEL_TOOL, SEPARATOR_VALUES, STYLE_BOLD, detail_format, marker_build
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .session import SessionError, SessionStore
@@ -469,14 +469,26 @@ class Terminal:
 
 		# use to announce a tool call
 
-		if self.configuration["verbosity"] >= 1:
-			self.message_show("action", summary)
+		if self.configuration["verbosity"] < 1:
+			return
+		match = PATTERN_SUMMARY.match(summary)
+		name_tool, text_argument = match.groups() if match else (summary, "")
+		text = self._color(COLOR_LABEL, LABEL_TOOL) + SEPARATOR_VALUES + self._color(STYLE_BOLD, name_tool)
+		if text_argument:
+			text += SEPARATOR_VALUES + text_argument
+		self.message_show("action", text)
 
 	def result_show(self, text_raw: str, is_truncated: bool, seconds_elapsed: float) -> None:
 
 		# use to show a tool result
 
 		level_verbosity = self.configuration["verbosity"]
+
+		# the result sits apart from its call, a blank line above and below
+
+		if level_verbosity >= 2:
+			self.stream_end()
+			self.block_space()
 		if level_verbosity >= 3:
 			print(text_raw, file=sys.stderr)
 		elif level_verbosity == 2:
@@ -501,6 +513,7 @@ class Terminal:
 		self.message_show("question", f"{summary}\n{sentence_build(reason)}")
 		lines_diff = text_diff.splitlines()[:LINES_DIFF_SHOWN]
 		if lines_diff:
+			self.block_space()
 			print("\n".join(INDENT + line_diff for line_diff in lines_diff), file=sys.stderr)
 		if not self.interactive:
 			self.message_show("warning", "Declined: no one to ask in a non-interactive run.")
@@ -516,11 +529,14 @@ class Terminal:
 		is_editable = isinstance(details.get("content"), str) and bool(editor_find())
 		text_choices = "[y]es / [n]o / [a]lways for this exact call" + (" / [d]iff in full" if is_longer else "") + (" / [e]dit first" if is_editable else "")
 		while True:
+			self.block_space()
 			try:
 				answer = input_read(f"{INDENT}Allow? {text_choices}: ").strip().lower()
 			except (EOFError, KeyboardInterrupt):
 				return "no"
 			if is_longer and answer in ("d", "diff"):
+				self.line_space()
+				self._is_spaced = False
 				print("\n".join(INDENT + line_diff for line_diff in lines_full), file=sys.stderr)
 				continue
 			if is_editable and answer in ("e", "edit"):
@@ -571,8 +587,11 @@ class Terminal:
 			return None
 		self.stream_end()
 		self.message_show("question", question)
+		if options:
+			self.block_space()
 		for number, option in enumerate(options, 1):
 			print(f"{INDENT}{number}. {option}", file=sys.stderr)
+		self.block_space()
 		try:
 			answer = input_read(f"{INDENT}Answer" + (" (number or text)" if options else "") + ": ").strip()
 		except (EOFError, KeyboardInterrupt):
@@ -587,6 +606,10 @@ class Terminal:
 # diff lines shown before the question
 
 LINES_DIFF_SHOWN = 30
+
+# a call summary: the tool name with its optional [flags], then the argument
+
+PATTERN_SUMMARY = re.compile(r"^(\w+(?:\[[^\]]*\])?)\s*(.*)$", re.DOTALL)
 
 PATTERN_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
@@ -723,12 +746,12 @@ class MapProgress:
 			self.stream.write("\r\033[K" + message_format("information", self.text_build("Mapped", time.monotonic() - self.time_started), color_check(self.stream)) + "\n")
 			self.stream.flush()
 
-def instructions_load(configuration: dict, root: str) -> tuple[str, str, list[str]]:
+def instructions_load(configuration: dict) -> tuple[str, str, list[str]]:
 
 	# use to build the base instructions, the project context waits for a workspace call
 
 	system, system_source = module_configuration.prompt_load(configuration)
-	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate(), root)
+	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate())
 	return text, system_source, sources
 
 def workspace_context_load(configuration: dict, workspace: Workspace) -> tuple[str, list[str]]:
@@ -907,7 +930,7 @@ def main(argv: list[str] | None = None) -> int:
 			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"],
 								  module_configuration.paths_protected_list(configuration))
 		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate(), configuration["approvals"])
-		system, system_source, sources = instructions_load(configuration, workspace.root)
+		system, system_source, sources = instructions_load(configuration)
 		for warning in warnings:
 			message_print("warning", warning)
 
@@ -1111,7 +1134,8 @@ def main(argv: list[str] | None = None) -> int:
 			seconds_inference = statistics.load_seconds + statistics.prompt_evaluation_seconds + statistics.generation_seconds
 			list_items = [f"{statistics.elapsed_seconds:.1f} seconds"]
 			if not arguments.chat:
-				list_items += [count_build(statistics.passes, "pass", "passes"), count_build(statistics.tool_calls, "tool", "tools")]
+				text_names = f" ({', '.join(statistics.tool_names)})" if statistics.tool_names else ""
+				list_items += [count_build(statistics.passes, "pass", "passes"), count_build(statistics.tool_calls, "tool", "tools") + text_names]
 			list_items += [f"{statistics.generated_tokens:,} tokens out", f"inference {seconds_inference:.1f} seconds"]
 			if not arguments.chat:
 				list_items += [f"tools {statistics.tool_seconds:.1f} seconds", f"approvals {statistics.approval_seconds:.1f} seconds"]
@@ -1198,6 +1222,8 @@ def main(argv: list[str] | None = None) -> int:
 					# session shown once it differs
 
 					if not agent.last_turn or agent.session_statistics.passes != agent.last_turn.passes:
+						if agent.last_turn:
+							print()
 						print(agent.session_statistics.summary_render(configuration["context"], "Session:", not arguments.chat))
 				elif command == "/context":
 					count_estimate = agent.context.tokens_count(agent._messages_full())
@@ -1213,7 +1239,7 @@ def main(argv: list[str] | None = None) -> int:
 
 					if workspace:
 						try:
-							agent.system, system_base, sources = instructions_load(configuration, workspace.root)
+							agent.system, system_base, sources = instructions_load(configuration)
 							system_source = ", ".join([system_base] + sources)
 						except module_configuration.ConfigurationError as error:
 							interface.message_show("warning", f"Instructions kept: {error}")
@@ -1272,8 +1298,9 @@ def main(argv: list[str] | None = None) -> int:
 				elif command == "/configuration":
 					print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
 
-					# show settings only
+					# show settings only, a blank line apart
 
+					print()
 					print(json.dumps({key: value for key, value in configuration.items() if key not in ("system", "context_auto", "output_set")}, indent=1))
 				else:
 					interface.message_show("error", f"Not a command: {command}. Type '/help' to see them all.")

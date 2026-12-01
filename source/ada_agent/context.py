@@ -249,6 +249,15 @@ def messages_repair(messages: list[dict]) -> int:
 
 # context budget keeper
 
+def head_count(messages: list[dict]) -> int:
+
+	# use to count the leading system prompt and workspace line, which trimming keeps
+
+	count = 0
+	while count < len(messages) and (messages[count].get("role") == "system" or messages[count].get("_head")):
+		count += 1
+	return count
+
 class ContextManager:
 	def __init__(self, limit: int, output: int, prune_at: float, prune_to: float, tools: list[dict]):
 
@@ -342,7 +351,7 @@ class ContextManager:
 
 		# a prompt of instructions only stays as the base
 
-		if len(messages) <= 1:
+		if len(messages) <= max(1, head_count(messages)):
 			self.measure_base = record
 		self.measure_latest = record
 
@@ -357,7 +366,7 @@ class ContextManager:
 
 		# instructions and conversation apart
 
-		count_head = 1 if messages and messages[0].get("role") == "system" else 0
+		count_head = head_count(messages)
 		return int(tokens_estimate(messages[:count_head], tools) * self.ratio_instructions + tokens_estimate(messages[count_head:]) * self.ratio)
 
 	def budget_compute(self) -> int:
@@ -373,7 +382,7 @@ class ContextManager:
 
 		# use to find where turns start
 
-		return [index for index, item in enumerate(messages) if item.get("role") == "user" and not item.get("_note")]
+		return [index for index, item in enumerate(messages) if item.get("role") == "user" and not item.get("_note") and not item.get("_head")]
 
 	@staticmethod
 	def _thinking_drop(messages: list[dict]) -> int:
@@ -416,7 +425,7 @@ class ContextManager:
 		if len(indices_start) < 2:
 			return 0
 		index_first_kept = indices_start[-1]
-		index_head = 1 if messages and messages[0].get("role") == "system" else 0
+		index_head = head_count(messages)
 		count_dropped = index_first_kept - index_head
 		mapping = calls_map(messages)
 		lines_digest: list[str] = []

@@ -10,7 +10,7 @@ from typing import Callable
 
 from . import memory as module_memory
 from . import ollama as module_ollama
-from .context import ContextManager, messages_repair
+from .context import ContextManager, head_count, messages_repair
 from .messages import detail_format
 from .permissions import ALLOW, ASK, DENY, Policy
 from .statistics import Statistics
@@ -73,6 +73,10 @@ RETRIES_EMPTY = 1
 # chat preload, one token waits for a busy model
 
 MESSAGE_PRELOAD = {"role": "user", "content": "."}
+
+# the workspace line follows the tool definitions, so the cached system prompt and tools hold in every folder
+
+TEMPLATE_WORKSPACE = "Workspace: {root}"
 
 # tools whose path may hold nested instructions
 
@@ -211,6 +215,7 @@ class Agent:
 
 		self.workspace_context = workspace_context
 		self.workspace_context_built: tuple[str, list[str]] | None = None
+		self.workspace_line = TEMPLATE_WORKSPACE.format(root=tools.workspace.root) if tools and tools.workspace and tools.workspace.root else ""
 		self.definitions = tools.definitions_available() if tools else []
 
 		# conversation without the system message
@@ -240,20 +245,27 @@ class Agent:
 
 		self.is_helper = False
 
+	def _messages_head(self) -> list[dict]:
+
+		# use to build the system prompt and the workspace line that lead every request
+
+		head = [{"role": "system", "content": self.system}] if self.system else []
+		if self.workspace_line:
+			head.append({"role": "user", "content": self.workspace_line, "_head": True})
+		return head
+
 	def _messages_full(self) -> list[dict]:
 
-		# use to prepend the system prompt when set
+		# use to prepend the head to the conversation
 
-		if not self.system:
-			return list(self.messages)
-		return [{"role": "system", "content": self.system}] + self.messages
+		return self._messages_head() + self.messages
 
 	def preload(self) -> float:
 
 		# use to load the model and cache the instructions
 
 		time_started = time.monotonic()
-		messages_base = self._messages_full()[:1] if self.system else [MESSAGE_PRELOAD]
+		messages_base = self._messages_head() if self.system else [MESSAGE_PRELOAD]
 		_, chunk_final = self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)
 		if not self.system:
 			return time.monotonic() - time_started
@@ -372,7 +384,7 @@ class Agent:
 				is_pruned, is_exhausted = self.context.messages_prune(messages_full)
 				if is_pruned:
 					self.prompt_previous = 0
-					self.messages = messages_full[1:] if self.system else messages_full
+					self.messages = messages_full[head_count(messages_full):]
 					turn.prune_events += 1
 					self.interface.information_show("Context trimmed: older tool results and turns made room.")
 				if is_exhausted:
@@ -544,7 +556,7 @@ class Agent:
 		if is_exhausted:
 			self.messages.pop()
 			return ""
-		self.messages = messages_full[1:] if self.system else messages_full
+		self.messages = messages_full[head_count(messages_full):]
 		self.interface.stream_end()
 		message, _ = self._pass_run(messages_full, turn, [])
 
@@ -575,7 +587,7 @@ class Agent:
 
 		# use to check and run one tool call
 
-		turn.tool_calls += 1
+		turn.tool_add(name)
 		key_call = name + json.dumps(arguments, sort_keys=True, default=str)
 		counts_seen[key_call] = counts_seen.get(key_call, 0) + 1
 		if counts_seen[key_call] > 2:

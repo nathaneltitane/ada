@@ -187,8 +187,13 @@ bytes per token, truncated results, pruning events. The session block is left ou
 model is the time outside inference, tools and approvals, mostly a request queued behind another one (Ollama runs one at a time).
 
 After each request the Done line gives the same figures in short, dot separated, indented without a marker and faded when color is on:
-`Done · 47.2 seconds · 10 tokens out · inference 1.3 seconds · waiting for the model 45.9 seconds · 3.1 bytes per token`. The wait
-shows from 1 second on.
+`Done · 47.2 seconds · 2 passes · 3 tools (shell, read, project) · 10 tokens out · inference 1.3 seconds · waiting for the model 45.9 seconds · 3.1 bytes per token`.
+The tool count names each tool called once, in calling order. The wait shows from 1 second on.
+
+Each tool call shows as `[  ▷  ] Tool · shell · pwd`: the label in tan, the tool name in bold, then its argument (a command, path or
+pattern). At verbosity 2 the result preview follows, indented and faded, with a blank line above and below it; approvals, diffs, options
+and answer prompts each sit apart by a blank line the same way. Shell output keeps the workspace path whole and shortens only the paths
+inside it, so `pwd` names the real folder.
 
 ## Sessions
 

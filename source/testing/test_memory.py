@@ -127,12 +127,12 @@ class InstructionsTests(unittest.TestCase):
 			directory = os.path.join(environment.directory_configuration, "memory")
 			topic_save(directory)
 			configuration = {**environment.configuration, "project_file_characters": 50}
-			text, sources = module_memory.instructions_build("RULES", configuration, directory, environment.directory_workspace)
-			positions = [text.index(part) for part in ("RULES", "Memory index:", "(code.md)", "Workspace: ")]
+			text, sources = module_memory.instructions_build("RULES", configuration, directory)
+			positions = [text.index(part) for part in ("RULES", "Memory index:", "(code.md)")]
 			self.assertEqual(positions, sorted(positions))
 			self.assertNotIn("Use tabs.", text)
+			self.assertNotIn("Workspace: ", text)
 			self.assertEqual(len(sources), 1)
-			self.assertTrue(text.endswith(f"Workspace: {environment.directory_workspace}"))
 			text_project, sources_project = module_memory.workspace_context_build(environment.directory_workspace, configuration, "Repository map:\nmain.py")
 			positions = [text_project.index(part) for part in ("Project instructions from the user's AGENTS.md", "[cut at the project_file_characters limit]", "Repository map:")]
 			self.assertEqual(positions, sorted(positions))
@@ -145,8 +145,8 @@ class InstructionsTests(unittest.TestCase):
 		with Environment(files={"AGENTS.md": "Use tabs."}) as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
 			configuration = {**environment.configuration, "memory": False, "project_file": "", "mode": "lenient"}
-			text, sources = module_memory.instructions_build("RULES", configuration, directory, environment.directory_workspace)
-			self.assertEqual(text, f"RULES\n\nWorkspace: {environment.directory_workspace}")
+			text, sources = module_memory.instructions_build("RULES", configuration, directory)
+			self.assertEqual(text, "RULES")
 			self.assertEqual(sources, [])
 
 	def test_project_file_link_not_followed(self):
@@ -212,8 +212,8 @@ class MemoryToolTests(unittest.TestCase):
 
 		# use to check conversation rules live in the base prompt, the same in both modes
 
-		text_strict, _ = module_memory.instructions_build("System.", {"mode": "strict"}, None, None)
-		text_lenient, _ = module_memory.instructions_build("System.", {"mode": "lenient"}, None, None)
+		text_strict, _ = module_memory.instructions_build("System.", {"mode": "strict"}, None)
+		text_lenient, _ = module_memory.instructions_build("System.", {"mode": "lenient"}, None)
 		self.assertEqual(text_strict, text_lenient)
 
 	def test_hint_on_request_not_instructions(self):
@@ -231,7 +231,8 @@ class MemoryToolTests(unittest.TestCase):
 			server_mock.close()
 			messages_sent = server_mock.requests[0]["messages"]
 			self.assertEqual(messages_sent[0]["content"], "SYSTEM")
-			self.assertIn("Memory topics that may apply: bash", messages_sent[1]["content"])
+			self.assertEqual(messages_sent[1]["content"], f"Workspace: {environment.workspace.root}")
+			self.assertIn("Memory topics that may apply: bash", messages_sent[2]["content"])
 
 	def test_memory_off_hides_tool(self):
 

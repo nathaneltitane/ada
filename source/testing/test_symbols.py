@@ -306,7 +306,7 @@ class SymbolIndexTests(unittest.TestCase):
 
 		with Environment({"tool.py": "class Engine:\n\tdef run(self):\n\t\tpass\n", "use.py": "from tool import Engine\nEngine().run()\n"}, configuration_override={"mode": "lenient"}) as environment:
 			from ada_agent import command_line as module_command_line
-			text_base, _, _ = module_command_line.instructions_load(environment.configuration, environment.workspace.root)
+			text_base, _, _ = module_command_line.instructions_load(environment.configuration)
 			self.assertNotIn("Repository map", text_base)
 			text, sources = module_command_line.workspace_context_load(environment.configuration, environment.workspace)
 			self.assertIn("Repository map", text)

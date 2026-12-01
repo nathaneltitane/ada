@@ -95,9 +95,10 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(result["statistics"].passes, 2)
 			self.assertEqual(result["statistics"].tool_calls, 2)
 			messages_second = server_mock.requests[1]["messages"]
-			self.assertEqual([message["role"] for message in messages_second], ["system", "user", "assistant", "tool", "tool"])
-			self.assertIn("1→value_first = 1", messages_second[3]["content"])
-			self.assertIn("1→value_second = 2", messages_second[4]["content"])
+			self.assertEqual([message["role"] for message in messages_second], ["system", "user", "user", "assistant", "tool", "tool"])
+			self.assertTrue(messages_second[1]["content"].startswith("Workspace: "))
+			self.assertIn("1→value_first = 1", messages_second[4]["content"])
+			self.assertIn("1→value_second = 2", messages_second[5]["content"])
 			self.assertEqual(messages_validate(agent.messages), [])
 
 			# cumulative accounting
@@ -326,7 +327,8 @@ class AgentLoopTests(unittest.TestCase):
 			result = agent.turn_run("hello")
 			server_mock.close()
 			self.assertEqual(server_mock.requests[0]["options"]["num_predict"], 1)
-			self.assertEqual(len(server_mock.requests[0]["messages"]), 1)
+			self.assertEqual([message["role"] for message in server_mock.requests[0]["messages"]], ["system", "user"])
+			self.assertEqual(server_mock.requests[1]["messages"][:2], server_mock.requests[0]["messages"])
 			self.assertEqual(result["statistics"].cached_tokens, 900)
 			self.assertEqual(result["statistics"].passes, 1)
 
@@ -464,7 +466,7 @@ class AgentLoopTests(unittest.TestCase):
 
 			# the second pass carries the reasoning
 
-			self.assertEqual(server_mock.requests[1]["messages"][2].get("thinking"), "read notes first")
+			self.assertEqual(server_mock.requests[1]["messages"][3].get("thinking"), "read notes first")
 			agent.turn_run("y")
 			server_mock.close()
 
