@@ -2798,7 +2798,7 @@ bash ada/install.sh</code></pre>
 
 					// sphere points
 
-					count_cards: 400,
+					count_cards: 1800,
 					jitter_sphere: 0.25,
 					count_neighbours: 3,
 					distance_neighbours: 0.35,
@@ -2815,17 +2815,15 @@ bash ada/install.sh</code></pre>
 					// screen projection
 
 					distance_camera: 5,
-					scale_horizontal: 0.52,
+					scale_horizontal: 0.44,
 					scale_vertical_minimum: 0.5,
 					scale_vertical_maximum: 0.8,
 					depth_visible: 0.18,
 
 					// card size
 
-					size_desktop: 84,
-					size_small: 112,
-					share_desktop: 0.1,
-					share_small: 0.27,
+					size_tile: 84,
+					share_ring_tile: 0.3,
 					curve_desktop: 4.5,
 					curve_small: 3,
 					size_minimum: 0.035,
@@ -2841,10 +2839,8 @@ bash ada/install.sh</code></pre>
 					share_keep_rim: 0.68,
 					ratio_rim_start: 0.62,
 					ratio_rim_end: 0.94,
-					share_keep_narrow: 0.3,
-					share_keep_small: 0.7,
+					ratio_cover: 9.5,
 					width_narrow: 480,
-					width_wide: 1280,
 					width_small: 768,
 
 					// depth look
@@ -3580,33 +3576,58 @@ bash ada/install.sh</code></pre>
 
 					const pairs = new Set ( ) ;
 
+					const count_neighbours = configuration_cloud.count_neighbours ;
+					const distance_limit = configuration_cloud.distance_neighbours * configuration_cloud.distance_neighbours ;
+
 					for ( let index = 0 ; index < configuration_cloud.count_cards ; index ++ ) {
 
-						// distances to others
+						// nearest others within reach, squared distances
 
-						const distances = [] ;
+						const distances_nearest = new Array ( count_neighbours ).fill ( Infinity ) ;
+						const others_nearest = new Array ( count_neighbours ).fill ( - 1 ) ;
+						const x = positions [ index * 3 ] ;
+						const y = positions [ index * 3 + 1 ] ;
+						const z = positions [ index * 3 + 2 ] ;
 
 						for ( let other = 0 ; other < configuration_cloud.count_cards ; other ++ ) {
-							if ( other !== index ) {
-								distances.push ( [ Math.hypot ( positions [ index * 3 ] - positions [ other * 3 ], positions [ index * 3 + 1 ] - positions [ other * 3 + 1 ], positions [ index * 3 + 2 ] - positions [ other * 3 + 2 ] ), other ] ) ;
+
+							const distance_x = x - positions [ other * 3 ] ;
+							const distance_y = y - positions [ other * 3 + 1 ] ;
+							const distance_z = z - positions [ other * 3 + 2 ] ;
+							const distance = distance_x * distance_x + distance_y * distance_y + distance_z * distance_z ;
+
+							// self, too far or not nearer
+
+							if ( other === index || distance > distance_limit || distance >= distances_nearest [ count_neighbours - 1 ] ) {
+								continue ;
 							}
+
+							// sorted insert
+
+							let slot = count_neighbours - 1 ;
+
+							while ( slot > 0 && distances_nearest [ slot - 1 ] > distance ) {
+								distances_nearest [ slot ] = distances_nearest [ slot - 1 ] ;
+								others_nearest [ slot ] = others_nearest [ slot - 1 ] ;
+								slot -- ;
+							}
+
+							distances_nearest [ slot ] = distance ;
+							others_nearest [ slot ] = other ;
+
 						}
 
-						// nearest first
+						// nearest pairs
 
-						distances.sort ( ( first, second ) => first [ 0 ] - second [ 0 ] ) ;
+						for ( const other of others_nearest ) {
 
-						// nearest others
+							// empty slot
 
-						for ( const [ distance, other ] of distances.slice ( 0, configuration_cloud.count_neighbours ) ) {
-
-							const key = Math.min ( index, other ) * configuration_cloud.count_cards + Math.max ( index, other ) ;
-
-							// too far
-
-							if ( distance > configuration_cloud.distance_neighbours ) {
+							if ( other < 0 ) {
 								break ;
 							}
+
+							const key = Math.min ( index, other ) * configuration_cloud.count_cards + Math.max ( index, other ) ;
 
 							// new pair
 
@@ -3718,6 +3739,18 @@ bash ada/install.sh</code></pre>
 				let height_view = 0 ;
 				let ratio_pixel = 1 ;
 
+				function scales_compute ( ) {
+
+					// use to compute ring scales
+
+					const configuration = configuration_cloud ;
+					const scale_horizontal = width_view * configuration.scale_horizontal ;
+					const scale_vertical = Math.max ( height_view * configuration.scale_vertical_minimum, Math.min ( scale_horizontal, height_view * configuration.scale_vertical_maximum ) ) ;
+
+					return { scale_horizontal, scale_vertical } ;
+
+				}
+
 				function layout_update ( ) {
 
 					// use to update layout
@@ -3797,8 +3830,7 @@ bash ada/install.sh</code></pre>
 
 					const configuration = configuration_cloud ;
 					const matrix = matrix_multiply ( matrix_turn ( yaw, pitch ), matrix_rotate ( time ) ) ;
-					const scale_vertical = Math.max ( height_view * configuration.scale_vertical_minimum, Math.min ( width_view * configuration.scale_horizontal, height_view * configuration.scale_vertical_maximum ) ) ;
-					const scale_horizontal = width_view * configuration.scale_horizontal ;
+					const { scale_horizontal, scale_vertical } = scales_compute ( ) ;
 					const scale_fit = Math.min ( scale_vertical, scale_horizontal ) ;
 					const center_x = width_view / 2 ;
 					const center_y = height_view / 2 ;
@@ -3806,10 +3838,12 @@ bash ada/install.sh</code></pre>
 					// size and density
 
 					const small = 1 - step_smooth ( configuration.width_narrow, configuration.width_small, width_view ) ;
-					const share = configuration.share_desktop + ( configuration.share_small - configuration.share_desktop ) * small ;
-					const size_base = Math.min ( configuration.size_desktop + ( configuration.size_small - configuration.size_desktop ) * small, scale_fit * share ) ;
+					const size_base = Math.min ( configuration.size_tile, scale_fit * configuration.share_ring_tile ) ;
 					const curve = configuration.curve_desktop + ( configuration.curve_small - configuration.curve_desktop ) * small ;
-					const density = ( configuration.share_keep_narrow + ( 1 - configuration.share_keep_narrow ) * step_smooth ( configuration.width_narrow, configuration.width_wide, width_view ) ) * ( 1 - ( 1 - configuration.share_keep_small ) * small ) ;
+
+					// same card spacing on every screen
+
+					const density = Math.min ( 1, configuration.ratio_cover * scale_horizontal * scale_vertical / ( size_base * size_base * configuration.count_cards ) ) ;
 
 					// skew and fade
 
@@ -4292,8 +4326,7 @@ bash ada/install.sh</code></pre>
 					// orbit ellipse
 
 					const configuration = configuration_cloud ;
-					const scale_vertical = Math.max ( height_view * configuration.scale_vertical_minimum, Math.min ( width_view * configuration.scale_horizontal, height_view * configuration.scale_vertical_maximum ) ) ;
-					const scale_horizontal = width_view * configuration.scale_horizontal ;
+					const { scale_horizontal, scale_vertical } = scales_compute ( ) ;
 					const offset_x = ( point.x - width_view / 2 ) / scale_horizontal ;
 					const offset_y = ( point.y - height_view / 2 ) / scale_vertical ;
 
