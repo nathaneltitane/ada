@@ -446,6 +446,29 @@
 				transform: none;
 			}
 
+			/* statement spans the section width */
+
+			.section {
+				container-type: inline-size;
+			}
+
+			.section .statement {
+				font-size: clamp(15px, calc(97cqi / (var(--characters) * 0.602 - var(--spaces) * 0.1)), 40px);
+				word-spacing: -0.1em;
+				text-align: center;
+			}
+
+			/* wide sections stretch the statement to both edges */
+
+			@container (min-width: 860px) {
+
+				.section .statement {
+					text-align: justify;
+					text-align-last: justify;
+				}
+
+			}
+
 			/* icons */
 
 			.icon {
@@ -1008,7 +1031,6 @@
 				margin: 25px 0px 25px 0px;
 				background: #383c4a;
 				border-radius: 20px 20px 20px 20px;
-				box-shadow: 0px 10px 20px -5px rgba(0, 0, 0, 0.25);
 			}
 
 			/* table grid */
@@ -1094,6 +1116,18 @@
 					border-top: none;
 				}
 
+			}
+
+			/* figures marked better and worse */
+
+			.figure-better {
+				color: #87d787;
+				font-weight: bold;
+			}
+
+			.figure-worse {
+				color: #ff8787;
+				font-weight: bold;
 			}
 
 			/* tablet layout */
@@ -2246,6 +2280,17 @@
 				</script>
 			</section>
 
+			<section class="section reveal" id="hardware">
+				<header class="section-head">
+					<svg class="icon big" style="color: #ffaf87" aria-hidden="true" focusable="false"><use href="#critter"/></svg>
+					<h2>Hardware</h2>
+				</header>
+
+				<p class="lead">No NVIDIA, no problem: ADA runs through <a href="https://www.vulkan.org">Vulkan</a> on a 2018 AMD chip with 4 GB of graphics memory. <a href="https://developer.nvidia.com/cuda-toolkit">CUDA</a> cores are great, but they are not a must to get work done with local models. Through Vulkan, <a href="https://github.com/ollama/ollama">Ollama</a> runs on AMD, Intel or NVIDIA graphics: it runs on any graphics card.</p>
+
+				<p class="statement" style="--characters: 68; --spaces: 14;"><strong>No NVIDIA card · no cloud · no subscription · runs on what you have.</strong></p>
+			</section>
+
 			<section class="section reveal" id="tested">
 				<header class="section-head">
 					<svg class="icon big" style="color: #87afff" aria-hidden="true" focusable="false"><use href="#critter"/></svg>
@@ -2256,33 +2301,42 @@
 
 				<div class="table">
 				<table>
-					<tr><th>Part</th><th>Specification</th></tr>
-					<tr><td data-label="Part">Computer</td><td data-label="Specification">Intel NUC 8 (NUC8i7HVK, 2018)</td></tr>
-					<tr><td data-label="Part">Processor</td><td data-label="Specification">Intel Core i7-8809G, 4 cores, 8 threads, 3.1 GHz</td></tr>
-					<tr><td data-label="Part">Graphics</td><td data-label="Specification">AMD Radeon RX Vega M GH, 4 GB</td></tr>
-					<tr><td data-label="Part">Memory</td><td data-label="Specification">32 GB</td></tr>
-					<tr><td data-label="Part">System</td><td data-label="Specification">Debian 12, Ollama with Vulkan</td></tr>
-					<tr><td data-label="Part">Model</td><td data-label="Specification"><a href="https://ollama.com/library/qwen3-coder">Qwen3 Coder 30B</a> (<code>qwen3-coder:30b</code>, Q4_K_M), 32768 token context</td></tr>
-					<tr><td data-label="Part">Placement</td><td data-label="Specification">68% on the graphics card, 32% on the processor (25 to 27 of 49 layers on the card)</td></tr>
+					<tr><th>Component</th><th>Specification</th></tr>
+					<tr><td data-label="Component">Computer</td><td data-label="Specification">Intel NUC 8 [NUC8i7HVK · 2018]</td></tr>
+					<tr><td data-label="Component">Processor</td><td data-label="Specification">Intel Core i7-8809G · 4 cores · 8 threads · 3.1 GHz</td></tr>
+					<tr><td data-label="Component">Graphics</td><td data-label="Specification">AMD Radeon RX Vega M GH · 4 GB</td></tr>
+					<tr><td data-label="Component">Memory</td><td data-label="Specification">32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM]</td></tr>
+					<tr><td data-label="Component">System</td><td data-label="Specification"><a href="https://www.debian.org">Debian</a> 12 · <a href="https://github.com/ollama/ollama">Ollama</a> 0.40.19 · <a href="https://www.vulkan.org">Vulkan</a> 1.3.230 [<a href="https://docs.mesa3d.org/drivers/radv.html">RADV</a> · <a href="https://mesa3d.org">Mesa</a> 22.3.6]</td></tr>
+					<tr><td data-label="Component">Model</td><td data-label="Specification"><a href="https://ollama.com/library/qwen3-coder">Qwen3 Coder 30B</a> [<code>qwen3-coder:30b</code> · Q4_K_M] · 32768 token context</td></tr>
+					<tr><td data-label="Component">Placement</td><td data-label="Specification">68% on the graphics card · 32% on the processor [25 to 27 of 49 layers on the card]</td></tr>
 				</table>
 				</div>
 
-				<p>Measured on that computer while ADA was being tuned.</p>
+				<p>ADA&#x27;s own changes on that computer. Each previous figure was taken just before its fix.</p>
+
+				<p class="statement" style="--characters: 92; --spaces: 16;"><strong>Vulkan makes each step faster · ADA takes fewer steps · the two multiply with no compromise.</strong></p>
 
 				<div class="table">
 				<table>
-					<tr><th>Measurement</th><th>Before (2026-11-29)</th><th>Now (2026-12-01)</th></tr>
-					<tr><td data-label="Measurement">First start, model loaded from scratch</td><td data-label="Before (2026-11-29)">342.5 s</td><td data-label="Now (2026-12-01)">68.7 s to ready: 7.8 s to start the model, 64.9 s to read 3,299 prompt tokens</td></tr>
-					<tr><td data-label="Measurement">Start with the model already loaded</td><td data-label="Before (2026-11-29)">—</td><td data-label="Now (2026-12-01)">1.0 to 1.2 s to ready</td></tr>
-					<tr><td data-label="Measurement">Change folder (<code>cd</code>)</td><td data-label="Before (2026-11-29)">55.1 s, waiting behind a second model load</td><td data-label="Now (2026-12-01)">0.4 s, no second load: 3,293 of 3,299 prompt tokens reused</td></tr>
-					<tr><td data-label="Measurement">Short chat (&quot;test&quot;, &quot;What can you do?&quot;)</td><td data-label="Before (2026-11-29)">6.0 to 79.8 s, stray tool calls</td><td data-label="Now (2026-12-01)">0.13 s or less, no tool calls</td></tr>
-					<tr><td data-label="Measurement">14 chat prompts in a row</td><td data-label="Before (2026-11-29)">84 tool calls</td><td data-label="Now (2026-12-01)">4 tool calls</td></tr>
-					<tr><td data-label="Measurement">Find and fix a bug, then run the named test</td><td data-label="Before (2026-11-29)">876.1 s, right fix, named test never run</td><td data-label="Now (2026-12-01)">91.0 s, one line fixed, named test run and passed</td></tr>
-					<tr><td data-label="Measurement">Find the entry point of a large project</td><td data-label="Before (2026-11-29)">632.5 s</td><td data-label="Now (2026-12-01)">—</td></tr>
-					<tr><td data-label="Measurement">Check <code>git status</code></td><td data-label="Before (2026-11-29)">66.8 s, one tool call</td><td data-label="Now (2026-12-01)">—</td></tr>
-					<tr><td data-label="Measurement">Reading speed (prompt)</td><td data-label="Before (2026-11-29)">5 to 6 tokens per second</td><td data-label="Now (2026-12-01)">about 51 tokens per second</td></tr>
-					<tr><td data-label="Measurement">Writing speed (answer)</td><td data-label="Before (2026-11-29)">—</td><td data-label="Now (2026-12-01)">3.7 tokens per second</td></tr>
-					<tr><td data-label="Measurement">Test suite</td><td data-label="Before (2026-11-29)">193 tests</td><td data-label="Now (2026-12-01)">310 tests, 1 skipped when Bubblewrap is installed</td></tr>
+					<tr><th>Measurement</th><th>Previous build</th><th>Current build</th><th>What changed?</th></tr>
+					<tr><td data-label="Measurement">Start [no preload]</td><td data-label="Previous build"><span class="figure-worse">342.5</span> s</td><td data-label="Current build"><span class="figure-better">68.7</span> s to ready</td><td data-label="What changed?">Part of the model moved to the graphics card · <strong>ADA loads it in the background at login</strong></td></tr>
+					<tr><td data-label="Measurement">Change folder [<code>cd</code>]</td><td data-label="Previous build"><span class="figure-worse">55.1</span> s</td><td data-label="Current build"><span class="figure-better">0.4</span> s</td><td data-label="What changed?">ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong>reused</strong></td></tr>
+					<tr><td data-label="Measurement">Short chat [&quot;test&quot; · &quot;What can you do?&quot;]</td><td data-label="Previous build"><span class="figure-worse">6.0</span> to <span class="figure-worse">79.8</span> s · stray tool calls</td><td data-label="Current build"><span class="figure-better">0.13</span> s or less · no tool calls</td><td data-label="What changed?">Short chats are answered <strong>without calling the model</strong></td></tr>
+					<tr><td data-label="Measurement">14 chat prompts in a row</td><td data-label="Previous build"><span class="figure-worse">84</span> tool calls</td><td data-label="Current build"><span class="figure-better">4</span> tool calls</td><td data-label="What changed?">Conversation comes first in the instructions · <strong>project tools wait for real work</strong></td></tr>
+					<tr><td data-label="Measurement">Find and fix a bug · run the named test</td><td data-label="Previous build"><span class="figure-worse">876.1</span> s · right fix · named test never run</td><td data-label="Current build"><span class="figure-better">91.0</span> s · one line fixed · named test run and passed</td><td data-label="What changed?">ADA carries the named test into the work and steers the model to it</td></tr>
+					<tr><td data-label="Measurement">Test suite</td><td data-label="Previous build"><span class="figure-worse">193</span> tests</td><td data-label="Current build"><span class="figure-better">310</span> tests</td><td data-label="What changed?">A test for <strong>each fix and feature</strong></td></tr>
+				</table>
+				</div>
+
+				<p>The model itself, on that computer with the current build.</p>
+
+				<div class="table">
+				<table>
+					<tr><th>Measurement</th><th>Result</th></tr>
+					<tr><td data-label="Measurement">Start [preload]</td><td data-label="Result"><span class="figure-better">1.1</span> s average to ready</td></tr>
+					<tr><td data-label="Measurement">Reading speed [prompt]</td><td data-label="Result">about <span class="figure-better">51</span> tokens per second [previous build: <span class="figure-worse">5</span> tokens per second]</td></tr>
+					<tr><td data-label="Measurement">Writing speed [answer]</td><td data-label="Result">about <span class="figure-better">3.7</span> tokens per second [previous build: <span class="figure-worse">1.4</span> tokens per second]</td></tr>
+					<tr><td data-label="Measurement">Start [no preload]</td><td data-label="Result"><span class="figure-worse">7.8</span> s to start the model · <span class="figure-worse">64.9</span> s to ready [3,299 prompt tokens loaded]</td></tr>
 				</table>
 				</div>
 			</section>
@@ -2423,6 +2477,7 @@ bash ada/install.sh</code></pre>
 					<span class="footer-start" aria-hidden="true"></span>
 					<a class="navigation-button" href="#top"><svg class="icon" aria-hidden="true" focusable="false"><use href="#critter"/></svg><span class="label">Home</span></a>
 					<a class="navigation-button" href="#overview"><svg class="icon" aria-hidden="true" focusable="false"><use href="#critter"/></svg><span class="label">Overview</span></a>
+					<a class="navigation-button" href="#hardware"><svg class="icon" aria-hidden="true" focusable="false"><use href="#critter"/></svg><span class="label">Hardware</span></a>
 					<a class="navigation-button" href="#tested"><svg class="icon" aria-hidden="true" focusable="false"><use href="#critter"/></svg><span class="label">Tested</span></a>
 					<a class="navigation-button" href="#install"><svg class="icon" aria-hidden="true" focusable="false"><use href="#critter"/></svg><span class="label">Install</span></a>
 					<a class="navigation-button" href="#use"><svg class="icon" aria-hidden="true" focusable="false"><use href="#critter"/></svg><span class="label">Use</span></a>

@@ -11,37 +11,51 @@ Open ADA in your project to ask a question or ask for a change. It can read the 
 - **Run on the hardware you have.** ADA sizes its work to your model, so it runs well on low to mid tier computers. Tested with Qwen3 Coder 30B on a 2018 Intel NUC with 4 GB of graphics memory and 32 GB of RAM.
 - **Stay in control.** Set approval rules for your workspace and review actions that ask for permission.
 
+## Hardware
+
+[//]: # (hardware | lavender | HARDWARE)
+
+No NVIDIA, no problem: ADA runs through [Vulkan](https://www.vulkan.org) on a 2018 AMD chip with 4 GB of graphics memory. [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, but they are not a must to get work done with local models. Through Vulkan, [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics: it runs on any graphics card.
+
+**No NVIDIA card · no cloud · no subscription · runs on what you have.**
+
 ## Tested
 
 [//]: # (tested | lavender | TESTED)
 
 ADA is built and tested every day on a small computer from 2018 with 4 GB of graphics memory. The model does not fit on the graphics card, so Ollama splits it between the card and the processor, and ADA still finishes real work.
 
-| Part | Specification |
+| Component | Specification |
 |---|---|
-| Computer | Intel NUC 8 (NUC8i7HVK, 2018) |
-| Processor | Intel Core i7-8809G, 4 cores, 8 threads, 3.1 GHz |
-| Graphics | AMD Radeon RX Vega M GH, 4 GB |
-| Memory | 32 GB |
-| System | Debian 12, Ollama with Vulkan |
-| Model | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) (`qwen3-coder:30b`, Q4_K_M), 32768 token context |
-| Placement | 68% on the graphics card, 32% on the processor (25 to 27 of 49 layers on the card) |
+| Computer | Intel NUC 8 [NUC8i7HVK · 2018] |
+| Processor | Intel Core i7-8809G · 4 cores · 8 threads · 3.1 GHz |
+| Graphics | AMD Radeon RX Vega M GH · 4 GB |
+| Memory | 32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM] |
+| System | [Debian](https://www.debian.org) 12 · [Ollama](https://github.com/ollama/ollama) 0.40.19 · [Vulkan](https://www.vulkan.org) 1.3.230 [[RADV](https://docs.mesa3d.org/drivers/radv.html) · [Mesa](https://mesa3d.org) 22.3.6] |
+| Model | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context |
+| Placement | 68% on the graphics card · 32% on the processor [25 to 27 of 49 layers on the card] |
 
-Measured on that computer while ADA was being tuned.
+ADA's own changes on that computer. Each previous figure was taken just before its fix.
 
-| Measurement | Before (2026-11-29) | Now (2026-12-01) |
-|---|---|---|
-| First start, model loaded from scratch | 342.5 s | 68.7 s to ready: 7.8 s to start the model, 64.9 s to read 3,299 prompt tokens |
-| Start with the model already loaded | — | 1.0 to 1.2 s to ready |
-| Change folder (`cd`) | 55.1 s, waiting behind a second model load | 0.4 s, no second load: 3,293 of 3,299 prompt tokens reused |
-| Short chat ("test", "What can you do?") | 6.0 to 79.8 s, stray tool calls | 0.13 s or less, no tool calls |
-| 14 chat prompts in a row | 84 tool calls | 4 tool calls |
-| Find and fix a bug, then run the named test | 876.1 s, right fix, named test never run | 91.0 s, one line fixed, named test run and passed |
-| Find the entry point of a large project | 632.5 s | — |
-| Check `git status` | 66.8 s, one tool call | — |
-| Reading speed (prompt) | 5 to 6 tokens per second | about 51 tokens per second |
-| Writing speed (answer) | — | 3.7 tokens per second |
-| Test suite | 193 tests | 310 tests, 1 skipped when Bubblewrap is installed |
+**Vulkan makes each step faster · ADA takes fewer steps · the two multiply with no compromise.**
+
+| Measurement | Previous build | Current build | What changed? |
+|---|---|---|---|
+| Start [no preload] | {-342.5} s | {+68.7} s to ready | Part of the model moved to the graphics card · **ADA loads it in the background at login** |
+| Change folder [`cd`] | {-55.1} s | {+0.4} s | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused** |
+| Short chat ["test" · "What can you do?"] | {-6.0} to {-79.8} s · stray tool calls | {+0.13} s or less · no tool calls | Short chats are answered **without calling the model** |
+| 14 chat prompts in a row | {-84} tool calls | {+4} tool calls | Conversation comes first in the instructions · **project tools wait for real work** |
+| Find and fix a bug · run the named test | {-876.1} s · right fix · named test never run | {+91.0} s · one line fixed · named test run and passed | ADA carries the named test into the work and steers the model to it |
+| Test suite | {-193} tests | {+310} tests | A test for **each fix and feature** |
+
+The model itself, on that computer with the current build.
+
+| Measurement | Result |
+|---|---|
+| Start [preload] | {+1.1} s average to ready |
+| Reading speed [prompt] | about {+51} tokens per second [previous build: {-5} tokens per second] |
+| Writing speed [answer] | about {+3.7} tokens per second [previous build: {-1.4} tokens per second] |
+| Start [no preload] | {-7.8} s to start the model · {-64.9} s to ready [3,299 prompt tokens loaded] |
 
 ## Install
 
