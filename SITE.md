@@ -6,7 +6,11 @@
 
 Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.
 
-ADA is a helper for people who write code. You ask in plain words, and it looks through your project, makes the change and checks that it works. Try it below: type a request or watch the session play.
+ADA is a helper for people who write code. You ask in plain words, and it looks through your project, makes the change and checks that it works.
+
+Why use it? Your code stays on your computer, so private work stays private. There is no monthly fee and no cap on how much you ask, and it keeps working without an internet connection, once your model is downloaded.
+
+Try it below: type a request or watch the session play.
 
 ## Overview
 
