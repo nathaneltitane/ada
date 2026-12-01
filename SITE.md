@@ -1,8 +1,8 @@
 # Site
 
-## Introduction
+## Meet ADA
 
-[//]: # (introduction | lavender | INTRODUCTION)
+[//]: # (introduction | lavender | MEET ADA)
 
 Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.
 
