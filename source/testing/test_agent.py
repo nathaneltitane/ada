@@ -1,6 +1,6 @@
 import json, os, unittest
 from helpers import *  # noqa
-from ada_agent.agent import Agent, text_clip, MESSAGE_PRELOAD
+from ada_agent.agent import Agent, text_clip, question_asks, MESSAGE_PRELOAD
 from ada_agent.statistics import Statistics
 from ada_agent import ollama as module_ollama
 from ada_agent.context import messages_validate
@@ -373,6 +373,36 @@ class AgentLoopTests(unittest.TestCase):
 			server_mock.close()
 			self.assertEqual(result["text"], "It holds x.")
 			self.assertEqual(result["statistics"].tool_calls, 1)
+
+	def test_question_inside_an_answer_drops_the_call(self):
+
+		# use to check a question anywhere in the answer waits, code in backticks does not count (Screenshot-20261201-085427)
+
+		text_greeting = "Hello! I'm ADA.\n\nAre you looking for help with testing something specific?\n\nI'll use tools to explore and make changes as needed."
+		with Environment({"notes.txt": "x\n"}) as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_call(("project", {}), text=text_greeting), chunks_text("Explored.")])
+			result = agent.turn_run("test")
+			server_mock.close()
+			self.assertEqual(len(server_mock.requests), 1)
+			self.assertEqual(result["statistics"].tool_calls, 0)
+		with Environment({"notes.txt": "x\n"}) as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_call(("read", {"path": "notes.txt"}), text="Reading where `a ? b : c` is set."), chunks_text("It holds x.")])
+			result = agent.turn_run("read notes.txt")
+			server_mock.close()
+			self.assertEqual(result["statistics"].tool_calls, 1)
+		self.assertTrue(question_asks("Which one?\nI can look."))
+		self.assertFalse(question_asks("Run `ls -d */?` now."))
+
+	def test_empty_trailing_tag_is_dropped(self):
+
+		# use to check an empty call tag after an answer leaves the answer, without a retry
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("Is there something you would like me to look at?<tool_call>"), chunks_text("unused")])
+			result = agent.turn_run("hello")
+			server_mock.close()
+			self.assertEqual(len(server_mock.requests), 1)
+			self.assertEqual(result["text"], "Is there something you would like me to look at?")
 
 	def test_preload_and_passes_calibrate_counts(self):
 

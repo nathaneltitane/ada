@@ -27,6 +27,12 @@ def bytes_count(messages: list[dict], definitions: list[dict]) -> int:
 			count_bytes += len(json.dumps(message["tool_calls"], ensure_ascii=False).encode())
 	return count_bytes
 
+def question_asks(text: str) -> bool:
+
+	# use to tell an answer that asks the user something, code left out
+
+	return bool(PATTERN_QUESTION.search(PATTERN_CODE.sub("", text)))
+
 def text_clip(text: str, limit: int) -> tuple[str, bool]:
 
 	# use to keep the start and end of a text
@@ -90,6 +96,15 @@ PATTERN_TOOL_CALL = re.compile(r"<tool_call>\s*(.*?)\s*(?:</tool_call>|$)", re.S
 PATTERN_FUNCTION = re.compile(r"<function=([\w.-]+)>(.*?)(?:</function>|$)", re.S)
 PATTERN_PARAMETER = re.compile(r"<parameter=([\w.-]+)>\n?(.*?)\n?</parameter>", re.S)
 PATTERN_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.S)
+
+# a question to the user anywhere in an answer, code left out
+
+PATTERN_CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+PATTERN_QUESTION = re.compile(r"\?(?:\s|$)")
+
+# a tool call tag left at the end of an answer with nothing inside
+
+PATTERN_TAG_TRAILING = re.compile(r"\s*<tool_call>\s*(?:</tool_call>\s*)?$")
 
 def value_parse(text: str):
 
@@ -396,15 +411,27 @@ class Agent:
 
 				# a question back to the user waits for the answer, so a call beside it is dropped
 
-				if calls and text.rstrip().endswith("?"):
+				if calls and question_asks(text):
 					message.pop("tool_calls", None)
 					calls = []
+
+				# an empty call tag after an answer is dropped, the answer stands
+
+				text_bare = PATTERN_TAG_TRAILING.sub("", text)
+				if not calls and text_bare != text and text_bare.strip():
+					message["content"], text = text_bare, text_bare
 
 				# read tool calls written in the text
 
 				if not calls and names_tool and text:
 					calls, text_remaining = calls_extract(text, names_tool)
-					if calls:
+
+					# a question beside a call written in the text waits for the answer too
+
+					if calls and question_asks(text_remaining):
+						calls = []
+						message["content"], text = text_remaining, text_remaining
+					elif calls:
 						message["tool_calls"], message["content"], text = calls, text_remaining, text_remaining
 						self.interface.information_show(f"Tool call read from the answer text: {', '.join(call['function']['name'] for call in calls)}.")
 

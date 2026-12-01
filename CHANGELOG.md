@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2026-12-01
+- "test" no longer runs tools (Screenshot-20261201-085427). Three causes, all fixed: the memory hint matched "test" to the bash topic
+  and told the model to read it "before working", so the message read as work; it now needs two shared words (`SCORE_HINT`) and says
+  to read topics only if the message asks for work. A call beside an answer was only dropped when the answer ended in "?"; now any
+  question in the answer drops it, code in backticks left out (`question_asks`), calls written in the text too. An empty `<tool_call>`
+  left after an answer asked the model to resend a call; it is now dropped and the answer stands (`PATTERN_TAG_TRAILING`).
 - Fast first start after an update: the installer reloads the user services and starts `ada-preload.service` without waiting
   (`service_start`), so Ollama reads the new instructions once in the background. Before, the cache only held the old layout until the
   next login, and the first start read about 2,855 tokens again (61.5 s). Uninstall reloads the user services too (`service_reload`).

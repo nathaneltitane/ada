@@ -15,6 +15,10 @@ PATTERN_WORD = re.compile(r"[a-z0-9][a-z0-9+#.-]*[a-z0-9+#]|[a-z0-9]")
 LENGTH_TOPIC = 20_000
 COUNT_HINTS = 3
 
+# request words a topic must share before it is hinted, so a single word such as "test" stays conversation
+
+SCORE_HINT = 2
+
 # words too common to match a topic on
 
 WORDS_COMMON = {
@@ -220,7 +224,7 @@ def _words_meet(word_request: str, word_topic: str) -> bool:
 	shorter, longer = sorted((word_request, word_topic), key=len)
 	return len(shorter) >= 4 and longer.startswith(shorter)
 
-def topics_match(directory: str, text: str, count: int = COUNT_HINTS) -> list[str]:
+def topics_match(directory: str, text: str, count: int = COUNT_HINTS, score_minimum: int = 1) -> list[str]:
 
 	# use to find the topics a request touches
 
@@ -231,7 +235,7 @@ def topics_match(directory: str, text: str, count: int = COUNT_HINTS) -> list[st
 	for topic in topics_list(directory):
 		words_topic = words_split(" ".join((topic["name"].replace("-", " "), topic["description"], topic["keywords"])))
 		score = sum(1 for word in words_request if any(_words_meet(word, word_topic) for word_topic in words_topic))
-		if score:
+		if score >= max(1, score_minimum):
 			scored.append((-score, topic["name"]))
 	return [name for _, name in sorted(scored)[:max(0, count)]]
 
@@ -239,10 +243,10 @@ def hint_build(directory: str, text: str) -> str:
 
 	# use to note the topics that may apply
 
-	names = topics_match(directory, text)
+	names = topics_match(directory, text, score_minimum=SCORE_HINT)
 	if not names:
 		return ""
-	return f"\n\n(Memory topics that may apply: {', '.join(names)}. Read them with the memory tool before working.)"
+	return f"\n\n(Memory topics that may apply: {', '.join(names)}. If this message asks for work, read them with the memory tool first.)"
 
 # instructions file read when the configured one is missing
 

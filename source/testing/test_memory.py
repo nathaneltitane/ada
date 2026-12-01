@@ -118,6 +118,13 @@ class MemoryStoreTests(unittest.TestCase):
 		self.assertIn("bash", module_memory.hint_build(self.directory, "write a bash script"))
 		self.assertEqual(module_memory.hint_build(self.directory, "what is the weather"), "")
 
+		# one shared word is conversation, not work (Screenshot-20261201-085427: "test" hinted bash)
+
+		module_memory.topic_save(self.directory, "testing", "Bracketed tests in scripts", "feedback", "body")
+		self.assertEqual(module_memory.hint_build(self.directory, "test"), "")
+		self.assertEqual(module_memory.hint_build(self.directory, "script"), "")
+		self.assertIn("If this message asks for work", module_memory.hint_build(self.directory, "write a bash script"))
+
 class InstructionsTests(unittest.TestCase):
 	def test_order_and_limits(self):
 
