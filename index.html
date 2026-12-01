@@ -2,7 +2,7 @@
 <html lang="en">
 	<head>
 
-		<!-- google -->
+		<!-- google analytics -->
 
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-TZN2VWCDMC"></script>
 
@@ -14,7 +14,7 @@
 
 			function gtag ( ) { dataLayer.push ( arguments ) ; }
 
-			gtag ( 'js', new Date ( ) );
+			gtag ( 'js', new Date ( ) ) ;
 
 			gtag ( 'config', 'G-TZN2VWCDMC' );
 
@@ -92,7 +92,7 @@
 		<meta property="og:image:alt" content="ADA logo and tagline">
 		<meta name="twitter:card" content="summary_large_image">
 
-		<!-- favicon -->
+		<!-- page icons -->
 
 		<link rel="icon" type="image/svg+xml" href="resources/web/favicon.svg">
 		<link rel="icon" type="image/png" sizes="128x128" href="resources/web/favicon-128.png">
@@ -177,7 +177,7 @@
 				color: #f5f6f7;
 			}
 
-			/* landing */
+			/* landing layout */
 
 			.landing {
 				position: relative;
@@ -342,7 +342,25 @@
 				}
 			}
 
-			/* sections */
+			/* landing card cloud */
+
+			.cloud {
+				position: absolute;
+				inset: 0px 0px 0px 0px;
+				width: 100%;
+				height: 100%;
+				pointer-events: none;
+				opacity: 0;
+				transition: opacity 2s ease;
+			}
+
+			/* cloud shown */
+
+			.cloud.shown {
+				opacity: 1;
+			}
+
+			/* section layout */
 
 			.section {
 				max-width: 1200px;
@@ -458,7 +476,7 @@
 				text-align: center;
 			}
 
-			/* wide sections stretch the statement to both edges */
+			/* wide statement edges */
 
 			@container (min-width: 860px) {
 
@@ -469,7 +487,7 @@
 
 			}
 
-			/* icons */
+			/* icon sizes */
 
 			.icon {
 				width: 40px;
@@ -490,7 +508,7 @@
 				flex: none;
 			}
 
-			/* notices */
+			/* notice blocks */
 
 			details {
 				background: #383c4a;
@@ -528,7 +546,7 @@
 				overflow-wrap: anywhere;
 			}
 
-			/* footer */
+			/* footer layout */
 
 			#footer {
 				position: fixed;
@@ -721,7 +739,7 @@
 				margin-bottom: 0px;
 			}
 
-			/* terminal */
+			/* terminal block */
 
 			.terminal {
 				background: #1e2129;
@@ -837,14 +855,14 @@
 				background: #af87ff;
 			}
 
-			/* terminal rule text kept short */
+			/* terminal rule text */
 
 			.terminal-rule .terminal-start {
 				overflow: hidden;
 				text-overflow: ellipsis;
 			}
 
-			/* terminal ticker kept three cells wide */
+			/* terminal ticker width */
 
 			.terminal-ticker {
 				display: inline-block;
@@ -854,7 +872,7 @@
 				vertical-align: bottom;
 			}
 
-			/* terminal scrollbar without arrows, clear of the corner radii by 10px */
+			/* terminal scrollbar */
 
 			.terminal-screen::-webkit-scrollbar {
 				width: 8px;
@@ -874,7 +892,7 @@
 				background: #4b5162;
 			}
 
-			/* terminal scrollbar where the pieces above are not supported */
+			/* terminal scrollbar fallback */
 
 			@supports not selector(::-webkit-scrollbar) {
 				.terminal-screen {
@@ -979,7 +997,7 @@
 				box-shadow: inset 0px 0px 0px 1px #c8ccd0;
 			}
 
-			/* terminal typing field kept out of sight */
+			/* hidden terminal typing field */
 
 			.terminal-input {
 				position: absolute;
@@ -1024,7 +1042,7 @@
 				}
 			}
 
-			/* table wrapper scrolls on narrow screens */
+			/* scrolling table wrapper */
 
 			.table {
 				overflow-x: auto;
@@ -1073,7 +1091,7 @@
 				overflow-wrap: anywhere;
 			}
 
-			/* phones stack each row with its column names */
+			/* stacked phone rows */
 
 			@media (max-width: 520px) {
 
@@ -1426,7 +1444,7 @@
 
 			<div class="landing-head">
 				<h1>ADA</h1>
-				<p>LOCAL AUTONOMOUS DEVELOPMENT AGENT</p>
+				<p>[LOCAL] AUTONOMOUS DEVELOPMENT AGENT</p>
 			</div>
 
 			<div class="landing-logo" aria-hidden="true">
@@ -1476,12 +1494,14 @@
 				<script>
 					( function ( ) {
 
+						// use to wrap demonstration
+
 						const terminal = document.getElementById ( 'terminal' ) ;
 						const screen = terminal.querySelector ( '.terminal-screen' ) ;
 						const field_input = terminal.querySelector ( '.terminal-input' ) ;
 						const button_replay = terminal.querySelector ( '.terminal-replay' ) ;
 
-						// session values from the screenshots
+						// session values
 
 						const version_terminal = terminal.dataset.version ;
 						const separator = ' · ' ;
@@ -1491,9 +1511,9 @@
 						const milliseconds_frame = 250 ;
 						const label_loading = 'Loading model' ;
 						const label_coding = 'Coding with model' ;
-						const is_still = window.matchMedia ( '(prefers-reduced-motion: reduce)' ).matches ;
+						const state_still = window.matchMedia ( '(prefers-reduced-motion: reduce)' ).matches ;
 
-						// two help views taking turns every 40 ticks, as in the wrapper
+						// help views
 
 						const views_help = [
 							[
@@ -1516,9 +1536,9 @@
 							]
 						] ;
 
-						const ticks_view = 40 ;
+						const count_ticks_view = 40 ;
 
-						// memory bar cells and sizes in gigabytes
+						// memory bar sizes
 
 						const columns_bar = 22 ;
 						const rows_bar = 7 ;
@@ -1527,10 +1547,10 @@
 						const size_card = 2.0 ;
 						const size_cache = 3.2 ;
 						const size_cache_card = 0.3 ;
-						const tokens_context = 32768 ;
-						const tokens_instructions = 2380 ;
+						const count_tokens_context = 32768 ;
+						const count_tokens_instructions = 2380 ;
 
-						// weights in memory, weights on the card, cache filled, cache reserved, free
+						// bar segment colours
 
 						const segments_bar = [
 							[ '█', '#af87ff' ],
@@ -1576,13 +1596,13 @@
 						let panel_help = null ;
 						let panel_bar = null ;
 						let index_view = 0 ;
-						let tokens_cache = 0 ;
+						let count_tokens_cache = 0 ;
 						let span_typed = null ;
 						let entry_prompt = null ;
 
-						function stop_check ( run ) {
+						function run_check ( run ) {
 
-							// end an old run after a replay
+							// use to end old runs
 
 							if ( run !== run_current ) {
 
@@ -1592,27 +1612,27 @@
 
 						}
 
-						function wait ( run, milliseconds ) {
+						function pause_wait ( run, milliseconds ) {
 
-							// pause between steps, none when motion is reduced
+							// use to pause between steps
 
-							stop_check ( run ) ;
+							run_check ( run ) ;
 
-							return new Promise ( ( resolve ) => setTimeout ( resolve, is_still ? 0 : milliseconds ) ).then ( ( ) => stop_check ( run ) ) ;
+							return new Promise ( ( resolve ) => setTimeout ( resolve, state_still ? 0 : milliseconds ) ).then ( ( ) => run_check ( run ) ) ;
 
 						}
 
 						function pause_random ( milliseconds_least, milliseconds_most ) {
 
-							// an uneven pause, like a person typing or a model printing
+							// use to pick uneven pauses
 
 							return milliseconds_least + Math.random ( ) * ( milliseconds_most - milliseconds_least ) ;
 
 						}
 
-						function span_make ( text, name_class, address ) {
+						function span_create ( text, name_class, address ) {
 
-							// one coloured piece of text
+							// use to create coloured text
 
 							const span = document.createElement ( address ? 'a' : 'span' ) ;
 
@@ -1636,7 +1656,7 @@
 
 						function screen_scroll ( ) {
 
-							// keep the newest line in view
+							// use to show newest line
 
 							screen.scrollTop = screen.scrollHeight ;
 
@@ -1644,31 +1664,31 @@
 
 						function rule_add ( text_start, text_end, span_glyph ) {
 
-							// a line across the terminal with text at both ends, a glyph in brackets before the text when given
+							// use to add rule line
 
 							const rule = document.createElement ( 'div' ) ;
-							const span_start = span_make ( '', 'terminal-start' ) ;
-							const span_text = span_make ( text_start ) ;
+							const span_start = span_create ( '', 'terminal-start' ) ;
+							const span_text = span_create ( text_start ) ;
 
 							rule.className = 'terminal-rule' ;
 
 							if ( span_glyph ) {
 
-								span_start.append ( span_make ( '[ ', 'terminal-mark' ), span_glyph, span_make ( ' ] ', 'terminal-mark' ), span_text ) ;
+								span_start.append ( span_create ( '[ ', 'terminal-mark' ), span_glyph, span_create ( ' ] ', 'terminal-mark' ), span_text ) ;
 
 							} else {
 
-								span_start.append ( span_make ( '[ ', 'terminal-mark' ), span_text, span_make ( ' ]', 'terminal-mark' ) ) ;
+								span_start.append ( span_create ( '[ ', 'terminal-mark' ), span_text, span_create ( ' ]', 'terminal-mark' ) ) ;
 
 							}
 
-							rule.append ( span_start, span_make ( '', 'terminal-fill' ) ) ;
+							rule.append ( span_start, span_create ( '', 'terminal-fill' ) ) ;
 
 							if ( text_end ) {
 
-								const span_end = span_make ( '', 'terminal-end' ) ;
+								const span_end = span_create ( '', 'terminal-end' ) ;
 
-								span_end.append ( span_make ( '[ ', 'terminal-mark' ), span_make ( text_end ), span_make ( ' ]', 'terminal-mark' ) ) ;
+								span_end.append ( span_create ( '[ ', 'terminal-mark' ), span_create ( text_end ), span_create ( ' ]', 'terminal-mark' ) ) ;
 
 								rule.append ( span_end ) ;
 
@@ -1682,9 +1702,9 @@
 
 						}
 
-						function frames_row ( index_row, count_rows ) {
+						function frames_pick ( index_row, count_rows ) {
 
-							// frame glyphs for a row's place in its panel
+							// use to pick frame glyphs
 
 							if ( index_row === 0 ) {
 
@@ -1704,7 +1724,7 @@
 
 						function bar_draw ( ) {
 
-							// memory bar filled bottom up, empty until the model is loaded
+							// use to draw memory bar
 
 							if ( ! panel_bar ) {
 
@@ -1713,7 +1733,7 @@
 							}
 
 							const count_cells = columns_bar * rows_bar ;
-							const size_cache_filled = size_cache * tokens_cache / tokens_context ;
+							const size_cache_filled = size_cache * count_tokens_cache / count_tokens_context ;
 							const sizes = state_loaded ? [ size_model - size_cache - ( size_card - size_cache_card ), size_card - size_cache_card, size_cache_filled, size_cache - size_cache_filled ] : [ 0, 0, 0, 0 ] ;
 							const limits = [] ;
 							let sum = 0 ;
@@ -1731,11 +1751,11 @@
 
 							for ( let index_row = 0 ; index_row < rows_bar ; index_row ++ ) {
 
-								const [ frame_left, frame_right ] = frames_row ( index_row, rows_bar ) ;
+								const [ frame_left, frame_right ] = frames_pick ( index_row, rows_bar ) ;
 
-								panel_bar.append ( span_make ( frame_left + ' ', 'terminal-mark' ) ) ;
+								panel_bar.append ( span_create ( frame_left + ' ', 'terminal-mark' ) ) ;
 
-								// runs of the same segment share one span
+								// segment run spans
 
 								let index_last = -1 ;
 								let span_run = null ;
@@ -1753,7 +1773,7 @@
 
 									if ( index_segment !== index_last ) {
 
-										span_run = span_make ( '' ) ;
+										span_run = span_create ( '' ) ;
 										span_run.style.color = segments_bar [ index_segment ] [ 1 ] ;
 										panel_bar.append ( span_run ) ;
 										index_last = index_segment ;
@@ -1764,7 +1784,7 @@
 
 								}
 
-								panel_bar.append ( span_make ( ' ' + frame_right, 'terminal-mark' ), '\n' ) ;
+								panel_bar.append ( span_create ( ' ' + frame_right, 'terminal-mark' ), '\n' ) ;
 
 							}
 
@@ -1772,7 +1792,7 @@
 
 						function help_draw ( ) {
 
-							// current help view
+							// use to draw help view
 
 							if ( panel_help ) {
 
@@ -1784,18 +1804,18 @@
 
 						function panel_fill ( panel, rows, width_label, width_value ) {
 
-							// framed rows with the value pushed right, frame glyphs as in the wrapper
+							// use to fill framed rows
 
 							panel.replaceChildren ( ) ;
 
 							for ( const [ index_row, [ label, value ] ] of rows.entries ( ) ) {
 
-								const [ frame_left, frame_right ] = frames_row ( index_row, rows.length ) ;
+								const [ frame_left, frame_right ] = frames_pick ( index_row, rows.length ) ;
 
 								panel.append (
-									span_make ( frame_left + ' ', 'terminal-mark' ),
-									span_make ( label.padEnd ( width_label ) + value.padStart ( width_value ) ),
-									span_make ( ' ' + frame_right, 'terminal-mark' ),
+									span_create ( frame_left + ' ', 'terminal-mark' ),
+									span_create ( label.padEnd ( width_label ) + value.padStart ( width_value ) ),
+									span_create ( ' ' + frame_right, 'terminal-mark' ),
 									'\n'
 								) ;
 
@@ -1803,9 +1823,9 @@
 
 						}
 
-						function clock_text ( ) {
+						function clock_format ( ) {
 
-							// local time and session length
+							// use to format session clock
 
 							const now = new Date ( ) ;
 							const seconds = Math.floor ( ( Date.now ( ) - time_start ) / 1000 ) ;
@@ -1818,7 +1838,7 @@
 
 						function status_draw ( ) {
 
-							// the model and system panel
+							// use to draw status panel
 
 							if ( ! panel_status ) {
 
@@ -1833,7 +1853,7 @@
 								[ 'Processor', state_loaded ? '17% load · 66°C' : '94% load · 61°C' ],
 								[ 'System', state_loaded ? '10.3 / 31.1 GB memory' : '4.1 / 31.1 GB memory' ],
 								[ 'Server', 'ollama 0.40.19 · 127.0.0.1:11434' ],
-								[ 'Session', clock_text ( ) ]
+								[ 'Session', clock_format ( ) ]
 							], 11, 36 ) ;
 
 							bar_draw ( ) ;
@@ -1842,7 +1862,7 @@
 
 						function banner_add ( ) {
 
-							// critter, commands and status
+							// use to add banner
 
 							const banner = document.createElement ( 'div' ) ;
 							const panels = document.createElement ( 'div' ) ;
@@ -1875,7 +1895,7 @@
 
 						function working_set ( is_working ) {
 
-							// wave while the model works, sliding bar while it waits
+							// use to set working state
 
 							state_working = is_working ;
 
@@ -1883,7 +1903,7 @@
 
 						function ticker_step ( ) {
 
-							// next ticker frame, always running like the wrapper's
+							// use to step ticker frame
 
 							const frames = state_working ? frames_work : frames_wait ;
 
@@ -1895,9 +1915,9 @@
 
 							index_frame += 1 ;
 
-							// help view turns over like the wrapper's cheatsheet
+							// help view rotation
 
-							const index_next = Math.floor ( index_frame / ticks_view ) % views_help.length ;
+							const index_next = Math.floor ( index_frame / count_ticks_view ) % views_help.length ;
 
 							if ( index_next !== index_view ) {
 
@@ -1910,17 +1930,17 @@
 
 						function entry_add ( glyph, name_class ) {
 
-							// a bracketed glyph and its text
+							// use to add entry line
 
 							const entry = document.createElement ( 'div' ) ;
-							const span_glyph = span_make ( '', 'terminal-glyph' ) ;
-							const span_text = span_make ( '', 'terminal-text' + ( name_class ? ' ' + name_class : '' ) ) ;
+							const span_glyph = span_create ( '', 'terminal-glyph' ) ;
+							const span_text = span_create ( '', 'terminal-text' + ( name_class ? ' ' + name_class : '' ) ) ;
 
 							entry.className = 'terminal-entry' ;
 
 							if ( glyph ) {
 
-								span_glyph.append ( span_make ( '[ ' + glyph + ' ]', 'terminal-mark' ) ) ;
+								span_glyph.append ( span_create ( '[ ' + glyph + ' ]', 'terminal-mark' ) ) ;
 
 							}
 
@@ -1934,9 +1954,9 @@
 
 						}
 
-						function session_id ( ) {
+						function session_identify ( ) {
 
-							// a session name in the house format
+							// use to build session name
 
 							count_session += 1 ;
 
@@ -1944,9 +1964,9 @@
 
 						}
 
-						async function stream ( run, span_text, lines, milliseconds ) {
+						async function text_stream ( run, span_text, lines, milliseconds ) {
 
-							// print a reply word by word
+							// use to print reply words
 
 							for ( const [ index_line, line ] of lines.entries ( ) ) {
 
@@ -1958,7 +1978,7 @@
 
 								for ( const [ text, name_class, address ] of line ) {
 
-									const target = name_class ? span_text.appendChild ( span_make ( '', name_class, address ) ) : span_text ;
+									const target = name_class ? span_text.appendChild ( span_create ( '', name_class, address ) ) : span_text ;
 
 									for ( const word of text.split ( /(?<= )/ ) ) {
 
@@ -1966,7 +1986,7 @@
 
 										screen_scroll ( ) ;
 
-										await wait ( run, pause_random ( milliseconds * 0.5, milliseconds * 1.5 ) ) ;
+										await pause_wait ( run, pause_random ( milliseconds * 0.5, milliseconds * 1.5 ) ) ;
 
 									}
 
@@ -1976,28 +1996,28 @@
 
 						}
 
-						async function answer ( run, lines, count_tokens ) {
+						async function answer_write ( run, lines, count_tokens ) {
 
-							// a model reply and its report line
+							// use to write model reply
 
 							const time_answer = Date.now ( ) ;
 
 							working_set ( true ) ;
 
-							await wait ( run, pause_random ( 1800, 2600 ) ) ;
+							await pause_wait ( run, pause_random ( 1800, 2600 ) ) ;
 
-							await stream ( run, entry_add ( '', '' ), lines, 150 ) ;
+							await text_stream ( run, entry_add ( '', '' ), lines, 150 ) ;
 
 							working_set ( false ) ;
 
-							// prompt and reply now held in the cache
+							// cache holds exchange
 
-							tokens_cache += count_tokens + 12 ;
+							count_tokens_cache += count_tokens + 12 ;
 							bar_draw ( ) ;
 
-							// time taken, as long as a real reply when motion is reduced
+							// reply time taken
 
-							const seconds = ( is_still ? 2 + count_tokens / 6 : ( Date.now ( ) - time_answer ) / 1000 ).toFixed ( 1 ) ;
+							const seconds = ( state_still ? 2 + count_tokens / 6 : ( Date.now ( ) - time_answer ) / 1000 ).toFixed ( 1 ) ;
 
 							entry_add ( 'i', 'terminal-dim' ).textContent = [ 'Done', seconds + ' seconds', '1 pass', '0 tools', count_tokens + ' tokens out', 'inference ' + seconds + ' seconds', 'tools 0.0 seconds', 'approvals 0.0 seconds', '3.1 bytes per token' ].join ( separator ) ;
 
@@ -2005,13 +2025,13 @@
 
 						function prompt_add ( ) {
 
-							// the waiting prompt with its cursor
+							// use to add prompt
 
 							const span_text = entry_add ( '>', '' ) ;
 
-							span_typed = span_make ( '' ) ;
+							span_typed = span_create ( '' ) ;
 
-							span_text.append ( span_typed, span_make ( '', 'terminal-cursor' ) ) ;
+							span_text.append ( span_typed, span_create ( '', 'terminal-cursor' ) ) ;
 
 							entry_prompt = span_text ;
 
@@ -2021,7 +2041,7 @@
 
 						function prompt_close ( ) {
 
-							// keep what was typed, drop the cursor
+							// use to close prompt
 
 							entry_prompt.lastChild.remove ( ) ;
 
@@ -2029,14 +2049,14 @@
 
 						async function command_run ( run, text_command ) {
 
-							// answer one line typed at the prompt
+							// use to run typed command
 
 							const text_clean = text_command.trim ( ).toLowerCase ( ) ;
 							const name_command = text_clean.split ( ' ' ) [ 0 ] ;
 
 							if ( /^(hello|hi|hey|hallo|bonjour|salut)\b/.test ( text_clean ) ) {
 
-								await answer ( run, lines_reply, 73 ) ;
+								await answer_write ( run, lines_reply, 73 ) ;
 
 							} else if ( name_command === '/help' ) {
 
@@ -2048,7 +2068,7 @@
 
 							} else if ( name_command === '/statistics' ) {
 
-								entry_add ( 'i', '' ).textContent = [ 'Session', clock_text ( ).split ( separator ) [ 2 ], '32768 tokens of context', '3.1 bytes per token' ].join ( separator ) ;
+								entry_add ( 'i', '' ).textContent = [ 'Session', clock_format ( ).split ( separator ) [ 2 ], '32768 tokens of context', '3.1 bytes per token' ].join ( separator ) ;
 
 							} else if ( name_command === '/save' ) {
 
@@ -2056,30 +2076,30 @@
 
 							} else if ( name_command === '/reset' ) {
 
-								rule_add ( 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace, session_id ( ) ) ;
+								rule_add ( 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace, session_identify ( ) ) ;
 
 								entry_add ( 'i', '' ).textContent = 'Fresh session.' ;
 
-								tokens_cache = tokens_instructions ;
+								count_tokens_cache = count_tokens_instructions ;
 								bar_draw ( ) ;
 
 							} else if ( name_command === '/cd' || name_command === '/exit' ) {
 
 								const span_text = entry_add ( 'i', '' ) ;
 
-								span_text.append ( 'The demonstration stays in ', span_make ( path_workspace, 'terminal-path' ), '. ', span_make ( 'Install ADA', 'terminal-link', '#install' ), ' to use ' + name_command + ' on your own machine.' ) ;
+								span_text.append ( 'The demonstration stays in ', span_create ( path_workspace, 'terminal-path' ), '. ', span_create ( 'Install ADA', 'terminal-link', '#install' ), ' to use ' + name_command + ' on your own machine.' ) ;
 
 							} else if ( text_clean ) {
 
-								await answer ( run, lines_other, 51 ) ;
+								await answer_write ( run, lines_other, 51 ) ;
 
 							}
 
 						}
 
-						async function play ( ) {
+						async function demo_play ( ) {
 
-							// the whole startup and first message
+							// use to play demonstration
 
 							run_current += 1 ;
 
@@ -2087,7 +2107,7 @@
 
 							state_live = false ;
 							state_loaded = false ;
-							tokens_cache = 0 ;
+							count_tokens_cache = 0 ;
 							count_session = 0 ;
 							time_start = Date.now ( ) ;
 
@@ -2095,9 +2115,9 @@
 
 							screen.replaceChildren ( ) ;
 
-							// title, banner and the session line counting down
+							// title and banner
 
-							span_ticker = span_make ( frames_wait [ 0 ], 'terminal-mark terminal-ticker' ) ;
+							span_ticker = span_create ( frames_wait [ 0 ], 'terminal-mark terminal-ticker' ) ;
 
 							span_label = rule_add ( label_loading, 'ada', span_ticker ) ;
 
@@ -2105,21 +2125,21 @@
 
 							working_set ( true ) ;
 
-							const id_session = session_id ( ) ;
+							const id_session = session_identify ( ) ;
 							const span_session = rule_add ( '', id_session ) ;
 
 							for ( let seconds = 3 ; seconds > 0 ; seconds -= 1 ) {
 
 								span_session.textContent = 'ADA ' + version_terminal + separator + 'ada' + separator + 'loading and reading instructions' + separator + seconds + ( seconds === 1 ? ' second' : ' seconds' ) ;
 
-								await wait ( run, 1000 ) ;
+								await pause_wait ( run, 1000 ) ;
 
 							}
 
 							span_session.textContent = 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace ;
 
 							state_loaded = true ;
-							tokens_cache = tokens_instructions ;
+							count_tokens_cache = count_tokens_instructions ;
 
 							span_label.textContent = label_coding ;
 
@@ -2129,29 +2149,29 @@
 
 							entry_add ( 'i', '' ).textContent = 'Ready: 2.4 seconds.' ;
 
-							// the visitor's hello
+							// visitor hello
 
-							await wait ( run, 900 ) ;
+							await pause_wait ( run, 900 ) ;
 
 							const span_hello = prompt_add ( ) ;
 
-							await wait ( run, 1400 ) ;
+							await pause_wait ( run, 1400 ) ;
 
 							for ( const letter of 'hello' ) {
 
 								span_hello.textContent += letter ;
 
-								await wait ( run, pause_random ( 140, 280 ) ) ;
+								await pause_wait ( run, pause_random ( 140, 280 ) ) ;
 
 							}
 
-							await wait ( run, 600 ) ;
+							await pause_wait ( run, 600 ) ;
 
 							prompt_close ( ) ;
 
-							await answer ( run, lines_reply, 73 ) ;
+							await answer_write ( run, lines_reply, 73 ) ;
 
-							// hand the prompt to the visitor
+							// hand over prompt
 
 							prompt_add ( ) ;
 
@@ -2159,17 +2179,17 @@
 
 						}
 
-						function play_safe ( ) {
+						function demo_start ( ) {
 
-							// run the sequence, ignoring runs ended by a replay
+							// use to start demonstration
 
-							play ( ).catch ( ( ) => { } ) ;
+							demo_play ( ).catch ( ( ) => { } ) ;
 
 						}
 
-						async function submit ( ) {
+						async function prompt_submit ( ) {
 
-							// run what the visitor typed
+							// use to submit typed text
 
 							if ( ! state_live ) {
 
@@ -2202,9 +2222,11 @@
 
 						}
 
-						// typing goes to the hidden field
+						// typed input field
 
 						terminal.addEventListener ( 'click', ( event ) => {
+
+							// use to focus input field
 
 							if ( ! event.target.closest ( 'a, button' ) ) {
 
@@ -2219,6 +2241,8 @@
 						field_input.addEventListener ( 'blur', ( ) => terminal.classList.remove ( 'terminal-focus' ) ) ;
 
 						field_input.addEventListener ( 'input', ( ) => {
+
+							// use to mirror typed text
 
 							if ( state_live ) {
 
@@ -2236,31 +2260,35 @@
 
 						field_input.addEventListener ( 'keydown', ( event ) => {
 
+							// use to submit on enter
+
 							if ( event.key === 'Enter' ) {
 
 								event.preventDefault ( ) ;
 
-								submit ( ) ;
+								prompt_submit ( ) ;
 
 							}
 
 						} ) ;
 
-						button_replay.addEventListener ( 'click', play_safe ) ;
+						button_replay.addEventListener ( 'click', demo_start ) ;
 
-						// session clock and ticker
+						// clock and ticker
 
 						setInterval ( status_draw, 1000 ) ;
 
-						if ( ! is_still ) {
+						if ( ! state_still ) {
 
 							setInterval ( ticker_step, milliseconds_frame ) ;
 
 						}
 
-						// play once the terminal comes into view
+						// view observer
 
 						const observer = new IntersectionObserver ( ( entries ) => {
+
+							// use to play when visible
 
 							if ( entries [ 0 ].isIntersecting && ! state_played ) {
 
@@ -2268,7 +2296,7 @@
 
 								observer.disconnect ( ) ;
 
-								play_safe ( ) ;
+								demo_start ( ) ;
 
 							}
 
@@ -2442,11 +2470,11 @@ bash ada/install.sh</code></pre>
 				<details open>
 					<summary>2026-12-01</summary>
 					<ul>
+						<li>Shorter workspace instructions and tool descriptions reduce how much Ollama reads during preload</li>
 						<li>Opening a terminal during a matching login preload shares the work and shows how long you have been waiting</li>
 						<li>Tool calls say so: each one shows as Tool · name · what it works on, and the Done line names the tools used</li>
 						<li>Room to read: tool results, approvals, questions and their answers each sit apart by a blank line</li>
 						<li>Quick folder changes: a cd no longer makes the model read everything again, so Ready comes back fast</li>
-						<li>Right folder: asking where you are gives the real path, and a folder full of projects is described as a folder, with the projects inside named</li>
 					</ul>
 				</details>
 
@@ -2492,38 +2520,42 @@ bash ada/install.sh</code></pre>
 		<!-- footer state -->
 
 		<script>
-			const footer_navigation = document.querySelector ( '.footer' ) ;
+			const element_navigation = document.querySelector ( '.footer' ) ;
 			const buttons_navigation = document.querySelectorAll ( '.navigation-button' ) ;
 
 			function ends_toggle ( ) {
 
-				// show arrows when links overflow
+				// use to show overflow arrows
 
-				footer_navigation.classList.toggle (
+				element_navigation.classList.toggle (
 					'footer-scroll',
-					footer_navigation.scrollWidth > footer_navigation.clientWidth + 1
+					element_navigation.scrollWidth > element_navigation.clientWidth + 1
 				) ;
 
 			}
 
 			function button_reveal ( button ) {
 
-				// scroll the footer to a button out of view
+				// use to scroll buttons into view
 
-				const left = button.offsetLeft - footer_navigation.offsetLeft ;
+				// skip buttons already shown
+
+				const left = button.offsetLeft - element_navigation.offsetLeft ;
 				const right = left + button.offsetWidth ;
 
 				if (
-					left >= footer_navigation.scrollLeft &&
-					right <= footer_navigation.scrollLeft + footer_navigation.clientWidth
+					left >= element_navigation.scrollLeft &&
+					right <= element_navigation.scrollLeft + element_navigation.clientWidth
 				) {
 
 					return ;
 
 				}
 
-				footer_navigation.scrollTo ( {
-					left: left - ( footer_navigation.clientWidth - button.offsetWidth ) / 2,
+				// center the button
+
+				element_navigation.scrollTo ( {
+					left: left - ( element_navigation.clientWidth - button.offsetWidth ) / 2,
 					behavior: 'smooth'
 				} ) ;
 
@@ -2534,17 +2566,17 @@ bash ada/install.sh</code></pre>
 
 			function section_mark ( ) {
 
-				// choose the section in view
+				// use to mark the shown section
 
 				const position_middle = window.innerHeight / 2 ;
-				const is_end = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2 ;
+				const state_end = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2 ;
 				let button_current = buttons_navigation [ 0 ] ;
 
 				for ( const button of buttons_navigation ) {
 
 					const section = document.getElementById ( button.hash.slice ( 1 ) ) ;
 
-					if ( is_end || section.getBoundingClientRect ( ).top <= position_middle ) {
+					if ( state_end || section.getBoundingClientRect ( ).top <= position_middle ) {
 
 						button_current = button ;
 
@@ -2569,21 +2601,21 @@ bash ada/install.sh</code></pre>
 
 				}
 
-				// keep the current button in view, the footer end at the page end
+				// keep current button visible
 
-				if ( button_current === button_marked && is_end === end_marked ) {
+				if ( button_current === button_marked && state_end === end_marked ) {
 
 					return ;
 
 				}
 
 				button_marked = button_current ;
-				end_marked = is_end ;
+				end_marked = state_end ;
 
-				if ( is_end ) {
+				if ( state_end ) {
 
-					footer_navigation.scrollTo ( {
-						left: footer_navigation.scrollWidth,
+					element_navigation.scrollTo ( {
+						left: element_navigation.scrollWidth,
 						behavior: 'smooth'
 					} ) ;
 
@@ -2596,9 +2628,9 @@ bash ada/install.sh</code></pre>
 
 			}
 
-			// scroll the footer sideways with the mouse wheel
+			// wheel scrolls footer sideways
 
-			footer_navigation.addEventListener ( 'wheel', ( event ) => {
+			element_navigation.addEventListener ( 'wheel', ( event ) => {
 
 				if ( event.deltaY === 0 || Math.abs ( event.deltaX ) > Math.abs ( event.deltaY ) ) {
 
@@ -2606,7 +2638,7 @@ bash ada/install.sh</code></pre>
 
 				}
 
-				if ( footer_navigation.scrollWidth <= footer_navigation.clientWidth + 1 ) {
+				if ( element_navigation.scrollWidth <= element_navigation.clientWidth + 1 ) {
 
 					return ;
 
@@ -2614,7 +2646,7 @@ bash ada/install.sh</code></pre>
 
 				event.preventDefault ( ) ;
 
-				footer_navigation.scrollLeft += event.deltaY ;
+				element_navigation.scrollLeft += event.deltaY ;
 
 			}, { passive: false } ) ;
 
@@ -2645,6 +2677,1903 @@ bash ada/install.sh</code></pre>
 			ends_toggle ( ) ;
 			section_mark ( ) ;
 		</script>
+		<!-- landing card cloud -->
+
+		<script>
+			// landing cloud animation
+
+			( ( ) => {
+
+				// use to run landing cloud
+
+				// configuration values
+
+				const configuration_cloud = {
+
+					// sphere points
+
+					count_cards: 400,
+					jitter_sphere: 0.25,
+					count_neighbours: 3,
+					distance_neighbours: 0.35,
+
+					// sphere rotation
+
+					axis_rotation: [ 0.22, 1, 0.08 ],
+					speed_rotation: Math.PI * 2 / 160,
+					angle_start: 0.6,
+					factor_boost_intro: 90,
+					duration_intro: 3.6,
+					spread_appear: 1.1,
+
+					// screen projection
+
+					distance_camera: 5,
+					scale_horizontal: 0.52,
+					scale_vertical_minimum: 0.5,
+					scale_vertical_maximum: 0.8,
+					depth_visible: 0.18,
+
+					// card size
+
+					size_desktop: 84,
+					size_small: 112,
+					share_desktop: 0.1,
+					share_small: 0.27,
+					curve_desktop: 4.5,
+					curve_small: 3,
+					size_minimum: 0.035,
+					scale_skew: 0.22,
+					angle_skew: 0.45,
+					swing_skew: 0.35,
+					speed_skew: 0.04,
+					ratio_card: 16 / 9,
+
+					// card density
+
+					share_keep_center: 0.45,
+					share_keep_rim: 0.68,
+					ratio_rim_start: 0.62,
+					ratio_rim_end: 0.94,
+					share_keep_narrow: 0.3,
+					share_keep_small: 0.7,
+					width_narrow: 480,
+					width_wide: 1280,
+					width_small: 768,
+
+					// depth look
+
+					fog_maximum: 0.2,
+					blur_maximum: 0.6,
+					duration_fade: 0.35,
+					margin_bottom: 24,
+					padding_exclusion: 16,
+					alpha_ring: 0.1,
+
+					// cursor controls
+
+					speed_drag: 0.005,
+					speed_tilt: 0.004,
+					angle_tilt_maximum: 0.45,
+					damping_spin: 3,
+					damping_tilt: 1.6,
+					growth_hover: 0.35,
+					speed_hover: 10,
+					slowdown_hover: 0.12,
+					alpha_hover: 0.6,
+
+					// agent runs
+
+					count_runs: 3,
+					delay_run_start: 0.8,
+					interval_run: 1.3,
+					delay_run_retry: 0.6,
+					count_hops_minimum: 2,
+					count_hops_extra: 3,
+					share_run_stall: 0.25,
+					duration_run_lead: 1.1,
+					duration_run_segment: 1.05,
+					duration_run_pause: 1.1,
+					duration_run_hold: 1.6,
+					duration_run_fade: 0.7,
+					duration_run_pulse: 0.6,
+					width_run_minimum: 30,
+					alpha_line: 0.32,
+					width_line: 0.4,
+					count_segments_maximum: 64,
+
+					// atlas grid
+
+					columns_atlas: 6,
+					width_tile: 512,
+					padding_tile: 8,
+					url_atlas: null,
+
+					// rendering limits
+
+					ratio_pixel_maximum: 2,
+					ratio_pixel_small: 1.5,
+					interval_frame: 15,
+					step_maximum: 0.05,
+
+					// theme colors
+
+					colors_theme: {
+						paper: '#232627',
+						ink: '#d3dae3',
+						agent: '#af87ff',
+						friction: '#ff8787',
+						window: '#383c4a',
+						bar: '#2f343f',
+						text: '#d3dae3',
+						dim: '#7c818c',
+						blue: '#5294e2',
+						purple: '#af87ff',
+						green: '#87d787',
+						red: '#ff8787',
+						yellow: '#d7af87',
+						cyan: '#5fd7d7',
+					},
+
+				} ;
+
+				// landing element
+
+				const element_landing = document.querySelector ( '.landing' ) ;
+
+				// missing landing
+
+				if ( ! element_landing ) {
+					return ;
+				}
+
+				// canvas element
+
+				const canvas_cloud = document.createElement ( 'canvas' ) ;
+				canvas_cloud.className = 'cloud' ;
+				canvas_cloud.setAttribute ( 'aria-hidden', 'true' ) ;
+
+				// webgl context
+
+				const context_webgl = canvas_cloud.getContext ( 'webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' } ) ;
+
+				// static fallback
+
+				if ( ! context_webgl ) {
+					return ;
+				}
+
+				// motion preference
+
+				const preference_motion = window.matchMedia ( '(prefers-reduced-motion: reduce)' ) ;
+
+				function color_split ( text ) {
+
+					// use to split color
+
+					// channel values
+
+					return text.slice ( 1 ).match ( /\w\w/g ).map ( ( pair ) => parseInt ( pair, 16 ) / 255 ) ;
+
+				}
+
+				// theme channels
+
+				const color_paper = color_split ( configuration_cloud.colors_theme.paper ) ;
+				const color_ink = color_split ( configuration_cloud.colors_theme.ink ) ;
+				const color_agent = color_split ( configuration_cloud.colors_theme.agent ) ;
+				const color_friction = color_split ( configuration_cloud.colors_theme.friction ) ;
+
+				// card contents
+
+				const texts_tiles = [
+					[ 'ada', '{green}~/project {blue}${text} ada', '{purple}ADA {dim}// qwen3-coder:30b · 32768 tokens', '', '{blue}> {text}Where does this project read its settings?', '', '{dim}● {text}search {yellow}"load_settings"', '{dim}● {text}read {cyan}source/app/settings.py', '', '{text}Settings come from {cyan}settings.toml{text}, read', '{text}once at start by {yellow}load_settings ( ){text}.' ],
+					[ 'bash', '{blue}${text} ls -la source/app', '{dim}drwxr-xr-x  {text}.', '{dim}drwxr-xr-x  {text}..', '{dim}-rw-r--r--  {text}__init__.py', '{dim}-rw-r--r--  {text}command_line.py', '{dim}-rw-r--r--  {text}settings.py', '{dim}-rw-r--r--  {text}server.py', '{dim}-rw-r--r--  {text}storage.py', '{blue}${text} wc -l source/app/*.py', '{text} 1204 total' ],
+					[ 'settings.py', '{purple}def {blue}load_settings {text}( path ) :', '', '{dim}	# read the file once', '', '{text}	text = path.read_text ( )', '{text}	values = tomllib.loads ( text )', '', '{purple}	if {text}"model" {purple}not in {text}values :', '{purple}		raise {yellow}SettingsError {text}( {green}"no model" {text})', '', '{purple}	return {text}values' ],
+					[ 'README.md', '{blue}### Install', '', '{text}Run the installer from the', '{text}unpacked folder:', '', '{cyan}    bash install.sh', '', '{blue}### Use', '', '{text}Start it inside your project:', '', '{cyan}    ada' ],
+					[ 'tree', '{blue}project/', '{dim}├── {blue}source/', '{dim}│   ├── {blue}app/', '{dim}│   │   ├── {text}settings.py', '{dim}│   │   └── {text}server.py', '{dim}│   └── {text}main.py', '{dim}├── {blue}tests/', '{dim}│   └── {text}test_settings.py', '{dim}├── {text}settings.toml', '{dim}└── {text}README.md', '', '{dim}4 directories, 7 files' ],
+					[ 'git', '{blue}${text} git log --oneline -6', '{yellow}84c5b55 {text}Code & Features Update', '{yellow}a975f0a {text}Code & Features Update', '{yellow}89311a5 {text}Code & Features Update', '{yellow}3f462bf {text}Code & Features Update', '', '{blue}${text} git status --short', '{yellow} M {text}source/app/settings.py', '{yellow} M {text}tests/test_settings.py', '{red}?? {text}notes.md' ],
+					[ 'ollama', '{dim}load: {text}model qwen3-coder:30b Q4_K_M', '{dim}load: {text}vulkan0 Radeon RX Vega M GH', '{dim}load: {text}offloaded {green}26{text}/49 layers to GPU', '{dim}load: {text}context 32768 tokens', '', '{dim}prompt: {text}3299 tokens  {green}51.2 {text}tokens/s', '{dim}cache:  {text}3293 tokens reused', '{dim}answer: {text}150 tokens  {green}3.7 {text}tokens/s', '', '{green}ready {dim}in 1.1 s' ],
+					[ 'tool calls', '{dim}● {text}read {cyan}source/app/server.py', '{dim}  {dim}212 lines', '{dim}● {text}search {yellow}"def handle_request"', '{dim}  {dim}3 matches in 2 files', '{dim}● {text}edit {cyan}source/app/server.py', '{green}  +1 {red}-1', '{dim}● {text}run {yellow}pytest tests/test_server.py', '{green}  4 passed {dim}in 0.82 s', '', '{text}Fixed the off by one in the', '{text}request counter, the test passes.' ],
+					[ 'settings.toml', '{dim}# ADA project settings', '', '{blue}[model]', '{text}name = {green}"qwen3-coder:30b"', '{text}context = {yellow}32768', '', '{blue}[approval]', '{text}write = {green}"ask"', '{text}run = {green}"ask"', '{text}network = {green}"never"', '', '{blue}[sandbox]', '{text}memory = {green}"4G"' ],
+					[ 'system', '{purple}ada{text}@{purple}nuc', '{dim}─────────────────────', '{blue}OS       {text}Debian 12', '{blue}Host     {text}Intel NUC 8', '{blue}CPU      {text}i7-8809G · 8 threads', '{blue}GPU      {text}Radeon RX Vega M GH', '{blue}Memory   {text}32 GB DDR4-2666', '{blue}Vulkan   {text}1.3.230 · RADV', '{blue}Ollama   {text}0.40.19', '', '{red}██{yellow}██{green}██{cyan}██{blue}██{purple}██' ],
+					[ 'diff', '{dim}--- a/source/app/server.py', '{dim}+++ b/source/app/server.py', '{cyan}@@ -48,7 +48,7 @@', '{text}   count = 0', '{text}   for item in items :', '{red}-      if count > limit :', '{green}+      if count >= limit :', '{text}           break', '{text}       count += 1', '', '{dim}Write this change? {blue}[y/n]' ],
+					[ 'pytest', '{blue}${text} pytest -q', '{green}........................................', '{green}........................................', '{green}......................{yellow}s{green}.................', '', '{green}310 passed{text}, {yellow}1 skipped {dim}in 41.7 s', '', '{blue}${text} python3 -m compileall -q source', '{blue}${text} echo $?', '{text}0' ],
+					[ 'install.sh', '{dim}#!/bin/bash', '', '{dim}# install ADA into the home directory', '', '{text}directory_target={green}"${HOME}/.local"', '', '{purple}if {text}[ ! -d {green}"${directory_target}" {text}]', '{purple}then', '{text}	mkdir -p {green}"${directory_target}"', '{purple}fi', '', '{text}cp -r source {green}"${directory_target}"' ],
+					[ 'statistics', '{text}{', '{blue}  "steps"{text}: {yellow}6{text},', '{blue}  "tool_calls"{text}: {yellow}4{text},', '{blue}  "tokens_prompt"{text}: {yellow}3299{text},', '{blue}  "tokens_answer"{text}: {yellow}150{text},', '{blue}  "checked"{text}: {purple}true{text},', '{blue}  "seconds"{text}: {yellow}91.0', '{text}}' ],
+					[ 'plan', '{purple}Plan', '', '{green}[x] {text}Find where the counter starts', '{green}[x] {text}Read the failing test', '{green}[x] {text}Fix the comparison', '{yellow}[ ] {text}Run the named test', '{dim}[ ] Report what changed', '', '{dim}step 4 of 5 · 2 tool calls left' ],
+					[ 'man ada', '{blue}NAME', '{text}       ada - local autonomous', '{text}       development agent', '', '{blue}SYNOPSIS', '{text}       ada [{blue}--chat{text}] [{blue}-p {dim}prompt{text}]', '', '{blue}DESCRIPTION', '{text}       ADA reads, edits and tests', '{text}       code with a local model.' ],
+				] ;
+
+				// color markers only
+
+				const pattern_marker = /\{(text|dim|blue|purple|green|red|yellow|cyan)\}/ ;
+
+				// glyph cards
+
+				const keys_glyphs = [ 'green', 'blue', 'purple', 'yellow', 'cyan', 'red' ] ;
+
+				[ '>_', '$', '~/', '{ }', '#!', '✓', '✕', 'λ', '&&', '||', '::', '>>', '2>&1', '[ ]', '</>', './', '..', '**', '##', '!!', '%', '@', '&', '*', '?', '|', ';', '^', '\\n', '$?', '( )', '<<' ].forEach ( ( glyph, index ) => {
+
+					// use to add glyph
+
+					texts_tiles.push ( [ null, `{${ keys_glyphs [ index % keys_glyphs.length ] }}${ glyph }` ] ) ;
+
+				} ) ;
+
+				// critter cards
+
+				const colors_critters = [ ...new Set ( Array.from ( document.querySelectorAll ( 'svg.icon.big' ), ( icon ) => icon.style.color ).filter ( Boolean ) ) ] ;
+
+				// no section colors
+
+				if ( colors_critters.length === 0 ) {
+					colors_critters.push ( configuration_cloud.colors_theme.agent ) ;
+				}
+
+				// black and white
+
+				colors_critters.push ( '#000000', '#ffffff' ) ;
+
+				// critter tiles
+
+				colors_critters.forEach ( ( color ) => {
+
+					// use to add critter
+
+					texts_tiles.push ( [ null, null, 'critter', color ] ) ;
+
+				} ) ;
+
+				// atlas sizes
+
+				const tiles_clear = texts_tiles.map ( ( lines ) => lines [ 0 ] === null ) ;
+
+				const width_image = configuration_cloud.width_tile ;
+				const height_image = Math.round ( width_image / configuration_cloud.ratio_card ) ;
+				const width_cell = width_image + configuration_cloud.padding_tile * 2 ;
+				const height_cell = height_image + configuration_cloud.padding_tile * 2 ;
+				const width_atlas = width_cell * configuration_cloud.columns_atlas ;
+				const count_tiles = texts_tiles.length ;
+				const height_atlas = height_cell * Math.ceil ( count_tiles / configuration_cloud.columns_atlas ) ;
+
+				function atlas_draw ( ) {
+
+					// use to draw atlas
+
+					// atlas canvas
+
+					const colors_theme = configuration_cloud.colors_theme ;
+					const canvas_atlas = document.createElement ( 'canvas' ) ;
+
+					canvas_atlas.width = width_atlas ;
+					canvas_atlas.height = height_atlas ;
+
+					// text metrics
+
+					const context_atlas = canvas_atlas.getContext ( '2d' ) ;
+					const size_font = Math.round ( height_image / 14.5 ) ;
+					const height_bar = Math.round ( height_image * 0.11 ) ;
+					const height_line = Math.round ( size_font * 1.35 ) ;
+
+					context_atlas.textBaseline = 'middle' ;
+
+					// every tile
+
+					texts_tiles.slice ( 0, count_tiles ).forEach ( ( lines, index_tile ) => {
+
+						// use to draw tile
+
+						// cell origin
+
+						const x = ( index_tile % configuration_cloud.columns_atlas ) * width_cell + configuration_cloud.padding_tile ;
+						const y = Math.floor ( index_tile / configuration_cloud.columns_atlas ) * height_cell + configuration_cloud.padding_tile ;
+
+						// critter tile
+
+						if ( lines [ 0 ] === null && lines [ 1 ] === null ) {
+
+							// critter symbol
+
+							const symbol = document.getElementById ( lines [ 2 ] ) ;
+							const path = symbol && symbol.querySelector ( 'path' ) ;
+
+							// missing symbol
+
+							if ( ! path || ! symbol.viewBox.baseVal ) {
+								return ;
+							}
+
+							// whole pixel scale
+
+							const box = symbol.viewBox.baseVal ;
+							const scale = Math.floor ( height_image * 0.62 / box.height ) ;
+
+							// fill critter
+
+							context_atlas.save ( ) ;
+							context_atlas.translate ( Math.round ( x + ( width_image - box.width * scale ) / 2 - box.x * scale ), Math.round ( y + ( height_image - box.height * scale ) / 2 - box.y * scale ) ) ;
+							context_atlas.scale ( scale, scale ) ;
+							context_atlas.fillStyle = lines [ 3 ] ;
+							context_atlas.fill ( new Path2D ( path.getAttribute ( 'd' ) ) ) ;
+							context_atlas.restore ( ) ;
+							return ;
+
+						}
+
+						// glyph tile
+
+						if ( lines [ 0 ] === null ) {
+
+							// glyph parts
+
+							const [ , key, glyph ] = lines [ 1 ].match ( new RegExp ( pattern_marker.source + '(.*)' ) ) ;
+
+							// centered glyph
+
+							context_atlas.font = `bold ${ Math.round ( height_image * 0.6 ) }px 'DejaVu Sans Mono', monospace` ;
+							context_atlas.fillStyle = colors_theme [ key ] ;
+							context_atlas.textAlign = 'center' ;
+							context_atlas.fillText ( glyph, x + width_image / 2, y + height_image / 2 ) ;
+							context_atlas.textAlign = 'left' ;
+							return ;
+
+						}
+
+						// window and bar
+
+						context_atlas.fillStyle = colors_theme.window ;
+						context_atlas.fillRect ( x, y, width_image, height_image ) ;
+						context_atlas.fillStyle = colors_theme.bar ;
+						context_atlas.fillRect ( x, y, width_image, height_bar ) ;
+
+						// bar dots
+
+						[ colors_theme.red, colors_theme.yellow, colors_theme.green ].forEach ( ( color, index_dot ) => {
+
+							// use to draw dot
+
+							context_atlas.fillStyle = color ;
+							context_atlas.beginPath ( ) ;
+							context_atlas.arc ( x + height_bar * ( 0.6 + index_dot * 0.55 ), y + height_bar / 2, height_bar * 0.17, 0, Math.PI * 2 ) ;
+							context_atlas.fill ( ) ;
+
+						} ) ;
+
+						// bar title
+
+						context_atlas.font = `bold ${ Math.round ( size_font * 0.9 ) }px 'DejaVu Sans Mono', monospace` ;
+						context_atlas.fillStyle = colors_theme.dim ;
+						context_atlas.textAlign = 'center' ;
+						context_atlas.fillText ( lines [ 0 ], x + width_image / 2, y + height_bar / 2 ) ;
+						context_atlas.textAlign = 'left' ;
+						context_atlas.font = `${ size_font }px 'DejaVu Sans Mono', monospace` ;
+
+						// window clip
+
+						context_atlas.save ( ) ;
+						context_atlas.beginPath ( ) ;
+						context_atlas.rect ( x, y, width_image, height_image ) ;
+						context_atlas.clip ( ) ;
+
+						// colored lines
+
+						lines.slice ( 1 ).forEach ( ( line, index_line ) => {
+
+							// use to draw line
+
+							// line parts
+
+							const parts = line.replace ( /\t/g, '    ' ).split ( pattern_marker ) ;
+							const y_text = y + height_bar + height_line * ( index_line + 0.8 ) ;
+							let x_text = x + size_font ;
+							let color = colors_theme.text ;
+
+							// every part
+
+							parts.forEach ( ( part, index_part ) => {
+
+								// use to draw part
+
+								// color marker
+
+								if ( index_part % 2 === 1 ) {
+									color = colors_theme [ part ] || colors_theme.text ;
+									return ;
+								}
+
+								// text run
+
+								context_atlas.fillStyle = color ;
+								context_atlas.fillText ( part, x_text, y_text ) ;
+								x_text += context_atlas.measureText ( part ).width ;
+
+							} ) ;
+
+						} ) ;
+
+						context_atlas.restore ( ) ;
+
+					} ) ;
+
+					// finished atlas
+
+					return canvas_atlas ;
+
+				}
+
+				// shader sources
+
+				const source_card_vertex = `#version 300 es
+					layout ( location = 0 ) in vec2 corner ;
+					layout ( location = 1 ) in vec4 rectangle ;
+					layout ( location = 2 ) in vec4 coordinates ;
+					layout ( location = 3 ) in vec3 shade ;
+					layout ( location = 4 ) in vec4 frame ;
+					layout ( location = 5 ) in vec4 outline ;
+					uniform vec2 resolution ;
+					out vec2 position_local ;
+					out vec2 size_half ;
+					out vec4 coordinates_card ;
+					out vec3 shade_card ;
+					out vec4 frame_card ;
+					out vec4 outline_card ;
+					void main ( ) {
+
+						position_local = ( corner - 0.5 ) * ( rectangle.zw + 18.0 ) ;
+						size_half = rectangle.zw * 0.5 ;
+						coordinates_card = coordinates ;
+						shade_card = shade ;
+						frame_card = frame ;
+						outline_card = outline ;
+						vec2 position = rectangle.xy + position_local ;
+						gl_Position = vec4 ( position.x / resolution.x * 2.0 - 1.0, 1.0 - position.y / resolution.y * 2.0, 0.0, 1.0 ) ;
+
+					}` ;
+
+				const source_card_fragment = `#version 300 es
+					precision highp float ;
+					uniform sampler2D atlas ;
+					uniform vec3 paper ;
+					uniform float smoothing ;
+					uniform float time ;
+					in vec2 position_local ;
+					in vec2 size_half ;
+					in vec4 coordinates_card ;
+					in vec3 shade_card ;
+					in vec4 frame_card ;
+					in vec4 outline_card ;
+					out vec4 color ;
+					float hash ( vec2 point ) {
+
+						return fract ( sin ( dot ( point, vec2 ( 127.1, 311.7 ) ) ) * 43758.5453 ) ;
+
+					}
+					float box ( vec2 point, vec2 extent, float radius ) {
+
+						vec2 corner_distance = abs ( point ) - extent + radius ;
+						return length ( max ( corner_distance, 0.0 ) ) + min ( max ( corner_distance.x, corner_distance.y ), 0.0 ) - radius ;
+
+					}
+					void main ( ) {
+
+						// atlas sample
+
+						float edge = frame_card.x ;
+						vec2 ratio = ( position_local + size_half + edge ) / ( 2.0 * ( size_half + edge ) ) ;
+						vec2 inside = step ( 0.0, ratio ) * step ( ratio, vec2 ( 1.0 ) ) ;
+						vec4 sample_card = texture ( atlas, mix ( coordinates_card.xy, coordinates_card.zw, clamp ( ratio, 0.0, 1.0 ) ), shade_card.z ) * inside.x * inside.y ;
+						sample_card.rgb = mix ( sample_card.rgb, paper * sample_card.a, shade_card.y ) ;
+
+						// card ring
+
+						float distance_card = box ( position_local, size_half, 0.0 ) ;
+						float ring = smoothstep ( - smoothing, smoothing, distance_card ) * ( 1.0 - smoothstep ( 1.0 - smoothing, 1.0 + smoothing, distance_card ) ) ;
+						sample_card += vec4 ( 0.0, 0.0, 0.0, frame_card.y * ring * ( 1.0 - shade_card.y ) ) * ( 1.0 - sample_card.a ) ;
+
+						// run outline
+
+						float alpha_outline = outline_card.a ;
+						if ( alpha_outline > 0.0 ) {
+							vec2 point = position_local ;
+							if ( frame_card.w > 0.0 ) {
+								float tick = floor ( time * 14.0 ) ;
+								float burst = step ( 0.6, hash ( vec2 ( tick, frame_card.w ) ) ) ;
+								float band = floor ( ( point.y + size_half.y ) / 3.0 ) ;
+								float slip = step ( 0.5, hash ( vec2 ( band, tick + frame_card.w ) ) ) ;
+								point.x += ( hash ( vec2 ( band * 1.7, tick ) ) - 0.5 ) * 6.0 * burst * slip ;
+								alpha_outline *= 1.0 - 0.5 * burst * hash ( vec2 ( tick, 9.0 + frame_card.w ) ) ;
+							}
+							float width = 0.75 ;
+							float distance_outline = box ( point, size_half + frame_card.z + width, 2.0 + width ) ;
+							float line = 1.0 - smoothstep ( width - smoothing, width + smoothing, abs ( distance_outline ) ) ;
+							sample_card += vec4 ( outline_card.rgb * alpha_outline * line, alpha_outline * line ) * ( 1.0 - sample_card.a ) ;
+						}
+
+						// card color
+
+						color = sample_card * shade_card.x ;
+
+					}` ;
+
+				const source_segment_vertex = `#version 300 es
+					layout ( location = 0 ) in vec2 corner ;
+					layout ( location = 1 ) in vec4 segment ;
+					layout ( location = 2 ) in vec4 color_segment ;
+					layout ( location = 3 ) in vec4 shape ;
+					uniform vec2 resolution ;
+					out vec2 position_local ;
+					out float length_segment ;
+					out vec4 color_line ;
+					out vec4 shape_line ;
+					void main ( ) {
+
+						vec2 start = segment.xy ;
+						vec2 direction = segment.zw - start ;
+						float size = length ( direction ) ;
+						direction = size > 0.0001 ? direction / size : vec2 ( 1.0, 0.0 ) ;
+						vec2 normal = vec2 ( - direction.y, direction.x ) ;
+						float extent = shape.x + 1.5 ;
+						float along = mix ( - extent, size + extent, corner.x * 0.5 + 0.5 ) ;
+						float across = corner.y * extent ;
+						vec2 position = start + direction * along + normal * across ;
+						position_local = vec2 ( along, across ) ;
+						length_segment = size ;
+						color_line = color_segment ;
+						shape_line = shape ;
+						gl_Position = vec4 ( position.x / resolution.x * 2.0 - 1.0, 1.0 - position.y / resolution.y * 2.0, 0.0, 1.0 ) ;
+
+					}` ;
+
+				const source_segment_fragment = `#version 300 es
+					precision highp float ;
+					uniform float smoothing ;
+					in vec2 position_local ;
+					in float length_segment ;
+					in vec4 color_line ;
+					in vec4 shape_line ;
+					out vec4 color ;
+					void main ( ) {
+
+						float along = clamp ( position_local.x, 0.0, length_segment ) ;
+						float distance_line = length ( vec2 ( position_local.x - along, position_local.y ) ) ;
+						float cover = 1.0 - smoothstep ( shape_line.x - smoothing, shape_line.x + smoothing, distance_line ) ;
+						if ( shape_line.y > 0.0 ) cover *= smoothstep ( shape_line.y - smoothing, shape_line.y + smoothing, distance_line ) ;
+						float alpha = color_line.a * cover ;
+						color = vec4 ( color_line.rgb * alpha, alpha ) ;
+
+					}` ;
+
+				function program_build ( source_vertex, source_fragment ) {
+
+					// use to build program
+
+					// program object
+
+					const program = context_webgl.createProgram ( ) ;
+
+					// compile both shaders
+
+					const shaders = [ [ context_webgl.VERTEX_SHADER, source_vertex ], [ context_webgl.FRAGMENT_SHADER, source_fragment ] ].map ( ( [ type, source ] ) => {
+
+						// use to compile shader
+
+						// shader source
+
+						const shader = context_webgl.createShader ( type ) ;
+						context_webgl.shaderSource ( shader, source ) ;
+						context_webgl.compileShader ( shader ) ;
+
+						// compile failure
+
+						if ( ! context_webgl.getShaderParameter ( shader, context_webgl.COMPILE_STATUS ) ) {
+							console.warn ( 'landing cloud:', context_webgl.getShaderInfoLog ( shader ) ) ;
+						}
+
+						// attach shader
+
+						context_webgl.attachShader ( program, shader ) ;
+						return shader ;
+
+					} ) ;
+
+					// link and release
+
+					context_webgl.linkProgram ( program ) ;
+					shaders.forEach ( ( shader ) => context_webgl.deleteShader ( shader ) ) ;
+
+					// link failure
+
+					if ( ! context_webgl.getProgramParameter ( program, context_webgl.LINK_STATUS ) ) {
+						console.warn ( 'landing cloud:', context_webgl.getProgramInfoLog ( program ) ) ;
+						context_webgl.deleteProgram ( program ) ;
+						return null ;
+					}
+
+					// linked program
+
+					return program ;
+
+				}
+
+				// shader programs
+
+				const program_card = program_build ( source_card_vertex, source_card_fragment ) ;
+				const program_segment = program_build ( source_segment_vertex, source_segment_fragment ) ;
+
+				// failed programs
+
+				if ( ! program_card || ! program_segment ) {
+					return ;
+				}
+
+				// canvas placement
+
+				element_landing.querySelector ( '.backdrop' ).after ( canvas_cloud ) ;
+
+				function buffers_build ( corners, sizes, capacity ) {
+
+					// use to build buffers
+
+					// buffer objects
+
+					const stride = sizes.reduce ( ( total, size ) => total + size, 0 ) ;
+					const array_vertex = context_webgl.createVertexArray ( ) ;
+					const buffer_quad = context_webgl.createBuffer ( ) ;
+					const buffer_instances = context_webgl.createBuffer ( ) ;
+					let offset = 0 ;
+
+					// quad corners
+
+					context_webgl.bindVertexArray ( array_vertex ) ;
+					context_webgl.bindBuffer ( context_webgl.ARRAY_BUFFER, buffer_quad ) ;
+					context_webgl.bufferData ( context_webgl.ARRAY_BUFFER, new Float32Array ( corners ), context_webgl.STATIC_DRAW ) ;
+					context_webgl.enableVertexAttribArray ( 0 ) ;
+					context_webgl.vertexAttribPointer ( 0, 2, context_webgl.FLOAT, false, 0, 0 ) ;
+
+					// instance storage
+
+					context_webgl.bindBuffer ( context_webgl.ARRAY_BUFFER, buffer_instances ) ;
+					context_webgl.bufferData ( context_webgl.ARRAY_BUFFER, capacity * stride * 4, context_webgl.DYNAMIC_DRAW ) ;
+
+					// instance attributes
+
+					sizes.forEach ( ( size, index ) => {
+
+						// use to set attribute
+
+						context_webgl.enableVertexAttribArray ( index + 1 ) ;
+						context_webgl.vertexAttribPointer ( index + 1, size, context_webgl.FLOAT, false, stride * 4, offset * 4 ) ;
+						context_webgl.vertexAttribDivisor ( index + 1, 1 ) ;
+						offset += size ;
+
+					} ) ;
+
+					context_webgl.bindVertexArray ( null ) ;
+
+					// buffer set
+
+					return { array_vertex, buffer_quad, buffer_instances, stride, data: new Float32Array ( capacity * stride ) } ;
+
+				}
+
+				// program buffers
+
+				const buffers_card = buffers_build ( [ 0, 0, 1, 0, 0, 1, 1, 1 ], [ 4, 4, 3, 4, 4 ], configuration_cloud.count_cards ) ;
+				const buffers_segment = buffers_build ( [ - 1, - 1, 1, - 1, - 1, 1, 1, 1 ], [ 4, 4, 4 ], configuration_cloud.count_segments_maximum ) ;
+
+				// uniform locations
+
+				const locations_uniform = { } ;
+
+				[ [ program_card, 'card', [ 'resolution', 'smoothing', 'paper', 'time', 'atlas' ] ], [ program_segment, 'segment', [ 'resolution', 'smoothing' ] ] ].forEach ( ( [ program, name_program, names ] ) => {
+
+					// use to locate uniforms
+
+					names.forEach ( ( name ) => {
+
+						// use to locate uniform
+
+						locations_uniform [ `${ name_program }_${ name }` ] = context_webgl.getUniformLocation ( program, name ) ;
+
+					} ) ;
+
+				} ) ;
+
+				// atlas texture
+
+				const texture_atlas = context_webgl.createTexture ( ) ;
+				let state_atlas = false ;
+
+				function atlas_upload ( source ) {
+
+					// use to upload atlas
+
+					// texture setup
+
+					context_webgl.activeTexture ( context_webgl.TEXTURE0 ) ;
+					context_webgl.bindTexture ( context_webgl.TEXTURE_2D, texture_atlas ) ;
+					context_webgl.pixelStorei ( context_webgl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true ) ;
+					context_webgl.texImage2D ( context_webgl.TEXTURE_2D, 0, context_webgl.RGBA, context_webgl.RGBA, context_webgl.UNSIGNED_BYTE, source ) ;
+					context_webgl.texParameteri ( context_webgl.TEXTURE_2D, context_webgl.TEXTURE_MIN_FILTER, context_webgl.LINEAR_MIPMAP_LINEAR ) ;
+					context_webgl.texParameteri ( context_webgl.TEXTURE_2D, context_webgl.TEXTURE_MAG_FILTER, context_webgl.LINEAR ) ;
+					context_webgl.texParameteri ( context_webgl.TEXTURE_2D, context_webgl.TEXTURE_WRAP_S, context_webgl.CLAMP_TO_EDGE ) ;
+					context_webgl.texParameteri ( context_webgl.TEXTURE_2D, context_webgl.TEXTURE_WRAP_T, context_webgl.CLAMP_TO_EDGE ) ;
+					context_webgl.generateMipmap ( context_webgl.TEXTURE_2D ) ;
+
+					// start animation
+
+					state_atlas = true ;
+					time_elapsed = 0 ;
+					canvas_cloud.classList.add ( 'shown' ) ;
+					frame_request ( ) ;
+
+				}
+
+				function number_random ( seed ) {
+
+					// use to randomize seed
+
+					// fractional hash
+
+					const value = Math.sin ( seed * 12.9898 + 78.233 ) * 43758.5453 ;
+					return value - Math.floor ( value ) ;
+
+				}
+
+				function divisor_find ( first, second ) {
+
+					// use to find divisor
+
+					// euclid step
+
+					return second === 0 ? first : divisor_find ( second, first % second ) ;
+
+				}
+
+				// sphere storage
+
+				const positions = new Float32Array ( configuration_cloud.count_cards * 3 ) ;
+				const tiles = new Uint8Array ( configuration_cloud.count_cards ) ;
+				const values_appear = new Float32Array ( configuration_cloud.count_cards ) ;
+				const values_keep = new Float32Array ( configuration_cloud.count_cards ) ;
+				const lists_neighbours = Array.from ( { length: configuration_cloud.count_cards }, ( ) => [] ) ;
+
+				{
+
+					// sphere points
+
+					const angle_golden = Math.PI * ( 3 - Math.sqrt ( 5 ) ) ;
+					let stride = Math.max ( 2, Math.round ( configuration_cloud.count_cards * 0.382 ) ) ;
+
+					// coprime stride
+
+					while ( configuration_cloud.count_cards > 1 && divisor_find ( stride, configuration_cloud.count_cards ) !== 1 ) {
+						stride ++ ;
+					}
+
+					// every point
+
+					for ( let index = 0 ; index < configuration_cloud.count_cards ; index ++ ) {
+
+						const slot = index * stride % configuration_cloud.count_cards ;
+						const y = 1 - 2 * ( slot + 0.5 ) / configuration_cloud.count_cards ;
+						const radius = Math.sqrt ( Math.max ( 0, 1 - y * y ) ) ;
+						const angle = slot * angle_golden + ( number_random ( index + 11 ) - 0.5 ) * configuration_cloud.jitter_sphere ;
+
+						positions [ index * 3 ] = Math.cos ( angle ) * radius ;
+						positions [ index * 3 + 1 ] = y ;
+						positions [ index * 3 + 2 ] = Math.sin ( angle ) * radius ;
+						tiles [ index ] = index % count_tiles ;
+						values_appear [ index ] = number_random ( index + 41 ) ;
+						values_keep [ index ] = number_random ( index + 73 ) ;
+
+					}
+
+					// neighbour pairs
+
+					const pairs = new Set ( ) ;
+
+					for ( let index = 0 ; index < configuration_cloud.count_cards ; index ++ ) {
+
+						// distances to others
+
+						const distances = [] ;
+
+						for ( let other = 0 ; other < configuration_cloud.count_cards ; other ++ ) {
+							if ( other !== index ) {
+								distances.push ( [ Math.hypot ( positions [ index * 3 ] - positions [ other * 3 ], positions [ index * 3 + 1 ] - positions [ other * 3 + 1 ], positions [ index * 3 + 2 ] - positions [ other * 3 + 2 ] ), other ] ) ;
+							}
+						}
+
+						// nearest first
+
+						distances.sort ( ( first, second ) => first [ 0 ] - second [ 0 ] ) ;
+
+						// nearest others
+
+						for ( const [ distance, other ] of distances.slice ( 0, configuration_cloud.count_neighbours ) ) {
+
+							const key = Math.min ( index, other ) * configuration_cloud.count_cards + Math.max ( index, other ) ;
+
+							// too far
+
+							if ( distance > configuration_cloud.distance_neighbours ) {
+								break ;
+							}
+
+							// new pair
+
+							if ( ! pairs.has ( key ) ) {
+								pairs.add ( key ) ;
+								lists_neighbours [ index ].push ( other ) ;
+								lists_neighbours [ other ].push ( index ) ;
+							}
+
+						}
+
+					}
+
+				}
+
+				// screen state
+
+				const cards = {
+					x: new Float32Array ( configuration_cloud.count_cards ),
+					y: new Float32Array ( configuration_cloud.count_cards ),
+					width: new Float32Array ( configuration_cloud.count_cards ),
+					height: new Float32Array ( configuration_cloud.count_cards ),
+					alpha: new Float32Array ( configuration_cloud.count_cards ),
+					fog: new Float32Array ( configuration_cloud.count_cards ),
+					blur: new Float32Array ( configuration_cloud.count_cards ),
+					depth: new Float32Array ( configuration_cloud.count_cards ),
+					hover: new Float32Array ( configuration_cloud.count_cards ),
+					order: [],
+				} ;
+
+				function step_smooth ( edge_start, edge_end, value ) {
+
+					// use to smooth step
+
+					// clamped ratio
+
+					const ratio = Math.min ( 1, Math.max ( 0, ( value - edge_start ) / ( edge_end - edge_start ) ) ) ;
+					return ratio * ratio * ( 3 - 2 * ratio ) ;
+
+				}
+
+				function matrix_rotate ( time ) {
+
+					// use to rotate matrix
+
+					// tilted axis
+
+					const length_axis = Math.hypot ( ...configuration_cloud.axis_rotation ) || 1 ;
+					const [ x, y, z ] = configuration_cloud.axis_rotation.map ( ( value ) => value / length_axis ) ;
+					const angle = time * configuration_cloud.speed_rotation + configuration_cloud.angle_start ;
+					const cosine = Math.cos ( angle ) ;
+					const sine = Math.sin ( angle ) ;
+					const rest = 1 - cosine ;
+
+					// rotation values
+
+					return [
+						cosine + x * x * rest, x * y * rest - z * sine, x * z * rest + y * sine,
+						y * x * rest + z * sine, cosine + y * y * rest, y * z * rest - x * sine,
+						z * x * rest - y * sine, z * y * rest + x * sine, cosine + z * z * rest,
+					] ;
+
+				}
+
+				function matrix_turn ( yaw, pitch ) {
+
+					// use to turn matrix
+
+					// angle functions
+
+					const cosine_yaw = Math.cos ( yaw ) ;
+					const sine_yaw = Math.sin ( yaw ) ;
+					const cosine_pitch = Math.cos ( pitch ) ;
+					const sine_pitch = Math.sin ( pitch ) ;
+
+					// turn values
+
+					return [ cosine_yaw, 0, sine_yaw, sine_pitch * sine_yaw, cosine_pitch, - sine_pitch * cosine_yaw, - cosine_pitch * sine_yaw, sine_pitch, cosine_pitch * cosine_yaw ] ;
+
+				}
+
+				function matrix_multiply ( first, second ) {
+
+					// use to multiply matrices
+
+					// result storage
+
+					const result = new Array ( 9 ) ;
+
+					// row by column
+
+					for ( let row = 0 ; row < 3 ; row ++ ) {
+						for ( let column = 0 ; column < 3 ; column ++ ) {
+							result [ row * 3 + column ] = first [ row * 3 ] * second [ column ] + first [ row * 3 + 1 ] * second [ 3 + column ] + first [ row * 3 + 2 ] * second [ 6 + column ] ;
+						}
+					}
+
+					// product matrix
+
+					return result ;
+
+				}
+
+				// layout state
+
+				const rectangles_exclusion = [] ;
+				const selectors_exclusion = [ '.landing-head h1', '.landing-head p', '.landing-logo', '.landing-foot p', '.landing-foot .button', '.landing-foot h2', '#footer' ] ;
+				let width_view = 0 ;
+				let height_view = 0 ;
+				let ratio_pixel = 1 ;
+
+				function layout_update ( ) {
+
+					// use to update layout
+
+					// landing bounds
+
+					const bounds_landing = element_landing.getBoundingClientRect ( ) ;
+
+					// canvas size
+
+					width_view = bounds_landing.width ;
+					height_view = bounds_landing.height ;
+					ratio_pixel = Math.min ( window.devicePixelRatio || 1, width_view < configuration_cloud.width_small ? configuration_cloud.ratio_pixel_small : configuration_cloud.ratio_pixel_maximum ) ;
+					canvas_cloud.width = Math.max ( 1, Math.round ( width_view * ratio_pixel ) ) ;
+					canvas_cloud.height = Math.max ( 1, Math.round ( height_view * ratio_pixel ) ) ;
+
+					// exclusion rectangles
+
+					rectangles_exclusion.length = 0 ;
+
+					selectors_exclusion.forEach ( ( selector ) => {
+
+						// use to collect selector
+
+						document.querySelectorAll ( selector ).forEach ( ( element ) => {
+
+							// use to collect element
+
+							const bounds = element.getBoundingClientRect ( ) ;
+
+							// visible element
+
+							if ( bounds.width > 0 ) {
+								rectangles_exclusion.push ( { x: bounds.left - bounds_landing.left, y: bounds.top - bounds_landing.top, width: bounds.width, height: bounds.height } ) ;
+							}
+
+						} ) ;
+
+					} ) ;
+
+					// redraw frame
+
+					frame_request ( true ) ;
+
+				}
+
+				function exclusion_check ( x, y, half_width, half_height ) {
+
+					// use to check exclusion
+
+					// every rectangle
+
+					for ( const rectangle of rectangles_exclusion ) {
+
+						const distance_x = Math.abs ( x - ( rectangle.x + rectangle.width / 2 ) ) ;
+						const distance_y = Math.abs ( y - ( rectangle.y + rectangle.height / 2 ) ) ;
+
+						// overlapping rectangle
+
+						if ( distance_x < rectangle.width / 2 + half_width + configuration_cloud.padding_exclusion && distance_y < rectangle.height / 2 + half_height + configuration_cloud.padding_exclusion ) {
+							return false ;
+						}
+
+					}
+
+					// clear area
+
+					return true ;
+
+				}
+
+				function cards_project ( time, elapsed, step_fade, yaw, pitch ) {
+
+					// use to project cards
+
+					// projection values
+
+					const configuration = configuration_cloud ;
+					const matrix = matrix_multiply ( matrix_turn ( yaw, pitch ), matrix_rotate ( time ) ) ;
+					const scale_vertical = Math.max ( height_view * configuration.scale_vertical_minimum, Math.min ( width_view * configuration.scale_horizontal, height_view * configuration.scale_vertical_maximum ) ) ;
+					const scale_horizontal = Math.max ( scale_vertical, width_view * configuration.scale_horizontal ) ;
+					const center_x = width_view / 2 ;
+					const center_y = height_view / 2 ;
+
+					// size and density
+
+					const small = 1 - step_smooth ( configuration.width_narrow, configuration.width_small, width_view ) ;
+					const share = configuration.share_desktop + ( configuration.share_small - configuration.share_desktop ) * small ;
+					const size_base = Math.min ( configuration.size_desktop + ( configuration.size_small - configuration.size_desktop ) * small, scale_vertical * share ) ;
+					const curve = configuration.curve_desktop + ( configuration.curve_small - configuration.curve_desktop ) * small ;
+					const density = ( configuration.share_keep_narrow + ( 1 - configuration.share_keep_narrow ) * step_smooth ( configuration.width_narrow, configuration.width_wide, width_view ) ) * ( 1 - ( 1 - configuration.share_keep_small ) * small ) ;
+
+					// skew and fade
+
+					const angle_skew_current = configuration.angle_skew + configuration.swing_skew * Math.sin ( time * configuration.speed_skew ) ;
+					const cosine_skew = Math.cos ( angle_skew_current ) ;
+					const sine_skew = Math.sin ( angle_skew_current ) ;
+					const ratio_root = Math.sqrt ( configuration.ratio_card ) ;
+					const step = step_fade === Infinity ? 1 : Math.min ( 1, step_fade / configuration.duration_fade ) ;
+
+					cards.order.length = 0 ;
+
+					// every card
+
+					for ( let index = 0 ; index < configuration.count_cards ; index ++ ) {
+
+						// turned point
+
+						const point_x = positions [ index * 3 ] ;
+						const point_y = positions [ index * 3 + 1 ] ;
+						const point_z = positions [ index * 3 + 2 ] ;
+						const turned_x = matrix [ 0 ] * point_x + matrix [ 1 ] * point_y + matrix [ 2 ] * point_z ;
+						const turned_y = matrix [ 3 ] * point_x + matrix [ 4 ] * point_y + matrix [ 5 ] * point_z ;
+						const turned_z = matrix [ 6 ] * point_x + matrix [ 7 ] * point_y + matrix [ 8 ] * point_z ;
+
+						// screen position
+
+						const perspective = configuration.distance_camera / ( configuration.distance_camera - turned_z ) ;
+						const x = center_x + turned_x * scale_horizontal * perspective ;
+						const y = center_y - turned_y * scale_vertical * perspective ;
+						const offset_x = ( x - center_x ) / scale_horizontal ;
+						const offset_y = ( y - center_y ) / scale_vertical ;
+						const radius = Math.hypot ( offset_x, offset_y ) ;
+						const radius_capped = Math.min ( 1, radius ) ;
+
+						// rim growth
+
+						const lean = radius > 0 ? ( offset_x * cosine_skew + offset_y * sine_skew ) / radius : 0 ;
+						const size = size_base * ( 1 + configuration.scale_skew * lean * radius_capped ) * Math.max ( configuration.size_minimum, Math.exp ( - curve * ( 1 - radius_capped ) ) ) ;
+						const width = size * ratio_root ;
+						const height = size / ratio_root ;
+
+						// card state
+
+						cards.x [ index ] = x ;
+						cards.y [ index ] = y ;
+						cards.width [ index ] = width ;
+						cards.height [ index ] = height ;
+						cards.depth [ index ] = configuration.distance_camera - turned_z ;
+						cards.fog [ index ] = step_smooth ( - 0.35, - 1, turned_z ) * configuration.fog_maximum ;
+						cards.blur [ index ] = configuration.blur_maximum * ( 1 - radius_capped ) ;
+
+						// visibility target
+
+						const on_screen = x + width / 2 > 0 && x - width / 2 < width_view && y + height / 2 > 0 && y - height / 2 < height_view ;
+						const kept = values_keep [ index ] <= density * ( configuration.share_keep_center + ( configuration.share_keep_rim - configuration.share_keep_center ) * step_smooth ( configuration.ratio_rim_start, configuration.ratio_rim_end, radius ) ) ;
+						const above = y + height / 2 < height_view - configuration.margin_bottom ;
+						const shown = on_screen && above && kept && turned_z < configuration.depth_visible && exclusion_check ( x, y, width / 2, height / 2 ) ;
+						const arrived = elapsed >= values_appear [ index ] * configuration.spread_appear ;
+						const target = shown && arrived ? 1 : 0 ;
+						const alpha = cards.alpha [ index ] ;
+
+						// fade toward target
+
+						cards.alpha [ index ] = on_screen ? ( target > alpha ? Math.min ( target, alpha + step ) : Math.max ( target, alpha - step ) ) : 0 ;
+
+						// drawn card
+
+						if ( cards.alpha [ index ] > 0.002 ) {
+							cards.order.push ( index ) ;
+						}
+
+					}
+
+					// far cards first
+
+					cards.order.sort ( ( first, second ) => cards.depth [ second ] - cards.depth [ first ] ) ;
+
+				}
+
+				// run seed
+
+				let seed_runs = 7 ;
+
+				function runs_randomize ( ) {
+
+					// use to randomize runs
+
+					// advance seed
+
+					seed_runs = seed_runs + 1831565813 >>> 0 ;
+					let value = seed_runs ;
+
+					// mix bits
+
+					value = Math.imul ( value ^ value >>> 15, value | 1 ) ;
+					value ^= value + Math.imul ( value ^ value >>> 7, value | 61 ) ;
+
+					// unit number
+
+					return ( ( value ^ value >>> 14 ) >>> 0 ) / 4294967296 ;
+
+				}
+
+				function progress_ease ( value ) {
+
+					// use to ease progress
+
+					// quadratic curve
+
+					return value < 0.5 ? 2 * value * value : 1 - ( - 2 * value + 2 ) ** 2 / 2 ;
+
+				}
+
+				// run state
+
+				const runs = [] ;
+				const cards_busy = new Set ( ) ;
+
+				function run_measure ( run ) {
+
+					// use to measure run
+
+					// duration parts
+
+					const configuration = configuration_cloud ;
+					const hops = run.path.length - 1 ;
+
+					// total duration
+
+					return configuration.duration_run_lead + ( hops - 1 ) * ( configuration.duration_run_segment + configuration.duration_run_pause ) + ( run.stalls ? configuration.duration_run_segment * 0.55 : configuration.duration_run_segment ) ;
+
+				}
+
+				function card_check ( index ) {
+
+					// use to check card
+
+					// usable card
+
+					return ! tiles_clear [ tiles [ index ] ] && cards.alpha [ index ] >= 0.9 && cards.width [ index ] >= configuration_cloud.width_run_minimum && ! cards_busy.has ( index ) ;
+
+				}
+
+				function run_create ( time ) {
+
+					// use to create run
+
+					// start cards
+
+					const starts = cards.order.filter ( card_check ) ;
+
+					// none usable
+
+					if ( starts.length === 0 ) {
+						return null ;
+					}
+
+					// first card
+
+					const path = [ starts [ Math.floor ( runs_randomize ( ) * starts.length ) ] ] ;
+					const hops = configuration_cloud.count_hops_minimum + Math.floor ( runs_randomize ( ) * configuration_cloud.count_hops_extra ) ;
+
+					// extend path
+
+					while ( path.length <= hops ) {
+
+						const choices = lists_neighbours [ path [ path.length - 1 ] ].filter ( ( other ) => card_check ( other ) && ! path.includes ( other ) ) ;
+
+						// dead end
+
+						if ( choices.length === 0 ) {
+							break ;
+						}
+
+						// next card
+
+						path.push ( choices [ Math.floor ( runs_randomize ( ) * choices.length ) ] ) ;
+
+					}
+
+					// run or nothing
+
+					return path.length < 2 ? null : { path, stalls: runs_randomize ( ) < configuration_cloud.share_run_stall, start: time } ;
+
+				}
+
+				function run_trace ( run, time, frame ) {
+
+					// use to trace run
+
+					// run progress
+
+					const configuration = configuration_cloud ;
+					const age = time - run.start ;
+					const length = run_measure ( run ) ;
+					const fade = 1 - Math.min ( 1, Math.max ( 0, ( age - length - configuration.duration_run_hold ) / configuration.duration_run_fade ) ) ;
+					const hops = run.path.length - 1 ;
+					let head_x = cards.x [ run.path [ 0 ] ] ;
+					let head_y = cards.y [ run.path [ 0 ] ] ;
+
+					// every hop
+
+					for ( let hop = 0 ; hop < hops ; hop ++ ) {
+
+						const from = run.path [ hop ] ;
+						const to = run.path [ hop + 1 ] ;
+						const begin = configuration.duration_run_lead + hop * ( configuration.duration_run_segment + configuration.duration_run_pause ) ;
+						const reach = hop === hops - 1 && run.stalls ? 0.55 : 1 ;
+						const progress = Math.min ( reach, progress_ease ( Math.min ( 1, Math.max ( 0, ( age - begin ) / configuration.duration_run_segment ) ) ) * reach ) ;
+
+						// hop not started
+
+						if ( progress <= 0 ) {
+							break ;
+						}
+
+						// hop segment
+
+						head_x = cards.x [ from ] + ( cards.x [ to ] - cards.x [ from ] ) * progress ;
+						head_y = cards.y [ from ] + ( cards.y [ to ] - cards.y [ from ] ) * progress ;
+						frame.segments.push ( [ cards.x [ from ], cards.y [ from ], head_x, head_y, fade * Math.min ( cards.alpha [ from ], cards.alpha [ to ] ) ] ) ;
+
+					}
+
+					// still running
+
+					if ( age < length ) {
+						frame.heads.push ( [ head_x, head_y, fade ] ) ;
+						return ;
+					}
+
+					// finished outline
+
+					const last = run.path [ hops ] ;
+					const alpha = run.stalls ? fade * Math.min ( cards.alpha [ run.path [ hops - 1 ] ], cards.alpha [ last ] ) : fade * cards.alpha [ last ] ;
+
+					frame.marks.set ( last, { stalls: run.stalls, alpha, pulse: Math.min ( 1, ( age - length ) / configuration.duration_run_pulse ) } ) ;
+
+				}
+
+				function runs_update ( time ) {
+
+					// use to update runs
+
+					// frame lists
+
+					const configuration = configuration_cloud ;
+					const frame = { segments: [], heads: [], marks: new Map ( ) } ;
+
+					// first slots
+
+					if ( runs.length === 0 ) {
+						for ( let slot = 0 ; slot < configuration.count_runs ; slot ++ ) {
+							runs.push ( { run: null, next: time + configuration.delay_run_start + slot * configuration.interval_run } ) ;
+						}
+					}
+
+					// every slot
+
+					for ( const slot of runs ) {
+
+						// finished run
+
+						if ( slot.run && time - slot.run.start > run_measure ( slot.run ) + configuration.duration_run_hold + configuration.duration_run_fade ) {
+							slot.run.path.forEach ( ( card ) => cards_busy.delete ( card ) ) ;
+							slot.run = null ;
+							slot.next = time + configuration.delay_run_retry ;
+						}
+
+						// empty slot
+
+						if ( ! slot.run && time >= slot.next ) {
+
+							slot.run = run_create ( time ) ;
+
+							// claim cards
+
+							if ( slot.run ) {
+								slot.run.path.forEach ( ( card ) => cards_busy.add ( card ) ) ;
+							} else {
+								slot.next = time + configuration.delay_run_retry ;
+							}
+
+						}
+
+						// trace run
+
+						if ( slot.run ) {
+							run_trace ( slot.run, time, frame ) ;
+						}
+
+					}
+
+					// frame result
+
+					return frame ;
+
+				}
+
+				function frame_render ( frame ) {
+
+					// use to render frame
+
+					// instance data
+
+					const configuration = configuration_cloud ;
+					const data_segment = buffers_segment.data ;
+					const data_card = buffers_card.data ;
+					let count_segments_drawn = 0 ;
+					let count_cards_drawn = 0 ;
+
+					function segment_add ( start_x, start_y, end_x, end_y, color, alpha, width, inner ) {
+
+						// use to add segment
+
+						// skip invisible
+
+						if ( alpha <= 0.004 || count_segments_drawn >= configuration.count_segments_maximum ) {
+							return ;
+						}
+
+						// store segment
+
+						data_segment.set ( [ start_x, start_y, end_x, end_y, color [ 0 ], color [ 1 ], color [ 2 ], alpha, width, inner, 0, 0 ], count_segments_drawn * 12 ) ;
+						count_segments_drawn ++ ;
+
+					}
+
+					// run segments
+
+					if ( frame ) {
+
+						frame.segments.forEach ( ( [ start_x, start_y, end_x, end_y, alpha ] ) => segment_add ( start_x, start_y, end_x, end_y, color_ink, alpha * configuration.alpha_line, configuration.width_line, 0 ) ) ;
+
+						// run heads
+
+						frame.heads.forEach ( ( [ x, y, alpha ] ) => {
+
+							// use to add head
+
+							segment_add ( x, y, x, y, color_paper, alpha, 5, 0 ) ;
+							segment_add ( x, y, x, y, color_agent, alpha, 4, 2.25 ) ;
+
+						} ) ;
+
+					}
+
+					// every card
+
+					for ( const index of cards.order ) {
+
+						// atlas cell
+
+						const tile = tiles [ index ] ;
+						const left = ( tile % configuration.columns_atlas ) * width_cell + configuration.padding_tile ;
+						const top = Math.floor ( tile / configuration.columns_atlas ) * height_cell + configuration.padding_tile ;
+						const width = cards.width [ index ] ;
+						const height = cards.height [ index ] ;
+						const padding_x = Math.min ( configuration.padding_tile, width_image / width ) ;
+						const padding_y = Math.min ( configuration.padding_tile, height_image / height ) ;
+
+						// outline mark
+
+						const mark = frame ? frame.marks.get ( index ) : null ;
+						const pulse = mark ? 1 - ( 1 - mark.pulse ) ** 3 : 1 ;
+						const color_mark = mark && mark.stalls ? color_friction : color_agent ;
+
+						// store card
+
+						data_card.set ( [
+							cards.x [ index ], cards.y [ index ], width, height,
+							( left - padding_x ) / width_atlas, ( top - padding_y ) / height_atlas, ( left + width_image + padding_x ) / width_atlas, ( top + height_image + padding_y ) / height_atlas,
+							cards.alpha [ index ], cards.fog [ index ], cards.blur [ index ],
+							padding_x * width / width_image, tiles_clear [ tile ] ? 0 : configuration.alpha_ring, 2 + 4 * ( 1 - pulse ), mark && mark.stalls ? 1 + index % 7 * 0.37 : 0,
+							color_mark [ 0 ], color_mark [ 1 ], color_mark [ 2 ], mark ? mark.alpha * Math.min ( 1, mark.pulse * 3 ) : 0,
+						], count_cards_drawn * 19 ) ;
+						count_cards_drawn ++ ;
+
+					}
+
+					// clear canvas
+
+					context_webgl.viewport ( 0, 0, canvas_cloud.width, canvas_cloud.height ) ;
+					context_webgl.clearColor ( 0, 0, 0, 0 ) ;
+					context_webgl.clear ( context_webgl.COLOR_BUFFER_BIT ) ;
+					context_webgl.enable ( context_webgl.BLEND ) ;
+					context_webgl.blendFunc ( context_webgl.ONE, context_webgl.ONE_MINUS_SRC_ALPHA ) ;
+
+					// draw segments
+
+					if ( count_segments_drawn > 0 ) {
+						context_webgl.useProgram ( program_segment ) ;
+						context_webgl.uniform2f ( locations_uniform.segment_resolution, width_view, height_view ) ;
+						context_webgl.uniform1f ( locations_uniform.segment_smoothing, 0.6 / ratio_pixel ) ;
+						context_webgl.bindVertexArray ( buffers_segment.array_vertex ) ;
+						context_webgl.bindBuffer ( context_webgl.ARRAY_BUFFER, buffers_segment.buffer_instances ) ;
+						context_webgl.bufferSubData ( context_webgl.ARRAY_BUFFER, 0, data_segment, 0, count_segments_drawn * 12 ) ;
+						context_webgl.drawArraysInstanced ( context_webgl.TRIANGLE_STRIP, 0, 4, count_segments_drawn ) ;
+					}
+
+					// draw cards
+
+					if ( count_cards_drawn > 0 ) {
+						context_webgl.useProgram ( program_card ) ;
+						context_webgl.uniform2f ( locations_uniform.card_resolution, width_view, height_view ) ;
+						context_webgl.uniform1f ( locations_uniform.card_smoothing, 0.6 / ratio_pixel ) ;
+						context_webgl.uniform3f ( locations_uniform.card_paper, color_paper [ 0 ], color_paper [ 1 ], color_paper [ 2 ] ) ;
+						context_webgl.uniform1f ( locations_uniform.card_time, time_cloud ) ;
+						context_webgl.uniform1i ( locations_uniform.card_atlas, 0 ) ;
+						context_webgl.activeTexture ( context_webgl.TEXTURE0 ) ;
+						context_webgl.bindTexture ( context_webgl.TEXTURE_2D, texture_atlas ) ;
+						context_webgl.bindVertexArray ( buffers_card.array_vertex ) ;
+						context_webgl.bindBuffer ( context_webgl.ARRAY_BUFFER, buffers_card.buffer_instances ) ;
+						context_webgl.bufferSubData ( context_webgl.ARRAY_BUFFER, 0, data_card, 0, count_cards_drawn * 19 ) ;
+						context_webgl.drawArraysInstanced ( context_webgl.TRIANGLE_STRIP, 0, 4, count_cards_drawn ) ;
+					}
+
+					context_webgl.bindVertexArray ( null ) ;
+
+				}
+
+				// cursor state
+
+				let yaw = 0 ;
+				let pitch = 0 ;
+				let velocity_yaw = 0 ;
+				let drag = null ;
+				let pointer = null ;
+				let card_hovered = - 1 ;
+
+				function card_find ( x, y ) {
+
+					// use to find card
+
+					// front to back
+
+					for ( let position = cards.order.length - 1 ; position >= 0 ; position -- ) {
+
+						const index = cards.order [ position ] ;
+
+						// card under point
+
+						if ( cards.alpha [ index ] >= configuration_cloud.alpha_hover && Math.abs ( x - cards.x [ index ] ) <= cards.width [ index ] / 2 && Math.abs ( y - cards.y [ index ] ) <= cards.height [ index ] / 2 ) {
+							return index ;
+						}
+
+					}
+
+					// no card
+
+					return - 1 ;
+
+				}
+
+				function pointer_locate ( event ) {
+
+					// use to locate pointer
+
+					// landing coordinates
+
+					const bounds = element_landing.getBoundingClientRect ( ) ;
+					return { x: event.clientX - bounds.left, y: event.clientY - bounds.top, time: event.timeStamp } ;
+
+				}
+
+				function pointer_release ( event ) {
+
+					// use to release pointer
+
+					// outside controls
+
+					return ! event.target.closest ( 'a, button, input, .landing-head, .landing-foot' ) ;
+
+				}
+
+				function pointer_down ( event ) {
+
+					// use to start drag
+
+					// ignore other presses
+
+					if ( ! pointer_release ( event ) || event.button !== 0 ) {
+						return ;
+					}
+
+					// begin drag
+
+					drag = pointer_locate ( event ) ;
+					velocity_yaw = 0 ;
+					element_landing.style.cursor = 'grabbing' ;
+					element_landing.setPointerCapture ( event.pointerId ) ;
+					frame_request ( ) ;
+
+				}
+
+				function pointer_move ( event ) {
+
+					// use to move pointer
+
+					// current point
+
+					const point = pointer_locate ( event ) ;
+
+					pointer = point ;
+
+					// drag active
+
+					if ( drag ) {
+
+						// turn sphere
+
+						const distance_x = point.x - drag.x ;
+						const distance_y = point.y - drag.y ;
+						const seconds = Math.max ( 0.001, ( point.time - drag.time ) / 1000 ) ;
+
+						yaw += distance_x * configuration_cloud.speed_drag ;
+						pitch = Math.max ( - configuration_cloud.angle_tilt_maximum, Math.min ( configuration_cloud.angle_tilt_maximum, pitch + distance_y * configuration_cloud.speed_tilt ) ) ;
+						velocity_yaw = distance_x * configuration_cloud.speed_drag / seconds ;
+						drag = point ;
+						card_hovered = - 1 ;
+
+					} else {
+
+						// hover cursor
+
+						element_landing.style.cursor = pointer_release ( event ) ? 'grab' : '' ;
+
+					}
+
+					frame_request ( ) ;
+
+				}
+
+				function pointer_up ( event ) {
+
+					// use to end drag
+
+					// not dragging
+
+					if ( ! drag ) {
+						return ;
+					}
+
+					// slow release
+
+					if ( event.timeStamp - drag.time > 80 ) {
+						velocity_yaw = 0 ;
+					}
+
+					// finish drag
+
+					drag = null ;
+					element_landing.style.cursor = 'grab' ;
+
+				}
+
+				function pointer_leave ( ) {
+
+					// use to leave pointer
+
+					// clear cursor
+
+					pointer = null ;
+					card_hovered = - 1 ;
+					element_landing.style.cursor = '' ;
+
+				}
+
+				function hover_apply ( step ) {
+
+					// use to apply hover
+
+					// hover rate
+
+					const rate = step === Infinity ? 1 : Math.min ( 1, step * configuration_cloud.speed_hover ) ;
+
+					// every card
+
+					for ( let index = 0 ; index < configuration_cloud.count_cards ; index ++ ) {
+
+						// ease hover
+
+						cards.hover [ index ] += ( ( index === card_hovered ? 1 : 0 ) - cards.hover [ index ] ) * rate ;
+
+						// settled card
+
+						if ( cards.hover [ index ] < 0.001 ) {
+							cards.hover [ index ] = 0 ;
+							continue ;
+						}
+
+						// grow card
+
+						cards.width [ index ] *= 1 + configuration_cloud.growth_hover * cards.hover [ index ] ;
+						cards.height [ index ] *= 1 + configuration_cloud.growth_hover * cards.hover [ index ] ;
+
+					}
+
+					// hovered to front
+
+					if ( card_hovered >= 0 && cards.order.includes ( card_hovered ) ) {
+						cards.order.splice ( cards.order.indexOf ( card_hovered ), 1 ) ;
+						cards.order.push ( card_hovered ) ;
+					}
+
+				}
+
+				// loop state
+
+				let time_cloud = 0 ;
+				let time_intro = 0 ;
+				let time_elapsed = 0 ;
+				let speed_time = 1 ;
+				let time_last = 0 ;
+				let identifier_frame = 0 ;
+				let state_visible = true ;
+				let state_released = false ;
+
+				function state_check ( ) {
+
+					// use to check state
+
+					// all conditions
+
+					return state_atlas && state_visible && ! document.hidden && ! preference_motion.matches && ! state_released ;
+
+				}
+
+				function frame_step ( time ) {
+
+					// use to step frame
+
+					// frame setup
+
+					const configuration = configuration_cloud ;
+
+					identifier_frame = 0 ;
+
+					// paused state
+
+					if ( ! state_check ( ) ) {
+						frame_still ( ) ;
+						return ;
+					}
+
+					const interval = time - time_last ;
+
+					// frame due
+
+					if ( interval >= configuration.interval_frame ) {
+
+						// time advance
+
+						const step = Math.min ( configuration.step_maximum, interval / 1000 ) ;
+
+						time_last = time ;
+						speed_time += ( ( card_hovered >= 0 ? configuration.slowdown_hover : 1 ) - speed_time ) * Math.min ( 1, step * 4 ) ;
+						time_cloud += step * speed_time ;
+
+						// intro spin
+
+						if ( time_elapsed < configuration.duration_intro ) {
+							const remaining = 1 - time_elapsed / configuration.duration_intro ;
+							time_intro += step * speed_time * ( configuration.factor_boost_intro - 1 ) * remaining * remaining * remaining ;
+						}
+
+						// spin inertia
+
+						if ( ! drag ) {
+							yaw += velocity_yaw * step ;
+							velocity_yaw *= Math.exp ( - configuration.damping_spin * step ) ;
+							pitch *= Math.exp ( - configuration.damping_tilt * step ) ;
+						}
+
+						time_elapsed += step ;
+
+						// project and draw
+
+						cards_project ( time_cloud + time_intro, time_elapsed, step, yaw, pitch ) ;
+						hover_apply ( step ) ;
+						frame_render ( runs_update ( time_cloud ) ) ;
+
+						// hover target
+
+						if ( pointer && ! drag ) {
+							card_hovered = card_find ( pointer.x, pointer.y ) ;
+						}
+
+					}
+
+					// next frame
+
+					identifier_frame = requestAnimationFrame ( frame_step ) ;
+
+				}
+
+				function frame_still ( ) {
+
+					// use to draw still
+
+					// not ready
+
+					if ( ! state_atlas || state_released || width_view === 0 ) {
+						return ;
+					}
+
+					// settled frame
+
+					time_elapsed = Math.max ( time_elapsed, configuration_cloud.spread_appear + 1 ) ;
+					cards_project ( time_cloud + time_intro, time_elapsed, Infinity, yaw, pitch ) ;
+					hover_apply ( Infinity ) ;
+					frame_render ( null ) ;
+
+				}
+
+				function frame_request ( state_layout ) {
+
+					// use to request frame
+
+					// running loop
+
+					if ( state_check ( ) ) {
+
+						// start loop
+
+						if ( ! identifier_frame ) {
+							time_last = performance.now ( ) ;
+							identifier_frame = requestAnimationFrame ( frame_step ) ;
+						}
+
+					} else if ( state_layout || ! identifier_frame ) {
+
+						// still frame
+
+						frame_still ( ) ;
+
+					}
+
+				}
+
+				// event watchers
+
+				const observer_visibility = new IntersectionObserver ( ( entries ) => {
+
+					// use to track visibility
+
+					// visible state
+
+					state_visible = entries [ 0 ].isIntersecting ;
+					frame_request ( ) ;
+
+				} ) ;
+
+				const observer_size = new ResizeObserver ( layout_update ) ;
+				const handler_frame = ( ) => frame_request ( ) ;
+
+				function cloud_release ( ) {
+
+					// use to release cloud
+
+					// stop loop
+
+					state_released = true ;
+					cancelAnimationFrame ( identifier_frame ) ;
+					identifier_frame = 0 ;
+
+					// remove watchers
+
+					observer_visibility.disconnect ( ) ;
+					observer_size.disconnect ( ) ;
+					element_landing.removeEventListener ( 'pointerdown', pointer_down ) ;
+					element_landing.removeEventListener ( 'pointermove', pointer_move ) ;
+					element_landing.removeEventListener ( 'pointerup', pointer_up ) ;
+					element_landing.removeEventListener ( 'pointercancel', pointer_up ) ;
+					element_landing.removeEventListener ( 'pointerleave', pointer_leave ) ;
+					element_landing.removeEventListener ( 'animationend', layout_update ) ;
+					document.removeEventListener ( 'visibilitychange', handler_frame ) ;
+					preference_motion.removeEventListener ( 'change', handler_frame ) ;
+					element_landing.style.cursor = '' ;
+
+					// free resources
+
+					if ( ! context_webgl.isContextLost ( ) ) {
+
+						[ buffers_card, buffers_segment ].forEach ( ( buffers ) => {
+
+							// use to free buffers
+
+							context_webgl.deleteBuffer ( buffers.buffer_quad ) ;
+							context_webgl.deleteBuffer ( buffers.buffer_instances ) ;
+							context_webgl.deleteVertexArray ( buffers.array_vertex ) ;
+
+						} ) ;
+
+						context_webgl.deleteTexture ( texture_atlas ) ;
+						context_webgl.deleteProgram ( program_card ) ;
+						context_webgl.deleteProgram ( program_segment ) ;
+
+					}
+
+				}
+
+				// context loss
+
+				canvas_cloud.addEventListener ( 'webglcontextlost', ( event ) => {
+
+					// use to handle loss
+
+					// drop canvas
+
+					event.preventDefault ( ) ;
+					canvas_cloud.remove ( ) ;
+					cloud_release ( ) ;
+
+				} ) ;
+
+				// pointer listeners
+
+				element_landing.addEventListener ( 'pointerdown', pointer_down ) ;
+				element_landing.addEventListener ( 'pointermove', pointer_move, { passive: true } ) ;
+				element_landing.addEventListener ( 'pointerup', pointer_up ) ;
+				element_landing.addEventListener ( 'pointercancel', pointer_up ) ;
+				element_landing.addEventListener ( 'pointerleave', pointer_leave ) ;
+
+				// settled content
+
+				element_landing.addEventListener ( 'animationend', layout_update ) ;
+				document.addEventListener ( 'visibilitychange', handler_frame ) ;
+				preference_motion.addEventListener ( 'change', handler_frame ) ;
+
+				// page hide
+
+				window.addEventListener ( 'pagehide', ( event ) => {
+
+					// use to handle hide
+
+					// final hide
+
+					if ( ! event.persisted ) {
+						cloud_release ( ) ;
+					}
+
+				} ) ;
+
+				// start watching
+
+				observer_visibility.observe ( element_landing ) ;
+				observer_size.observe ( element_landing ) ;
+
+				// atlas source
+
+				if ( configuration_cloud.url_atlas ) {
+
+					// supplied image
+
+					const image_atlas = new Image ( ) ;
+					image_atlas.onload = ( ) => atlas_upload ( image_atlas ) ;
+					image_atlas.src = configuration_cloud.url_atlas ;
+
+				} else {
+
+					// generated atlas
+
+					const function_schedule = window.requestIdleCallback || ( ( callback ) => setTimeout ( callback, 200 ) ) ;
+					function_schedule ( ( ) => document.fonts.ready.then ( ( ) => atlas_upload ( atlas_draw ( ) ) ), { timeout: 1000 } ) ;
+
+				}
+
+			} ) ( ) ;
+		</script>
+
 		<!-- critter idle animations -->
 
 		<script>
@@ -2715,7 +4644,7 @@ bash ada/install.sh</code></pre>
 
 			function frame_show ( icon, name ) {
 
-				// show the matching vector pose
+				// use to show a pose
 
 				icon.setAttribute ( 'href', name ? '#critter-' + name : '#critter' ) ;
 
@@ -2723,7 +4652,9 @@ bash ada/install.sh</code></pre>
 
 			function animation_play ( icon, frames, index = 0 ) {
 
-				// restore the idle pose between animations
+				// use to play an animation
+
+				// back to idle pose
 
 				if ( index === frames.length ) {
 
@@ -2746,7 +4677,7 @@ bash ada/install.sh</code></pre>
 
 			function animation_queue ( icon ) {
 
-				// give each critter its own timing
+				// use to schedule the next animation
 
 				const delay = 2500 + Math.random ( ) * 2500 ;
 
@@ -2762,13 +4693,17 @@ bash ada/install.sh</code></pre>
 
 			function animations_refresh ( ) {
 
-				// pause when motion is disabled
+				// use to restart or pause animations
+
+				// stop every critter
 
 				for ( const icon of icons_critter ) {
 
 					window.clearTimeout ( timers_critter.get ( icon ) ) ;
 					timers_critter.delete ( icon ) ;
 					frame_show ( icon, '' ) ;
+
+					// pause when motion disabled
 
 					if ( ! preference_motion.matches && ! document.hidden ) {
 
