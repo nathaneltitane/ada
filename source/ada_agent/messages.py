@@ -22,13 +22,18 @@ MARKERS = {
 
 INDENT = " " * (len(MARKER_FORMAT.format("i")) + 1)
 
-# marker color code
+# colors by name, 256 color codes except the terminal's faint grey
 
-COLOR_MARKER = "38;5;141"
+COLOR_LAVENDER = "38;5;141"
+COLOR_TAN = "38;5;180"
+COLOR_GREEN = "38;5;114"
+COLOR_GREY = "2"
+STYLE_BOLD = "1"
 
-# statistic value color, the teal of the launcher panel
+# colors by use
 
-COLOR_VALUE = "38;5;80"
+COLOR_MARKER = COLOR_LAVENDER
+COLOR_FADED = COLOR_GREY
 
 # separator between statistic items
 

@@ -1,6 +1,14 @@
 # Changelog
 
 ## 2026-11-30
+- Grep: a pattern with regex characters that finds nothing, or is no valid regex, is searched again as plain text with a note (the model
+  searched `mode_run="${mode_code}"` and got 0 matches). A type also takes scripts without an extension by their first line's interpreter
+  (`TYPES_SHEBANG`, `shebang_find`), so `type: "sh"` finds `bash-function-ada`. The scan loop is `_grep_scan`.
+- The session line comes back after a window move or resize: the wrapper passes its row as `ADA_ROW_SESSION` and sends USR1 once it has
+  cleared the screen (`SIGNAL_SESSION_REDRAW`, `session_redraw_setup`). A running countdown goes on drawing on that row.
+- Colors by name in `messages.py` (`COLOR_LAVENDER`, `COLOR_TAN`, `COLOR_GREEN`, `COLOR_GREY`, `STYLE_BOLD`), with the use constants
+  (`COLOR_MARKER`, `COLOR_FADED`, the `STYLE_*` of `render.py`) built from them. The Done line values are grey (`COLOR_FADED`) instead of
+  teal, and the unused `COLOR_VALUE` is gone.
 - Mode, `"mode"` and `--mode`: `strict` (default) or `lenient` (`MODE_STRICT`, `MODE_LENIENT`), also settable per project. Strict adds a
   rule to the instructions that a greeting, thanks or a question naming no work gets a short answer without tools (a "hi" in the home folder
   ran 9 tool passes in 117 seconds: project, verify with no change, a read of `/local/share/...` with the dot of `.local` dropped), reads

@@ -66,7 +66,7 @@ piped answers stay plain markdown for scripts.
 | ask | a question to you at the prompt, with numbered suggested answers; in a run with no one to answer the model is told to choose and say what it assumed; a question asking leave for network or write is not asked, the model makes the call and its approval asks | allow |
 | task | a helper with its own context and read-only tools (`project`, `list`, `glob`, `grep`, `read`, `git`, `diagnostics`) runs up to `helper_steps` steps and returns a short report; it cannot start helpers or ask anything | allow |
 | list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories | allow |
-| grep | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed; a search for a plain name in code ends with the matching `symbol` call | allow |
+| grep | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs, scripts without an extension going by their first line's interpreter; a pattern with regex characters that finds nothing, or is no valid regex, is searched again as plain text; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed; a search for a plain name in code ends with the matching `symbol` call | allow |
 | symbol | code index: `definition` of a name or `owner.name` (similar names when none), `references` with the definition marked and each use's enclosing function or class, `outline` of a file, `map` of the most used files (`path` narrows to a folder); Python with `ast`, about 15 other languages by patterns; refreshed by modification time on every call | allow |
 | read | numbered line ranges, explicit truncation with "more available, continue with start=N", binary rejected; a file with more than one hard link asks first | allow |
 | edit | file read first; one exact, unique match (a leading tabs/spaces difference is applied in the file's own indentation), `replace_all`, or several `edits` all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile | allow (ask if destructive) |
@@ -184,7 +184,7 @@ generated tokens, load / prompt-eval / generation / tool / approval-wait / model
 bytes per token, truncated results, pruning events. The session block is left out while it matches the last request. Waiting for the
 model is the time outside inference, tools and approvals, mostly a request queued behind another one (Ollama runs one at a time).
 
-After each request the Done line gives the same figures in short, dot separated, values in teal when color is on:
+After each request the Done line gives the same figures in short, dot separated, values in grey when color is on:
 `Done · 47.2 seconds · 10 tokens out · inference 1.3 seconds · waiting for the model 45.9 seconds · 3.1 bytes per token`. The wait
 shows from 1 second on.
 

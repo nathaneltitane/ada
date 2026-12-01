@@ -268,6 +268,13 @@ class CommandLineTests(unittest.TestCase):
 				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
 				time.sleep(0.05)
 			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338")
+			stream.seek(0)
+			stream.truncate()
+			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}):
+				module_command_line.session_redraw_setup(lambda: stream.write("loading"), lambda: True)
+				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
+				time.sleep(0.05)
+			self.assertEqual(stream.getvalue(), "\033[12;1Hloading")
 			with mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: ""}):
 				self.assertFalse(module_command_line.session_redraw_setup(lambda: None))
 		finally:

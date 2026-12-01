@@ -19,7 +19,7 @@ from . import __version__, configuration as module_configuration, memory as modu
 from . import symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
-from .messages import COLOR_MARKER, COLOR_VALUE, INDENT, SEPARATOR_VALUES, detail_format, marker_build
+from .messages import COLOR_FADED, COLOR_MARKER, INDENT, SEPARATOR_VALUES, detail_format, marker_build
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .session import SessionError, SessionStore
@@ -145,9 +145,9 @@ def header_print(model: str, root: str, id_session: str, is_color: bool, text_st
 NAME_ROW_SESSION = "ADA_ROW_SESSION"
 SIGNAL_SESSION_REDRAW = getattr(signal, "SIGUSR1", None)
 
-def session_redraw_setup(header_show: Callable[[], None]) -> bool:
+def session_redraw_setup(header_show: Callable[[], None], is_counting: Callable[[], bool] = lambda: False) -> bool:
 
-	# use to redraw the session line on its row when the wrapper asks, true when set up
+	# use to redraw the session line on its row when the wrapper asks, true when set up; a running countdown keeps the cursor there
 
 	text_row = os.environ.get(NAME_ROW_SESSION, "")
 	if SIGNAL_SESSION_REDRAW is None or not text_row.isdigit() or not sys.stdout.isatty():
@@ -155,11 +155,15 @@ def session_redraw_setup(header_show: Callable[[], None]) -> bool:
 
 	def session_redraw(number_signal: int, frame_stack: object) -> None:
 
-		# save the cursor, draw on the row, put the cursor back
+		# save the cursor, draw on the row, put the cursor back, unless the countdown goes on drawing there
 
-		sys.stdout.write(f"\0337\033[{text_row};1H")
-		header_show()
-		sys.stdout.write("\0338")
+		if is_counting():
+			sys.stdout.write(f"\033[{text_row};1H")
+			header_show()
+		else:
+			sys.stdout.write(f"\0337\033[{text_row};1H")
+			header_show()
+			sys.stdout.write("\0338")
 		sys.stdout.flush()
 
 	signal.signal(SIGNAL_SESSION_REDRAW, session_redraw)
@@ -326,7 +330,7 @@ class Terminal:
 		if self.is_indented:
 			text = self.text_indent(text)
 		if text:
-			sys.stdout.write(self._color("2", text))
+			sys.stdout.write(self._color(COLOR_FADED, text))
 		sys.stdout.flush()
 
 	def thinking_end(self) -> None:
@@ -336,7 +340,7 @@ class Terminal:
 		if self.is_indented:
 			text_word = self.word_flush()
 			if text_word:
-				sys.stdout.write(self._color("2", text_word))
+				sys.stdout.write(self._color(COLOR_FADED, text_word))
 		self._thinking = False
 
 	def text_indent(self, text: str) -> str:
@@ -444,7 +448,7 @@ class Terminal:
 			text_first = text_raw.strip().replace("\n", " ⏎ ")
 			count_limit = self.configuration["preview_characters"]
 			text_more = f" … +{len(text_first) - count_limit:,} characters" if len(text_first) > count_limit else ""
-			print(INDENT + self._color("2", f"{text_first[:count_limit]}{text_more}"), file=sys.stderr)
+			print(INDENT + self._color(COLOR_FADED, f"{text_first[:count_limit]}{text_more}"), file=sys.stderr)
 		if level_verbosity >= 1 and is_truncated:
 			self.message_show("information", f"Result shortened for the model: {len(text_raw):,} characters, limit {self.configuration['tool_characters']:,}.")
 
@@ -958,11 +962,16 @@ def main(argv: list[str] | None = None) -> int:
 		except OSError as error:
 			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
 
+	# the session line's countdown status, for a redraw after a resize
+
+	state_header = {"status": "", "is_counting": False}
+
 	def model_preload(root: str, is_spaced: bool = True) -> None:
 
 		# use to preload the model, its countdown shown in the session line
 
 		def header_show(text_status: str = "", is_final: bool = True) -> None:
+			state_header["status"], state_header["is_counting"] = text_status, not is_final
 			header_print(configuration["model"], root, session["id"], interface.color, text_status, is_final)
 
 		seconds_countdown = configuration["preload_seconds"]
@@ -1078,7 +1087,7 @@ def main(argv: list[str] | None = None) -> int:
 			rate_bytes = statistics.bytes_compute()
 			if rate_bytes is not None:
 				list_items.append(f"{rate_bytes:.1f} bytes per token")
-			interface.information_show("Done" + "".join(SEPARATOR_VALUES + interface._color(COLOR_VALUE, text_item) for text_item in list_items))
+			interface.information_show("Done" + "".join(SEPARATOR_VALUES + interface._color(COLOR_FADED, text_item) for text_item in list_items))
 		return result
 
 	if arguments.prompt is not None:
@@ -1104,11 +1113,12 @@ def main(argv: list[str] | None = None) -> int:
 		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
+	session_redraw_setup(lambda: header_print(configuration["model"], session_key_find(), session["id"], interface.color, state_header["status"], False),
+						 lambda: state_header["is_counting"])
 	if arguments.resume:
 		header_print(configuration["model"], session_key_find(), session["id"], interface.color)
 	else:
 		model_preload(session_key_find())
-	session_redraw_setup(lambda: header_print(configuration["model"], session_key_find(), session["id"], interface.color, is_final=False))
 	while True:
 		try:
 			line_input = input(prompt_input).strip()
