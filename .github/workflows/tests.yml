@@ -37,6 +37,7 @@ jobs:
     env:
       # small tool-capable model for the end-to-end read check
       NAME_MODEL: qwen3.5:4b
+      OLLAMA_VERSION: 0.40.19
     steps:
     - uses: actions/checkout@v4
 
@@ -49,17 +50,22 @@ jobs:
 
     - name: Install Ollama
       run: |
-        curl --fail --silent --show-error --location https://ollama.com/install.sh | sh
-        # the service may not start on a runner
-        if ! curl --silent --fail http://127.0.0.1:11434/api/tags > /dev/null
-        then
-          nohup ollama serve > "${RUNNER_TEMP}/ollama.log" 2>&1 &
-        fi
+        set -euo pipefail
+        directory_ollama="${RUNNER_TEMP}/ollama"
+        archive_ollama="${RUNNER_TEMP}/ollama-linux-amd64.tar.zst"
+        url_ollama="https://github.com/ollama/ollama/releases/download/v${OLLAMA_VERSION}/ollama-linux-amd64.tar.zst"
+        curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "${archive_ollama}" "${url_ollama}"
+        mkdir -p "${directory_ollama}"
+        tar --zstd -xf "${archive_ollama}" -C "${directory_ollama}"
+        echo "${directory_ollama}/bin" >> "${GITHUB_PATH}"
+        export PATH="${directory_ollama}/bin:${PATH}"
+        nohup ollama serve > "${RUNNER_TEMP}/ollama.log" 2>&1 &
         for index_wait in $(seq 1 30)
         do
           curl --silent --fail http://127.0.0.1:11434/api/tags > /dev/null && break
           sleep 2
         done
+        curl --fail --silent --show-error http://127.0.0.1:11434/api/tags > /dev/null
         ollama --version
 
     - name: Pull model
