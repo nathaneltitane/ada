@@ -21,7 +21,7 @@ from . import ollama as module_ollama
 from . import project as module_project
 from . import symbols as module_symbols
 from . import web as module_web
-from .filesystem import PROTECTED_DIRECTORIES, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, directory_open, file_open, git_environment_create
+from .filesystem import PROTECTED_DIRECTORIES, PROTECTED_NAMES, PathError, Workspace, glob_match, binary_check, shebang_find, directory_open, file_open, git_environment_create
 from .permissions import argv_destructive
 from .sandbox import Jobs, bounded_run, sandbox_prepare, sandboxed_run, search_path_build
 
@@ -139,6 +139,15 @@ TYPES_FILE = {
 	"cmake": ("CMakeLists.txt", "*.cmake"), "make": ("Makefile", "makefile", "GNUmakefile", "*.mk"), "sql": ("*.sql",), "txt": ("*.txt",),
 	"qml": ("*.qml",), "glsl": ("*.glsl", "*.vert", "*.frag", "*.comp"), "ldraw": ("*.ldr", "*.dat", "*.mpd"),
 }
+# interpreters that mark a script without an extension as a type
+
+TYPES_SHEBANG = {"sh": ("sh", "bash", "zsh", "dash", "ksh"), "py": ("python", "python3"), "ruby": ("ruby",), "js": ("node",), "lua": ("lua",),
+				 "php": ("php",)}
+
+# characters that make a pattern a regex, a search with none of them is plain text either way
+
+PATTERN_REGEX_SPECIAL = re.compile(r"[\\^$.|?*+()\[\]{}]")
+
 TYPES_ALIAS = {"python": "py", "javascript": "js", "typescript": "ts", "c++": "cpp", "cxx": "cpp", "rs": "rust", "bash": "sh", "shell": "sh",
 			   "markdown": "md", "yml": "yaml", "htm": "html", "rb": "ruby", "golang": "go"}
 
@@ -557,10 +566,17 @@ class Tools:
 		if not isinstance(pattern, str) or not pattern:
 			return "error: pattern required"
 		is_ignore_case, is_fixed = _boolean_parse(arguments.get("ignore_case")), _boolean_parse(arguments.get("fixed"))
+
+		# a pattern that is no valid regex, or finds nothing as one, is searched again as plain text
+
+		notes_pass = []
+		is_literal_retried = not is_fixed and bool(PATTERN_REGEX_SPECIAL.search(pattern))
 		try:
 			pattern_regex = re.compile(re.escape(pattern) if is_fixed else pattern, re.I if is_ignore_case else 0)
-		except re.error as error:
-			return f"error: bad regex: {error}"
+		except re.error:
+			is_fixed, is_literal_retried = True, False
+			pattern_regex = re.compile(re.escape(pattern), re.I if is_ignore_case else 0)
+			notes_pass.append("not a valid regex, searched as plain text")
 		mode = arguments.get("mode") or "lines"
 		if mode not in ("lines", "files", "count"):
 			return "error: mode must be lines, files or count"
@@ -575,13 +591,14 @@ class Tools:
 
 		# file types become globs
 
-		globs_type = []
+		globs_type, interpreters_type = [], []
 		if isinstance(arguments.get("type"), str) and arguments["type"].strip():
 			for name_type in arguments["type"].lower().replace(" ", "").split(","):
 				name_type = TYPES_ALIAS.get(name_type.lstrip("."), name_type.lstrip("."))
 				if name_type not in TYPES_FILE:
 					return f"error: unknown type {name_type!r}; known: {', '.join(sorted(TYPES_FILE))}, or use include"
 				globs_type += TYPES_FILE[name_type]
+				interpreters_type += TYPES_SHEBANG.get(name_type, ())
 		target = self.workspace.path_resolve(arguments.get("path") or ".")
 		deadline = time.monotonic() + self.configuration["search_timeout"]
 
@@ -598,17 +615,55 @@ class Tools:
 				if include and not glob_match(include, path_relative):
 					continue
 				if globs_type and not any(fnmatch.fnmatch(os.path.basename(path_relative), glob_type) for glob_type in globs_type):
-					continue
+
+					# scripts without an extension go by their interpreter
+
+					name_base = os.path.basename(path_relative)
+					if not interpreters_type or "." in name_base or shebang_find(os.path.join(self.workspace.root, path_relative)) not in interpreters_type:
+						continue
 				paths_candidate.append(path_relative)
+		paths_all = paths_candidate
+		while True:
 
-		# ripgrep narrows the files when installed
+			# ripgrep narrows the files when installed
 
-		is_ripgrep = False
-		paths_matching = _ripgrep_filter(self.workspace.root, paths_candidate, pattern, is_fixed, is_ignore_case, deadline)
-		if paths_matching is not None:
-			paths_candidate, is_ripgrep = paths_matching, True
-		lines_result, count_files_matching, count_scanned, count_matches, is_truncated = [], 0, 0, 0, False
-		notes, is_code_matched = [], False
+			is_ripgrep, paths_candidate = False, paths_all
+			paths_matching = _ripgrep_filter(self.workspace.root, paths_candidate, pattern, is_fixed, is_ignore_case, deadline)
+			if paths_matching is not None:
+				paths_candidate, is_ripgrep = paths_matching, True
+			lines_result, count_files_matching, count_scanned, count_matches, is_truncated = [], 0, 0, 0, False
+			notes, is_code_matched = list(notes_pass), False
+			count_files_matching, count_scanned, count_matches, is_truncated, is_code_matched = self._grep_scan(paths_candidate, pattern_regex, mode, limit,
+																												  (count_before, count_after), deadline, lines_result, notes)
+			if count_matches or not is_literal_retried:
+				break
+			is_fixed, is_literal_retried = True, False
+			pattern_regex = re.compile(re.escape(pattern), re.I if is_ignore_case else 0)
+			notes_pass.append("no regex matches, searched as plain text")
+		if mode == "files":
+			text_header = f"{count_files_matching} files with matches (scanned {count_scanned})"
+		elif mode == "count":
+			text_header = f"{count_matches} matches in {count_files_matching} files (scanned {count_scanned})"
+		else:
+			text_header = f"{count_matches} matches in {count_files_matching} files (scanned {count_scanned})"
+		if is_truncated:
+			notes.append("limit/time reached; narrow path, include or type")
+		if count_hidden:
+			notes.append(f"{count_hidden} paths hidden by ignore rules (all=true to include)")
+		if is_ripgrep:
+			notes.append("files narrowed by ripgrep")
+		hint_symbol = _symbol_hint(pattern) if is_code_matched and mode == "lines" else ""
+		if hint_symbol:
+			notes.append(hint_symbol)
+		return "\n".join([text_header] + lines_result + ([f"[{'; '.join(notes[-6:])}]"] if notes else []))
+
+	def _grep_scan(self, paths_candidate: list[str], pattern_regex: re.Pattern, mode: str, limit: int, counts_context: tuple[int, int], deadline: float,
+				   lines_result: list[str], notes: list[str]) -> tuple[int, int, int, bool, bool]:
+
+		# use to search the candidate files, filling the result lines and notes
+
+		count_before, count_after = counts_context
+		count_files_matching, count_scanned, count_matches, is_truncated, is_code_matched = 0, 0, 0, False, False
 		for path_relative in paths_candidate:
 			if time.monotonic() > deadline:
 				is_truncated = True
@@ -646,22 +701,7 @@ class Tools:
 			if (count_files_matching if mode != "lines" else len([line for line in lines_result if line != "--"])) >= limit:
 				is_truncated = True
 				break
-		if mode == "files":
-			text_header = f"{count_files_matching} files with matches (scanned {count_scanned})"
-		elif mode == "count":
-			text_header = f"{count_matches} matches in {count_files_matching} files (scanned {count_scanned})"
-		else:
-			text_header = f"{count_matches} matches in {count_files_matching} files (scanned {count_scanned})"
-		if is_truncated:
-			notes.append("limit/time reached; narrow path, include or type")
-		if count_hidden:
-			notes.append(f"{count_hidden} paths hidden by ignore rules (all=true to include)")
-		if is_ripgrep:
-			notes.append("files narrowed by ripgrep")
-		hint_symbol = _symbol_hint(pattern) if is_code_matched and mode == "lines" else ""
-		if hint_symbol:
-			notes.append(hint_symbol)
-		return "\n".join([text_header] + lines_result + ([f"[{'; '.join(notes[-6:])}]"] if notes else []))
+		return count_files_matching, count_scanned, count_matches, is_truncated, is_code_matched
 
 	# -- read ---------------------------------------------------------------
 

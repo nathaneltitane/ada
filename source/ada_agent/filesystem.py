@@ -665,6 +665,22 @@ def git_environment_create() -> dict:
 	})
 	return environment
 
+def shebang_find(path: str) -> str:
+
+	# use to name the interpreter a script's first line asks for, env and versions dropped
+
+	try:
+		with open(path, "rb") as handle:
+			line_first = handle.readline(200)
+	except OSError:
+		return ""
+	if not line_first.startswith(b"#!"):
+		return ""
+	words = line_first[2:].decode("utf-8", "replace").split()
+	if words and os.path.basename(words[0]) == "env":
+		words = [word for word in words[1:] if not word.startswith("-")]
+	return os.path.basename(words[0]).rstrip("0123456789.") if words else ""
+
 def binary_check(path: str) -> bool:
 
 	# use to check for binary content

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Callable
 
 from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
 from . import symbols as module_symbols
@@ -138,6 +139,31 @@ def header_print(model: str, root: str, id_session: str, is_color: bool, text_st
 	text_clear = "\r\033[K" if sys.stdout.isatty() else ""
 	sys.stdout.write(text_clear + text_line + ("\n\n" if is_final else ""))
 	sys.stdout.flush()
+
+# the wrapper clears the screen on a resize, names the session line's row and asks for it again
+
+NAME_ROW_SESSION = "ADA_ROW_SESSION"
+SIGNAL_SESSION_REDRAW = getattr(signal, "SIGUSR1", None)
+
+def session_redraw_setup(header_show: Callable[[], None]) -> bool:
+
+	# use to redraw the session line on its row when the wrapper asks, true when set up
+
+	text_row = os.environ.get(NAME_ROW_SESSION, "")
+	if SIGNAL_SESSION_REDRAW is None or not text_row.isdigit() or not sys.stdout.isatty():
+		return False
+
+	def session_redraw(number_signal: int, frame_stack: object) -> None:
+
+		# save the cursor, draw on the row, put the cursor back
+
+		sys.stdout.write(f"\0337\033[{text_row};1H")
+		header_show()
+		sys.stdout.write("\0338")
+		sys.stdout.flush()
+
+	signal.signal(SIGNAL_SESSION_REDRAW, session_redraw)
+	return True
 
 def echo_set(is_echo: bool) -> list | None:
 
@@ -1082,6 +1108,7 @@ def main(argv: list[str] | None = None) -> int:
 		header_print(configuration["model"], session_key_find(), session["id"], interface.color)
 	else:
 		model_preload(session_key_find())
+	session_redraw_setup(lambda: header_print(configuration["model"], session_key_find(), session["id"], interface.color, is_final=False))
 	while True:
 		try:
 			line_input = input(prompt_input).strip()

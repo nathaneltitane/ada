@@ -250,6 +250,29 @@ class CommandLineTests(unittest.TestCase):
 		self.assertTrue(text.endswith(" seconds\n"))
 		self.assertIn("Mapped /home/user · 1200 files · ", text)
 
+	def test_session_line_redrawn_when_the_wrapper_asks(self):
+
+		# use to check the session line is drawn back on its row after the wrapper clears the screen
+
+		import io, signal
+		from unittest import mock
+		from ada_agent import command_line as module_command_line
+		class StreamTerminal(io.StringIO):
+			def isatty(self):
+				return True
+		stream = StreamTerminal()
+		handler_previous = signal.getsignal(module_command_line.SIGNAL_SESSION_REDRAW)
+		try:
+			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}):
+				self.assertTrue(module_command_line.session_redraw_setup(lambda: stream.write("session line")))
+				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
+				time.sleep(0.05)
+			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338")
+			with mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: ""}):
+				self.assertFalse(module_command_line.session_redraw_setup(lambda: None))
+		finally:
+			signal.signal(module_command_line.SIGNAL_SESSION_REDRAW, handler_previous)
+
 	def test_short_commands_expand(self):
 
 		# use to check a unique short form runs the command

@@ -155,10 +155,25 @@ class FilesystemTests(unittest.TestCase):
 			self.assertEqual(len(lines_matching), 5)
 			self.assertIn("limit/time reached", output)
 			self.assertNotIn("bin.dat", environment.tools.tool_run("grep", {"pattern": "main", "limit": 300}))
-			self.assertIn("error: bad regex", environment.tools.tool_run("grep", {"pattern": "("}))
+			self.assertIn("not a valid regex, searched as plain text", environment.tools.tool_run("grep", {"pattern": "("}))
 			output_one = environment.tools.tool_run("grep", {"pattern": "main", "path": "sources/file0.c", "fixed": True})
 			self.assertIn("sources/file0.c:6:", output_one)
 			self.assertIn("file0.c", environment.tools.tool_run("grep", {"pattern": "main", "include": "file0.c"}))
+
+	def test_grep_plain_text_and_scripts_by_interpreter(self):
+
+		# use to check a literal with regex characters is found and type finds scripts without an extension
+
+		map_files = {"tools/run-build": "#!/usr/bin/env bash\nmode_run=\"${mode_code}\"\n", "tools/notes": "mode_run plain\n", "tools/setup.sh": "echo mode_run\n"}
+		with Environment(map_files) as environment:
+			output = environment.tools.tool_run("grep", {"pattern": 'mode_run="${mode_code}"'})
+			self.assertIn("tools/run-build:2:", output)
+			self.assertIn("no regex matches, searched as plain text", output)
+			output_type = environment.tools.tool_run("grep", {"pattern": "mode_run", "type": "sh"})
+			self.assertIn("tools/run-build", output_type)
+			self.assertIn("tools/setup.sh", output_type)
+			self.assertNotIn("tools/notes", output_type)
+			self.assertNotIn("searched as plain text", environment.tools.tool_run("grep", {"pattern": "mode_r.n"}))
 
 	def test_read_ranges_truncation_binary(self):
 
