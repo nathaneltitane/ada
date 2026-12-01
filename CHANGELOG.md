@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-01
+- Fast first start after an update: the installer reloads the user services and starts `ada-preload.service` without waiting
+  (`service_start`), so Ollama reads the new instructions once in the background. Before, the cache only held the old layout until the
+  next login, and the first start read about 2,855 tokens again (61.5 s). Uninstall reloads the user services too (`service_reload`).
+  Installs under `ADA_INSTALL_HOME` leave the services alone.
 - Tool calls are labelled: each call shows as `[  ▷  ] Tool · shell · pwd` (`LABEL_TOOL` in `COLOR_LABEL`, tan; the tool name bold,
   `PATTERN_SUMMARY` splits a summary into name with flags and argument). The Done line names the tools called
   (`3 tools (shell, read, project)`, `Statistics.tool_names` filled by `tool_add`).

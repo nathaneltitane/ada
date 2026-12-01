@@ -78,6 +78,10 @@ class InstallTests(unittest.TestCase):
 			self.assertEqual(os.readlink(path_link), "../ada-preload.service")
 			self.assertIn("ada --preload", file_read(path_link))
 
+			# another home never starts the real user service
+
+			self.assertIn("Preload starts at next login", result.stdout + result.stderr)
+
 			# manual page installed
 
 			self.assertIn(".TH ADA 1", file_read(os.path.join(directory_home, ".local/share/man/man1/ada.1")))

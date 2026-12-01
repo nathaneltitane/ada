@@ -28,7 +28,8 @@ with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, 
 grow without duplicates, the system root is refused.
 `-l, --preload` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
 systemd user service `ada-preload.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so the countdown at
-start usually ends in a few seconds. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
+start usually ends in a few seconds. It also starts the service right after installing, so an update reads the new instructions
+in the background. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
 
 Slash commands: `/help /cd [directory] /statistics /context /reset /save /sessions /resume [id] /model [model] /configuration /memory [topic] /exit`.
 `/stats` and `/info` run `/statistics`, `/config` runs `/configuration`, and any unique start of a command runs it (`/sess` is `/sessions`).

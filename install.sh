@@ -171,6 +171,7 @@ code_version="import sys; print(sys.version_info[0], sys.version_info[1])"
 url_ollama="http://127.0.0.1:11434"
 package_bubblewrap="bubblewrap"
 name_service="ada-preload.service"
+name_systemctl="systemctl"
 name_target="default.target.wants"
 name_manual="ada.1"
 name_memory="memory"
@@ -421,6 +422,43 @@ service_install () {
 	frobulator.scs "Preload at login enabled" "[ ${file_service} ]"
 }
 
+service_reachable () {
+
+	# user service manager of the real home only
+
+	[ -z "${ADA_INSTALL_HOME}" ] && command -v "${name_systemctl}" > /dev/null && "${name_systemctl}" --user show-environment > /dev/null 2>&1
+}
+
+service_start () {
+
+	# rebuild the model cache with the new instructions, so the first start is fast
+
+	if ! service_reachable
+	then
+		frobulator.inf "Preload starts at next login" "[ ${name_service} ]"
+
+		return 0
+	fi
+
+	step_run "${name_systemctl}" --user daemon-reload || return
+
+	step_run "${name_systemctl}" --user start --no-block "${name_service}" || return
+
+	frobulator.scs "Preload started" "[ ${name_service} ]"
+}
+
+service_reload () {
+
+	# forget the removed preload service
+
+	if ! service_reachable
+	then
+		return 0
+	fi
+
+	step_run "${name_systemctl}" --user daemon-reload || return
+}
+
 manual_install () {
 
 	# install manual page
@@ -536,6 +574,9 @@ then
 	program_remove
 	frobulator.complete halt
 
+	service_reload
+	frobulator.complete halt
+
 	data_remove
 	frobulator.complete halt
 
@@ -568,6 +609,9 @@ service_install
 frobulator.complete halt
 
 manual_install
+frobulator.complete halt
+
+service_start
 frobulator.complete halt
 
 frobulator.result "${script}"
