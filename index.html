@@ -2819,6 +2819,7 @@ bash ada/install.sh</code></pre>
 					scale_vertical_minimum: 0.5,
 					scale_vertical_maximum: 0.8,
 					depth_visible: 0.2,
+					depth_fade: - 0.4,
 
 					// card size
 
@@ -3902,7 +3903,10 @@ bash ada/install.sh</code></pre>
 						const above = y + height / 2 < height_view - configuration.margin_bottom ;
 						const shown = on_screen && above && kept && turned_z < configuration.depth_visible && exclusion_check ( x, y, width / 2, height / 2 ) ;
 						const arrived = elapsed >= values_appear [ index ] * configuration.spread_appear ;
-						const target = shown && arrived ? 1 : 0 ;
+
+						// opacity ramps down toward the closest viewpoint
+
+						const target = shown && arrived ? 1 - step_smooth ( configuration.depth_fade, configuration.depth_visible, turned_z ) : 0 ;
 						const alpha = cards.alpha [ index ] ;
 
 						// fade toward target
