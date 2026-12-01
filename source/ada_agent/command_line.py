@@ -140,7 +140,33 @@ def header_print(model: str, root: str, id_session: str, is_color: bool, text_st
 	sys.stdout.write(text_clear + text_line + ("\n\n" if is_final else ""))
 	sys.stdout.flush()
 
-# the wrapper clears the screen on a resize, names the session line's row and asks for it again
+# the prompt waiting for input, so a redraw can bring it back
+
+state_input = {"prompt": None}
+
+def input_read(prompt: str) -> str:
+
+	# use to read a line while the redraw knows the prompt
+
+	state_input["prompt"] = prompt
+	try:
+		return input(prompt)
+	finally:
+		state_input["prompt"] = None
+
+def input_redraw() -> None:
+
+	# use to draw the waiting prompt and typed text again on the cursor line
+
+	prompt = state_input["prompt"]
+	if prompt is None:
+		return
+	text_typed = ""
+	if "readline" in sys.modules:
+		text_typed = sys.modules["readline"].get_line_buffer()
+	sys.stdout.write("\r\033[K" + prompt.replace("\001", "").replace("\002", "") + text_typed)
+
+# the wrapper redraws its panels on a resize, names the session line's row and asks for it again
 
 NAME_ROW_SESSION = "ADA_ROW_SESSION"
 SIGNAL_SESSION_REDRAW = getattr(signal, "SIGUSR1", None)
@@ -155,7 +181,7 @@ def session_redraw_setup(header_show: Callable[[], None], is_counting: Callable[
 
 	def session_redraw(number_signal: int, frame_stack: object) -> None:
 
-		# save the cursor, draw on the row, put the cursor back, unless the countdown goes on drawing there
+		# save the cursor, draw on the row, put the cursor back and redraw a waiting prompt, unless the countdown goes on drawing there
 
 		if is_counting():
 			sys.stdout.write(f"\033[{text_row};1H")
@@ -164,6 +190,7 @@ def session_redraw_setup(header_show: Callable[[], None], is_counting: Callable[
 			sys.stdout.write(f"\0337\033[{text_row};1H")
 			header_show()
 			sys.stdout.write("\0338")
+			input_redraw()
 		sys.stdout.flush()
 
 	signal.signal(SIGNAL_SESSION_REDRAW, session_redraw)
@@ -482,7 +509,7 @@ class Terminal:
 		text_choices = "[y]es / [n]o / [a]lways for this exact call" + (" / [d]iff in full" if is_longer else "") + (" / [e]dit first" if is_editable else "")
 		while True:
 			try:
-				answer = input(f"{INDENT}Allow? {text_choices}: ").strip().lower()
+				answer = input_read(f"{INDENT}Allow? {text_choices}: ").strip().lower()
 			except (EOFError, KeyboardInterrupt):
 				return "no"
 			if is_longer and answer in ("d", "diff"):
@@ -539,7 +566,7 @@ class Terminal:
 		for number, option in enumerate(options, 1):
 			print(f"{INDENT}{number}. {option}", file=sys.stderr)
 		try:
-			answer = input(f"{INDENT}Answer" + (" (number or text)" if options else "") + ": ").strip()
+			answer = input_read(f"{INDENT}Answer" + (" (number or text)" if options else "") + ": ").strip()
 		except (EOFError, KeyboardInterrupt):
 			return None
 
@@ -576,7 +603,7 @@ def question_ask(lines: list[str], prompt: str) -> str:
 	is_redrawn = sys.stdin.isatty() and hasattr(signal, "SIGWINCH") and "readline" not in sys.modules
 	handler_previous = signal.signal(signal.SIGWINCH, block_redraw) if is_redrawn else None
 	try:
-		return input(prompt)
+		return input_read(prompt)
 	finally:
 		if is_redrawn:
 			signal.signal(signal.SIGWINCH, handler_previous if handler_previous is not None else signal.SIG_DFL)
@@ -688,22 +715,23 @@ class MapProgress:
 			self.stream.write("\r\033[K" + message_format("information", self.text_build("Mapped", time.monotonic() - self.time_started), color_check(self.stream)) + "\n")
 			self.stream.flush()
 
-def instructions_load(configuration: dict, root: str, workspace: Workspace | None = None) -> tuple[str, str, list[str]]:
+def instructions_load(configuration: dict, root: str) -> tuple[str, str, list[str]]:
 
-	# use to build the instructions
+	# use to build the base instructions, the project context waits for a workspace call
 
 	system, system_source = module_configuration.prompt_load(configuration)
-
-	# repository map from the symbol index
-
-	text_map = ""
-	if root and workspace is not None:
-		progress = MapProgress(root)
-		text_map = module_symbols.map_build(workspace, module_configuration.data_locate(), int(configuration.get("repository_map_characters") or 0),
-											progress=progress, is_any=configuration.get("mode") == module_configuration.MODE_LENIENT)
-		progress.finish()
-	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate(), root, text_map)
+	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate(), root)
 	return text, system_source, sources
+
+def workspace_context_load(configuration: dict, workspace: Workspace) -> tuple[str, list[str]]:
+
+	# use to read the project instructions and map the repository from the symbol index, once a request works in the workspace
+
+	progress = MapProgress(workspace.root)
+	text_map = module_symbols.map_build(workspace, module_configuration.data_locate(), int(configuration.get("repository_map_characters") or 0),
+										progress=progress, is_any=configuration.get("mode") == module_configuration.MODE_LENIENT)
+	progress.finish()
+	return module_memory.workspace_context_build(workspace.root, configuration, text_map)
 
 TEMPLATE_TOPIC = "Write the rule or fact here.\n\n**Why:** the reason, in the user's list_words when there are some."
 
@@ -871,7 +899,7 @@ def main(argv: list[str] | None = None) -> int:
 			workspace = Workspace(path, configuration["roots"], module_configuration.configuration_locate(), configuration["ignore"],
 								  module_configuration.paths_protected_list(configuration))
 		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate(), configuration["approvals"])
-		system, system_source, sources = instructions_load(configuration, workspace.root, workspace)
+		system, system_source, sources = instructions_load(configuration, workspace.root)
 		for warning in warnings:
 			message_print("warning", warning)
 
@@ -879,7 +907,8 @@ def main(argv: list[str] | None = None) -> int:
 
 		module_ollama.context_resolve(configuration)
 		interface = Terminal(configuration, interactive=is_interactive)
-		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate(), module_configuration.memory_locate()), policy, interface, system)
+		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate(), module_configuration.memory_locate()), policy, interface, system,
+					  workspace_context=lambda: workspace_context_load(configuration, workspace))
 		return configuration, workspace, ", ".join([system_source] + sources), interface, agent
 
 	# preload picks a trusted directory
@@ -1121,7 +1150,7 @@ def main(argv: list[str] | None = None) -> int:
 		model_preload(session_key_find())
 	while True:
 		try:
-			line_input = input(prompt_input).strip()
+			line_input = input_read(prompt_input).strip()
 		except EOFError:
 			print()
 			break
@@ -1176,7 +1205,7 @@ def main(argv: list[str] | None = None) -> int:
 
 					if workspace:
 						try:
-							agent.system, system_base, sources = instructions_load(configuration, workspace.root, workspace)
+							agent.system, system_base, sources = instructions_load(configuration, workspace.root)
 							system_source = ", ".join([system_base] + sources)
 						except module_configuration.ConfigurationError as error:
 							interface.message_show("warning", f"Instructions kept: {error}")

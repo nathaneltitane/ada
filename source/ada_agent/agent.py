@@ -8,7 +8,6 @@ import re
 import time
 from typing import Callable
 
-from . import configuration as module_configuration
 from . import memory as module_memory
 from . import ollama as module_ollama
 from .context import ContextManager, messages_repair
@@ -71,15 +70,6 @@ REMINDERS_CHECK = 1
 
 RETRIES_EMPTY = 1
 
-# small talk in strict mode: a whole message of greetings, thanks or questions about ADA
-
-WORDS_SMALL_TALK = ("hi", "hello", "hey", "hiya", "yo", "greetings", "good morning", "good afternoon", "good evening", "good night",
-					"thanks", "thank you", "thx", "cheers", "ok", "okay", "cool", "great", "nice", "bye", "goodbye", "see you",
-					"how are you", "how is it going", "how's it going", "what's up", "who are you", "what are you", "what can you do")
-WORDS_SMALL_TALK_TRAILING = ("there", "ada", "again", "all", "so much", "very much", "today", "doing", "for that", "for now")
-PATTERN_SMALL_TALK = re.compile(r"(?:(?:" + "|".join(map(re.escape, WORDS_SMALL_TALK)) + r")(?:\s+(?:" + "|".join(map(re.escape, WORDS_SMALL_TALK_TRAILING)) + r"))*[\s,!.?]*)+", re.IGNORECASE)
-NOTE_SMALL_TALK = "\n\n(" + module_memory.INSTRUCTIONS_STRICT + ")"
-
 # chat preload, one token waits for a busy model
 
 MESSAGE_PRELOAD = {"role": "user", "content": "."}
@@ -87,6 +77,10 @@ MESSAGE_PRELOAD = {"role": "user", "content": "."}
 # tools whose path may hold nested instructions
 
 TOOLS_PATH = {"list", "glob", "grep", "symbol", "read", "edit", "write", "diagnostics"}
+
+# tools that leave the workspace alone, any other call brings in the project context
+
+TOOLS_CONVERSATION = {"plan", "ask", "fetch", "search", "memory"}
 
 PATTERN_TOOL_CALL = re.compile(r"<tool_call>\s*(.*?)\s*(?:</tool_call>|$)", re.S)
 PATTERN_FUNCTION = re.compile(r"<function=([\w.-]+)>(.*?)(?:</function>|$)", re.S)
@@ -205,13 +199,18 @@ class HelperInterface:
 
 class Agent:
 	def __init__(self, configuration: dict, tools: Tools | None, policy: Policy | None, interface, system: str,
-				 chat: Callable = module_ollama.chat_request):
+				 chat: Callable = module_ollama.chat_request, workspace_context: Callable[[], tuple[str, list[str]]] | None = None):
 
 		# use to set up the agent
 
 		self.configuration, self.tools, self.policy, self.interface = configuration, tools, policy, interface
 		self.chat = chat
 		self.system = system
+
+		# project instructions and repository map, built on the first workspace call and kept for the conversation
+
+		self.workspace_context = workspace_context
+		self.workspace_context_built: tuple[str, list[str]] | None = None
 		self.definitions = tools.definitions_available() if tools else []
 
 		# conversation without the system message
@@ -288,6 +287,23 @@ class Agent:
 		return (f"Files changed and no check ran after the last change. Run {text_names}; if it fails, read the output, fix the cause and check again. "
 				"Then give the final report with the check and its result.")
 
+	def _workspace_context_add(self, names_called: list[str]) -> None:
+
+		# use to give the project context once a call works in the workspace, again from the kept copy after trimming dropped it
+
+		if not self.workspace_context or all(name in TOOLS_CONVERSATION for name in names_called):
+			return
+		if any(message.get("_workspace") for message in self.messages):
+			return
+		is_built = self.workspace_context_built is not None
+		if not is_built:
+			self.workspace_context_built = self.workspace_context()
+		text, sources = self.workspace_context_built
+		if text:
+			self.note_add(text, _workspace=True)
+			if not is_built:
+				self.interface.information_show(f"Project context read: {', '.join(sources)}.")
+
 	def _instructions_nested(self, name: str, arguments: dict) -> None:
 
 		# use to add instructions of folders a call enters
@@ -314,6 +330,10 @@ class Agent:
 		self.messages = []
 		self.approvals_always = self.policy.approvals_load() if self.policy else set()
 		self.prompt_previous = 0
+
+		# project files read again on the next workspace call
+
+		self.workspace_context_built = None
 
 	# one user request
 
@@ -344,11 +364,6 @@ class Agent:
 
 		text_hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory else ""
 
-		# strict mode answers small talk without tools, the tools stay sent so the cached prompt holds
-
-		is_small_talk = bool(self.definitions) and self.configuration.get("mode") == module_configuration.MODE_STRICT and bool(PATTERN_SMALL_TALK.fullmatch(user_text.strip()))
-		if is_small_talk:
-			text_hint = NOTE_SMALL_TALK
 		self._thinking_clear()
 		self.messages.append({"role": "user", "content": user_text + text_hint})
 		try:
@@ -367,15 +382,15 @@ class Agent:
 				text = message.get("content", "")
 				calls = message.get("tool_calls") or []
 
-				# small talk keeps the answer and drops any call beside it
+				# a question back to the user waits for the answer, so a call beside it is dropped
 
-				if is_small_talk and calls:
+				if calls and text.rstrip().endswith("?"):
 					message.pop("tool_calls", None)
 					calls = []
 
 				# read tool calls written in the text
 
-				if not calls and names_tool and text and not is_small_talk:
+				if not calls and names_tool and text:
 					calls, text_remaining = calls_extract(text, names_tool)
 					if calls:
 						message["tool_calls"], message["content"], text = calls, text_remaining, text_remaining
@@ -426,8 +441,9 @@ class Agent:
 					if isinstance(arguments, dict) and not result.startswith(("error", "denied")):
 						calls_succeeded.append((name, arguments))
 
-				# instructions of folders the calls entered
+				# project context with the first workspace call, then instructions of folders the calls entered
 
+				self._workspace_context_add([name for name, arguments in calls_succeeded])
 				for name, arguments in calls_succeeded:
 					self._instructions_nested(name, arguments)
 

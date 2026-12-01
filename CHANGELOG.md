@@ -1,6 +1,20 @@
 # Changelog
 
 ## 2026-11-30
+- Conversation first, project context on demand. "teest" and "test" in the home folder still answered and called project, list and read.
+  The cause was the routing, not missing small talk words: the base prompt called ADA a coding agent and said to call project first, the
+  project tool said the same, and the project file and repository map went into the instructions at start, so every message read as work.
+  `system.md` (and `BUILTIN_SYSTEM`) now puts conversation first, says an open workspace or earlier work is not a request, and asks when a
+  message is unclear; the project tool is for a task that needs a workspace not looked at yet. The project file and repository map wait
+  for the first successful workspace call (any tool but `TOOLS_CONVERSATION`: plan, ask, fetch, search, memory) and join as one note
+  marked `_workspace` (`workspace_context_load`, `memory.workspace_context_build`, `Agent._workspace_context_add`), built once per
+  conversation, given again from that copy if pruning drops it, read again after `/reset` and `/cd`. Conversation reads no project file
+  and indexes nothing. The strict small talk match (`WORDS_SMALL_TALK`, `PATTERN_SMALL_TALK`, `NOTE_SMALL_TALK`) and the strict rule
+  (`INSTRUCTIONS_STRICT`) are gone; strict and lenient differ only in paths and mapping. An answer ending in a question back to the user
+  ends the request in both modes and drops any call beside it. The start prompt is about 180 tokens longer and about 1,650 shorter
+  with a 4000 character project file and the default map.
+- A resize keeps the conversation and the prompt: the wrapper clears only the rows above the session line and redraws its panel, instead
+  of pushing the screen into the history, and ADA redraws a waiting prompt with what was typed (`input_read`, `input_redraw`).
 - Grep: a pattern with regex characters that finds nothing, or is no valid regex, is searched again as plain text with a note (the model
   searched `mode_run="${mode_code}"` and got 0 matches). A type also takes scripts without an extension by their first line's interpreter
   (`TYPES_SHEBANG`, `shebang_find`), so `type: "sh"` finds `bash-function-ada`. The scan loop is `_grep_scan`.

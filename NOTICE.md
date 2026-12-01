@@ -3,10 +3,13 @@
   <details open>
   <summary>2026-11-30</summary>
 
+  - The project page covers setup, usage and features, with recent changes and animated critters
+  - Conversation first: a greeting, a question or a typo gets an answer, not a look through your files; ADA reads the project's rules and map when it first works in it
+  - Resize keeps your place: the conversation and the line you were typing stay when the window changes size
   - Searches that find: a search with symbols in it that finds nothing is tried again as plain text, and a search by file type finds scripts without an extension too
   - Session line stays: moving or resizing the window brings the session line back
   - Quieter Done line: the numbers are grey
-  - Strict or lenient: strict (the default) answers a greeting without running tools, takes paths exactly and maps only projects; lenient lets the model decide, fixes near-miss paths and maps any folder, your home too
+  - Strict or lenient: strict (the default) takes paths exactly and maps only projects; lenient lets the model decide, fixes near-miss paths and maps any folder, your home too
   - Mapping you can follow: when reading a folder takes a while, ADA shows the folder, the files read so far and the seconds as it goes
   - Loading in the session line: the countdown sits in the line above the conversation and turns into the folder path when the model is ready
   - Honest start: Ready waits until the model can answer, also when the login preload is still warming it
@@ -37,7 +40,7 @@
   - Images: a vision model of your choice describes screenshots and diagrams
   - Diagnostics: an installed language server reports errors and warnings in a file without running it
   - Code index: the model finds where a name is defined, every place it is used, and the outline of a file, and is pointed to it when it searches for a name
-  - Repository map: a short summary of the most used files and their functions is read at start, so the model knows its way around
+  - Repository map: a short summary of the most used files and their functions arrives with the first look at the project, so the model knows its way around
   - Ignore rules: '.gitignore' files are followed everywhere, with '!' to bring a file back and a leading '/' for the top folder only
   - Faster commands: the protected-file scan before each sandboxed command only looks again in folders that changed
   - Smarter method: the model explores, plans, edits, checks and reports in that order, and keeps its reasoning for the whole request
@@ -86,7 +89,7 @@
   - Settings: 'config.json' and 'permissions.json' explain every setting with its default and accepted values
   - Manual: 'man ada' opens a manual page with every option, command and file, installed and removed with ADA
   - Memory: ADA remembers your rules between sessions, offers to save new ones when you correct it, and reads the ones a request touches
-  - Project instructions: ADA reads a project's 'AGENTS.md' when it starts, so each project's own rules apply
+  - Project instructions: ADA reads a project's 'AGENTS.md' when it first works in it, so each project's own rules apply
 
   </details>
 

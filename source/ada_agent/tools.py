@@ -50,7 +50,7 @@ PARAMETER_LIST = {"type": "array", "items": PARAMETER_STRING}
 GIT_READING = ["status", "diff", "log", "show", "blame", "branch"]
 
 TOOLS = [
-	_schema_function("project", "Workspace overview and the check names verify accepts. Call first in an unfamiliar workspace.", {}),
+	_schema_function("project", "Workspace overview and the check names verify accepts. Call when a task needs a workspace you have not looked at yet.", {}),
 	_schema_function("plan", "Task list for work of three or more steps: send every item each time, one active.", {
 			"items": {"type": "array", "items": {"type": "object", "properties": {"text": PARAMETER_STRING, "status": {"type": "string", "enum": ["pending", "active", "done"]}}, "required": ["text", "status"]}},
 		}),

@@ -272,9 +272,9 @@ class ContextTests(unittest.TestCase):
 
 		tools_default = [tool for tool in TOOLS if tool["function"]["name"] not in ("fetch", "search", "image", "diagnostics")]
 		total = tokens_estimate(messages_system, tools_default)
-		self.assertLess(total, 2750, f"initial overhead estimate {total}")
+		self.assertLess(total, 2950, f"initial overhead estimate {total}")
 		total_all = tokens_estimate(messages_system, TOOLS)
-		self.assertLess(total_all, 3000, f"overhead estimate with every tool {total_all}")
+		self.assertLess(total_all, 3200, f"overhead estimate with every tool {total_all}")
 
 class SessionTests(unittest.TestCase):
 	def test_atomic_roundtrip_permissions(self):

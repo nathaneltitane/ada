@@ -44,8 +44,9 @@ The built-in `verify` checks only run after an edit, write or shell change in th
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
-Mode (`"mode"` in `configuration.json`, `--mode` for one run): `strict` (the default) answers a greeting or thanks briefly without
-tools (a message that is only small talk, such as `hi`, `thanks` or `what can you do?`, ends with the answer even if the model calls a tool), takes paths only as given (a near miss is named, not read) and maps only projects; `lenient` leaves tools to the model, reads
+Conversation comes first in both modes: greetings, general questions and questions about ADA get a plain answer, and an answer that
+ends in a question back to you ends the request, dropping any tool call beside it. Mode (`"mode"` in `configuration.json`, `--mode` for one run): `strict` (the default)
+takes paths only as given (a near miss is named, not read) and maps only projects; `lenient` reads
 the one match of a path off by its leading folders or a dropped dot (`/local/share` for `.local/share`) and maps any folder.
 `d` shows the whole diff when the first 30 lines leave some out, then asks again. `e` (file changes, with `VISUAL` or `EDITOR` set)
 opens the proposed file in the editor through a draft in the cache folder: saving it unchanged is a yes, a changed draft is written
@@ -109,15 +110,16 @@ index line does not mention it. The note goes on the request, never into the ins
 kept only once changed. Changes made outside a request count from the next session or `/reset`. `"memory": false` leaves out the
 index, the note and the tool.
 
-The project instructions file (`project_file`, default `AGENTS.md`, empty turns it off) is read from the top of the workspace at
-start, after `/cd` and on `/reset`, up to `project_file_characters` (default 4000, `0` reads it whole). A linked file is not followed.
+The project instructions file (`project_file`, default `AGENTS.md`, empty turns it off) is read from the top of the workspace with
+the first tool call that works in it, once per conversation (again after `/cd` and `/reset`), up to `project_file_characters` (default 4000, `0` reads it whole). A linked file is not followed.
 A folder without it is read for `CLAUDE.md` instead. Subfolders can hold their own: the first time the model reads, edits, lists or
 searches under one, its file is added to the conversation ("Instructions read: …"), outermost folder first, once per conversation.
-The repository map (the most used files with their top-level symbols, from the `symbol` index) is added at the same times, up to
+The repository map (the most used files with their top-level symbols, from the `symbol` index) comes with the project file
+("Project context read: …"), up to
 `repository_map_characters` (default 2000, `0` turns it off). It is built for projects (a `.git` folder or a build manifest such as
 `Makefile`, `pyproject.toml` or `package.json`) in strict mode, and for any folder, the home folder too, in lenient mode. A mapping that
 takes a second or more is shown as it happens (`Mapping /home/user · 12000 files · 3.2 seconds`) and its line stays once done.
-`/configuration` lists every instructions source that was read.
+Conversation that calls no workspace tool reads neither, and indexes nothing. `/configuration` lists every instructions source read at start.
 
 ## Configuration
 

@@ -38,7 +38,7 @@
 - `git` runs on the host with hooks, fsmonitor, pagers, external diff and textconv disabled. Filter drivers (`filter.*.clean`) configured in your own `.git/config` or global configuration could still
   run during `status`/`diff`; the agent cannot edit `.git`. `git commit` skips repository hooks by design.
 - Sessions on disk (0600) contain tool outputs, which may include source code. Protected files are never read by tools, so their contents are not persisted via tools.
-- The memory index and the project file (`AGENTS.md`, or `CLAUDE.md` where there is none) go into the instructions as the user's own words; one in a subfolder
+- The memory index goes into the instructions and the project file (`AGENTS.md`, or `CLAUDE.md` where there is none) joins with the first workspace call, both as the user's own words; one in a subfolder
   joins the conversation when the model first works there. A project file in a cloned repository
   is read only when its directory is trusted, is never followed through a link and is cut at `project_file_characters`; read every one before trusting a directory
   you did not write. Memory topics live in the settings folder (`~/.config/ada/memory/`); the memory tool asks before saving or forgetting one, and the file tools can read that folder but never change it, even when your home folder is a trusted directory.

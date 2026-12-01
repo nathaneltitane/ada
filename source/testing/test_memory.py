@@ -128,11 +128,15 @@ class InstructionsTests(unittest.TestCase):
 			topic_save(directory)
 			configuration = {**environment.configuration, "project_file_characters": 50}
 			text, sources = module_memory.instructions_build("RULES", configuration, directory, environment.directory_workspace)
-			positions = [text.index(part) for part in ("RULES", "Memory index:", "(code.md)", "Project instructions from the user's AGENTS.md", "Workspace: ")]
+			positions = [text.index(part) for part in ("RULES", "Memory index:", "(code.md)", "Workspace: ")]
 			self.assertEqual(positions, sorted(positions))
-			self.assertIn("[cut at the project_file_characters limit]", text)
-			self.assertEqual(len(sources), 2)
+			self.assertNotIn("Use tabs.", text)
+			self.assertEqual(len(sources), 1)
 			self.assertTrue(text.endswith(f"Workspace: {environment.directory_workspace}"))
+			text_project, sources_project = module_memory.workspace_context_build(environment.directory_workspace, configuration, "Repository map:\nmain.py")
+			positions = [text_project.index(part) for part in ("Project instructions from the user's AGENTS.md", "[cut at the project_file_characters limit]", "Repository map:")]
+			self.assertEqual(positions, sorted(positions))
+			self.assertEqual(sources_project, ["AGENTS.md (cut)", "repository map (23 characters)"])
 
 	def test_switches_turn_parts_off(self):
 
@@ -204,14 +208,13 @@ class MemoryToolTests(unittest.TestCase):
 			self.assertEqual(tool_results[0], "saved new topic code")
 			self.assertIn("Full words.", tool_results[1])
 
-	def test_strict_keeps_tools_for_tasks(self):
+	def test_mode_leaves_the_instructions_alone(self):
 
-		# use to check only strict mode adds the small talk rule
+		# use to check conversation rules live in the base prompt, the same in both modes
 
 		text_strict, _ = module_memory.instructions_build("System.", {"mode": "strict"}, None, None)
 		text_lenient, _ = module_memory.instructions_build("System.", {"mode": "lenient"}, None, None)
-		self.assertIn(module_memory.INSTRUCTIONS_STRICT, text_strict)
-		self.assertNotIn(module_memory.INSTRUCTIONS_STRICT, text_lenient)
+		self.assertEqual(text_strict, text_lenient)
 
 	def test_hint_on_request_not_instructions(self):
 

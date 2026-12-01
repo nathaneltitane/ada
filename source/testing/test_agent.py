@@ -1,6 +1,6 @@
 import json, os, unittest
 from helpers import *  # noqa
-from ada_agent.agent import Agent, text_clip, MESSAGE_PRELOAD, NOTE_SMALL_TALK, PATTERN_SMALL_TALK
+from ada_agent.agent import Agent, text_clip, MESSAGE_PRELOAD
 from ada_agent.statistics import Statistics
 from ada_agent import ollama as module_ollama
 from ada_agent.context import messages_validate
@@ -353,27 +353,24 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertIn("Bytes per token", statistics.summary_render(8192))
 		self.assertIsNone(Statistics().bytes_compute())
 
-	def test_strict_small_talk_answers_without_tools(self):
+	def test_question_back_waits_for_the_answer(self):
 
-		# use to check strict mode notes small talk and drops calls beside the answer, lenient leaves both
+		# use to check a question back to the user ends the request in both modes and drops the call beside it, a statement beside a call runs it
 
+		text_question = "It seems like you sent \"teest\", which might be a typo. What would you like me to help with?"
+		for mode in ("strict", "lenient"):
+			with Environment({"notes.txt": "x\n"}) as environment:
+				agent, server_mock, interface = agent_make(environment, [chunks_call(("project", {}), text=text_question), chunks_text("Explored.")], mode=mode)
+				agent.turn_run("teest")
+				server_mock.close()
+				self.assertEqual(len(server_mock.requests), 1)
+				self.assertNotIn("tool_calls", agent.messages[-1])
 		with Environment({"notes.txt": "x\n"}) as environment:
-			agent, server_mock, interface = agent_make(environment, [chunks_call(("project", {}), text="Hello, what would you like to do?"), chunks_text("Read.")], mode="strict")
-			result = agent.turn_run("Hi there!")
-			self.assertEqual(len(server_mock.requests), 1)
-			self.assertTrue(server_mock.requests[0]["messages"][-1]["content"].endswith(NOTE_SMALL_TALK))
-			self.assertNotEqual(server_mock.requests[0]["tools"], [])
-			self.assertNotIn("tool_calls", agent.messages[-1])
+			agent, server_mock, interface = agent_make(environment, [chunks_call(("read", {"path": "notes.txt"}), text="Hi! Reading it."), chunks_text("It holds x.")])
+			result = agent.turn_run("hi, read notes.txt")
 			server_mock.close()
-			for text_task in ("hi, fix the bug in main.py", "thanks, now read notes.txt"):
-				self.assertIsNone(PATTERN_SMALL_TALK.fullmatch(text_task))
-			for text_talk in ("hello", "Thank you so much!", "how are you?", "what can you do", "ok thanks, bye"):
-				self.assertIsNotNone(PATTERN_SMALL_TALK.fullmatch(text_talk))
-		with Environment() as environment:
-			agent, server_mock, interface = agent_make(environment, [chunks_text("Hello.")], mode="lenient")
-			agent.turn_run("hi")
-			server_mock.close()
-			self.assertNotIn(NOTE_SMALL_TALK, server_mock.requests[0]["messages"][-1]["content"])
+			self.assertEqual(result["text"], "It holds x.")
+			self.assertEqual(result["statistics"].tool_calls, 1)
 
 	def test_preload_and_passes_calibrate_counts(self):
 
@@ -830,3 +827,122 @@ class ApprovalFlowTests(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+class RoutingTests(unittest.TestCase):
+
+	# conversation by default, project context only once a call works in the workspace
+
+	def agent_routed(self, environment, script, **configuration_override):
+
+		# use to build an agent with the real lazy project context, counting builds and repository maps
+
+		from unittest import mock
+		from ada_agent import command_line as module_command_line, symbols as module_symbols
+		agent, server_mock, interface = agent_make(environment, script, **configuration_override)
+		counts = {"builds": 0, "maps": 0}
+		map_build_real = module_symbols.map_build
+
+		def map_build_counted(*arguments, **options):
+			counts["maps"] += 1
+			return map_build_real(*arguments, **options)
+
+		def context_counted():
+			counts["builds"] += 1
+			with mock.patch.object(module_symbols, "map_build", map_build_counted):
+				return module_command_line.workspace_context_load(environment.configuration, environment.workspace)
+
+		agent.workspace_context = context_counted
+		return agent, server_mock, interface, counts
+
+	def test_conversation_reads_no_project_context(self):
+
+		# use to check greetings, knowledge and questions about ADA run no tool, read no project file and map nothing, in a repository too, in both modes
+
+		texts_conversation = ["hi", "Good evening, how is your day going?", "teest", "What is a mutex?", "What can you do?", "Who made you?"]
+		for mode in ("strict", "lenient"):
+			with Environment({"AGENTS.md": "Use tabs.\n", "main.py": "def run():\n\tpass\n"}, git=True) as environment:
+				agent, server_mock, interface, counts = self.agent_routed(environment, [chunks_text("A plain answer.") for text in texts_conversation], mode=mode)
+				for text in texts_conversation:
+					result = agent.turn_run(text)
+					self.assertEqual(result["statistics"].tool_calls, 0)
+				server_mock.close()
+				self.assertEqual(counts, {"builds": 0, "maps": 0})
+				for request in server_mock.requests:
+					self.assertFalse(any("Use tabs." in message["content"] or "Repository map" in message["content"] for message in request["messages"]))
+				self.assertFalse(any(message.get("_workspace") for message in agent.messages))
+
+	def test_workspace_call_brings_project_context_once(self):
+
+		# use to check the first workspace call adds the project file and map once, follow-ups and conversation after work add nothing and map nothing
+
+		files = {"AGENTS.md": "Use tabs.\n", "main.py": "def run():\n\tpass\n", "use.py": "from main import run\nrun()\n"}
+		with Environment(files, git=True) as environment:
+			script = [chunks_call(("read", {"path": "main.py"})), chunks_text("It defines run."),
+					  chunks_call(("grep", {"pattern": "run"})), chunks_text("Two files use run."),
+					  chunks_text("You're welcome.")]
+			agent, server_mock, interface, counts = self.agent_routed(environment, script)
+			agent.turn_run("what does main.py define?")
+			notes = [message for message in agent.messages if message.get("_workspace")]
+			self.assertEqual(len(notes), 1)
+			self.assertIn("Use tabs.", notes[0]["content"])
+			self.assertIn("Repository map", notes[0]["content"])
+			self.assertEqual([message["role"] for message in agent.messages[:4]], ["user", "assistant", "tool", "user"])
+			self.assertTrue(any(kind == "info" and text.startswith("Project context read: AGENTS.md, repository map (") for kind, text in interface.events))
+			agent.turn_run("and who uses it?")
+			agent.turn_run("thanks")
+			server_mock.close()
+			self.assertEqual(counts, {"builds": 1, "maps": 1})
+			self.assertEqual(len([message for message in agent.messages if message.get("_workspace")]), 1)
+			self.assertNotIn("Use tabs.", server_mock.requests[0]["messages"][0]["content"])
+
+	def test_conversation_tools_and_trimming_keep_the_index_quiet(self):
+
+		# use to check plan alone reads nothing, and a note trimmed away comes back from the kept copy without mapping again
+
+		with Environment({"AGENTS.md": "Use tabs.\n", "main.py": "x = 1\n"}, git=True) as environment:
+			script = [chunks_call(("plan", {"items": [{"text": "think", "status": "active"}]})), chunks_text("Planned."),
+					  chunks_call(("read", {"path": "main.py"})), chunks_text("x is 1."),
+					  chunks_call(("read", {"path": "AGENTS.md"})), chunks_text("Tabs.")]
+			agent, server_mock, interface, counts = self.agent_routed(environment, script)
+			agent.turn_run("plan a thought")
+			self.assertEqual(counts["builds"], 0)
+			agent.turn_run("what is x in main.py?")
+			agent.messages = [message for message in agent.messages if not message.get("_workspace")]
+			agent.turn_run("and the rules file?")
+			server_mock.close()
+			self.assertEqual(counts, {"builds": 1, "maps": 1})
+			self.assertEqual(len([message for message in agent.messages if message.get("_workspace")]), 1)
+
+	def test_reset_and_switch_read_the_new_project(self):
+
+		# use to check a reset reads the project again and another project gets its own rules, not the first one's
+
+		with Environment({"AGENTS.md": "Use tabs.\n", "main.py": "x = 1\n"}, git=True) as environment:
+			script = [chunks_call(("read", {"path": "main.py"})), chunks_text("x is 1."), chunks_call(("read", {"path": "main.py"})), chunks_text("Still 1.")]
+			agent, server_mock, interface, counts = self.agent_routed(environment, script)
+			agent.turn_run("read main.py")
+			agent.state_reset()
+			agent.turn_run("read main.py again")
+			server_mock.close()
+			self.assertEqual(counts["builds"], 2)
+		with Environment({"AGENTS.md": "Use spaces.\n", "other.py": "y = 2\n"}, git=True) as environment:
+			agent, server_mock, interface, counts = self.agent_routed(environment, [chunks_call(("read", {"path": "other.py"})), chunks_text("y is 2.")])
+			agent.turn_run("read other.py")
+			server_mock.close()
+			text_note = next(message["content"] for message in agent.messages if message.get("_workspace"))
+			self.assertIn("Use spaces.", text_note)
+			self.assertNotIn("Use tabs.", text_note)
+
+	def test_denied_call_reads_no_project_context(self):
+
+		# use to check a refused call leaves the project unread, the approval itself unchanged
+
+		with Environment({"AGENTS.md": "Use tabs.\n"}, git=True, permissions_override={"rules": [{"action": "ask", "tool": "write"}]}) as environment:
+			agent, server_mock, interface, counts = self.agent_routed(environment, [chunks_call(("write", {"path": "new.txt", "content": "x\n"})), chunks_text("Not written.")])
+			interface.answers.append("no")
+			agent.turn_run("write new.txt")
+			server_mock.close()
+			self.assertEqual(len(interface.asked), 1)
+			self.assertEqual(counts["builds"], 0)
+			self.assertFalse(os.path.exists(environment.path_join("new.txt")))
+

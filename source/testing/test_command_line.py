@@ -252,7 +252,7 @@ class CommandLineTests(unittest.TestCase):
 
 	def test_session_line_redrawn_when_the_wrapper_asks(self):
 
-		# use to check the session line is drawn back on its row after the wrapper clears the screen
+		# use to check the session line is drawn back on its row after a resize, with a waiting prompt and its typed text
 
 		import io, signal
 		from unittest import mock
@@ -275,6 +275,15 @@ class CommandLineTests(unittest.TestCase):
 				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
 				time.sleep(0.05)
 			self.assertEqual(stream.getvalue(), "\033[12;1Hloading")
+			stream.seek(0)
+			stream.truncate()
+			readline_mock = mock.Mock()
+			readline_mock.get_line_buffer.return_value = "half typed"
+			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}), mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_command_line.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}):
+				module_command_line.session_redraw_setup(lambda: stream.write("session line"))
+				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
+				time.sleep(0.05)
+			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338\r\033[K\033[1m[ > ]\033[0m half typed")
 			with mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: ""}):
 				self.assertFalse(module_command_line.session_redraw_setup(lambda: None))
 		finally:

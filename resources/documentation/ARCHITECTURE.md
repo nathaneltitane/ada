@@ -25,7 +25,9 @@ Startup measured at about 0.12 s (`ada --version`).
    (ask) -> run -> clip for the model -> append the tool message. Arguments that are not a JSON object come back as an error quoting them.
    Tool calls written in the answer text (`<tool_call>` JSON, `<function=…>` blocks, or a bare JSON call) are read and run; an unreadable one
    gets up to two requests to send it again. The model's `thinking` stays on its messages for the rest of the request and is dropped
-   when the next request starts. After the tool messages of a step, the `AGENTS.md` (or `CLAUDE.md`) of each subfolder a successful
+   when the next request starts. After the tool messages of the first step with a successful workspace call (any tool but `plan`, `ask`,
+   `fetch`, `search` and `memory`), the top `AGENTS.md` (or `CLAUDE.md`) and the repository map join as one user message marked `_note` and
+   `_workspace`, built once per conversation and given again from that copy if pruning dropped it. Then the `AGENTS.md` of each subfolder a successful
    path call entered joins as a user message marked `_note` and `_instructions` (outermost first, each file once, the seen set read back
    from the messages so it survives sessions and pruning).
 2. Notes ADA adds mid request (`_note`: retry requests, nested instructions, check reminders) are never turn starts for pruning.
@@ -42,14 +44,15 @@ Startup measured at about 0.12 s (`ada --version`).
    drops before any output; a full `request_timeout` is not repeated.
 
 ## Prompt and cache design
-Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + project file (up to
-`project_file_characters`, about 1,150 tokens at the default 4000) + workspace line + repository map (up to `repository_map_characters`, about 570 tokens at the default 2000) + 16 tool schemas by default (about 2,025 tokens estimated; `fetch`, `search`, `image` and `diagnostics` are offered only when
-turned on or installed, about 280 more).
+Rules + memory instructions and index (up to `memory_index_characters`, about 600 tokens at the default 2000) + workspace line + 16 tool schemas by default (about 2,025 tokens estimated; `fetch`, `search`, `image` and `diagnostics` are offered only when
+turned on or installed, about 280 more). The project file (up to `project_file_characters`, about 1,150 tokens at the default 4000) and
+the repository map (up to `repository_map_characters`, about 570 tokens at the default 2000) wait for the first workspace call, so
+conversation pays for neither and the start stays cached.
 Built once per session (again on `/cd` and `/reset`) and ordered identically on every request; a memory saved mid-session counts from the next one.
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no per-turn metadata; the repository map is not rebuilt between requests. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
-Initial overhead without memory or project file is an estimate (characters/3.5): about 2,650 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
+Initial overhead without memory is an estimate (characters/3.5): about 2,900 tokens. Measure the real figure with `benchmark.py live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management
 Ollama has no tokenize endpoint, but every answer reports the exact size of the prompt it read (`prompt_eval_count`, cached tokens

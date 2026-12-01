@@ -7,7 +7,6 @@ import re
 import subprocess
 import time
 
-from .configuration import MODE_STRICT
 
 NAME_INDEX = "MEMORY.md"
 KINDS = ("user", "feedback", "project", "reference")
@@ -314,42 +313,36 @@ def project_files_nested(root: str, path_target: str, name: str, limit: int, pat
 
 	return found[::-1]
 
-# strict mode keeps tools for tasks
-
-INSTRUCTIONS_STRICT = "Use tools only when the message asks for work. A greeting, thanks or a question that names no work gets one or two plain sentences and no tool call, not even project."
-
 INSTRUCTIONS_MEMORY = (
 	"Memory topics hold the user's own rules: read one before work it touches. "
 	"When the user corrects you or states a lasting rule, save it, updating an existing topic over adding one."
 )
 
-def instructions_build(system: str, configuration: dict, directory_memory: str | None, root: str | None, text_map: str = "") -> tuple[str, list[str]]:
+def instructions_build(system: str, configuration: dict, directory_memory: str | None, root: str | None) -> tuple[str, list[str]]:
 
-	# use to join the prompt parts
+	# use to join the base prompt parts, project context waits for the first workspace call
 
 	parts = [system] if system else []
 	sources = []
-
-	# the strict rule follows the first line, where the model weighs it most
-
-	if system and configuration.get("mode") == MODE_STRICT:
-		line_first, _, text_rest = system.partition("\n")
-		parts = [line_first + "\n" + INSTRUCTIONS_STRICT + ("\n" + text_rest if text_rest else "")]
 	if configuration.get("memory") and directory_memory:
 		text_index, is_cut_index = index_read(directory_memory, configuration.get("memory_index_characters", 0))
 		parts.append(INSTRUCTIONS_MEMORY)
 		parts.append("Memory index:\n" + (text_index or "(empty)") + ("\n[index cut at the memory_index_characters limit]" if is_cut_index else ""))
 		sources.append(f"memory {os.path.join(directory_memory, NAME_INDEX)}" + (" (cut)" if is_cut_index else ""))
 	if root:
-		text, path, is_cut_project = project_file_read(root, configuration.get("project_file", ""), configuration.get("project_file_characters", 0))
-		if text:
-			parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_characters limit]" if is_cut_project else ""))
-			sources.append(f"project {path}" + (" (cut)" if is_cut_project else ""))
 		parts.append(f"Workspace: {root}")
+	return "\n\n".join(parts), sources
 
-		# repository map after the workspace line
+def workspace_context_build(root: str, configuration: dict, text_map: str = "") -> tuple[str, list[str]]:
 
-		if text_map:
-			parts.append(text_map)
-			sources.append(f"repository map ({len(text_map)} characters)")
+	# use to join the project instructions and repository map given with the first workspace call
+
+	parts, sources = [], []
+	text, path, is_cut_project = project_file_read(root, configuration.get("project_file", ""), configuration.get("project_file_characters", 0))
+	if text:
+		parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_characters limit]" if is_cut_project else ""))
+		sources.append(os.path.basename(path) + (" (cut)" if is_cut_project else ""))
+	if text_map:
+		parts.append(text_map)
+		sources.append(f"repository map ({len(text_map)} characters)")
 	return "\n\n".join(parts), sources
