@@ -18,7 +18,7 @@ question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
---keep-alive --step-limit --tool-characters --preview-characters --preload-seconds --host --color --approvals --system --system-file --memory
+--keep-alive --step-limit --tool-characters --preview-characters --preload-seconds --host --color --approvals --mode --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
 --prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout --sessions-keep
 --web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
@@ -44,6 +44,9 @@ The built-in `verify` checks only run after an edit, write or shell change in th
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 never for writable or destructive operations). Remove a line there to be asked again.
+Mode (`"mode"` in `configuration.json`, `--mode` for one run): `strict` (the default) answers a greeting or thanks briefly without
+tools (a message that is only small talk, such as `hi`, `thanks` or `what can you do?`, ends with the answer even if the model calls a tool), takes paths only as given (a near miss is named, not read) and maps only projects; `lenient` leaves tools to the model, reads
+the one match of a path off by its leading folders or a dropped dot (`/local/share` for `.local/share`) and maps any folder.
 `d` shows the whole diff when the first 30 lines leave some out, then asks again. `e` (file changes, with `VISUAL` or `EDITOR` set)
 opens the proposed file in the editor through a draft in the cache folder: saving it unchanged is a yes, a changed draft is written
 instead of the proposal and the model is told to read the file again; an editor that fails asks again. Neither is kept as always.
@@ -112,8 +115,8 @@ A folder without it is read for `CLAUDE.md` instead. Subfolders can hold their o
 searches under one, its file is added to the conversation ("Instructions read: …"), outermost folder first, once per conversation.
 The repository map (the most used files with their top-level symbols, from the `symbol` index) is added at the same times, up to
 `repository_map_characters` (default 2000, `0` turns it off). It is built for projects (a `.git` folder or a build manifest such as
-`Makefile`, `pyproject.toml` or `package.json`), and for other folders only while they hold at most 5000 files, so starting in a home
-folder does not wait for a walk over every file.
+`Makefile`, `pyproject.toml` or `package.json`) in strict mode, and for any folder, the home folder too, in lenient mode. A mapping that
+takes a second or more is shown as it happens (`Mapping /home/user · 12000 files · 3.2 seconds`) and its line stays once done.
 `/configuration` lists every instructions source that was read.
 
 ## Configuration
@@ -154,7 +157,7 @@ Trusted directories: `roots` lists the directories ADA may work in. Starting ADA
 for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
-Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
+Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling

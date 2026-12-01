@@ -1,8 +1,18 @@
 # Changelog
 
 ## 2026-11-30
-- Start in a large folder: the repository map is built for projects (`.git` or a build manifest) and for other folders of at most
-  `COUNT_FILES_UNMARKED` (5000) files. Starting in the home folder walked 110,000 files before the session line showed, 7.5 seconds; now 0.4.
+- Mode, `"mode"` and `--mode`: `strict` (default) or `lenient` (`MODE_STRICT`, `MODE_LENIENT`), also settable per project. Strict adds a
+  rule to the instructions that a greeting, thanks or a question naming no work gets a short answer without tools (a "hi" in the home folder
+  ran 9 tool passes in 117 seconds: project, verify with no change, a read of `/local/share/...` with the dot of `.local` dropped), reads
+  only exact paths (a near miss is named in the error, not read) and maps only projects (`.git` or a build manifest, `map_check`). Lenient
+  leaves tools to the model, reads the one match of a path off by its leading folders or a dropped dot, and maps any folder. The wrapper
+  takes `--mode` too. Instructions alone did not hold with qwen3-coder 30b ("hello there", "how are you?" and "what can you do?" answered
+  and then called project in every probe, wherever the rule stood), so strict mode also matches a whole message of small talk
+  (`WORDS_SMALL_TALK`, `PATTERN_SMALL_TALK`), adds the rule to it as a note and drops any tool call beside the answer. The tools stay in the
+  request so the cached prompt holds. The rule itself follows the first line of the instructions, where it weighed most.
+- Mapping shown as it happens: from 1 second on, `Mapping <folder> · <files> files · <seconds> seconds` is redrawn on one line
+  (`MapProgress`, every `SECONDS_PROGRESS` 0.25 seconds) and stays as `Mapped …` once done. A missing path with a dropped leading dot
+  (`/local/share` for `.local/share`) is named in the hint.
 - The preload countdown stands in the session line in place of the path and the line is redrawn with the path when ready, instead of a
   separate information line. Typing is hidden while it is redrawn (it went into the line and wrapped it) and kept for the prompt.
 - Chat preload sends one token instead of an empty message list: the empty list returned at once, so "Ready: 0.0 seconds" showed while the

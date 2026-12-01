@@ -7,6 +7,8 @@ import re
 import subprocess
 import time
 
+from .configuration import MODE_STRICT
+
 NAME_INDEX = "MEMORY.md"
 KINDS = ("user", "feedback", "project", "reference")
 PATTERN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
@@ -312,6 +314,10 @@ def project_files_nested(root: str, path_target: str, name: str, limit: int, pat
 
 	return found[::-1]
 
+# strict mode keeps tools for tasks
+
+INSTRUCTIONS_STRICT = "Use tools only when the message asks for work. A greeting, thanks or a question that names no work gets one or two plain sentences and no tool call, not even project."
+
 INSTRUCTIONS_MEMORY = (
 	"Memory topics hold the user's own rules: read one before work it touches. "
 	"When the user corrects you or states a lasting rule, save it, updating an existing topic over adding one."
@@ -323,6 +329,12 @@ def instructions_build(system: str, configuration: dict, directory_memory: str |
 
 	parts = [system] if system else []
 	sources = []
+
+	# the strict rule follows the first line, where the model weighs it most
+
+	if system and configuration.get("mode") == MODE_STRICT:
+		line_first, _, text_rest = system.partition("\n")
+		parts = [line_first + "\n" + INSTRUCTIONS_STRICT + ("\n" + text_rest if text_rest else "")]
 	if configuration.get("memory") and directory_memory:
 		text_index, is_cut_index = index_read(directory_memory, configuration.get("memory_index_characters", 0))
 		parts.append(INSTRUCTIONS_MEMORY)

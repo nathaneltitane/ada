@@ -55,6 +55,10 @@ DEFAULTS: dict[str, Any] = {
 
 	"approvals": "general",
 
+	# strict keeps tools for tasks, exact paths and projects; lenient lets the model roam
+
+	"mode": "strict",
+
 	# inline system prompt
 
 	"system": "",
@@ -139,7 +143,7 @@ DEFAULTS: dict[str, Any] = {
 
 # keys a project may set
 
-KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature"}
+KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature", "mode"}
 KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
 			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "preload_seconds", "sessions_keep",
 			"memory_index_characters", "project_file_characters", "repository_map_characters", "diagnostics_timeout", "helper_steps")
@@ -159,6 +163,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"host": ("text", "Ollama address"),
 	"color": ("color", "colored output"),
 	"approvals": ("approvals", "where always answers count: general for every directory, directory for the one they were given in"),
+	"mode": ("mode", "strict answers small talk without tools, takes exact paths and maps projects only; lenient leaves tools to the model, corrects near paths and maps any folder"),
 	"system": ("text", "system prompt text"),
 	"system_file": ("text", "system prompt file"),
 	"memory": ("boolean", "memory index and memory tool: true or false"),
@@ -188,10 +193,12 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 KEYS_LIST = ("roots", "ignore", "protected_paths")
 COLORS = ("auto", "always", "never")
 APPROVALS = ("general", "directory")
+MODE_STRICT, MODE_LENIENT = "strict", "lenient"
+MODES = (MODE_STRICT, MODE_LENIENT)
 
 # settings that take one of a few words
 
-CHOICES = {"color": COLORS, "approvals": APPROVALS}
+CHOICES = {"color": COLORS, "approvals": APPROVALS, "mode": MODES}
 PATTERN_SECONDS = re.compile(r"-?[0-9]+")
 PATTERN_DURATION = re.compile(r"(?=[0-9])([0-9]+h)?([0-9]+m)?([0-9]+(\.[0-9]+)?s)?")
 
@@ -342,6 +349,8 @@ def configuration_validate(configuration: dict) -> list[str]:
 		problems.append("'color' must be " + ", ".join(COLORS))
 	if configuration.get("approvals") not in APPROVALS:
 		problems.append("'approvals' must be " + ", ".join(APPROVALS))
+	if configuration.get("mode") not in MODES:
+		problems.append("'mode' must be " + ", ".join(MODES))
 	if not isinstance(configuration.get("host"), str) or not configuration["host"]:
 		problems.append("'host' must be an address")
 	if configuration.get("think") is not None and not isinstance(configuration["think"], bool):

@@ -11,8 +11,10 @@ import re
 import stat
 import time
 import warnings
+from typing import Callable
 
 from .filesystem import PathError, Workspace, file_open
+from .project import MANIFEST_NAMES, MANIFEST_SUFFIXES
 
 CACHE_VERSION = 2
 
@@ -24,9 +26,9 @@ SIZE_FILE_MAXIMUM = 1_000_000
 
 COUNT_IDENTIFIERS_MAXIMUM = 3000
 
-# most files mapped in a folder that is not a project, a home folder is skipped
+# seconds between progress reports while mapping
 
-COUNT_FILES_UNMARKED = 5000
+SECONDS_PROGRESS = 0.25
 
 # languages by file extension
 
@@ -410,17 +412,23 @@ class SymbolIndex:
 		except OSError:
 			pass
 
-	def refresh(self, budget_seconds: float = 10.0) -> None:
+	def refresh(self, budget_seconds: float = 10.0, progress: Callable[[int], None] | None = None) -> None:
 
-		# use to bring the index up to date
+		# use to bring the index up to date, progress hears the files walked so far
 
 		deadline = time.monotonic() + budget_seconds
+		count_walked, time_reported = 0, 0.0
 
 		# listing gets more time than parsing
 
 		deadline_walk = deadline + 10
 		paths_seen, is_changed, count_pending = set(), False, 0
 		for path_relative, is_hidden in self.workspace.files_iterate(deadline=deadline_walk):
+
+			count_walked += 1
+			if progress and time.monotonic() - time_reported >= SECONDS_PROGRESS:
+				time_reported = time.monotonic()
+				progress(count_walked)
 
 			# only known languages that are not ignored
 
@@ -457,6 +465,9 @@ class SymbolIndex:
 				continue
 			self.files[path_relative] = [metadata.st_mtime_ns, metadata.st_size, file_symbols(text, language_find(path_relative)), file_identifiers(text)]
 			is_changed = True
+
+		if progress:
+			progress(count_walked)
 
 		# drop files that are gone, unless the walk stopped early
 
@@ -652,28 +663,24 @@ def index_get(workspace: Workspace, directory_data: str | None) -> SymbolIndex:
 
 def map_check(workspace: Workspace) -> bool:
 
-	# use to map projects, and other folders only while they are small
+	# use to tell a project folder, one with git or a manifest at its root
 
-	from .project import MANIFEST_NAMES, MANIFEST_SUFFIXES
+	if os.path.exists(os.path.join(workspace.root, ".git")):
+		return True
 	try:
 		names = os.listdir(workspace.root)
 	except OSError:
 		return False
-	if ".git" in names or any(name in MANIFEST_NAMES or os.path.splitext(name)[1] in MANIFEST_SUFFIXES for name in names):
-		return True
-	for count_files, _ in enumerate(workspace.files_iterate(), 1):
-		if count_files > COUNT_FILES_UNMARKED:
-			return False
-	return True
+	return any(name in MANIFEST_NAMES or name.endswith(tuple(MANIFEST_SUFFIXES)) for name in names)
 
-def map_build(workspace: Workspace, directory_data: str | None, characters: int, budget_seconds: float = 5.0) -> str:
+def map_build(workspace: Workspace, directory_data: str | None, characters: int, budget_seconds: float = 5.0, progress: Callable[[int], None] | None = None, is_any: bool = False) -> str:
 
 	# use to build the map for the instructions
 
-	if characters <= 0 or not map_check(workspace):
+	if characters <= 0 or not (is_any or map_check(workspace)):
 		return ""
 	index = index_get(workspace, directory_data)
-	index.refresh(budget_seconds)
+	index.refresh(budget_seconds, progress)
 
 	# entry points from the cached project scan
 

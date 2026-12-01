@@ -304,7 +304,7 @@ class SymbolIndexTests(unittest.TestCase):
 
 		# use to check the map joins the instructions
 
-		with Environment({"tool.py": "class Engine:\n\tdef run(self):\n\t\tpass\n", "use.py": "from tool import Engine\nEngine().run()\n"}) as environment:
+		with Environment({"tool.py": "class Engine:\n\tdef run(self):\n\t\tpass\n", "use.py": "from tool import Engine\nEngine().run()\n"}, configuration_override={"mode": "lenient"}) as environment:
 			from ada_agent import command_line as module_command_line
 			text, _, sources = module_command_line.instructions_load(environment.configuration, environment.workspace.root, environment.workspace)
 			self.assertIn("Repository map", text)
@@ -313,21 +313,33 @@ class SymbolIndexTests(unittest.TestCase):
 			text_off, _, _ = module_command_line.instructions_load({**environment.configuration, "repository_map_characters": 0}, environment.workspace.root, environment.workspace)
 			self.assertNotIn("Repository map", text_off)
 
-	def test_map_skips_large_folders_that_are_not_projects(self):
+	def test_strict_maps_projects_and_lenient_any_folder(self):
 
-		# use to check a home folder does not stall the start
+		# use to check strict mode skips a folder with no git or manifest
+
+		with Environment({"tool.py": "def run():\n\tpass\n"}) as environment:
+			self.assertEqual(module_symbols.map_build(environment.workspace, None, 2000), "")
+			self.assertIn("Repository map", module_symbols.map_build(environment.workspace, None, 2000, is_any=True))
+			with open(environment.path_join("pyproject.toml"), "w") as handle:
+				handle.write("")
+			self.assertIn("Repository map", module_symbols.map_build(environment.workspace, None, 2000))
+
+	def test_map_reports_progress(self):
+
+		# use to check mapping says how far it got
 
 		files = {f"notes/file_{index}.py": "def item():\n\tpass\n" for index in range(6)}
 		with Environment(files) as environment:
-			count_saved = module_symbols.COUNT_FILES_UNMARKED
-			module_symbols.COUNT_FILES_UNMARKED = 3
+			counts_heard = []
+			seconds_saved = module_symbols.SECONDS_PROGRESS
+			module_symbols.SECONDS_PROGRESS = 0.0
 			try:
-				self.assertEqual(module_symbols.map_build(environment.workspace, None, 2000), "")
-				with open(environment.path_join("Makefile"), "w") as handle:
-					handle.write("all:\n")
-				self.assertIn("Repository map", module_symbols.map_build(environment.workspace, None, 2000))
+				text_map = module_symbols.map_build(environment.workspace, None, 2000, progress=counts_heard.append, is_any=True)
 			finally:
-				module_symbols.COUNT_FILES_UNMARKED = count_saved
+				module_symbols.SECONDS_PROGRESS = seconds_saved
+			self.assertIn("Repository map", text_map)
+			self.assertEqual(counts_heard[-1], 6)
+			self.assertEqual(counts_heard, sorted(counts_heard))
 
 if __name__ == "__main__":
 	unittest.main()

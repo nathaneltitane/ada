@@ -623,6 +623,41 @@ def boolean_type(text: str) -> bool:
 
 PROFILE_TYPES = {"number": int, "decimal": float, "text": str, "duration": keep_alive_type, "boolean": boolean_type}
 
+class MapProgress:
+
+	# use to show the mapping as it happens, on one line overwritten in place
+
+	def __init__(self, root: str, stream=None):
+		self.root, self.stream = root, stream or sys.stdout
+		self.time_started = time.monotonic()
+		self.count_files, self.is_shown = 0, False
+
+	def __call__(self, count_files: int) -> None:
+
+		# use to redraw the line once the mapping takes long enough to notice
+
+		self.count_files = count_files
+		seconds = time.monotonic() - self.time_started
+		if not self.stream.isatty() or seconds < SECONDS_WAITING_SHOWN:
+			return
+		self.is_shown = True
+		self.stream.write("\r\033[K" + message_format("information", self.text_build("Mapping", seconds), color_check(self.stream)))
+		self.stream.flush()
+
+	def text_build(self, text_action: str, seconds: float) -> str:
+
+		# use to word the line
+
+		return f"{text_action} {self.root}{SEPARATOR_VALUES}{self.count_files} files{SEPARATOR_VALUES}{seconds:.1f} seconds"
+
+	def finish(self) -> None:
+
+		# use to leave the final count and time once a line was shown
+
+		if self.is_shown:
+			self.stream.write("\r\033[K" + message_format("information", self.text_build("Mapped", time.monotonic() - self.time_started), color_check(self.stream)) + "\n")
+			self.stream.flush()
+
 def instructions_load(configuration: dict, root: str, workspace: Workspace | None = None) -> tuple[str, str, list[str]]:
 
 	# use to build the instructions
@@ -633,7 +668,10 @@ def instructions_load(configuration: dict, root: str, workspace: Workspace | Non
 
 	text_map = ""
 	if root and workspace is not None:
-		text_map = module_symbols.map_build(workspace, module_configuration.data_locate(), int(configuration.get("repository_map_characters") or 0))
+		progress = MapProgress(root)
+		text_map = module_symbols.map_build(workspace, module_configuration.data_locate(), int(configuration.get("repository_map_characters") or 0),
+											progress=progress, is_any=configuration.get("mode") == module_configuration.MODE_LENIENT)
+		progress.finish()
 	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate(), root, text_map)
 	return text, system_source, sources
 

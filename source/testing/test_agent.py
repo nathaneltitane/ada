@@ -1,6 +1,6 @@
 import json, os, unittest
 from helpers import *  # noqa
-from ada_agent.agent import Agent, text_clip, MESSAGE_PRELOAD
+from ada_agent.agent import Agent, text_clip, MESSAGE_PRELOAD, NOTE_SMALL_TALK, PATTERN_SMALL_TALK
 from ada_agent.statistics import Statistics
 from ada_agent import ollama as module_ollama
 from ada_agent.context import messages_validate
@@ -352,6 +352,28 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertAlmostEqual(statistics.bytes_compute(), statistics.prompt_bytes / 10)
 			self.assertIn("Bytes per token", statistics.summary_render(8192))
 		self.assertIsNone(Statistics().bytes_compute())
+
+	def test_strict_small_talk_answers_without_tools(self):
+
+		# use to check strict mode notes small talk and drops calls beside the answer, lenient leaves both
+
+		with Environment({"notes.txt": "x\n"}) as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_call(("project", {}), text="Hello, what would you like to do?"), chunks_text("Read.")], mode="strict")
+			result = agent.turn_run("Hi there!")
+			self.assertEqual(len(server_mock.requests), 1)
+			self.assertTrue(server_mock.requests[0]["messages"][-1]["content"].endswith(NOTE_SMALL_TALK))
+			self.assertNotEqual(server_mock.requests[0]["tools"], [])
+			self.assertNotIn("tool_calls", agent.messages[-1])
+			server_mock.close()
+			for text_task in ("hi, fix the bug in main.py", "thanks, now read notes.txt"):
+				self.assertIsNone(PATTERN_SMALL_TALK.fullmatch(text_task))
+			for text_talk in ("hello", "Thank you so much!", "how are you?", "what can you do", "ok thanks, bye"):
+				self.assertIsNotNone(PATTERN_SMALL_TALK.fullmatch(text_talk))
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("Hello.")], mode="lenient")
+			agent.turn_run("hi")
+			server_mock.close()
+			self.assertNotIn(NOTE_SMALL_TALK, server_mock.requests[0]["messages"][-1]["content"])
 
 	def test_preload_and_passes_calibrate_counts(self):
 

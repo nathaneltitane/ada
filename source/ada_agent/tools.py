@@ -673,9 +673,10 @@ class Tools:
 			path = self.workspace.path_resolve(arguments.get("path"))
 		except PathError as error:
 
-			# a missing path off by its leading folders reads the one match
+			# lenient mode reads the one match of a path off by its leading folders or a dot
 
-			path_corrected = self.workspace.path_correct(arguments.get("path")) if str(error).startswith("not found") else None
+			is_lenient = self.configuration.get("mode") == module_configuration.MODE_LENIENT
+			path_corrected = self.workspace.path_correct(arguments.get("path")) if is_lenient and str(error).startswith("not found") else None
 			if not path_corrected:
 				raise
 			return f"note: {arguments.get('path')} is not there, so this is {path_corrected}; paths are relative to the workspace folder\n" + self.tool_read({**arguments, "path": path_corrected})

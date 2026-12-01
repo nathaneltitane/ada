@@ -130,6 +130,14 @@ Where
 .B always
 answers count: in every directory, or only in the one they were given in.
 .TP
+.BR \-\-mode " \fIstrict\fR|\fIlenient\fR"
+How tightly ADA keeps to its rules.
+.B strict
+(the default) answers a greeting or thanks briefly without tools (a message that is only small talk ends with the answer, even if the model calls a tool), takes paths only as given and maps only project folders, those with git or a manifest.
+.B lenient
+leaves tools to the model, reads the one match of a path off by its leading folders or a dropped dot, and maps any folder, the home folder too.
+Mapping that takes a second or more is shown as it happens: the folder, the files walked and the seconds.
+.TP
 .BI \-\-system " text"
 System prompt text.
 .TP

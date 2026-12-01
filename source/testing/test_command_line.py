@@ -229,6 +229,27 @@ class CommandLineTests(unittest.TestCase):
 			self.assertGreater(index_final, text_output.index("loading and reading instructions"))
 			self.assertNotIn("[  i  ] Loading", text_output)
 
+	def test_mapping_progress_shown_as_it_happens(self):
+
+		# use to check the mapping line names the folder, files and seconds, then stays
+
+		import io
+		from ada_agent import command_line as module_command_line
+		class StreamTerminal(io.StringIO):
+			def isatty(self):
+				return True
+		stream = StreamTerminal()
+		progress = module_command_line.MapProgress("/home/user", stream)
+		progress(10)
+		self.assertEqual(stream.getvalue(), "")
+		progress.time_started -= module_command_line.SECONDS_WAITING_SHOWN
+		progress(1200)
+		progress.finish()
+		text = stream.getvalue()
+		self.assertIn("Mapping /home/user · 1200 files · ", text)
+		self.assertTrue(text.endswith(" seconds\n"))
+		self.assertIn("Mapped /home/user · 1200 files · ", text)
+
 	def test_short_commands_expand(self):
 
 		# use to check a unique short form runs the command

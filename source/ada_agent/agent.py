@@ -8,6 +8,7 @@ import re
 import time
 from typing import Callable
 
+from . import configuration as module_configuration
 from . import memory as module_memory
 from . import ollama as module_ollama
 from .context import ContextManager, messages_repair
@@ -69,6 +70,15 @@ REMINDERS_CHECK = 1
 # retries for an empty answer
 
 RETRIES_EMPTY = 1
+
+# small talk in strict mode: a whole message of greetings, thanks or questions about ADA
+
+WORDS_SMALL_TALK = ("hi", "hello", "hey", "hiya", "yo", "greetings", "good morning", "good afternoon", "good evening", "good night",
+					"thanks", "thank you", "thx", "cheers", "ok", "okay", "cool", "great", "nice", "bye", "goodbye", "see you",
+					"how are you", "how is it going", "how's it going", "what's up", "who are you", "what are you", "what can you do")
+WORDS_SMALL_TALK_TRAILING = ("there", "ada", "again", "all", "so much", "very much", "today", "doing", "for that", "for now")
+PATTERN_SMALL_TALK = re.compile(r"(?:(?:" + "|".join(map(re.escape, WORDS_SMALL_TALK)) + r")(?:\s+(?:" + "|".join(map(re.escape, WORDS_SMALL_TALK_TRAILING)) + r"))*[\s,!.?]*)+", re.IGNORECASE)
+NOTE_SMALL_TALK = "\n\n(" + module_memory.INSTRUCTIONS_STRICT + ")"
 
 # chat preload, one token waits for a busy model
 
@@ -333,6 +343,12 @@ class Agent:
 		# add matching memory topics to the request
 
 		text_hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory else ""
+
+		# strict mode answers small talk without tools, the tools stay sent so the cached prompt holds
+
+		is_small_talk = bool(self.definitions) and self.configuration.get("mode") == module_configuration.MODE_STRICT and bool(PATTERN_SMALL_TALK.fullmatch(user_text.strip()))
+		if is_small_talk:
+			text_hint = NOTE_SMALL_TALK
 		self._thinking_clear()
 		self.messages.append({"role": "user", "content": user_text + text_hint})
 		try:
@@ -351,9 +367,15 @@ class Agent:
 				text = message.get("content", "")
 				calls = message.get("tool_calls") or []
 
+				# small talk keeps the answer and drops any call beside it
+
+				if is_small_talk and calls:
+					message.pop("tool_calls", None)
+					calls = []
+
 				# read tool calls written in the text
 
-				if not calls and names_tool and text:
+				if not calls and names_tool and text and not is_small_talk:
 					calls, text_remaining = calls_extract(text, names_tool)
 					if calls:
 						message["tool_calls"], message["content"], text = calls, text_remaining, text_remaining

@@ -568,9 +568,9 @@ class MissingPathTests(unittest.TestCase):
 
 	def test_read_takes_the_one_tail_match(self):
 
-		# use to check a read off by leading folders still reads
+		# use to check a read off by leading folders still reads in lenient mode
 
-		with Environment({"token.txt": "x\n"}) as environment:
+		with Environment({"token.txt": "x\n"}, configuration_override={"mode": "lenient"}) as environment:
 			for path_wrong in ("/tmp/parent/token.txt", "workspace/token.txt", "/token.txt"):
 				output = environment.tools.tool_run("read", {"path": path_wrong})
 				self.assertIn(f"note: {path_wrong} is not there, so this is token.txt", output)
@@ -588,6 +588,24 @@ class MissingPathTests(unittest.TestCase):
 			# edit trusts the corrected read
 
 			self.assertNotIn("error", environment.tools.tool_run("edit", {"path": "token.txt", "old": "x", "new": "y"}))
+
+	def test_hidden_folder_without_its_dot_is_read(self):
+
+		# use to check /local/share stands for .local/share
+
+		with Environment({".local/share/tool/main.py": "value = 1\n"}, configuration_override={"mode": "lenient"}) as environment:
+			output = environment.tools.tool_run("read", {"path": "/local/share/tool/main.py"})
+			self.assertIn("note: /local/share/tool/main.py is not there, so this is .local/share/tool/main.py", output)
+			self.assertIn("1→value = 1", output)
+
+	def test_strict_reads_exact_paths_only(self):
+
+		# use to check strict mode names the match but never reads it
+
+		with Environment({"token.txt": "x\n"}) as environment:
+			output = environment.tools.tool_run("read", {"path": "workspace/token.txt"})
+			self.assertIn("did you mean token.txt?", output)
+			self.assertNotIn("1→x", output)
 
 	def test_unknown_name_stays_plain(self):
 

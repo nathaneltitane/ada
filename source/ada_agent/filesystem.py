@@ -389,10 +389,14 @@ class Workspace:
 		# an absolute path may just lose its leading slash
 
 		for index_part in range(0 if text_path.startswith("/") else 1, len(parts)):
-			path_relative = "/".join(parts[index_part:])
-			path_candidate = os.path.join(self.root, path_relative)
-			if os.path.lexists(path_candidate) and self.inside_check(os.path.realpath(path_candidate), self.root) and not protected_check(path_relative):
-				return path_relative
+			path_joined = "/".join(parts[index_part:])
+
+			# a hidden folder may lose its dot, /local/share for .local/share
+
+			for path_relative in (path_joined, "." + path_joined) if not path_joined.startswith(".") else (path_joined,):
+				path_candidate = os.path.join(self.root, path_relative)
+				if os.path.lexists(path_candidate) and self.inside_check(os.path.realpath(path_candidate), self.root) and not protected_check(path_relative):
+					return path_relative
 		return None
 
 	def paths_suggest(self, path: str) -> list[str]:

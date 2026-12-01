@@ -140,7 +140,7 @@ class InstructionsTests(unittest.TestCase):
 
 		with Environment(files={"AGENTS.md": "Use tabs."}) as environment:
 			directory = os.path.join(environment.directory_configuration, "memory")
-			configuration = {**environment.configuration, "memory": False, "project_file": ""}
+			configuration = {**environment.configuration, "memory": False, "project_file": "", "mode": "lenient"}
 			text, sources = module_memory.instructions_build("RULES", configuration, directory, environment.directory_workspace)
 			self.assertEqual(text, f"RULES\n\nWorkspace: {environment.directory_workspace}")
 			self.assertEqual(sources, [])
@@ -203,6 +203,15 @@ class MemoryToolTests(unittest.TestCase):
 			tool_results = [message["content"] for message in agent.messages if message["role"] == "tool"]
 			self.assertEqual(tool_results[0], "saved new topic code")
 			self.assertIn("Full words.", tool_results[1])
+
+	def test_strict_keeps_tools_for_tasks(self):
+
+		# use to check only strict mode adds the small talk rule
+
+		text_strict, _ = module_memory.instructions_build("System.", {"mode": "strict"}, None, None)
+		text_lenient, _ = module_memory.instructions_build("System.", {"mode": "lenient"}, None, None)
+		self.assertIn(module_memory.INSTRUCTIONS_STRICT, text_strict)
+		self.assertNotIn(module_memory.INSTRUCTIONS_STRICT, text_lenient)
 
 	def test_hint_on_request_not_instructions(self):
 

@@ -103,6 +103,13 @@
 
 	// "approvals": "general",
 
+	// how tightly ADA is held (--mode)
+	// strict: small talk gets a short answer without tools, paths must be exact, only project folders are mapped
+	// lenient: the model decides on tools, near paths are corrected, any folder is mapped
+	// range: strict, lenient
+
+	// "mode": "strict",
+
 	// ── requests and tools ───────────────────────────────────────────────────
 
 	// most tool steps for one request; at the limit the model reports what is done and what is left (--step-limit, project)

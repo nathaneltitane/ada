@@ -3,7 +3,8 @@
   <details open>
   <summary>2026-11-30</summary>
 
-  - Quick start anywhere: ADA opens at once in a large folder such as your home, mapping only projects and small folders
+  - Strict or lenient: strict (the default) answers a greeting without running tools, takes paths exactly and maps only projects; lenient lets the model decide, fixes near-miss paths and maps any folder, your home too
+  - Mapping you can follow: when reading a folder takes a while, ADA shows the folder, the files read so far and the seconds as it goes
   - Loading in the session line: the countdown sits in the line above the conversation and turns into the folder path when the model is ready
   - Honest start: Ready waits until the model can answer, also when the login preload is still warming it
   - Waiting shown: the Done line and /statistics say how long a request waited for a busy model
