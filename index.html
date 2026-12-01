@@ -3754,7 +3754,8 @@ bash ada/install.sh</code></pre>
 					const configuration = configuration_cloud ;
 					const matrix = matrix_multiply ( matrix_turn ( yaw, pitch ), matrix_rotate ( time ) ) ;
 					const scale_vertical = Math.max ( height_view * configuration.scale_vertical_minimum, Math.min ( width_view * configuration.scale_horizontal, height_view * configuration.scale_vertical_maximum ) ) ;
-					const scale_horizontal = Math.max ( scale_vertical, width_view * configuration.scale_horizontal ) ;
+					const scale_horizontal = width_view * configuration.scale_horizontal ;
+					const scale_fit = Math.min ( scale_vertical, scale_horizontal ) ;
 					const center_x = width_view / 2 ;
 					const center_y = height_view / 2 ;
 
@@ -3762,7 +3763,7 @@ bash ada/install.sh</code></pre>
 
 					const small = 1 - step_smooth ( configuration.width_narrow, configuration.width_small, width_view ) ;
 					const share = configuration.share_desktop + ( configuration.share_small - configuration.share_desktop ) * small ;
-					const size_base = Math.min ( configuration.size_desktop + ( configuration.size_small - configuration.size_desktop ) * small, scale_vertical * share ) ;
+					const size_base = Math.min ( configuration.size_desktop + ( configuration.size_small - configuration.size_desktop ) * small, scale_fit * share ) ;
 					const curve = configuration.curve_desktop + ( configuration.curve_small - configuration.curve_desktop ) * small ;
 					const density = ( configuration.share_keep_narrow + ( 1 - configuration.share_keep_narrow ) * step_smooth ( configuration.width_narrow, configuration.width_wide, width_view ) ) * ( 1 - ( 1 - configuration.share_keep_small ) * small ) ;
 
