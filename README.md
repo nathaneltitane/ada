@@ -14,7 +14,7 @@ Useful? Star the repository - it helps others find it.
 
 ### Welcome to [ADA](https://github.com/nathaneltitane/ada)
 
-ADA is an autonomous coding agent for the terminal that runs on a local [Ollama](https://ollama.com) model, so your code never leaves your machine. No subscription, no account, and it runs well on low to mid tier hardware.
+ADA is an autonomous coding agent for the terminal that runs on a local [Ollama](https://ollama.com) model, so your code never leaves your machine. No subscription, no account, and it runs well on low to mid tier hardware - tested with [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) (`qwen3-coder:30b`).
 It plans the work, then searches, edits, runs and checks your project on its own in a sandbox, and asks before anything risky - news in 'NOTICE.md'.
 
 ---

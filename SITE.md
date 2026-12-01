@@ -8,7 +8,7 @@ Open ADA in your project to ask a question or ask for a change. It can read the 
 
 - **Work in your terminal.** Ask about an unfamiliar file or work through a change in the same session.
 - **Run a local model.** Pick a model installed in Ollama. No subscription, no account and no cloud service in between.
-- **Run on the hardware you have.** ADA sizes its work to your model, so it runs well on low to mid tier computers.
+- **Run on the hardware you have.** ADA sizes its work to your model, so it runs well on low to mid tier computers. Tested with Qwen3 Coder 30B.
 - **Stay in control.** Set approval rules for your workspace and review actions that ask for permission.
 
 ## Install
