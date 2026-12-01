@@ -1,15 +1,24 @@
 # Site
 
+## Introduction
+
+[//]: # (introduction | lavender | INTRODUCTION)
+
+Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.
+
+ADA is a helper for people who write code. You ask in plain words, and it looks through your project, makes the change and checks that it works. Try it below: type a request or watch the session play.
+
 ## Overview
 
 [//]: # (overview | lavender | OVERVIEW)
 
-Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.
+ADA works in your terminal, the text window you already use for your projects. You talk to it like you would to a colleague, and keep going in the same conversation.
 
-- **Work in your terminal.** Ask about an unfamiliar file or work through a change in the same session.
-- **Run a local model.** Pick a model installed in Ollama. No subscription, no account and no cloud service in between.
-- **Run on the hardware you have.** ADA sizes its work to your model, so it runs well on low to mid tier computers. Tested with Qwen3 Coder 30B on a 2018 Intel NUC with 4 GB of graphics memory and 32 GB of RAM.
-- **Stay in control.** Set approval rules for your workspace and review actions that ask for permission.
+It thinks with a model that runs on your own computer. Your code never leaves your machine, and there is no account or monthly fee.
+
+You don't need a powerful computer: ADA fits its work to the model you have, so older and everyday machines get the job done.
+
+You stay in charge. ADA asks before it does something you haven't allowed, and you decide what it may do on its own.
 
 ## Hardware
 
