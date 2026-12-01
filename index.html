@@ -571,11 +571,20 @@
 				right: 0px;
 				bottom: 0px;
 				height: 30px;
-				background: linear-gradient(to bottom, rgba(48, 48, 48, 0) 0px, #303030 20px);
+				background: #303030;
+				-webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000000 20px);
+				mask-image: linear-gradient(to bottom, transparent 0px, #000000 20px);
 				pointer-events: none;
 				z-index: 19;
 				transform: translateY(120px);
 				animation: reveal-footer 0.75s ease 0.75s forwards;
+				transition: background 0.25s ease;
+			}
+
+			/* backdrop over the landing */
+
+			.footer-backdrop.landing-shown {
+				background: #232627;
 			}
 
 			/* footer slide in */
@@ -2657,6 +2666,20 @@ bash ada/install.sh</code></pre>
 
 			}
 
+			const element_backdrop = document.querySelector ( '.footer-backdrop' ) ;
+			const element_landing = document.querySelector ( '.landing' ) ;
+
+			function backdrop_mark ( ) {
+
+				// use to match the backdrop to the landing behind it
+
+				element_backdrop.classList.toggle (
+					'landing-shown',
+					element_landing.getBoundingClientRect ( ).bottom > window.innerHeight - element_backdrop.offsetHeight
+				) ;
+
+			}
+
 			// wheel scrolls footer sideways
 
 			element_navigation.addEventListener ( 'wheel', ( event ) => {
@@ -2702,9 +2725,12 @@ bash ada/install.sh</code></pre>
 			window.addEventListener ( 'scroll', section_mark, { passive: true } ) ;
 			window.addEventListener ( 'resize', ends_toggle ) ;
 			window.addEventListener ( 'resize', section_mark ) ;
+			window.addEventListener ( 'scroll', backdrop_mark, { passive: true } ) ;
+			window.addEventListener ( 'resize', backdrop_mark ) ;
 
 			ends_toggle ( ) ;
 			section_mark ( ) ;
+			backdrop_mark ( ) ;
 		</script>
 		<!-- landing card cloud -->
 
