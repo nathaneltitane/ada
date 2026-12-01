@@ -175,6 +175,37 @@ Every change to ADA is tested on Python 3.10 to 3.14 and against a real small mo
 
 ---
 
+### Tested Hardware:
+
+ADA is built and tested every day on a small computer from 2018 with 4 GB of graphics memory. The model does not fit on the graphics card, so Ollama splits it between the card and the processor, and ADA still finishes real work.
+
+| Part | Specification |
+|---|---|
+| Computer | Intel NUC 8 (NUC8i7HVK, 2018) |
+| Processor | Intel Core i7-8809G, 4 cores, 8 threads, 3.1 GHz |
+| Graphics | AMD Radeon RX Vega M GH, 4 GB |
+| Memory | 32 GB |
+| System | Debian 12, Ollama with Vulkan |
+| Model | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) (`qwen3-coder:30b`, Q4_K_M), 32768 token context |
+| Placement | 68% on the graphics card, 32% on the processor (25 to 27 of 49 layers on the card) |
+
+Measured on that computer while ADA was being tuned. "Before" is the first measurement, "Now" is the current build.
+
+| Measurement | Before | Now |
+|---|---|---|
+| First start, model loaded from scratch | 342.5 s (2026-11-29) | 68.7 s to ready: 7.8 s to start the model, 64.9 s to read 3,299 prompt tokens |
+| Start with the model already loaded | — | 1.0 to 1.2 s to ready |
+| Change folder (`cd`) | 55.1 s, waiting behind a second model load | 0.4 s, no second load: 3,293 of 3,299 prompt tokens reused |
+| Short chat ("test", "What can you do?") | 6.0 to 79.8 s, with stray tool calls | 0.13 s or less, no tool calls |
+| 14 chat prompts in a row | 84 tool calls | 4 tool calls |
+| Find and fix a bug, then run the named test | 876.1 s, stopped waiting for approval, no fix | 91.0 s, one line fixed, test run and passed |
+| Check `git status` | 66.8 s, one tool call | — |
+| Reading speed (prompt) | — | about 51 tokens per second |
+| Writing speed (answer) | — | 3.7 tokens per second |
+| Test suite | 156 tests | 310 tests, 1 skipped when Bubblewrap is installed |
+
+---
+
 ### Credits:
 
 ADA is written in [Python](https://www.python.org) and talks to [Ollama](https://ollama.com), with commands sandboxed by [Bubblewrap](https://github.com/containers/bubblewrap).
