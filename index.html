@@ -726,6 +726,235 @@
 				background: #4b5162;
 			}
 
+			/* terminal window */
+
+			.terminal-window {
+				container-type: inline-size;
+				margin: 40px 0px 0px 0px;
+				background: #232627;
+				border-radius: 20px 20px 20px 20px;
+				overflow: hidden;
+				cursor: text;
+			}
+
+			/* terminal window bar */
+
+			.terminal-top {
+				display: flex;
+				align-items: center;
+				gap: 5px;
+				padding: 12px 20px 0px 20px;
+			}
+
+			/* one terminal window dot */
+
+			.terminal-top i {
+				width: 10px;
+				height: 10px;
+				border-radius: 50% 50% 50% 50%;
+				background: #4b5162;
+			}
+
+			/* terminal replay button */
+
+			.terminal-replay {
+				margin: 0px 0px 0px auto;
+				padding: 0px 5px 0px 5px;
+				border: none;
+				background: none;
+				color: #a7b0b7;
+				font: inherit;
+				font-size: 16px;
+				line-height: 1;
+				opacity: .5;
+				cursor: pointer;
+				transition: opacity .2s ease;
+			}
+
+			/* terminal replay in focus */
+
+			.terminal-replay:hover,
+			.terminal-replay:focus-visible {
+				opacity: 1;
+				outline: none;
+			}
+
+			/* terminal screen */
+
+			.terminal-screen {
+				position: relative;
+				height: 600px;
+				overflow-y: auto;
+				scrollbar-width: thin;
+				scrollbar-color: #4b5162 transparent;
+				padding: 10px 20px 20px 20px;
+				color: #c8ccd0;
+				font-family: 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+				font-size: 13px;
+				line-height: 1.3;
+			}
+
+			/* terminal rule lines */
+
+			.terminal-rule {
+				display: flex;
+				align-items: center;
+				white-space: pre;
+				margin: 0px 0px 1.3em 0px;
+			}
+
+			/* terminal rule line fill */
+
+			.terminal-rule .terminal-fill {
+				flex: 1;
+				min-width: 2ch;
+				height: 1px;
+				margin: 0px 1ch 0px 1ch;
+				background: #af87ff;
+			}
+
+			/* terminal rule text kept short */
+
+			.terminal-rule .terminal-start {
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			/* terminal banner */
+
+			.terminal-banner {
+				display: flex;
+				justify-content: space-between;
+				align-items: flex-start;
+				gap: 2ch;
+				margin: 0px 0px .65em 0px;
+			}
+
+			/* terminal critter */
+
+			.terminal-critter {
+				flex: none;
+				width: calc(7 * 1.3em);
+				height: calc(7 * 1.3em);
+				color: #af87ff;
+				fill: currentColor;
+			}
+
+			/* terminal panels */
+
+			.terminal-panels {
+				display: flex;
+				gap: 1ch;
+				white-space: pre;
+			}
+
+			/* terminal entries */
+
+			.terminal-entry {
+				display: flex;
+				margin: 0px 0px 1.3em 0px;
+			}
+
+			/* terminal entry glyph */
+
+			.terminal-glyph {
+				flex: none;
+				width: 7ch;
+				white-space: pre;
+			}
+
+			/* terminal entry text */
+
+			.terminal-text {
+				flex: 1;
+				min-width: 0px;
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+			}
+
+			/* terminal colours */
+
+			.terminal-window .terminal-mark {
+				color: #af87ff;
+			}
+
+			.terminal-window .terminal-path {
+				color: #d7af87;
+			}
+
+			.terminal-window .terminal-dim {
+				color: #5c6370;
+			}
+
+			.terminal-window .terminal-link {
+				color: #d7af87;
+				text-decoration: underline;
+			}
+
+			/* terminal cursor */
+
+			.terminal-cursor {
+				display: inline-block;
+				width: 1ch;
+				height: 1.15em;
+				vertical-align: text-bottom;
+				background: #c8ccd0;
+				animation: terminal-blink 1s steps(1) infinite;
+			}
+
+			@keyframes terminal-blink {
+				50% {
+					opacity: 0;
+				}
+			}
+
+			/* terminal cursor while unfocused */
+
+			.terminal-window:not(.terminal-focus) .terminal-cursor {
+				animation: none;
+				background: none;
+				box-shadow: inset 0px 0px 0px 1px #c8ccd0;
+			}
+
+			/* terminal typing field kept out of sight */
+
+			.terminal-input {
+				position: absolute;
+				left: 0px;
+				bottom: 0px;
+				width: 1px;
+				height: 1px;
+				border: none;
+				padding: 0px;
+				opacity: 0;
+			}
+
+			/* terminal panels on narrow screens */
+
+			@container (max-width: 860px) {
+				.terminal-help {
+					display: none;
+				}
+			}
+
+			@container (max-width: 600px) {
+				.terminal-status {
+					display: none;
+				}
+
+				.terminal-rule .terminal-end {
+					display: none;
+				}
+
+				.terminal-screen {
+					font-size: 11px;
+				}
+
+				.terminal-glyph {
+					width: 6ch;
+				}
+			}
+
 			/* tablet layout */
 
 			@media (max-width: 800px) {
@@ -1054,6 +1283,642 @@
 					<li><strong>Run with Ollama.</strong> Pick an installed model and use your local Ollama server.</li>
 					<li><strong>Stay in control.</strong> Set approval rules for your workspace and review actions that ask for permission.</li>
 				</ul>
+
+				<div class="terminal-window" id="terminal" data-version="2026-12-01">
+					<div class="terminal-top">
+						<i></i><i></i><i></i>
+						<button class="terminal-replay" type="button" aria-label="Replay the demonstration" title="Replay">↻</button>
+					</div>
+
+					<div class="terminal-screen" role="log" aria-label="ADA demonstration session" aria-live="off"></div>
+
+					<input class="terminal-input" type="text" aria-label="Type a message for the ADA demonstration" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+				</div>
+
+				<!-- terminal window -->
+
+				<script>
+					( function ( ) {
+
+						const terminal = document.getElementById ( 'terminal' ) ;
+						const screen = terminal.querySelector ( '.terminal-screen' ) ;
+						const field_input = terminal.querySelector ( '.terminal-input' ) ;
+						const button_replay = terminal.querySelector ( '.terminal-replay' ) ;
+
+						// session values from the screenshots
+
+						const version_terminal = terminal.dataset.version ;
+						const separator = ' · ' ;
+						const path_workspace = '/home/user/project' ;
+						const frames_spinner = [ '⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏' ] ;
+						const glyph_idle = '⠿' ;
+						const is_still = window.matchMedia ( '(prefers-reduced-motion: reduce)' ).matches ;
+
+						const rows_help = [
+							[ '/help', 'all commands' ],
+							[ '/cd', 'switch directory' ],
+							[ '/statistics', 'statistics' ],
+							[ '/reset', 'fresh session' ],
+							[ '/save', 'save session' ],
+							[ '/model', 'show or set model' ],
+							[ '/exit', 'exit session' ]
+						] ;
+
+						const lines_reply = [
+							[ [ 'Hello! I\'m ADA, an assistant in your terminal. I can help you with tasks in your workspace using various tools.' ] ],
+							[ ],
+							[ [ 'I can:' ] ],
+							[ [ '• ', 'terminal-mark' ], [ 'Explore files and folders' ] ],
+							[ [ '• ', 'terminal-mark' ], [ 'Search code and text' ] ],
+							[ [ '• ', 'terminal-mark' ], [ 'Edit files' ] ],
+							[ [ '• ', 'terminal-mark' ], [ 'Run checks and tests' ] ],
+							[ [ '• ', 'terminal-mark' ], [ 'Execute shell commands' ] ],
+							[ [ '• ', 'terminal-mark' ], [ 'Manage files and directories' ] ],
+							[ ],
+							[ [ 'What would you like me to help you with today?' ] ]
+						] ;
+
+						const lines_other = [
+							[ [ 'This page plays a short demonstration, so here I can only answer a hello and the commands in ' ], [ '/help', 'terminal-mark' ], [ '.' ] ],
+							[ ],
+							[ [ 'To work on your own code with a local model, ' ], [ 'install ADA', 'terminal-link', '#install' ], [ ' and run ' ], [ 'ada', 'terminal-path' ], [ ' in your project.' ] ]
+						] ;
+
+						// running state
+
+						let run_current = 0 ;
+						let state_live = false ;
+						let state_played = false ;
+						let time_start = Date.now ( ) ;
+						let state_loaded = false ;
+						let count_session = 0 ;
+						let timer_spinner = null ;
+						let span_spinner = null ;
+						let panel_status = null ;
+						let span_typed = null ;
+						let entry_prompt = null ;
+
+						function stop_check ( run ) {
+
+							// end an old run after a replay
+
+							if ( run !== run_current ) {
+
+								throw new Error ( 'terminal stopped' ) ;
+
+							}
+
+						}
+
+						function wait ( run, milliseconds ) {
+
+							// pause between steps, none when motion is reduced
+
+							stop_check ( run ) ;
+
+							return new Promise ( ( resolve ) => setTimeout ( resolve, is_still ? 0 : milliseconds ) ).then ( ( ) => stop_check ( run ) ) ;
+
+						}
+
+						function pause_random ( milliseconds_least, milliseconds_most ) {
+
+							// an uneven pause, like a person typing or a model printing
+
+							return milliseconds_least + Math.random ( ) * ( milliseconds_most - milliseconds_least ) ;
+
+						}
+
+						function span_make ( text, name_class, address ) {
+
+							// one coloured piece of text
+
+							const span = document.createElement ( address ? 'a' : 'span' ) ;
+
+							span.textContent = text ;
+
+							if ( name_class ) {
+
+								span.className = name_class ;
+
+							}
+
+							if ( address ) {
+
+								span.href = address ;
+
+							}
+
+							return span ;
+
+						}
+
+						function screen_scroll ( ) {
+
+							// keep the newest line in view
+
+							screen.scrollTop = screen.scrollHeight ;
+
+						}
+
+						function rule_add ( text_start, text_end, span_glyph ) {
+
+							// a line across the terminal with text at both ends, a glyph in brackets before the text when given
+
+							const rule = document.createElement ( 'div' ) ;
+							const span_start = span_make ( '', 'terminal-start' ) ;
+							const span_text = span_make ( text_start ) ;
+
+							rule.className = 'terminal-rule' ;
+
+							if ( span_glyph ) {
+
+								span_start.append ( span_make ( '[ ', 'terminal-mark' ), span_glyph, span_make ( ' ] ', 'terminal-mark' ), span_text ) ;
+
+							} else {
+
+								span_start.append ( span_make ( '[ ', 'terminal-mark' ), span_text, span_make ( ' ]', 'terminal-mark' ) ) ;
+
+							}
+
+							rule.append ( span_start, span_make ( '', 'terminal-fill' ) ) ;
+
+							if ( text_end ) {
+
+								const span_end = span_make ( '', 'terminal-end' ) ;
+
+								span_end.append ( span_make ( '[ ', 'terminal-mark' ), span_make ( text_end ), span_make ( ' ]', 'terminal-mark' ) ) ;
+
+								rule.append ( span_end ) ;
+
+							}
+
+							screen.append ( rule ) ;
+
+							screen_scroll ( ) ;
+
+							return span_text ;
+
+						}
+
+						function panel_fill ( panel, rows, width_label, width_value ) {
+
+							// bracketed rows with the value pushed right
+
+							panel.replaceChildren ( ) ;
+
+							for ( const [ label, value ] of rows ) {
+
+								panel.append (
+									span_make ( '[ ', 'terminal-mark' ),
+									span_make ( label.padEnd ( width_label ) + value.padStart ( width_value ) ),
+									span_make ( ' ]', 'terminal-mark' ),
+									'\n'
+								) ;
+
+							}
+
+						}
+
+						function clock_text ( ) {
+
+							// local time and session length
+
+							const now = new Date ( ) ;
+							const seconds = Math.floor ( ( Date.now ( ) - time_start ) / 1000 ) ;
+							const text_hour = String ( now.getHours ( ) ).padStart ( 2, '0' ) + ':' + String ( now.getMinutes ( ) ).padStart ( 2, '0' ) ;
+							const text_length = [ Math.floor ( seconds / 3600 ), Math.floor ( seconds / 60 ) % 60, seconds % 60 ].map ( ( number ) => String ( number ).padStart ( 2, '0' ) ).join ( ':' ) ;
+
+							return 'kept forever' + separator + text_hour + separator + text_length ;
+
+						}
+
+						function status_draw ( ) {
+
+							// the model and system panel
+
+							if ( ! panel_status ) {
+
+								return ;
+
+							}
+
+							panel_fill ( panel_status, [
+								[ 'Model', 'Qwen3-Coder · 30B-A3B · Q4_K_M' ],
+								[ 'Context', '32768 tokens · 4 threads' ],
+								[ 'Memory', state_loaded ? 'loaded · 19.9 GB · 90% CPU · 10% GPU' : 'loading' ],
+								[ 'Processor', state_loaded ? '17% load · 66°C' : '94% load · 61°C' ],
+								[ 'System', state_loaded ? '10.3 / 31.1 GB memory' : '4.1 / 31.1 GB memory' ],
+								[ 'Server', 'ollama 0.40.19 · 127.0.0.1:11434' ],
+								[ 'Session', clock_text ( ) ]
+							], 11, 36 ) ;
+
+						}
+
+						function banner_add ( ) {
+
+							// critter, commands and status
+
+							const banner = document.createElement ( 'div' ) ;
+							const panels = document.createElement ( 'div' ) ;
+							const panel_help = document.createElement ( 'div' ) ;
+
+							banner.className = 'terminal-banner' ;
+							panels.className = 'terminal-panels' ;
+							panel_help.className = 'terminal-help' ;
+
+							panel_status = document.createElement ( 'div' ) ;
+							panel_status.className = 'terminal-status' ;
+
+							banner.innerHTML = '<svg class="terminal-critter" aria-hidden="true" focusable="false"><use href="#critter"/></svg>' ;
+
+							panel_fill ( panel_help, rows_help, 13, 17 ) ;
+
+							status_draw ( ) ;
+
+							panels.append ( panel_help, panel_status ) ;
+
+							banner.append ( panels ) ;
+
+							screen.append ( banner ) ;
+
+						}
+
+						function spinner_set ( is_busy ) {
+
+							// turn the title glyph while working
+
+							clearInterval ( timer_spinner ) ;
+
+							span_spinner.textContent = glyph_idle ;
+
+							if ( is_busy && ! is_still ) {
+
+								let index_frame = 0 ;
+
+								timer_spinner = setInterval ( ( ) => {
+
+									span_spinner.textContent = frames_spinner [ index_frame ] ;
+
+									index_frame = ( index_frame + 1 ) % frames_spinner.length ;
+
+								}, 80 ) ;
+
+							}
+
+						}
+
+						function entry_add ( glyph, name_class ) {
+
+							// a bracketed glyph and its text
+
+							const entry = document.createElement ( 'div' ) ;
+							const span_glyph = span_make ( '', 'terminal-glyph' ) ;
+							const span_text = span_make ( '', 'terminal-text' + ( name_class ? ' ' + name_class : '' ) ) ;
+
+							entry.className = 'terminal-entry' ;
+
+							if ( glyph ) {
+
+								span_glyph.append ( span_make ( '[ ' + glyph + ' ]', 'terminal-mark' ) ) ;
+
+							}
+
+							entry.append ( span_glyph, span_text ) ;
+
+							screen.append ( entry ) ;
+
+							screen_scroll ( ) ;
+
+							return span_text ;
+
+						}
+
+						function session_id ( ) {
+
+							// a session name in the house format
+
+							count_session += 1 ;
+
+							return version_terminal.replaceAll ( '-', '' ) + '-0930' + String ( 10 + count_session ).padStart ( 2, '0' ) + '-project-52df8' + count_session ;
+
+						}
+
+						async function stream ( run, span_text, lines, milliseconds ) {
+
+							// print a reply word by word
+
+							for ( const [ index_line, line ] of lines.entries ( ) ) {
+
+								if ( index_line > 0 ) {
+
+									span_text.append ( '\n' ) ;
+
+								}
+
+								for ( const [ text, name_class, address ] of line ) {
+
+									const target = name_class ? span_text.appendChild ( span_make ( '', name_class, address ) ) : span_text ;
+
+									for ( const word of text.split ( /(?<= )/ ) ) {
+
+										target.append ( word ) ;
+
+										screen_scroll ( ) ;
+
+										await wait ( run, pause_random ( milliseconds * 0.5, milliseconds * 1.5 ) ) ;
+
+									}
+
+								}
+
+							}
+
+						}
+
+						async function answer ( run, lines, count_tokens ) {
+
+							// a model reply and its report line
+
+							const time_answer = Date.now ( ) ;
+
+							spinner_set ( true ) ;
+
+							await wait ( run, pause_random ( 1800, 2600 ) ) ;
+
+							await stream ( run, entry_add ( '', '' ), lines, 150 ) ;
+
+							spinner_set ( false ) ;
+
+							// time taken, as long as a real reply when motion is reduced
+
+							const seconds = ( is_still ? 2 + count_tokens / 6 : ( Date.now ( ) - time_answer ) / 1000 ).toFixed ( 1 ) ;
+
+							entry_add ( 'i', 'terminal-dim' ).textContent = [ 'Done', seconds + ' seconds', '1 pass', '0 tools', count_tokens + ' tokens out', 'inference ' + seconds + ' seconds', 'tools 0.0 seconds', 'approvals 0.0 seconds', '3.1 bytes per token' ].join ( separator ) ;
+
+						}
+
+						function prompt_add ( ) {
+
+							// the waiting prompt with its cursor
+
+							const span_text = entry_add ( '>', '' ) ;
+
+							span_typed = span_make ( '' ) ;
+
+							span_text.append ( span_typed, span_make ( '', 'terminal-cursor' ) ) ;
+
+							entry_prompt = span_text ;
+
+							return span_typed ;
+
+						}
+
+						function prompt_close ( ) {
+
+							// keep what was typed, drop the cursor
+
+							entry_prompt.lastChild.remove ( ) ;
+
+						}
+
+						async function command_run ( run, text_command ) {
+
+							// answer one line typed at the prompt
+
+							const text_clean = text_command.trim ( ).toLowerCase ( ) ;
+							const name_command = text_clean.split ( ' ' ) [ 0 ] ;
+
+							if ( /^(hello|hi|hey|hallo|bonjour|salut)\b/.test ( text_clean ) ) {
+
+								await answer ( run, lines_reply, 73 ) ;
+
+							} else if ( name_command === '/help' ) {
+
+								entry_add ( 'i', '' ).textContent = rows_help.map ( ( [ label, value ] ) => label.padEnd ( 14 ) + value ).join ( '\n' ) ;
+
+							} else if ( name_command === '/model' ) {
+
+								entry_add ( 'i', '' ).textContent = 'Model: ada' + separator + 'Qwen3-Coder' + separator + '30B-A3B' + separator + 'Q4_K_M' ;
+
+							} else if ( name_command === '/statistics' ) {
+
+								entry_add ( 'i', '' ).textContent = [ 'Session', clock_text ( ).split ( separator ) [ 2 ], '32768 tokens of context', '3.1 bytes per token' ].join ( separator ) ;
+
+							} else if ( name_command === '/save' ) {
+
+								entry_add ( 'i', '' ).textContent = 'Saved: ' + screen.querySelectorAll ( '.terminal-rule' ) [ screen.querySelectorAll ( '.terminal-rule' ).length - 1 ].querySelector ( '.terminal-end' ).children [ 1 ].textContent + '.' ;
+
+							} else if ( name_command === '/reset' ) {
+
+								rule_add ( 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace, session_id ( ) ) ;
+
+								entry_add ( 'i', '' ).textContent = 'Fresh session.' ;
+
+							} else if ( name_command === '/cd' || name_command === '/exit' ) {
+
+								const span_text = entry_add ( 'i', '' ) ;
+
+								span_text.append ( 'The demonstration stays in ', span_make ( path_workspace, 'terminal-path' ), '. ', span_make ( 'Install ADA', 'terminal-link', '#install' ), ' to use ' + name_command + ' on your own machine.' ) ;
+
+							} else if ( text_clean ) {
+
+								await answer ( run, lines_other, 51 ) ;
+
+							}
+
+						}
+
+						async function play ( ) {
+
+							// the whole startup and first message
+
+							run_current += 1 ;
+
+							const run = run_current ;
+
+							state_live = false ;
+							state_loaded = false ;
+							count_session = 0 ;
+							time_start = Date.now ( ) ;
+
+							field_input.value = '' ;
+
+							screen.replaceChildren ( ) ;
+
+							// title, banner and the session line counting down
+
+							span_spinner = span_make ( glyph_idle, 'terminal-mark' ) ;
+
+							rule_add ( 'Coding with model', 'ada', span_spinner ) ;
+
+							banner_add ( ) ;
+
+							spinner_set ( true ) ;
+
+							const id_session = session_id ( ) ;
+							const span_session = rule_add ( '', id_session ) ;
+
+							for ( let seconds = 3 ; seconds > 0 ; seconds -= 1 ) {
+
+								span_session.textContent = 'ADA ' + version_terminal + separator + 'ada' + separator + 'loading and reading instructions' + separator + seconds + ( seconds === 1 ? ' second' : ' seconds' ) ;
+
+								await wait ( run, 1000 ) ;
+
+							}
+
+							span_session.textContent = 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace ;
+
+							state_loaded = true ;
+
+							status_draw ( ) ;
+
+							spinner_set ( false ) ;
+
+							entry_add ( 'i', '' ).textContent = 'Ready: 2.4 seconds.' ;
+
+							// the visitor's hello
+
+							await wait ( run, 900 ) ;
+
+							const span_hello = prompt_add ( ) ;
+
+							await wait ( run, 1400 ) ;
+
+							for ( const letter of 'hello' ) {
+
+								span_hello.textContent += letter ;
+
+								await wait ( run, pause_random ( 140, 280 ) ) ;
+
+							}
+
+							await wait ( run, 600 ) ;
+
+							prompt_close ( ) ;
+
+							await answer ( run, lines_reply, 73 ) ;
+
+							// hand the prompt to the visitor
+
+							prompt_add ( ) ;
+
+							state_live = true ;
+
+						}
+
+						function play_safe ( ) {
+
+							// run the sequence, ignoring runs ended by a replay
+
+							play ( ).catch ( ( ) => { } ) ;
+
+						}
+
+						async function submit ( ) {
+
+							// run what the visitor typed
+
+							if ( ! state_live ) {
+
+								return ;
+
+							}
+
+							const run = run_current ;
+							const text_command = field_input.value ;
+
+							state_live = false ;
+
+							field_input.value = '' ;
+
+							prompt_close ( ) ;
+
+							try {
+
+								await command_run ( run, text_command ) ;
+
+								prompt_add ( ) ;
+
+								state_live = true ;
+
+							} catch ( error ) {
+
+								return ;
+
+							}
+
+						}
+
+						// typing goes to the hidden field
+
+						terminal.addEventListener ( 'click', ( event ) => {
+
+							if ( ! event.target.closest ( 'a, button' ) ) {
+
+								field_input.focus ( { preventScroll: true } ) ;
+
+							}
+
+						} ) ;
+
+						field_input.addEventListener ( 'focus', ( ) => terminal.classList.add ( 'terminal-focus' ) ) ;
+
+						field_input.addEventListener ( 'blur', ( ) => terminal.classList.remove ( 'terminal-focus' ) ) ;
+
+						field_input.addEventListener ( 'input', ( ) => {
+
+							if ( state_live ) {
+
+								span_typed.textContent = field_input.value ;
+
+								screen_scroll ( ) ;
+
+							} else {
+
+								field_input.value = '' ;
+
+							}
+
+						} ) ;
+
+						field_input.addEventListener ( 'keydown', ( event ) => {
+
+							if ( event.key === 'Enter' ) {
+
+								event.preventDefault ( ) ;
+
+								submit ( ) ;
+
+							}
+
+						} ) ;
+
+						button_replay.addEventListener ( 'click', play_safe ) ;
+
+						// session clock
+
+						setInterval ( status_draw, 1000 ) ;
+
+						// play once the terminal comes into view
+
+						const observer = new IntersectionObserver ( ( entries ) => {
+
+							if ( entries [ 0 ].isIntersecting && ! state_played ) {
+
+								state_played = true ;
+
+								observer.disconnect ( ) ;
+
+								play_safe ( ) ;
+
+							}
+
+						}, { threshold: 0.3 } ) ;
+
+						observer.observe ( terminal ) ;
+
+					} ) ( ) ;
+				</script>
 			</section>
 
 			<section class="section reveal" id="install">
