@@ -453,6 +453,19 @@ class CommandLineTests(unittest.TestCase):
 			self.assertTrue(line.endswith("─ [ 20261127-180902-demo-bcccf6 ]"))
 		self.assertIn("· …", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 70, False))
 
+	def test_narrow_terminal_keeps_preload_status(self):
+
+		import io
+		from unittest.mock import patch
+		from ada_agent.command_line import header_print
+		status = "Waiting for existing preload · 42 seconds elapsed"
+		for width in (28, 80):
+			with patch("shutil.get_terminal_size", return_value=os.terminal_size((width, 24))), patch("sys.stdout", new_callable=io.StringIO) as output:
+				header_print("ada", "/workspace", "20261201-150028-terminal-5072f4", False, status, False)
+				line = output.getvalue()
+				self.assertLessEqual(len(line), width)
+				self.assertIn(status if width == 80 else "Waiting for existing", line)
+
 	def test_answer_lines_are_indented(self):
 
 		# use to check answer lines indent

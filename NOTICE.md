@@ -3,6 +3,7 @@
   <details open>
   <summary>2026-12-01</summary>
 
+  - Narrow terminals keep the active preload step visible until the session is ready
   - Shorter workspace instructions and tool descriptions reduce how much Ollama reads during preload
   - Opening a terminal during a matching login preload shares the work and shows how long you have been waiting
   - Tool calls say so: each one shows as Tool · name · what it works on, and the Done line names the tools used

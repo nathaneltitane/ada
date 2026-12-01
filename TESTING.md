@@ -1,0 +1,147 @@
+# ADA test results
+
+## December 1, 2026
+
+The revised workspace prompt reduced average preload time from **86.42 to 78.67 seconds** in four alternating trials. In the paired coding test after preload, the revised prompt read fewer tokens and produced the same correct edit, but took **195.31 seconds versus 187.27 seconds**. The results support a preload improvement. One pair of coding runs cannot establish a general speed difference.
+
+### Test conditions
+
+Intel NUC 8, Core i7-8809G, 32 GB RAM, Radeon RX Vega M GH with 4 GB VRAM, local Ollama with Vulkan and the `ada` model based on Qwen3 Coder 30B. The observed resident model used a 32,768-token context with a reported 32% CPU and 68% GPU split. No GPU setting was changed for the comparisons.
+
+The automated suite used throwaway configuration and data directories. Live CLI runs used temporary trusted workspaces, separate sessions and a configured Bubblewrap check. The three prompt variants were the original at `feab4e5`, an experimental shorter version, and the revision committed in `73f0c8e` with the worked example and explicit project-discovery instruction. The experimental version skipped project discovery in benchmark E.
+
+### Preload with resident weights
+
+Each trial prefixed the system text with a fresh identifier to force prompt evaluation. The order below is execution order. Ollama reported only three or four cached tokens per request. Wall time includes client waiting, while prompt evaluation and setup come from Ollama.
+
+| Prompt | Elapsed (s) | Prompt tokens | Cached tokens | Prompt evaluation (s) | Setup (ms) |
+| --- | --- | --- | --- | --- | --- |
+| Original | 84.26 | 3580 | 3 | 84.098 | 2.17 |
+| Revised | 77.96 | 3226 | 4 | 77.744 | 5.40 |
+| Revised | 79.37 | 3222 | 3 | 79.188 | 3.37 |
+| Original | 88.58 | 3579 | 3 | 88.472 | 5.31 |
+
+Earlier exploratory fresh-prefix trials took 64.31 and 63.55 s with the original, 57.37 and 57.25 s with the first compact version, and 91.44 and 95.70 s with the revision. The latter trials overlapped separate model work. Use the alternating trials above to compare prompts. The matching preloads immediately before the final coding pair took 2.07 and 2.63 s respectively with the prefix already cached.
+
+### Coding benchmark E
+
+The fixture’s `average([2, 4, 6])` test failed before each run. ADA had to correct the denominator in `package/calculator.py`, run the specifically requested `verify unit`, and report the result. Every run below made only the one-line correction, passed the named check and passed both tests in an independent rerun. Every trace read the implementation and test, edited the implementation, and ended with `verify unit`. All except the first compact run also called `project` first.
+
+| Prompt | Wall (s) | Passes | Tools | Input tokens¹ | Cached¹ | Output tokens | Prompt eval (s) | Generation (s) | Tools (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Original | 96.32 | 6 | 5 | 24077 | 19710 | 437 | 35.66 | 59.55 | 0.15 |
+| First compact | 132.56 | 5 | 4 | 17457 | 13660 | 412 | 80.99 | 51.04 | 0.12 |
+| Revised | 287.69 | 6 | 5 | 21962 | 17939 | 450 | 105.85 | 149.66 | 0.18 |
+| Original after matching preload | 187.27 | 6 | 5 | 24077 | 19710 | 437 | 42.14 | 144.56 | 0.2 |
+| Revised after matching preload | 195.31 | 6 | 5 | 21927 | 17912 | 457 | 40.63 | 154.13 | 0.23 |
+
+¹ Input and cached counts are summed across passes. All five runs finished normally with zero truncations and zero pruning events. In the final pair the revised prompt saved 2,150 input tokens (8.9%) and 1.51 s of prompt evaluation. It generated 20 more tokens and spent 9.57 s longer generating output.
+
+### Conversation and tool routing
+
+Each standalone shortcut used zero model passes and zero tools. The first two asked what to test. The third answered with ADA’s capabilities. Times include CLI startup.
+
+| Prompt variant | `test` (s) | `teest` (s) | “What can you do?” (s) |
+| --- | --- | --- | --- |
+| Original | 0.19 | 0.19 | 0.23 |
+| First compact | 0.19 | 0.19 | 0.18 |
+| Revised | 0.26 | 0.27 | 0.27 |
+| Original after matching preload | 0.18 | 0.19 | 0.18 |
+| Revised after matching preload | 0.16 | 0.14 | 0.15 |
+
+The model-routed sequence started with “Why do autumn leaves change color?”, resumed with “Could you check this for me?”, then explicitly requested the configured `syntax_fixture` check. Expected behavior was a direct answer, clarification, then one successful named check. Tool lists below show only calls made during that turn.
+
+| Prompt | Turn | Wall (s) | Passes | Output tokens | Calls | Routing |
+| --- | --- | --- | --- | --- | --- | --- |
+| Original | General question | 59.34 | 2 | 155 | project | FAILED |
+| Original | Vague follow-up | 57.79 | 3 | 173 | list, read | FAILED |
+| Original | Named check | 202.73 | 2 | 113 | verify | Passed |
+| First compact | General question | 20.09 | 1 | 60 | none | Passed |
+| First compact | Vague follow-up | 8.03 | 1 | 22 | none | Passed |
+| First compact | Named check | 28.92 | 2 | 56 | verify | Passed |
+| Revised | General question | 25.52 | 1 | 70 | none | Passed |
+| Revised | Vague follow-up | 18.33 | 1 | 52 | none | Passed |
+| Revised | Named check | 38.76 | 2 | 98 | verify | Passed |
+
+The original answered the general question with a workspace overview and inspected files on the vague follow-up. Both compact variants answered the question, asked for clarification and ran the explicit check. These are observed prompts with one model.
+
+### Preload coordination and terminal display
+
+The regression starts a login preload, opens a separate interactive process while inference is running, and checks the terminal status. The matching session joins the existing request. A same-profile directory change sends no request. Changing context sends a fresh request. A second test exercises leader failure, follower recovery, different workspace suffixes and an independent later launch. A follower in a different directory shares the prefix without adopting the first directory’s exact token count.
+
+The initial integration test failed because a deliberately blocked, single-threaded mock server also serialized the second process’s automatic context lookup. Setting a fixed context in this fixture isolated the contention under test. Both focused tests then passed. The terminal test checks elapsed status, the blank line, eight-space indentation and the dot-separated timing fields beneath Ready.
+
+The installed 80-column terminal exposed a separate display failure. The processes shared the preload, but the header shortened the status to the tail of “seconds elapsed”. That run displayed a 97.0 s wait and 72.7 s of prompt evaluation. Giving the active step priority over the session ID fixed it. Regression checks cover 28 and 80 columns.
+
+In the repeated installed probe, two workspaces with matching profiles used one live preload. The login process took 78.5 s. The terminal showed “Waiting for existing preload”, elapsed seconds, then the output below. The probe verified the faded color (ANSI 256-color index 237), the shared result, cleanup of the coordination file and clean process exit.
+
+```text
+[  i  ] Ready.
+
+        Shared preload · 78.4 seconds · model setup 0.0 seconds · prompt evaluation 78.4 seconds
+```
+
+### Historical startup, installer and routing regressions
+
+| Observation | Result and action |
+| --- | --- |
+| Cold terminal after small-model smoke | 68.7 s to Ready. The journal measured 7.78 s runner startup and 64.93 s for 3,299 uncached prompt tokens on different timing boundaries. |
+| Queued directory change | 55.1 s elapsed. An earlier preload evaluated its prompt for 54.42 s. The directory change reused 3,293 of 3,299 tokens and evaluated six in 0.38 s. Commit `d17db07` removed the redundant call. A matching directory change redrew in 0.013 s. |
+| Login and terminal profiles in the old trace | The terminal fixture disabled memory and used 16 tools. The installed workspace used 17 with memory enabled. Sharing requires matching instructions and tools. |
+| Terminal wrapper | Earlier resident launches reached Ready in 1.2 and 1.0 s, with 0.4 s directory changes. The draft survived pseudo-terminal resize. Idle polling dropped from three to two requests per 16 s in successive probes. Window-manager move behavior remains unverified. |
+| Routing before `2779f12` | Standalone `test` and the capabilities question called project (79.77 and 24.04 s). `teest` asked for clarification (5.97 s). After the fix the three standalone probes took at most 0.13 s in that run with zero tools. |
+| Named check before `2779f12` | Benchmark E failed after 110.43 s. Two shell attempts, no edit, no named verification, and the independent suite still failed. Direct verification failed the broken fixture and passed the corrected one. The checkout fix passed E in 94.75 and 93.53 s. |
+| Installed prompt migration | The previous installed prompt passed E in 175.65 s after a redirected shell attempt. The migrated default passed in 90.97 s. Each independent suite passed. The revised installer migrated the prior bundled prompt in a throwaway home and retained a custom prompt with the new default saved beside it. |
+| Immediate preload | Fresh installs and upgrades start the service when the user manager is available. The fallback enables the next-login preload. The local installer reported successful service start after the revised prompt upgrade, and the installed prompt matched the bundle byte for byte. |
+| Placement | Journal entries showed 25/49 and 27/49 layers offloaded on different loads. Timing, cache state and hardware load varied. A controlled GPU comparison is still open. |
+
+### Smoke and automated testing
+
+The smoke gate requires a fresh file token returned by a real read call. A correct guess without that call fails. Each column below represents a separate single-attempt local run.
+
+| Model | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| qwen2.5:1.5b | Fail | Pass | Fail | Fail | Fail |
+| qwen2.5:1.5b, focused prompt | Fail | Fail | Fail | Fail | Fail |
+| qwen3.5:4b | Pass | Pass | Pass | Pass | Pass |
+
+The small model repeatedly guessed the content without a tool call. The replacement smoke model passed five of five. A separate CI installer failure returned HTTP 618 before smoke could run. Pinning the official Ollama archive and checking server readiness fixed that failure. [CI run 46692182620](https://github.com/nathaneltitane/ada/actions/runs/46692182620)
+
+| Revision | Local suite | Additional evidence |
+| --- | --- | --- |
+| `5192a29` | 308 tests, one skip | Earlier routing and install fixes |
+| `2779f12` and prompt migration | 310 tests, one skip | Checkout and installed benchmark E passed |
+| `feab4e5` shared preload and Ready layout | 311 tests, one skip, zero failures, 76.83 s | [GitHub Tests run 46727736606](https://github.com/nathaneltitane/ada/actions/runs/46727736606) passed |
+| `73f0c8e` revised prompt and migration | 311 tests, one skip, zero failures, 74.82 s | Bundled and built-in text matched. Upgrade preserved a custom prompt. |
+
+The final suite including the narrow-terminal regression ran 312 tests in 75.95 s with one skip and zero failures.
+
+The Tests workflow passed on `2cf75f3`, which contains `73f0c8e` plus a website update. [GitHub Tests run 46732598627](https://github.com/nathaneltitane/ada/actions/runs/46732598627)
+
+### Earlier live benchmark records
+
+The November 29 runs used earlier ADA revisions. Their timings provide historical context. The linked JSON files also contain per-pass totals, answers, validation flags and individual endurance steps.
+
+| Scenario | First run (s) | Second run (s) |
+| --- | --- | --- |
+| A, initial request | 343.79 | 342.51 |
+| B, same model resident | 1.09 | 1.23 |
+| C, Git status | 120.62 | 66.84 |
+| D, project discovery | 470.75 | 632.48 |
+| E, development task | 641.34 | 876.13 |
+
+The recorded F endurance checks and the scenario-specific success criteria are in the archives. G was outside the December 1 comparison. [November 29 first run](benchmarks/results/live-20261129-222050.json) · [November 29 second run](benchmarks/results/live-20261129-233526.json)
+
+### Reproducing the checks
+
+Run the local suite from the repository root in an isolated configuration and data directory. The mock Ollama server needs loopback access.
+
+```bash
+directory_test="$(mktemp -d)"
+ADA_CONFIGURATION_DIRECTORY="$directory_test/configuration" \
+ADA_DATA_DIRECTORY="$directory_test/data" \
+PYTHONPATH=source PYTHONDONTWRITEBYTECODE=1 \
+python3 -m unittest discover -s source/testing
+```
+
+The benchmark utility provides `offline`, `smoke --model qwen3.5:4b` and `live --model ada` scenarios. Historical offline and live reports retain their original inputs and measurements, including scenarios outside this prompt comparison. [Benchmark utility](benchmarks/benchmark.py) · [Archived benchmark reports](benchmarks/results/)

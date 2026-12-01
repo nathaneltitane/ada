@@ -135,7 +135,17 @@ def header_print(model: str, root: str, id_session: str, is_color: bool, text_st
 	# use to print the session line across the terminal, a status stands in for the path until it is final
 
 	width = shutil.get_terminal_size().columns
-	text_line = header_build(f"ADA {__version__}{SEPARATOR_VALUES}{model}{SEPARATOR_VALUES}", text_status or root, id_session, width, is_color)
+	text_information = f"ADA {__version__}{SEPARATOR_VALUES}{model}{SEPARATOR_VALUES}"
+	text_line = header_build(text_information, text_status or root, id_session, width, is_color)
+	if text_status and text_status not in text_line:
+
+		# keep the current step visible ahead of the session id
+
+		room = max(0, width - len(BRACKET_LEFT) - len(BRACKET_RIGHT))
+		text_visible = text_status if len(text_status) <= room else text_status[:max(0, room - 1)] + MARKER_CUT
+		text_line = (BRACKET_LEFT + text_visible + BRACKET_RIGHT)[:width]
+		if is_color:
+			text_line = f"\033[{COLOR_MARKER}m{text_line}\033[0m"
 	text_clear = "\r\033[K" if sys.stdout.isatty() else ""
 	sys.stdout.write(text_clear + text_line + ("\n\n" if is_final else ""))
 	sys.stdout.flush()
