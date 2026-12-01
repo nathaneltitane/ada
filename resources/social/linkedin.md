@@ -3,7 +3,8 @@
 ADA is a coding assistant for the terminal that runs with Ollama on your
 own machine. Open it in a project to ask a question or ask for a change:
 it can read the code, edit files and run the tests, with a local model
-and no account or cloud service in between.
+and no subscription, account or cloud service in between. ADA sizes its
+work to your model, so it runs well on low to mid tier hardware.
 
 Approval rules decide what ADA may do on its own, project commands run in
 a Bubblewrap sandbox, and every change can be reviewed as a full diff

@@ -4,10 +4,11 @@
 
 [//]: # (overview | lavender | OVERVIEW)
 
-Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a model on your machine.
+Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.
 
 - **Work in your terminal.** Ask about an unfamiliar file or work through a change in the same session.
-- **Run with Ollama.** Pick an installed model and use your local Ollama server.
+- **Run a local model.** Pick a model installed in Ollama. No subscription, no account and no cloud service in between.
+- **Run on the hardware you have.** ADA sizes its work to your model, so it runs well on low to mid tier computers.
 - **Stay in control.** Set approval rules for your workspace and review actions that ask for permission.
 
 ## Install
