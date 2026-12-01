@@ -4247,6 +4247,34 @@ bash ada/install.sh</code></pre>
 
 				}
 
+				function orbit_contains ( point ) {
+
+					// use to check point on orbit
+
+					// orbit ellipse
+
+					const configuration = configuration_cloud ;
+					const scale_vertical = Math.max ( height_view * configuration.scale_vertical_minimum, Math.min ( width_view * configuration.scale_horizontal, height_view * configuration.scale_vertical_maximum ) ) ;
+					const scale_horizontal = width_view * configuration.scale_horizontal ;
+					const offset_x = ( point.x - width_view / 2 ) / scale_horizontal ;
+					const offset_y = ( point.y - height_view / 2 ) / scale_vertical ;
+
+					return Math.hypot ( offset_x, offset_y ) <= 1 ;
+
+				}
+
+				function touch_move ( event ) {
+
+					// use to hold page while turning
+
+					// orbit drag
+
+					if ( drag && event.cancelable ) {
+						event.preventDefault ( ) ;
+					}
+
+				}
+
 				function pointer_down ( event ) {
 
 					// use to start drag
@@ -4257,9 +4285,17 @@ bash ada/install.sh</code></pre>
 						return ;
 					}
 
+					// touch off the orbit scrolls the page
+
+					const point = pointer_locate ( event ) ;
+
+					if ( event.pointerType === 'touch' && ! orbit_contains ( point ) ) {
+						return ;
+					}
+
 					// begin drag
 
-					drag = pointer_locate ( event ) ;
+					drag = point ;
 					velocity_yaw = 0 ;
 					element_landing.style.cursor = 'grabbing' ;
 					element_landing.setPointerCapture ( event.pointerId ) ;
@@ -4547,6 +4583,7 @@ bash ada/install.sh</code></pre>
 					element_landing.removeEventListener ( 'pointerup', pointer_up ) ;
 					element_landing.removeEventListener ( 'pointercancel', pointer_up ) ;
 					element_landing.removeEventListener ( 'pointerleave', pointer_leave ) ;
+					element_landing.removeEventListener ( 'touchmove', touch_move ) ;
 					element_landing.removeEventListener ( 'animationend', layout_update ) ;
 					document.removeEventListener ( 'visibilitychange', handler_frame ) ;
 					preference_motion.removeEventListener ( 'change', handler_frame ) ;
@@ -4595,6 +4632,7 @@ bash ada/install.sh</code></pre>
 				element_landing.addEventListener ( 'pointerup', pointer_up ) ;
 				element_landing.addEventListener ( 'pointercancel', pointer_up ) ;
 				element_landing.addEventListener ( 'pointerleave', pointer_leave ) ;
+				element_landing.addEventListener ( 'touchmove', touch_move, { passive: false } ) ;
 
 				// settled content
 
