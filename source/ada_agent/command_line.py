@@ -1074,7 +1074,7 @@ def main(argv: list[str] | None = None) -> int:
 				header_show(f"{text_wait}{SEPARATOR_VALUES}{text_elapsed} elapsed", False)
 		except KeyboardInterrupt:
 			header_show()
-			interface.information_show("Loading skipped: the first answer may take longer.")
+			interface.information_show("Preload continues in the background: the first answer may wait for it.")
 			if is_spaced:
 				interface.line_space()
 			return

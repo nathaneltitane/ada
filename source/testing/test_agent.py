@@ -1,4 +1,4 @@
-import json, os, unittest
+import json, os, time, unittest
 from helpers import *  # noqa
 from ada_agent.agent import Agent, text_clip, question_asks, MESSAGE_PRELOAD
 from ada_agent.statistics import Statistics
@@ -443,6 +443,37 @@ class AgentLoopTests(unittest.TestCase):
 			server_mock.close()
 			self.assertEqual(len(server_mock.requests), 1)
 			self.assertEqual(result["text"], "Is there something you would like me to look at?")
+
+	def test_late_preload_keeps_newer_measurements(self):
+
+		# use to check a preload finishing after a request leaves its counts alone
+
+		import threading
+		released = threading.Event()
+		def chunks_late():
+
+			released.wait(10)
+			yield from chunks_text("", count_prompt=19000, count_generated=1)
+
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_late(), chunks_text("hi", count_prompt=20000, count_generated=2)], is_parallel=True)
+			environment.configuration["host"] = server_mock.url
+			agent = Agent(environment.configuration, environment.tools, environment.policy, StubInterface(), "SYSTEM PROMPT")
+			result_preload = {}
+			thread = threading.Thread(target=lambda: result_preload.update(timings=agent.preload()[1]))
+			thread.start()
+			time_end = time.monotonic() + 10
+			while not server_mock.requests and time.monotonic() < time_end:
+				time.sleep(0.05)
+			agent.turn_run("hello")
+			measure_latest = agent.context.measure_latest
+			released.set()
+			thread.join(10)
+			server_mock.close()
+			self.assertEqual(result_preload["timings"]["prompt_eval_count"], 19000)
+			self.assertEqual(agent.prompt_previous, 20000)
+			self.assertIs(agent.context.measure_latest, measure_latest)
+			self.assertEqual(agent.context.measure_latest[2], 20000)
 
 	def test_preload_and_passes_calibrate_counts(self):
 

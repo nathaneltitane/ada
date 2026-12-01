@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 from typing import Callable
 
@@ -263,6 +264,11 @@ class Agent:
 		# prompt tokens of the previous pass
 
 		self.prompt_previous = 0
+
+		# passes sent so far, so a late preload never overwrites them
+
+		self.passes_started = 0
+		self.lock_measure = threading.Lock()
 		self.context = ContextManager(configuration["context"], configuration["output"], configuration["prune_at"], configuration["prune_to"], self.definitions)
 		self.context.root = os.path.realpath(tools.workspace.root) if tools else ""
 		self.last_turn: Statistics | None = None
@@ -299,6 +305,7 @@ class Agent:
 		# use to load the model and cache the instructions
 
 		time_started = time.monotonic()
+		passes_before = self.passes_started
 		messages_base = self._messages_head() if self.system else [MESSAGE_PRELOAD]
 
 		def request() -> dict:
@@ -306,12 +313,13 @@ class Agent:
 			return self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)[1]
 
 		chunk_final = preload_share(self.preload_profile(), self.workspace_line, request, waiting)
-		if self.system:
+		with self.lock_measure:
 
-			# the exact size of the instructions calibrates counts
+			# the exact size of the instructions calibrates counts, unless a request already measured newer ones
 
-			self.prompt_previous = int(chunk_final.get("prompt_eval_count") or 0)
-			self.context.measure_record(messages_base, self.definitions, self.prompt_previous)
+			if self.system and self.passes_started == passes_before:
+				self.prompt_previous = int(chunk_final.get("prompt_eval_count") or 0)
+				self.context.measure_record(messages_base, self.definitions, self.prompt_previous)
 		return time.monotonic() - time_started, chunk_final
 
 	def note_add(self, text: str, **fields) -> None:
@@ -560,6 +568,8 @@ class Agent:
 		# use to send one pass and keep its counts
 
 		estimate_sent = self.context.tokens_count(messages_full, definitions)
+		with self.lock_measure:
+			self.passes_started += 1
 		message, chunk_final = self.chat(self.configuration, messages_full, definitions, self.interface.stream, getattr(self.interface, "thinking_stream", None))
 		turn.inference_add(chunk_final, bytes_count(messages_full, definitions))
 		count_measured = int(chunk_final.get("prompt_eval_count") or 0)
@@ -725,6 +735,8 @@ class Agent:
 
 		# the helper's work counts toward this turn
 
+		with self.lock_measure:
+			self.passes_started += 1
 		result = helper.turn_run(prompt.strip())
 		turn.statistics_merge(result["statistics"])
 		self.prompt_previous = 0

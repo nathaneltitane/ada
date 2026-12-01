@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
@@ -105,9 +105,9 @@ def environment_protect(environment, paths_relative: list) -> None:
 
 class MockOllama:
 
-	def __init__(self, script, parameters="", models=None):
+	def __init__(self, script, parameters="", models=None, is_parallel=False):
 
-		# use to script chat replies, models answer the tags list
+		# use to script chat replies, models answer the tags list, parallel answers overlapping requests together
 
 		self.script, self.requests = list(script), []
 		self.parameters, self.shows = parameters, []
@@ -171,7 +171,7 @@ class MockOllama:
 					self.wfile.write((json.dumps(chunk) + "\n").encode())
 					self.wfile.flush()
 
-		self.server = HTTPServer(("127.0.0.1", 0), Handler)
+		self.server = (ThreadingHTTPServer if is_parallel else HTTPServer)(("127.0.0.1", 0), Handler)
 		self.url = f"http://127.0.0.1:{self.server.server_port}"
 		threading.Thread(target=self.server.serve_forever, daemon=True).start()
 

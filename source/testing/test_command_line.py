@@ -453,6 +453,75 @@ class CommandLineTests(unittest.TestCase):
 			self.assertTrue(line.endswith("─ [ 20261127-180902-demo-bcccf6 ]"))
 		self.assertIn("· …", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 70, False))
 
+	def test_preload_interrupt_keeps_the_prompt(self):
+
+		# use to check Ctrl+C during an owned or shared preload stops only the wait
+
+		import pty, select, signal, threading
+		for is_shared in (False, True):
+			with self.subTest(is_shared=is_shared):
+				released = threading.Event()
+				def chunks_held():
+
+					released.wait(30)
+					yield from chunks_text("", count_prompt=10, count_generated=1)
+
+				with Environment({".ada/configuration.json": '{"context": 32768}'}) as environment:
+					server_mock = MockOllama([chunks_held(), chunks_text("pong", count_prompt=20, count_generated=1)])
+					configuration = {"roots": [environment.directory_root], "host": server_mock.url, "color": "never", "context": 32768, "preload_seconds": 30}
+					with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+						json.dump(configuration, handle)
+					environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, "COLUMNS": "200"}
+					login = None
+					if is_shared:
+						login = subprocess.Popen([sys.executable, ADA, "--preload", "-w", environment.directory_workspace], env=environment_variables, stdout=subprocess.PIPE)
+						time_end = time.monotonic() + 10
+						while not server_mock.requests and time.monotonic() < time_end:
+							time.sleep(0.05)
+					descriptor_primary, descriptor_secondary = pty.openpty()
+					process = subprocess.Popen([sys.executable, ADA, "-w", environment.directory_workspace], stdin=descriptor_secondary, stdout=descriptor_secondary, stderr=descriptor_secondary, env=environment_variables)
+					os.close(descriptor_secondary)
+					text_output = ""
+
+					def output_until(text_wanted: str) -> None:
+						nonlocal text_output
+						time_end = time.monotonic() + 30
+						while text_wanted not in text_output and time.monotonic() < time_end:
+							if select.select([descriptor_primary], [], [], 0.25)[0]:
+								try:
+									text_output += os.read(descriptor_primary, 65536).decode(errors="replace")
+								except OSError:
+									return
+
+					output_until("Waiting for existing preload" if is_shared else "Waiting for Ollama preload")
+					process.send_signal(signal.SIGINT)
+					output_until("Preload continues in the background")
+					os.write(descriptor_primary, b"ping\n")
+
+					# the request waits behind the held preload
+
+					time.sleep(1.5)
+					self.assertEqual(len(server_mock.requests), 1)
+					self.assertIsNone(process.poll())
+					if login:
+						self.assertIsNone(login.poll())
+					released.set()
+					output_until("pong")
+					os.write(descriptor_primary, b"/exit\n")
+					process.wait(timeout=30)
+					if login:
+						login.communicate(timeout=30)
+						self.assertEqual(login.returncode, 0)
+					os.close(descriptor_primary)
+					server_mock.close()
+					self.assertIn("Preload continues in the background: the first answer may wait for it.", text_output)
+					self.assertNotIn("Loading skipped", text_output)
+					self.assertNotIn("Traceback", text_output)
+					self.assertIn("pong", text_output)
+					self.assertEqual(len(server_mock.requests), 2)
+					self.assertEqual(server_mock.requests[0]["options"]["num_predict"], 1)
+					self.assertEqual(server_mock.requests[1]["messages"][-1]["content"], "ping")
+
 	def test_narrow_terminal_keeps_preload_status(self):
 
 		import io
