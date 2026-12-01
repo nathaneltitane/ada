@@ -15,6 +15,7 @@
   - An explicitly named configured check stays in the edit-and-check workflow when the model tries a Python test through shell
   - Upgrades refresh the previous bundled system prompt when its contents still match the original
   - The CI smoke check uses a tool-capable model to read a fresh token from a file
+  - Changing folders skips a new warmup when the model and shared instructions stay the same
   - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
 
   </details>

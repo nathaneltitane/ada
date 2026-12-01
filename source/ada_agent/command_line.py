@@ -1092,12 +1092,22 @@ def main(argv: list[str] | None = None) -> int:
 		except errors_open as error:
 			interface.message_show("error", str(error))
 			return
+		configuration_next, _, _, _, agent_next = result_open
+		preload_changed = (
+			agent.system != agent_next.system or agent.definitions != agent_next.definitions
+			or any(configuration[key] != configuration_next[key] for key in
+				   ("host", "model", "context", "threads", "think", "keep_alive"))
+		)
 		session_persist()
 		configuration, workspace, system_source, interface, agent = result_open
 		session = store.session_create(workspace.root, configuration["model"])
-		# blank line follows the response
 
-		model_preload(workspace.root, is_spaced=False)
+		# keep a folder change independent of ollama when the prompt prefix is the same
+
+		if preload_changed:
+			model_preload(workspace.root, is_spaced=False)
+		else:
+			header_print(configuration["model"], workspace.root, session["id"], interface.color)
 
 	def request_run(text: str) -> dict | None:
 

@@ -206,8 +206,8 @@ class CommandLineTests(unittest.TestCase):
 		# use to check the countdown is drawn in the session line and replaced when ready
 
 		import pty, select
-		with Environment() as environment:
-			server_mock = MockOllama([chunks_text("", count_prompt=10, count_generated=1)])
+		with Environment({"other/.ada/configuration.json": '{"context": 4096}', "same/readme.txt": "same settings"}) as environment:
+			server_mock = MockOllama([chunks_text("", count_prompt=10, count_generated=1)] * 2)
 			configuration = {"roots": [environment.directory_root], "host": server_mock.url, "color": "never"}
 			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
 				json.dump(configuration, handle)
@@ -220,12 +220,21 @@ class CommandLineTests(unittest.TestCase):
 			while "Ready:" not in text_output and time.monotonic() < time_end:
 				if select.select([descriptor_primary], [], [], 0.5)[0]:
 					text_output += os.read(descriptor_primary, 65536).decode(errors="replace")
+			os.write(descriptor_primary, b"/cd same\n/cd ../other\n")
+			time_end = time.monotonic() + 30
+			while text_output.count("Ready:") < 2 and time.monotonic() < time_end:
+				if select.select([descriptor_primary], [], [], 0.5)[0]:
+					text_output += os.read(descriptor_primary, 65536).decode(errors="replace")
 			os.write(descriptor_primary, b"/exit\n")
 			process.wait(timeout=30)
 			os.close(descriptor_primary)
 			server_mock.close()
 			self.assertIn("loading and reading instructions · 30 seconds", text_output)
-			self.assertIn("Ready:", text_output)
+			self.assertEqual(text_output.count("Ready:"), 2)
+			self.assertIn(os.path.join(environment.directory_workspace, "same"), text_output)
+			self.assertEqual(len(server_mock.requests), 2)
+			self.assertEqual(server_mock.requests[-1]["options"]["num_ctx"], 4096)
+			self.assertTrue(server_mock.requests[-1]["messages"][-1]["content"].endswith("/other"))
 			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready:"))
 			self.assertGreater(index_final, text_output.index("loading and reading instructions"))
 			self.assertNotIn("[  i  ] Loading", text_output)

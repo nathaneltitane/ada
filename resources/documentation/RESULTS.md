@@ -57,6 +57,12 @@ Benchmark E took 110.43 seconds. ADA read the implementation and its tests and d
 - The installed launcher passed all three standalone conversation probes. It also completed benchmark E in 175.65 seconds with the previous bundled prompt active. ADA rejected an attempted shell test in favor of the requested `unit` check, fixed the one-line defect, and reran the named check successfully. Both independent tests passed.
 - With `qwen2.5:1.5b`, four of five single-attempt smoke runs guessed file contents without calling `read`. Adding a smoke-specific system prompt alone produced five further guesses. With the same focused prompt and `qwen3.5:4b`, all five runs made a real `read` call, returned the new token, and refused the unknown model. The workflow now uses that model.
 
+### Warmup and folder changes
+
+The Ollama journal for the cold-start window records 7.78 seconds to start the runner and 64.93 seconds to evaluate 3,299 uncached prompt tokens. The terminal measured 68.7 seconds to Ready. The server and terminal timings use different intervals.
+
+One folder change took 55.1 seconds while another preload evaluated 2,992 tokens. The folder-change request itself reused 3,293 of 3,299 tokens and evaluated the remaining six in 0.38 seconds. A directory change now skips inference when the model, shared instructions, tool schemas, and runner settings match. If they change, ADA still warms the new profile. Ordinary launch and the installer preload still warm the model.
+
 ## Still open
 - Named-check selection has been verified on benchmark E. Other project configurations and check runners still need broader live coverage.
 - Speed on this machine is set by prompt evaluation. Shorter tool output and fewer re-reads matter more than any change to ADA's own code.
