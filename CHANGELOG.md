@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-01
+- Quieter Done line: the summary after each request is indented without a marker and drawn in the faded color, the same as the empty part of the panel bars
 - Questions wait for you: an answer that ends in a question to you ends the request, and nothing runs beside it
 - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
 

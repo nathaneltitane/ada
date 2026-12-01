@@ -186,7 +186,7 @@ generated tokens, load / prompt-eval / generation / tool / approval-wait / model
 bytes per token, truncated results, pruning events. The session block is left out while it matches the last request. Waiting for the
 model is the time outside inference, tools and approvals, mostly a request queued behind another one (Ollama runs one at a time).
 
-After each request the Done line gives the same figures in short, dot separated, values in grey when color is on:
+After each request the Done line gives the same figures in short, dot separated, indented without a marker and faded when color is on:
 `Done · 47.2 seconds · 10 tokens out · inference 1.3 seconds · waiting for the model 45.9 seconds · 3.1 bytes per token`. The wait
 shows from 1 second on.
 

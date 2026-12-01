@@ -451,6 +451,14 @@ class Terminal:
 		self.block_space()
 		print(message_format(kind, text, self.color), file=stream or sys.stderr, flush=True)
 
+	def summary_show(self, text: str) -> None:
+
+		# use to print the closing summary of a request, faded and indented without a marker
+
+		self.stream_end()
+		self.block_space()
+		print(INDENT + self._color(COLOR_FADED, text), file=sys.stderr, flush=True)
+
 	def information_show(self, text: str) -> None:
 
 		# use to print an information note
@@ -1116,7 +1124,7 @@ def main(argv: list[str] | None = None) -> int:
 			rate_bytes = statistics.bytes_compute()
 			if rate_bytes is not None:
 				list_items.append(f"{rate_bytes:.1f} bytes per token")
-			interface.information_show("Done" + "".join(SEPARATOR_VALUES + interface._color(COLOR_FADED, text_item) for text_item in list_items))
+			interface.summary_show("Done" + "".join(SEPARATOR_VALUES + text_item for text_item in list_items))
 		return result
 
 	if arguments.prompt is not None:

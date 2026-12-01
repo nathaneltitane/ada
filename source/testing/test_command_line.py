@@ -306,6 +306,8 @@ class CommandLineTests(unittest.TestCase):
 
 		# use to check chat sends no tools
 
+		from ada_agent.messages import INDENT
+
 		with Environment() as environment:
 			server_mock = MockOllama([chunks_text("hello"), chunks_text("moved")])
 			result = ada_run(environment, ["--chat", "-w", "/nowhere-ada"], stdin="hi\n/help\ncd ..\n/sessions\n/statistics\n/exit\n", server_mock=server_mock)
@@ -323,7 +325,8 @@ class CommandLineTests(unittest.TestCase):
 			self.assertNotIn("/cd", result.stdout)
 			self.assertIn("-chat-", result.stdout)
 			self.assertNotIn("Tool calls", result.stdout)
-			self.assertIn("[  i  ] Done · ", result.stderr)
+			self.assertIn("\n" + INDENT + "Done · ", result.stderr)
+			self.assertNotIn("[  i  ] Done", result.stderr)
 			self.assertNotIn("tools", result.stderr)
 
 	def test_think_flag(self):
