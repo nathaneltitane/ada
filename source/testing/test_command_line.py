@@ -186,6 +186,20 @@ class CommandLineTests(unittest.TestCase):
 			self.assertIn("Ollama not reachable", result.stderr)
 			self.assertNotIn("Traceback", result.stderr)
 
+	def test_unload_frees_the_model(self):
+
+		# use to check /unload asks Ollama to drop the model and reports a failure
+
+		with Environment() as environment:
+			server_mock = MockOllama([(200, {"model": "qwen3-coder:30b", "done": True, "done_reason": "unload"}), (500, {"error": "busy"})], models=["qwen3-coder:30b"])
+			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/unload\n/unload\n/exit\n", server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn("Model unloaded: qwen3-coder:30b. The next request loads it again.", result.stdout)
+			self.assertIn("did not confirm it.", result.stderr)
+			self.assertEqual(server_mock.requests[0], {"model": "qwen3-coder:30b", "keep_alive": 0})
+			self.assertNotIn("Traceback", result.stderr)
+
 	def test_interactive_slash_commands(self):
 
 		# use to check interactive slash commands

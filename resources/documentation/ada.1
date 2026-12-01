@@ -256,6 +256,10 @@ Show the model and the installed ones, or set the model for this session.
 A model that is not installed is refused, and so is one given with
 .BR \-\-model .
 .TP
+.B /unload
+Free the memory the model takes in Ollama, on the processor and the card.
+The next request loads it again, so its first answer takes longer.
+.TP
 .B /configuration
 Show the settings, file locations and the instructions read.
 .B /config

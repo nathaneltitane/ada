@@ -1547,7 +1547,7 @@
 							],
 							[
 								[ '/help', 'all commands' ],
-								[ '/cd', 'switch directory' ],
+								[ '/unload', 'free model memory' ],
 								[ '/context', 'context occupancy' ],
 								[ '/resume', 'resume session' ],
 								[ '/sessions', 'list sessions' ],
@@ -2085,6 +2085,13 @@
 							} else if ( name_command === '/model' ) {
 
 								entry_add ( 'i', '' ).textContent = 'Model: ada' + separator + 'Qwen3-Coder' + separator + '30B-A3B' + separator + 'Q4_K_M' ;
+
+							} else if ( name_command === '/unload' ) {
+
+								entry_add ( 'i', '' ).textContent = 'Model unloaded: ada. The next request loads it again.' ;
+
+								count_tokens_cache = 0 ;
+								bar_draw ( ) ;
 
 							} else if ( name_command === '/statistics' ) {
 

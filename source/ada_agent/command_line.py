@@ -44,6 +44,7 @@ HELP = """/help            show this help
 /sessions        list the sessions of this directory
 /resume [id]     resume the latest or a given session
 /model [model]   show or set the model for this session
+/unload          free the model's memory, the next request loads it again
 /configuration   settings and file locations, also /config
 /memory [topic]  show the memory index, or edit a topic in your editor
 /exit            end the session"""
@@ -1314,6 +1315,16 @@ def main(argv: list[str] | None = None) -> int:
 					else:
 						text_installed = f"\nInstalled: {', '.join(names_installed) or 'none'}" if names_installed is not None else ""
 						print(f"Model: {configuration['model']}{text_installed}")
+				elif command == "/unload":
+					if module_ollama.model_unload(configuration):
+
+						# nothing stays cached once the model is gone
+
+						with agent.lock_measure:
+							agent.prompt_previous = 0
+						interface.message_show("success", f"Model unloaded: {configuration['model']}. The next request loads it again.", sys.stdout)
+					else:
+						interface.message_show("error", f"Model not unloaded: Ollama at {configuration['host']} did not confirm it.")
 				elif command == "/memory" and not arguments.chat:
 					if text_rest:
 						memory_edit(text_rest, interface)

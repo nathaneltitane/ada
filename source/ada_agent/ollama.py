@@ -199,6 +199,23 @@ def models_list(configuration: dict) -> list[str] | None:
 		connection.close()
 	return sorted(str(entry_model.get("name") or "") for entry_model in information_tags.get("models") or [] if isinstance(entry_model, dict))
 
+def model_unload(configuration: dict) -> bool:
+
+	# use to free the model's memory, false when Ollama did not answer
+
+	url_parsed = urllib.parse.urlparse(configuration["host"])
+	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
+	connection = class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=60)
+	try:
+		connection.request("POST", "/api/generate", json.dumps({"model": configuration["model"], "keep_alive": 0}), {"Content-Type": "application/json"})
+		response = connection.getresponse()
+		response.read(1_000_000)
+		return response.status == 200
+	except (OSError, http.client.HTTPException):
+		return False
+	finally:
+		connection.close()
+
 def model_find(name: str, names_installed: list[str]) -> str | None:
 
 	# use to match a model name, a missing tag means latest
