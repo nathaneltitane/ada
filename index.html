@@ -563,6 +563,21 @@
 				animation: reveal-footer 0.75s ease 0.75s forwards;
 			}
 
+			/* backdrop under the footer */
+
+			.footer-backdrop {
+				position: fixed;
+				left: 0px;
+				right: 0px;
+				bottom: 0px;
+				height: 90px;
+				background: #303030;
+				pointer-events: none;
+				z-index: 19;
+				transform: translateY(120px);
+				animation: reveal-footer 0.75s ease 0.75s forwards;
+			}
+
 			/* footer slide in */
 
 			@keyframes reveal-footer {
@@ -2510,6 +2525,8 @@ bash ada/install.sh</code></pre>
 				<p>Version // 2026-12-01<br>2026 - <a href="https://github.com/nathaneltitane">N Λ T H Λ N E L</a> - <a href="https://github.com/nathaneltitane/ada/issues">Submit bug reports or feature requests</a></p>
 			</div>
 		</footer>
+
+		<div class="footer-backdrop" aria-hidden="true"></div>
 
 		<nav id="footer" aria-label="Sections">
 			<div class="footer-border"></div>
