@@ -52,6 +52,11 @@ Benchmark E took 110.43 seconds. ADA read the implementation and its tests and d
 - `test`, `teest`, and “What can you do?” each returned a one-sentence reply with zero tool calls in both live runs. Each took 0.13 seconds or less from the launcher.
 - Benchmark E passed twice, in 94.75 and 93.53 seconds. Each run made the one-line edit, called `verify unit`, and reported success after six model passes and five tool calls. An independent run passed both fixture tests each time.
 
+### Installed launcher and smoke follow-up
+
+- The installed launcher passed all three standalone conversation probes. It also completed benchmark E in 175.65 seconds with the previous bundled prompt active. ADA rejected an attempted shell test in favor of the requested `unit` check, fixed the one-line defect, and reran the named check successfully. Both independent tests passed.
+- With `qwen2.5:1.5b`, four of five single-attempt smoke runs guessed file contents without calling `read`. Adding a smoke-specific system prompt alone produced five further guesses. With the same focused prompt and `qwen3.5:4b`, all five runs made a real `read` call, returned the new token, and refused the unknown model. The workflow now uses that model.
+
 ## Still open
 - Named-check selection has been verified on benchmark E. Other project configurations and check runners still need broader live coverage.
 - Speed on this machine is set by prompt evaluation. Shorter tool output and fewer re-reads matter more than any change to ADA's own code.

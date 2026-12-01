@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, json, os, shutil, subprocess, sys, tempfile, time
+import argparse, json, os, secrets, shutil, subprocess, sys, tempfile, time
 
 
 # help text
@@ -291,7 +291,7 @@ def benchmark_smoke(arguments):
 
 	# check one real tool call end to end
 
-	text_token = "marigold-" + str(int(time.time()) % 100000)
+	text_token = "marigold-" + secrets.token_hex(4)
 	checks = {}
 	with tempfile.TemporaryDirectory() as directory_temporary:
 		directory_temporary = os.path.realpath(directory_temporary)
@@ -304,7 +304,8 @@ def benchmark_smoke(arguments):
 
 		# small context for a small model, lenient so a near path such as /tmp/token.txt still reads
 
-		settings = {"model": arguments.model, "roots": [directory_temporary], "context": 8192, "output": 512, "temperature": 0, "color": "never", "memory": False, "mode": "lenient"}
+		settings = {"model": arguments.model, "roots": [directory_temporary], "context": 8192, "output": 512, "temperature": 0, "color": "never", "memory": False, "mode": "lenient",
+					"system": "This is a file-read test. Your first action must be a read tool call using the requested relative path. After the tool returns, copy the file contents into your answer."}
 		with open(os.path.join(directory_configuration, "configuration.json"), "w") as handle:
 			json.dump(settings, handle)
 		environment_process = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(directory_temporary, "data")}

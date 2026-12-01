@@ -35,8 +35,8 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     env:
-      # small enough for a runner, steady with tools
-      NAME_MODEL: qwen2.5:1.5b
+      # small tool-capable model for the end-to-end read check
+      NAME_MODEL: qwen3.5:4b
     steps:
     - uses: actions/checkout@v4
 
