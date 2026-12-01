@@ -205,46 +205,61 @@ class CommandLineTests(unittest.TestCase):
 
 		# use to check elapsed preload progress and the available timings
 
-		import pty, select
+		import pty, select, threading
+		started, joined = threading.Event(), threading.Event()
+		def chunks_login():
+
+			started.set()
+			joined.wait(10)
+			yield from chunks_text("", count_prompt=10, count_generated=1)
+
 		def chunks_delayed():
 
 			time.sleep(1.3)
 			yield from chunks_text("", count_prompt=10, count_generated=1, load_duration=100_000_000, prompt_eval_duration=400_000_000)
 
 		with Environment({"other/.ada/configuration.json": '{"context": 4096}', "same/readme.txt": "same settings"}) as environment:
-			server_mock = MockOllama([chunks_delayed(), chunks_text("", count_prompt=10, count_generated=1)])
-			configuration = {"roots": [environment.directory_root], "host": server_mock.url, "color": "never", "preload_seconds": 30}
+			server_mock = MockOllama([chunks_login(), chunks_delayed()])
+			configuration = {"roots": [environment.directory_root], "host": server_mock.url, "color": "never", "context": 8192, "preload_seconds": 30}
 			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
 				json.dump(configuration, handle)
 			environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, "COLUMNS": "200"}
+			login = subprocess.Popen([sys.executable, ADA, "--preload", "-w", environment.directory_workspace], env=environment_variables, stdout=subprocess.PIPE)
+			self.assertTrue(started.wait(10))
 			descriptor_primary, descriptor_secondary = pty.openpty()
 			process = subprocess.Popen([sys.executable, ADA, "-w", environment.directory_workspace], stdin=descriptor_secondary, stdout=descriptor_secondary, stderr=descriptor_secondary, env=environment_variables)
 			os.close(descriptor_secondary)
 			text_output = ""
 			time_end = time.monotonic() + 30
-			while "Ready:" not in text_output and time.monotonic() < time_end:
+			while "Ready." not in text_output and time.monotonic() < time_end:
 				if select.select([descriptor_primary], [], [], 0.5)[0]:
 					text_output += os.read(descriptor_primary, 65536).decode(errors="replace")
+				if "Waiting for existing preload" in text_output:
+					joined.set()
+			login.communicate(timeout=10)
+			self.assertEqual(login.returncode, 0)
 			os.write(descriptor_primary, b"/cd same\n/cd ../other\n")
 			time_end = time.monotonic() + 30
-			while text_output.count("Ready:") < 2 and time.monotonic() < time_end:
+			while "prompt evaluation 0.4 seconds" not in text_output and time.monotonic() < time_end:
 				if select.select([descriptor_primary], [], [], 0.5)[0]:
 					text_output += os.read(descriptor_primary, 65536).decode(errors="replace")
 			os.write(descriptor_primary, b"/exit\n")
 			process.wait(timeout=30)
 			os.close(descriptor_primary)
 			server_mock.close()
+			self.assertIn("Shared preload · ", text_output)
+			self.assertIn("Waiting for existing preload · ", text_output)
 			self.assertIn("Workspace and startup instructions ready · requesting Ollama preload", text_output)
 			self.assertRegex(text_output, r"Waiting for Ollama preload · [1-9][0-9]* seconds? elapsed")
-			self.assertIn("Ollama reported model setup 0.1 s, prompt evaluation 0.4 s.", text_output)
+			self.assertRegex(text_output, r"Ready\.\r?\n\r?\n {8}Preload · [\d.]+ seconds · model setup 0\.1 seconds · prompt evaluation 0\.4 seconds")
 			self.assertNotIn("any moment now", text_output)
 			self.assertNotIn("30 seconds", text_output)
-			self.assertEqual(text_output.count("Ready:"), 2)
+			self.assertEqual(text_output.count("Ready."), 2)
 			self.assertIn(os.path.join(environment.directory_workspace, "same"), text_output)
 			self.assertEqual(len(server_mock.requests), 2)
 			self.assertEqual(server_mock.requests[-1]["options"]["num_ctx"], 4096)
 			self.assertTrue(server_mock.requests[-1]["messages"][-1]["content"].endswith("/other"))
-			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready:"))
+			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready."))
 			self.assertGreater(index_final, text_output.index("requesting Ollama preload"))
 			self.assertNotIn("[  i  ] Loading", text_output)
 

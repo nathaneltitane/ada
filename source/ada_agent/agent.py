@@ -13,6 +13,7 @@ from . import ollama as module_ollama
 from .context import ContextManager, head_count, messages_repair
 from .messages import detail_format
 from .permissions import ALLOW, ASK, DENY, Policy
+from .preload import preload_share
 from .statistics import Statistics
 from .tools import TOOLS_HELPER, Tools
 
@@ -286,13 +287,25 @@ class Agent:
 
 		return self._messages_head() + self.messages
 
-	def preload(self) -> tuple[float, dict]:
+	def preload_profile(self) -> list:
+
+		# the workspace suffix follows the shared instructions and tools
+
+		settings = [self.configuration.get(key) for key in ("host", "model", "context", "temperature", "threads", "think", "keep_alive")]
+		return [settings, self.system, self.definitions]
+
+	def preload(self, waiting: Callable[[bool], None] = lambda value: None) -> tuple[float, dict]:
 
 		# use to load the model and cache the instructions
 
 		time_started = time.monotonic()
 		messages_base = self._messages_head() if self.system else [MESSAGE_PRELOAD]
-		_, chunk_final = self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)
+
+		def request() -> dict:
+
+			return self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)[1]
+
+		chunk_final = preload_share(self.preload_profile(), self.workspace_line, request, waiting)
 		if self.system:
 
 			# the exact size of the instructions calibrates counts

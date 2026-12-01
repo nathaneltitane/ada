@@ -1039,13 +1039,14 @@ def main(argv: list[str] | None = None) -> int:
 			return
 		result_preload: dict = {}
 		event_finished = threading.Event()
+		event_shared = threading.Event()
 
 		def preload_run() -> None:
 
 			# use to preload in the background
 
 			try:
-				result_preload["seconds"], result_preload["timings"] = agent.preload()
+				result_preload["seconds"], result_preload["timings"] = agent.preload(lambda busy: event_shared.set() if busy else event_shared.clear())
 			except Exception as error:
 				result_preload["error"] = error
 			event_finished.set()
@@ -1059,7 +1060,8 @@ def main(argv: list[str] | None = None) -> int:
 			while not event_finished.wait(1):
 				seconds_elapsed = int(time.monotonic() - time_started)
 				text_elapsed = count_build(seconds_elapsed, "second", "seconds")
-				header_show(f"Waiting for Ollama preload{SEPARATOR_VALUES}{text_elapsed} elapsed", False)
+				text_wait = "Waiting for existing preload" if event_shared.is_set() else "Waiting for Ollama preload"
+				header_show(f"{text_wait}{SEPARATOR_VALUES}{text_elapsed} elapsed", False)
 		except KeyboardInterrupt:
 			header_show()
 			interface.information_show("Loading skipped: the first answer may take longer.")
@@ -1078,16 +1080,15 @@ def main(argv: list[str] | None = None) -> int:
 			if is_spaced:
 				interface.line_space()
 			return
-		text_result = f"Ready: {result_preload['seconds']:.1f} seconds."
+		interface.information_show("Ready.")
 		timings = result_preload["timings"]
 		parts_timing = [
-			f"{label} {nanoseconds / 1_000_000_000:.1f} s"
+			f"{label} {nanoseconds / 1_000_000_000:.1f} seconds"
 			for key, label in (("load_duration", "model setup"), ("prompt_eval_duration", "prompt evaluation"))
 			if isinstance(nanoseconds := timings.get(key), (int, float))
 		]
-		if parts_timing:
-			text_result += " Ollama reported " + ", ".join(parts_timing) + "."
-		interface.information_show(text_result)
+		label_preload = "Shared preload" if timings.get("shared") else "Preload"
+		interface.summary_show(SEPARATOR_VALUES.join([label_preload, f"{result_preload['seconds']:.1f} seconds", *parts_timing]))
 		if is_spaced:
 			interface.line_space()
 
@@ -1102,12 +1103,8 @@ def main(argv: list[str] | None = None) -> int:
 		except errors_open as error:
 			interface.message_show("error", str(error))
 			return
-		configuration_next, _, _, _, agent_next = result_open
-		preload_changed = (
-			agent.system != agent_next.system or agent.definitions != agent_next.definitions
-			or any(configuration[key] != configuration_next[key] for key in
-				   ("host", "model", "context", "threads", "think", "keep_alive"))
-		)
+		agent_next = result_open[-1]
+		preload_changed = agent.preload_profile() != agent_next.preload_profile()
 		session_persist()
 		configuration, workspace, system_source, interface, agent = result_open
 		session = store.session_create(workspace.root, configuration["model"])
