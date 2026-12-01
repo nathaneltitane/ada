@@ -200,11 +200,6 @@ directory_logs="${directory_share}/logs"
 directory_cache="${directory_share}/cache"
 directory_configuration="${directory_home}/.config/ada"
 directory_memory="${directory_configuration}/${name_memory}"
-state_configuration_existing="false"
-if [ -f "${directory_configuration}/configuration.json" ]
-then
-	state_configuration_existing="${state_true}"
-fi
 directory_service="${directory_home}/.config/systemd/user"
 directory_target="${directory_service}/${name_target}"
 directory_manual="${directory_home}/.local/share/man/man1"
@@ -484,11 +479,6 @@ service_start () {
 	fi
 
 	step_run "${name_systemctl}" --user daemon-reload || return
-
-	if [ "${state_configuration_existing}" != "${state_true}" ]
-	then
-		return 0
-	fi
 
 	step_run "${name_systemctl}" --user start --no-block "${name_service}" || return
 
