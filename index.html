@@ -820,6 +820,16 @@
 				text-overflow: ellipsis;
 			}
 
+			/* terminal ticker kept three cells wide */
+
+			.terminal-ticker {
+				display: inline-block;
+				width: 3ch;
+				overflow: hidden;
+				white-space: nowrap;
+				vertical-align: bottom;
+			}
+
 			/* terminal banner */
 
 			.terminal-banner {
@@ -1310,8 +1320,11 @@
 						const version_terminal = terminal.dataset.version ;
 						const separator = ' · ' ;
 						const path_workspace = '/home/user/project' ;
-						const frames_spinner = [ '⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏' ] ;
-						const glyph_idle = '⠿' ;
+						const frames_work = [ '⣀⣤⣶', '⣤⣶⣿', '⣶⣿⣶', '⣿⣶⣤', '⣶⣤⣀', '⣤⣀⣤' ] ;
+						const frames_wait = [ '⣇⣀⣀', '⣸⣀⣀', '⣀⣇⣀', '⣀⣸⣀', '⣀⣀⣇', '⣀⣀⣸', '⣀⣀⣇', '⣀⣸⣀', '⣀⣇⣀', '⣸⣀⣀' ] ;
+						const milliseconds_frame = 250 ;
+						const label_loading = 'Loading model' ;
+						const label_coding = 'Coding with model' ;
 						const is_still = window.matchMedia ( '(prefers-reduced-motion: reduce)' ).matches ;
 
 						const rows_help = [
@@ -1352,8 +1365,10 @@
 						let time_start = Date.now ( ) ;
 						let state_loaded = false ;
 						let count_session = 0 ;
-						let timer_spinner = null ;
-						let span_spinner = null ;
+						let state_working = false ;
+						let index_frame = 0 ;
+						let span_ticker = null ;
+						let span_label = null ;
 						let panel_status = null ;
 						let span_typed = null ;
 						let entry_prompt = null ;
@@ -1462,16 +1477,31 @@
 
 						function panel_fill ( panel, rows, width_label, width_value ) {
 
-							// bracketed rows with the value pushed right
+							// framed rows with the value pushed right, frame glyphs as in the wrapper
 
 							panel.replaceChildren ( ) ;
 
-							for ( const [ label, value ] of rows ) {
+							for ( const [ index_row, [ label, value ] ] of rows.entries ( ) ) {
+
+								let frame_left = '⎢' ;
+								let frame_right = '⎥' ;
+
+								if ( index_row === 0 ) {
+
+									frame_left = '⎡' ;
+									frame_right = '⎤' ;
+
+								} else if ( index_row === rows.length - 1 ) {
+
+									frame_left = '⎣' ;
+									frame_right = '⎦' ;
+
+								}
 
 								panel.append (
-									span_make ( '[ ', 'terminal-mark' ),
+									span_make ( frame_left + ' ', 'terminal-mark' ),
 									span_make ( label.padEnd ( width_label ) + value.padStart ( width_value ) ),
-									span_make ( ' ]', 'terminal-mark' ),
+									span_make ( ' ' + frame_right, 'terminal-mark' ),
 									'\n'
 								) ;
 
@@ -1543,27 +1573,27 @@
 
 						}
 
-						function spinner_set ( is_busy ) {
+						function working_set ( is_working ) {
 
-							// turn the title glyph while working
+							// wave while the model works, sliding bar while it waits
 
-							clearInterval ( timer_spinner ) ;
+							state_working = is_working ;
 
-							span_spinner.textContent = glyph_idle ;
+						}
 
-							if ( is_busy && ! is_still ) {
+						function ticker_step ( ) {
 
-								let index_frame = 0 ;
+							// next ticker frame, always running like the wrapper's
 
-								timer_spinner = setInterval ( ( ) => {
+							const frames = state_working ? frames_work : frames_wait ;
 
-									span_spinner.textContent = frames_spinner [ index_frame ] ;
+							if ( span_ticker ) {
 
-									index_frame = ( index_frame + 1 ) % frames_spinner.length ;
-
-								}, 80 ) ;
+								span_ticker.textContent = frames [ index_frame % frames.length ] ;
 
 							}
+
+							index_frame += 1 ;
 
 						}
 
@@ -1641,13 +1671,13 @@
 
 							const time_answer = Date.now ( ) ;
 
-							spinner_set ( true ) ;
+							working_set ( true ) ;
 
 							await wait ( run, pause_random ( 1800, 2600 ) ) ;
 
 							await stream ( run, entry_add ( '', '' ), lines, 150 ) ;
 
-							spinner_set ( false ) ;
+							working_set ( false ) ;
 
 							// time taken, as long as a real reply when motion is reduced
 
@@ -1747,13 +1777,13 @@
 
 							// title, banner and the session line counting down
 
-							span_spinner = span_make ( glyph_idle, 'terminal-mark' ) ;
+							span_ticker = span_make ( frames_wait [ 0 ], 'terminal-mark terminal-ticker' ) ;
 
-							rule_add ( 'Coding with model', 'ada', span_spinner ) ;
+							span_label = rule_add ( label_loading, 'ada', span_ticker ) ;
 
 							banner_add ( ) ;
 
-							spinner_set ( true ) ;
+							working_set ( true ) ;
 
 							const id_session = session_id ( ) ;
 							const span_session = rule_add ( '', id_session ) ;
@@ -1770,9 +1800,11 @@
 
 							state_loaded = true ;
 
+							span_label.textContent = label_coding ;
+
 							status_draw ( ) ;
 
-							spinner_set ( false ) ;
+							working_set ( false ) ;
 
 							entry_add ( 'i', '' ).textContent = 'Ready: 2.4 seconds.' ;
 
@@ -1895,9 +1927,15 @@
 
 						button_replay.addEventListener ( 'click', play_safe ) ;
 
-						// session clock
+						// session clock and ticker
 
 						setInterval ( status_draw, 1000 ) ;
+
+						if ( ! is_still ) {
+
+							setInterval ( ticker_step, milliseconds_frame ) ;
+
+						}
 
 						// play once the terminal comes into view
 
