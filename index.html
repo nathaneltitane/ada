@@ -2030,16 +2030,22 @@
 
 							working_set ( false ) ;
 
+							// uneven turn values
+
+							const count_tokens_out = count_tokens + Math.round ( pause_random ( - 4, 4 ) ) ;
+							const bytes_token = pause_random ( 2.9, 3.3 ).toFixed ( 1 ) ;
+
 							// cache holds exchange
 
-							count_tokens_cache += count_tokens + 12 ;
+							count_tokens_cache += count_tokens_out + 12 ;
 							bar_draw ( ) ;
 
 							// reply time taken
 
-							const seconds = ( state_still ? 2 + count_tokens / 6 : ( Date.now ( ) - time_answer ) / 1000 ).toFixed ( 1 ) ;
+							const seconds_total = state_still ? 2 + count_tokens_out / 6 + pause_random ( - 0.4, 0.4 ) : ( Date.now ( ) - time_answer ) / 1000 ;
+							const seconds_inference = Math.max ( 0.1, seconds_total - pause_random ( 0.1, 0.3 ) ) ;
 
-							entry_add ( 'i', 'terminal-dim' ).textContent = [ 'Done', seconds + ' seconds', '1 pass', '0 tools', count_tokens + ' tokens out', 'inference ' + seconds + ' seconds', 'tools 0.0 seconds', 'approvals 0.0 seconds', '3.1 bytes per token' ].join ( separator ) ;
+							entry_add ( 'i', 'terminal-dim' ).textContent = [ 'Done', seconds_total.toFixed ( 1 ) + ' seconds', '1 pass', '0 tools', count_tokens_out + ' tokens out', 'inference ' + seconds_inference.toFixed ( 1 ) + ' seconds', 'tools 0.0 seconds', 'approvals 0.0 seconds', bytes_token + ' bytes per token' ].join ( separator ) ;
 
 						}
 
@@ -2124,7 +2130,7 @@
 
 						}
 
-						async function demo_play ( ) {
+						async function demonstration_play ( ) {
 
 							// use to play demonstration
 
@@ -2206,11 +2212,11 @@
 
 						}
 
-						function demo_start ( ) {
+						function demonstration_start ( ) {
 
 							// use to start demonstration
 
-							demo_play ( ).catch ( ( ) => { } ) ;
+							demonstration_play ( ).catch ( ( ) => { } ) ;
 
 						}
 
@@ -2299,7 +2305,7 @@
 
 						} ) ;
 
-						button_replay.addEventListener ( 'click', demo_start ) ;
+						button_replay.addEventListener ( 'click', demonstration_start ) ;
 
 						// clock and ticker
 
@@ -2323,7 +2329,7 @@
 
 								observer.disconnect ( ) ;
 
-								demo_start ( ) ;
+								demonstration_start ( ) ;
 
 							}
 
