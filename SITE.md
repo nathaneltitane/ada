@@ -1,8 +1,8 @@
 # Site
 
-## Meet ADA
+## Meet
 
-[//]: # (introduction | lavender | MEET ADA)
+[//]: # (introduction | pink | Meet ADA)
 
 Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.
 
@@ -14,7 +14,7 @@ Try it below: type a request or watch the session play.
 
 ## Overview
 
-[//]: # (overview | lavender | OVERVIEW)
+[//]: # (overview | cyan | Overview)
 
 ADA works in your terminal, the text window you already use for your projects. You talk to it like you would to a colleague, and keep going in the same conversation.
 
@@ -26,15 +26,45 @@ You stay in charge. ADA asks before it does something you haven't allowed, and y
 
 ## Hardware
 
-[//]: # (hardware | lavender | HARDWARE)
+[//]: # (hardware | orange | Hardware)
 
 No NVIDIA, no problem: ADA runs through [Vulkan](https://www.vulkan.org) on a 2018 AMD chip with 4 GB of graphics memory. [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, but they are not a must to get work done with local models. Through Vulkan, [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics: it runs on any graphics card.
 
 **No NVIDIA card · no cloud · no subscription · runs on what you have.**
 
+## Privacy
+
+[//]: # (privacy | yellow | Privacy)
+
+ADA runs on your computer and talks only to the [Ollama](https://ollama.com) server you set, which runs on the same computer by default. It has no account, no telemetry and no cloud service.
+
+**Your code stays with you.** Your prompts, your files and the model's answers never leave your system. Sessions, statistics and memory are saved in your settings folder, and only you can read them.
+
+**Web access is off by default.** Fetching pages and searching only work after you turn on `web`, and every request asks you first. ADA reaches only public websites. Your local network and Ollama can't be reached from the web tools.
+
+**Secrets stay hidden.** SSH and cloud keys, `.env` files, credentials and tokens can't be read by ADA's tools, and they're hidden inside the sandbox.
+
+## Safety
+
+[//]: # (safety | red | Safety)
+
+ADA works on your project without putting the rest of your system at risk.
+
+**Commands run in a sandbox.** [Bubblewrap](https://github.com/containers/bubblewrap) runs each command without network access, without your home folder and with a clean environment. The project folder can be read but not changed unless you approve a run that can write. Memory, process count and run time are limited. If Bubblewrap is missing, ADA won't run commands at all.
+
+**Your settings stay untouched.** Shell startup files, autostart entries and ADA's own settings can be read but never changed.
+
+**Nothing is deleted.** Removal commands are always refused. Files that ADA removes go to the [trash](https://specifications.freedesktop.org/trash/latest/), so you can get them back.
+
+**You approve what matters.** Edits, writable runs and anything that discards changes all ask you first. The edit you approve is the edit that gets made: if the file changed in the meantime, ADA refuses it. A project folder's settings can only make the rules stricter. Text from the model, a file or a web page never counts as permission.
+
+**Know the limits.** Anything an approved command can read in your project, it can see. Check each command before you approve it, and read a cloned project's [AGENTS.md](https://agents.md) before you trust its folder.
+
+Read the [security model](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/SECURITY.md) for the full list of boundaries and known limitations.
+
 ## Tested
 
-[//]: # (tested | lavender | TESTED)
+[//]: # (tested | blue | Tested)
 
 ADA is built and tested every day on a small computer from 2018 with 4 GB of graphics memory. The model does not fit on the graphics card, so Ollama splits it between the card and the processor, and ADA still finishes real work.
 
@@ -72,7 +102,7 @@ The model itself, on that computer with the current build.
 
 ## Install
 
-[//]: # (install | lavender | INSTALL)
+[//]: # (install | violet | Install)
 
 You’ll need Python 3.10 or newer, Git and [Ollama](https://ollama.com) on a Linux based system. Start Ollama with a model installed. Add [Bubblewrap](https://github.com/containers/bubblewrap) so ADA can run project commands in a sandbox.
 
@@ -93,7 +123,7 @@ The installer adds ADA and its manual to your home directory and keeps your exis
 
 ## Use
 
-[//]: # (use | lavender | USE)
+[//]: # (use | lavender | Use)
 
 Open a terminal in your project folder and start ADA. If ADA asks whether you trust the folder, review the path before continuing.
 
@@ -111,7 +141,7 @@ Type `/help` in ADA, open the manual with `man ada`, or read the [usage guide](h
 
 ## Features
 
-[//]: # (features | lavender | FEATURES)
+[//]: # (features | tan | Features)
 
 Explore code, make changes and pick up where you left off.
 
@@ -119,7 +149,7 @@ Explore code, make changes and pick up where you left off.
 
 ## News
 
-[//]: # (news | lavender | NEWS)
+[//]: # (news | green | News)
 
 Read the latest changes to ADA.
 
@@ -129,7 +159,7 @@ Read the latest changes to ADA.
 
 ## Credits
 
-[//]: # (credits | lavender | CREDITS)
+[//]: # (credits | none | Credits)
 
 ADA is written in [Python](https://www.python.org), uses [Ollama](https://ollama.com) and runs project commands in a [Bubblewrap](https://github.com/containers/bubblewrap) sandbox.
 
