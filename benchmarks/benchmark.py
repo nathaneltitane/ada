@@ -302,9 +302,9 @@ def benchmark_smoke(arguments):
 		with open(os.path.join(directory_workspace, "token.txt"), "w") as handle:
 			handle.write(text_token + "\n")
 
-		# small context for a small model
+		# small context for a small model, lenient so a near path such as /tmp/token.txt still reads
 
-		settings = {"model": arguments.model, "roots": [directory_temporary], "context": 8192, "output": 512, "temperature": 0, "color": "never", "memory": False}
+		settings = {"model": arguments.model, "roots": [directory_temporary], "context": 8192, "output": 512, "temperature": 0, "color": "never", "memory": False, "mode": "lenient"}
 		with open(os.path.join(directory_configuration, "configuration.json"), "w") as handle:
 			json.dump(settings, handle)
 		environment_process = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": directory_configuration, "ADA_DATA_DIRECTORY": os.path.join(directory_temporary, "data")}

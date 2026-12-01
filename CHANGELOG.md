@@ -9,7 +9,8 @@
   takes `--mode` too. Instructions alone did not hold with qwen3-coder 30b ("hello there", "how are you?" and "what can you do?" answered
   and then called project in every probe, wherever the rule stood), so strict mode also matches a whole message of small talk
   (`WORDS_SMALL_TALK`, `PATTERN_SMALL_TALK`), adds the rule to it as a note and drops any tool call beside the answer. The tools stay in the
-  request so the cached prompt holds. The rule itself follows the first line of the instructions, where it weighed most.
+  request so the cached prompt holds. The rule itself follows the first line of the instructions, where it weighed most. The CI smoke
+  check runs lenient, since its small model asks for `/tmp/token.txt`.
 - Mapping shown as it happens: from 1 second on, `Mapping <folder> · <files> files · <seconds> seconds` is redrawn on one line
   (`MapProgress`, every `SECONDS_PROGRESS` 0.25 seconds) and stays as `Mapped …` once done. A missing path with a dropped leading dot
   (`/local/share` for `.local/share`) is named in the hint.
