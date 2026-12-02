@@ -937,25 +937,6 @@
 
 			.terminal-rule .terminal-start {
 				min-width: 0;
-				overflow: hidden;
-				text-overflow: clip;
-				position: relative;
-			}
-
-			.terminal-rule .terminal-rule-text {
-				display: inline-block;
-				max-width: 100%;
-				overflow: hidden;
-				white-space: nowrap;
-				vertical-align: bottom;
-			}
-
-			.terminal-rule .terminal-rule-text::after {
-				content: '...';
-				position: absolute;
-				right: 0;
-				padding-left: .5ch;
-				background: #232627;
 			}
 
 			/* demo name stays visible beside the ticker */
@@ -1135,6 +1116,27 @@
 			@container (max-width: 600px) {
 				.terminal-status {
 					display: none;
+				}
+
+				.terminal-rule .terminal-start {
+					overflow: hidden;
+					position: relative;
+				}
+
+				.terminal-rule .terminal-rule-text {
+					display: inline-block;
+					max-width: 100%;
+					overflow: hidden;
+					white-space: nowrap;
+					vertical-align: bottom;
+				}
+
+				.terminal-rule .terminal-rule-text::after {
+					content: '...';
+					position: absolute;
+					right: 0;
+					padding-left: .5ch;
+					background: #232627;
 				}
 
 				.terminal-end .terminal-rule-value {
