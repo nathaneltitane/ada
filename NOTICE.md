@@ -1,6 +1,20 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-02</summary>
+
+  - The installer adds missing requirements (Bubblewrap, curl, Git and Python) through the system package manager, then asks you to run it again as your user
+  - Add --ollama to install Ollama with its official installer when it is missing
+  - Add --model to download the default model when Ollama does not have it yet
+  - Without Ollama the installer stops and names --ollama, and without the model it warns and names --model
+  - Bubblewrap is now required instead of optional
+  - Uninstalling installs a missing gio first instead of stopping with an error
+  - A dry run lists the requirements, Ollama and model it would install
+  - Upgrades keep your edited system prompt and save the new default beside it
+
+  </details>
+
+  <details>
   <summary>2026-12-01</summary>
 
   - Narrow terminals keep the active preload step visible until the session is ready
