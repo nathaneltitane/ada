@@ -104,7 +104,7 @@ The model itself, on that computer with the current build.
 
 [//]: # (install | violet | Install)
 
-You’ll need Python 3.10 or newer, Git and [Ollama](https://ollama.com) on a Linux based system. Start Ollama with a model installed. Add [Bubblewrap](https://github.com/containers/bubblewrap) so ADA can run project commands in a sandbox.
+You’ll need Python 3.10 or newer, Git, [Bubblewrap](https://github.com/containers/bubblewrap) and [Ollama](https://ollama.com) on a Linux based system. The installer adds missing requirements, and can set up Ollama and its default model for you.
 
 [Download a release](https://github.com/nathaneltitane/ada/releases) and run the installer from the unpacked folder.
 
@@ -117,6 +117,12 @@ Or clone the repository and run the installer.
 ```
 git clone https://github.com/nathaneltitane/ada.git
 bash ada/install.sh
+```
+
+Add `--ollama` to install Ollama and `--model` to download the default model.
+
+```
+bash install.sh --ollama --model
 ```
 
 The installer adds ADA and its manual to your home directory and keeps your existing settings. See the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details) for upgrades and removal.
