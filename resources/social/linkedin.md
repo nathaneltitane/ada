@@ -12,4 +12,4 @@ a Bubblewrap sandbox, and every change can be reviewed as a full diff
 before it lands. Sessions pick up where they left off, and long builds
 and tests keep running in the background while the work goes on.
 
-**YOUR CODE, YOUR MACHINE.**
+**YOUR CODE · YOUR MACHINE**
