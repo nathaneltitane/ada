@@ -936,8 +936,26 @@
 			/* terminal rule text */
 
 			.terminal-rule .terminal-start {
+				min-width: 0;
 				overflow: hidden;
-				text-overflow: ellipsis;
+				text-overflow: clip;
+				position: relative;
+			}
+
+			.terminal-rule .terminal-rule-text {
+				display: inline-block;
+				max-width: 100%;
+				overflow: hidden;
+				white-space: nowrap;
+				vertical-align: bottom;
+			}
+
+			.terminal-rule .terminal-rule-text::after {
+				content: '...';
+				position: absolute;
+				right: 0;
+				padding-left: .5ch;
+				background: #232627;
 			}
 
 			/* demo name stays visible beside the ticker */
