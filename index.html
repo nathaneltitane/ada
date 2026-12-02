@@ -947,6 +947,11 @@
 				margin-inline-end: 1ch;
 			}
 
+			.terminal-ellipsis {
+				display: none;
+				color: #ffffff;
+			}
+
 			/* terminal ticker width */
 
 			.terminal-ticker {
@@ -1114,13 +1119,12 @@
 					display: none;
 				}
 
-				.terminal-end > span {
+				.terminal-end .terminal-rule-value {
 					display: none;
 				}
 
-				.terminal-end::after {
-					content: '[ ... ]';
-					color: #af87ff;
+				.terminal-ellipsis {
+					display: inline;
 				}
 
 				.terminal-screen {
@@ -1807,7 +1811,7 @@
 								const span_end = span_create ( '', 'terminal-end' ) ;
 
 								span_end.title = text_end ;
-								span_end.append ( span_create ( '[ ', 'terminal-mark' ), span_create ( text_end, 'terminal-rule-value' ), span_create ( ' ]', 'terminal-mark' ) ) ;
+								span_end.append ( span_create ( '[ ', 'terminal-mark' ), span_create ( text_end, 'terminal-rule-value' ), span_create ( '...', 'terminal-ellipsis' ), span_create ( ' ]', 'terminal-mark' ) ) ;
 
 								rule.append ( span_end ) ;
 
