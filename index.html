@@ -2535,7 +2535,7 @@
 					<h2 class="section-title">Install</h2>
 				</header>
 
-				<p class="lead">You’ll need Python 3.10 or newer, Git, <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> and <a class="section-link" href="https://ollama.com">Ollama</a> on a Linux based system. Start Ollama with a model installed.</p>
+				<p class="lead">You’ll need Python 3.10 or newer, Git, <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> and <a class="section-link" href="https://ollama.com">Ollama</a> on a Linux based system. The installer adds missing requirements, and can set up Ollama and its default model for you.</p>
 
 				<p class="section-paragraph"><a class="section-link" href="https://github.com/nathaneltitane/ada/releases">Download a release</a> and run the installer from the unpacked folder.</p>
 
@@ -2545,6 +2545,10 @@
 
 				<pre class="terminal"><code class="terminal-code">git clone https://github.com/nathaneltitane/ada.git
 bash ada/install.sh</code></pre>
+
+				<p class="section-paragraph">Add <code class="section-code">--ollama</code> to install Ollama and <code class="section-code">--model</code> to download the default model.</p>
+
+				<pre class="terminal"><code class="terminal-code">bash install.sh --ollama --model</code></pre>
 
 				<p class="section-paragraph">The installer adds ADA and its manual to your home directory and keeps your existing settings. See the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details">install details</a> for upgrades and removal.</p>
 			</section>

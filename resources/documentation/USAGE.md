@@ -238,21 +238,27 @@ More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`,
 
 ```text
 bash install.sh                        # install or upgrade
+bash install.sh --ollama --model       # also install Ollama and download the default model
 bash install.sh --dry-run              # show every step first
 bash install.sh --uninstall            # program to the Trash, settings and sessions kept
 bash install.sh --uninstall --purge    # settings, sessions, logs and backups to the Trash too
 ```
 
 Uninstalling never deletes: everything goes through `gio trash` and can be restored from the Trash.
-Without `gio` it stops with an error instead.
+A missing `gio` is installed first.
 
-The installer is user-level (no root). It backs up an existing install to
+The installer runs as your user. It asks for root only to install missing requirements
+(Bubblewrap, curl, Git, Python) through the system package manager, then asks you to run it again
+as your user. `--ollama` runs the official Ollama installer from https://ollama.com/install.sh,
+which asks for root itself. `--model` downloads the default model from the configuration
+(`qwen3-coder:30b`) when Ollama does not have it yet. Without Ollama the installer stops and names
+`--ollama`; without the model it warns and names `--model`.
+
+It backs up an existing install to
 `~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada`,
 the library to `~/.local/share/ada/library/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing configuration defaults to `~/.config/ada/`,
 and never overwrites existing configuration (a changed default is saved beside yours as `<name>.default`).
-The previous library directory is moved into that backup, so removed modules never linger. Your Bash `ada` function, Ollama and
-models are not touched.
+The previous library directory is moved into that backup, so removed modules never linger. Your Bash `ada` function
+and your models are not touched, and uninstalling leaves Ollama in place.
 
-Requirements: Python 3.10+ (Debian 12 ships 3.11), git, Bubblewrap (`sudo apt install bubblewrap`),
-Ollama. Without Bubblewrap everything works except `shell`/`verify` of external commands, which
-refuse to run (fail closed).
+Requirements: Python 3.10+ (Debian 12 ships 3.11), Git, curl, Bubblewrap and Ollama.

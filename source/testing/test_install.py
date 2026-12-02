@@ -1,4 +1,4 @@
-import os, shutil, subprocess, tempfile, unittest, hashlib
+import os, re, shutil, subprocess, tempfile, unittest, hashlib
 
 from helpers import *  # noqa: F401,F403
 from ada_agent import __version__
@@ -28,13 +28,30 @@ def installer_run(directory_home, *arguments):
 
 	environment_install = {**os.environ, "ADA_INSTALL_HOME": directory_home, "HOME": directory_home, "XDG_DATA_HOME": os.path.join(directory_home, ".local/share"), "GIO_USE_VFS": "local"}
 	environment_install.pop("DBUS_SESSION_BUS_ADDRESS", None)
+
+	# test home commands first
+
+	environment_install["PATH"] = os.pathsep.join([os.path.join(directory_home, ".local/bin"), *path_without_ollama()])
 	return subprocess.run(["bash", os.path.join(ROOT, "install.sh"), *arguments], capture_output=True, text=True, env=environment_install)
 
-def home_make(directory_home):
+def path_without_ollama():
+
+	# use to drop directories holding ollama
+
+	return [directory for directory in os.environ.get("PATH", "").split(os.pathsep) if directory and not os.path.exists(os.path.join(directory, "ollama"))]
+
+def home_make(directory_home, ollama=True):
 
 	# use to prepare a test home
 
 	os.makedirs(os.path.join(directory_home, ".local/bin"))
+
+	# stand-in ollama command
+
+	if ollama:
+		path_ollama = os.path.join(directory_home, ".local/bin/ollama")
+		file_write(path_ollama, "#!/bin/sh\nexit 0\n")
+		os.chmod(path_ollama, 0o755)
 
 	# local frobulator avoids a download
 
@@ -153,6 +170,37 @@ class InstallTests(unittest.TestCase):
 			self.assertFalse(os.path.exists(directory_share))
 			self.assertIn("Purged settings and sessions", result.stdout)
 			self.assertEqual(len(os.listdir(directory_trash)), 7, os.listdir(directory_trash))
+
+	def test_ollama_is_required(self):
+
+		# use to check the missing ollama refusal
+
+		with tempfile.TemporaryDirectory() as directory_home:
+			home_make(directory_home, ollama=False)
+			result = installer_run(directory_home)
+			self.assertEqual(result.returncode, 1, result.stdout)
+			self.assertIn("run again with --ollama", result.stdout)
+			self.assertFalse(os.path.exists(os.path.join(directory_home, ".local/bin/ada")))
+
+			# preview of a pending install passes
+
+			result = installer_run(directory_home, "--dry-run", "--ollama", "--model")
+			self.assertEqual(result.returncode, 0, result.stdout)
+			self.assertIn("Would install Ollama", result.stdout)
+			self.assertIn("Would download when missing", result.stdout)
+
+	def test_help_names_the_default_model(self):
+
+		# use to check help and source agree
+
+		text_settings = file_read(os.path.join(ROOT, "source", "ada_agent", "configuration.py"))
+		name_model = re.search(r'^\s*"model":\s*"([^"]+)"', text_settings, re.MULTILINE).group(1)
+		with tempfile.TemporaryDirectory() as directory_home:
+			home_make(directory_home)
+			result = installer_run(directory_home, "--help")
+			self.assertEqual(result.returncode, 0, result.stdout)
+			self.assertIn(f"[ {name_model} ]", result.stdout)
+			self.assertIn("--ollama", result.stdout)
 
 if __name__ == "__main__":
 	unittest.main()
