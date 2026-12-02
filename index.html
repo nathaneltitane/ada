@@ -962,7 +962,7 @@
 
 			.terminal-name {
 				flex: none;
-				margin-inline-end: 1ch;
+				margin-inline-start: 1ch;
 			}
 
 			.terminal-ellipsis {
@@ -1623,7 +1623,7 @@
 						<button class="terminal-replay" type="button" aria-label="Replay the demonstration" title="Replay">↻</button>
 					</div>
 
-					<div class="terminal-screen" role="log" aria-label="ADA demonstration session" aria-live="off"><div class="terminal-rule terminal-rule-initial"><span class="terminal-name"><span class="terminal-mark">[ </span>ada<span class="terminal-mark"> ]</span></span><span class="terminal-start"><span class="terminal-mark">[ </span><span class="terminal-mark terminal-ticker">⣇⣀⣀</span><span class="terminal-mark"> ] </span><span class="terminal-rule-text">Loading model</span></span><span class="terminal-fill"></span></div></div>
+					<div class="terminal-screen" role="log" aria-label="ADA demonstration session" aria-live="off"><div class="terminal-rule terminal-rule-initial"><span class="terminal-start"><span class="terminal-mark">[ </span><span class="terminal-mark terminal-ticker">⣇⣀⣀</span><span class="terminal-mark"> ] </span><span class="terminal-rule-text">Loading model</span></span><span class="terminal-fill"></span><span class="terminal-name"><span class="terminal-mark">[ </span>ada<span class="terminal-mark"> ]</span></span></div></div>
 
 					<input class="terminal-input" type="text" aria-label="Type a message for the ADA demonstration" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
 				</div>
@@ -1805,15 +1805,13 @@
 							const rule = document.createElement ( 'div' ) ;
 							const span_start = span_create ( '', 'terminal-start' ) ;
 							const span_text = span_create ( text_start, 'terminal-rule-text' ) ;
+							const span_name = span_glyph ? span_create ( '', 'terminal-name' ) : null ;
 
 							rule.className = 'terminal-rule' ;
 
 							if ( span_glyph ) {
 
-								const span_name = span_create ( '', 'terminal-name' ) ;
-
 								span_name.append ( span_create ( '[ ', 'terminal-mark' ), 'ada', span_create ( ' ]', 'terminal-mark' ) ) ;
-								rule.append ( span_name ) ;
 								span_start.append ( span_create ( '[ ', 'terminal-mark' ), span_glyph, span_create ( ' ] ', 'terminal-mark' ), span_text ) ;
 
 							} else {
@@ -1823,6 +1821,12 @@
 							}
 
 							rule.append ( span_start, span_create ( '', 'terminal-fill' ) ) ;
+
+							if ( span_name ) {
+
+								rule.append ( span_name ) ;
+
+							}
 
 							if ( text_end ) {
 
@@ -3130,11 +3134,22 @@ bash ada/install.sh</code></pre>
 
 				const keys_glyphs = [ 'green', 'blue', 'purple', 'yellow', 'cyan', 'red' ] ;
 
-				[ '>_', '$_', '~/', './', '#!', '&&', '||', '::', '<<', '>>', '{}', '()', '[]', '</', '/>', '..', '**', '##', '!!', '\\t', '\\n', '$?', '$!', '$#', '--', '++', 'Ω', 'Δ', 'Σ', 'λ', '@', '¦', '∘', '×', '÷', '¤', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ].forEach ( ( glyph, index ) => {
+				const arrays_glyphs = [
+					[ 'Ω', 'Δ', 'Σ', 'λ', '@', '¦', '~', '·', '⚪', '⚫', '⛬', '×', '÷', '¤', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' ],
+					[ '>_', '$_', '~/', './', '#!', '&&', '||', '::', '<<', '>>', '{}', '()', '[]', '</', '/>', '..', '**', '##', '!!', '\\t', '\\n', '\\b', '\\r', '$?', '$!', '$#', '--', '++' ],
+					[ '[+]', '[-]', '[#]', '{⚪}', '{~}', '{=}', '<|>', '|:|', '(=)', 'I/O', '</>', '<--', '-->', '<<<', '>>>', '^_^', 'o_o', '-_-', '~_~', '>_<', 'o.o', 'O.O' ],
+					[ '🮤', '🮥', '🮦', '🮧', '🮨', '🮩', '🮪', '🮫', '🮬', '🮭', '🮮', '⣽', '⣾', '⣷', '⣯', '⣟', '⡿', '⢿', '⣻' ]
+				] ;
+
+				arrays_glyphs.forEach ( ( array_glyphs, index_array ) => {
 
 					// use to add glyph
 
-					texts_tiles.push ( [ null, `{${ keys_glyphs [ index % keys_glyphs.length ] }}${ glyph }` ] ) ;
+					array_glyphs.forEach ( ( glyph, index_glyph ) => {
+
+						texts_tiles.push ( [ null, `{${ keys_glyphs [ ( index_array + index_glyph ) % keys_glyphs.length ] }}${ glyph }` ] ) ;
+
+					} ) ;
 
 				} ) ;
 
