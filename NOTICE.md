@@ -11,6 +11,7 @@
   - Uninstalling installs a missing gio first instead of stopping with an error
   - A dry run lists the requirements, Ollama and model it would install
   - Upgrades keep your edited system prompt and save the new default beside it
+- Each website footer link has a distinct ASCII icon for its section.
 
   </details>
 

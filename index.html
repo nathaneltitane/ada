@@ -727,14 +727,19 @@
 
 			/* footer button icon */
 
-			.navigation-button .icon {
+			.navigation-glyph {
+				display: block;
+				font-family: 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+				font-size: 21px;
+				line-height: 40px;
+				white-space: pre;
 				transition: transform 0.2s ease;
 			}
 
 			/* hovered or current icon raised */
 
-			.navigation-button:hover .icon,
-			.navigation-button.current .icon {
+			.navigation-button:hover .navigation-glyph,
+			.navigation-button.current .navigation-glyph {
 				transform: translateY(-5px);
 			}
 
@@ -1482,11 +1487,11 @@
 
 			/* footer selection colors */
 
-			#footer .icon {
+			#footer .navigation-glyph {
 				color: #596172;
 			}
 
-			#footer .navigation-button.current .icon {
+			#footer .navigation-button.current .navigation-glyph {
 				color: #5fd7d7;
 			}
 
@@ -2669,18 +2674,18 @@ bash ada/install.sh</code></pre>
 			<div class="footer">
 				<div class="footer-inner">
 					<span class="footer-start" aria-hidden="true"></span>
-					<a class="navigation-button" href="#top"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Home</span></a>
-					<a class="navigation-button" href="#introduction"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Meet</span></a>
-					<a class="navigation-button" href="#overview"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Overview</span></a>
-					<a class="navigation-button" href="#hardware"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Hardware</span></a>
-					<a class="navigation-button" href="#privacy"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Privacy</span></a>
-					<a class="navigation-button" href="#safety"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Safety</span></a>
-					<a class="navigation-button" href="#tested"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Tested</span></a>
-					<a class="navigation-button" href="#install"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Install</span></a>
-					<a class="navigation-button" href="#use"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Use</span></a>
-					<a class="navigation-button" href="#features"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Features</span></a>
-					<a class="navigation-button" href="#news"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">News</span></a>
-					<a class="navigation-button" href="#credits"><svg class="icon" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg><span class="label">Credits</span></a>
+					<a class="navigation-button" href="#top"><span class="navigation-glyph" aria-hidden="true">~/.</span><span class="label">Home</span></a>
+					<a class="navigation-button" href="#introduction"><span class="navigation-glyph" aria-hidden="true">o_o</span><span class="label">Meet</span></a>
+					<a class="navigation-button" href="#overview"><span class="navigation-glyph" aria-hidden="true">[=]</span><span class="label">Overview</span></a>
+					<a class="navigation-button" href="#hardware"><span class="navigation-glyph" aria-hidden="true">=H=</span><span class="label">Hardware</span></a>
+					<a class="navigation-button" href="#privacy"><span class="navigation-glyph" aria-hidden="true">***</span><span class="label">Privacy</span></a>
+					<a class="navigation-button" href="#safety"><span class="navigation-glyph" aria-hidden="true">(!)</span><span class="label">Safety</span></a>
+					<a class="navigation-button" href="#tested"><span class="navigation-glyph" aria-hidden="true">[x]</span><span class="label">Tested</span></a>
+					<a class="navigation-button" href="#install"><span class="navigation-glyph" aria-hidden="true">[v]</span><span class="label">Install</span></a>
+					<a class="navigation-button" href="#use"><span class="navigation-glyph" aria-hidden="true">$ _</span><span class="label">Use</span></a>
+					<a class="navigation-button" href="#features"><span class="navigation-glyph" aria-hidden="true">[+]</span><span class="label">Features</span></a>
+					<a class="navigation-button" href="#news"><span class="navigation-glyph" aria-hidden="true">)))</span><span class="label">News</span></a>
+					<a class="navigation-button" href="#credits"><span class="navigation-glyph" aria-hidden="true">(c)</span><span class="label">Credits</span></a>
 					<span class="footer-end" aria-hidden="true"></span>
 				</div>
 			</div>
