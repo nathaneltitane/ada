@@ -3143,15 +3143,22 @@ bash ada/install.sh</code></pre>
 					[ '🮤', '🮥', '🮦', '🮧', '🮨', '🮩', '🮪', '🮫', '🮬', '🮭', '🮮', '⣽', '⣾', '⣷', '⣯', '⣟', '⡿', '⢿', '⣻' ]
 				] ;
 
+				const list_tiles_glyphs = [] ;
+
 				arrays_glyphs.forEach ( ( array_glyphs, index_array ) => {
 
 					// use to add glyph
 
+					const tiles_array = [] ;
+
 					array_glyphs.forEach ( ( glyph, index_glyph ) => {
 
+						tiles_array.push ( texts_tiles.length ) ;
 						texts_tiles.push ( [ null, `{${ keys_glyphs [ ( index_array + index_glyph ) % keys_glyphs.length ] }}${ glyph }` ] ) ;
 
 					} ) ;
+
+					list_tiles_glyphs.push ( tiles_array ) ;
 
 				} ) ;
 
@@ -3718,7 +3725,33 @@ bash ada/install.sh</code></pre>
 						positions [ index * 3 ] = Math.cos ( angle ) * radius ;
 						positions [ index * 3 + 1 ] = y ;
 						positions [ index * 3 + 2 ] = Math.sin ( angle ) * radius ;
-						tiles [ index ] = index % count_tiles ;
+						const list_tiles_available = list_tiles_glyphs.flatMap ( ( list_tiles, index_array ) => list_tiles.map ( ( index_tile ) => ( { index_array, index_tile } ) ) ) ;
+						let list_tiles_allowed = list_tiles_available ;
+
+						if ( index > 0 ) {
+
+							const index_array_previous = list_tiles_glyphs.findIndex ( ( list_tiles ) => list_tiles.includes ( tiles [ index - 1 ] ) ) ;
+							const marker_previous = texts_tiles [ tiles [ index - 1 ] ] [ 1 ].match ( pattern_marker ) ;
+							const color_previous = marker_previous ? marker_previous [ 1 ] : '' ;
+
+							list_tiles_allowed = list_tiles_available.filter ( ( tile ) => {
+								const marker = texts_tiles [ tile.index_tile ] [ 1 ].match ( pattern_marker ) ;
+								return tile.index_array !== index_array_previous && marker && marker [ 1 ] !== color_previous ;
+							} ) ;
+
+							if ( list_tiles_allowed.length === 0 ) {
+
+								list_tiles_allowed = list_tiles_available.filter ( ( tile ) => {
+									const marker = texts_tiles [ tile.index_tile ] [ 1 ].match ( pattern_marker ) ;
+									return tile.index_array !== index_array_previous || marker && marker [ 1 ] !== color_previous ;
+								} ) ;
+
+							}
+
+						}
+
+						const tile_choice = list_tiles_allowed [ Math.floor ( number_random ( index + 101 ) * list_tiles_allowed.length ) ] ;
+						tiles [ index ] = tile_choice.index_tile ;
 						values_appear [ index ] = number_random ( index + 41 ) ;
 						values_keep [ index ] = number_random ( index + 73 ) ;
 
