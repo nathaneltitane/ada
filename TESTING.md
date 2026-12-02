@@ -1,5 +1,34 @@
 # ADA test results
 
+## December 2, 2026
+
+The release follow-up used ADA `4ef6fa2`, local Ollama 0.40.19 and the 4 GiB Radeon. The full suite ran 315 tests in 83.67 seconds with one skip and zero failures using temporary settings and data directories.
+
+### First launch while login preload is running
+
+Each trial began after Ollama confirmed that `ada:latest` was unloaded. Timing started immediately before launching the login service's `ada --preload` command in a trusted temporary directory. As soon as its first inference call started, a pseudo-terminal launched the CLI with the arguments that the shell wrapper uses for bare `ada` or `ada -c`. The terminal submitted the same arithmetic question at Ready. Both answers were correct. These times exclude OS login and shell-panel startup. The trials ran once per mode with a 32,768-token context.
+
+| Terminal mode | Preload start to Ready | Ready to first answer | Preload start to first answer |
+| --- | ---: | ---: | ---: |
+| Bare ADA, chat | 15.80 s | 69.35 s | 85.15 s |
+| ADA with `-c`, workspace | 70.07 s | 2.20 s | 72.27 s |
+
+Ollama reported these requests in start order. The login profile had 17 tools. Chat had zero tools. The workspace terminal joined the matching login preload, so only its first question required another request.
+
+| Trial and request | Time since preload start (s) | Prompt tokens | Cached tokens | Load (s) | Prompt evaluation (s) | Generation (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chat, login preload | 0.10 | 3,200 | 1 | 14.56 | 67.82 | <0.01 |
+| Chat, terminal preload | 0.20 | 9 | 0 | 14.46 | 1.13 | <0.01 |
+| Chat, first question | 15.80 | 20 | 3 | 0.02 | 1.12 | 0.19 |
+| Workspace, shared login preload | 0.11 | 3,201 | 0 | 6.43 | 63.50 | <0.01 |
+| Workspace, first question | 70.07 | 3,218 | 3,199 | <0.01 | 1.52 | 0.63 |
+
+Chat displayed Ready while the login preload was still running. ADA reported 68.0 seconds waiting for the model on the first question. Workspace mode reused 3,199 prompt tokens for the first question. This pair measures the existing workspace login profile. A change to the service default would need a corresponding trial with a chat login profile.
+
+### Moving a terminal window with a draft
+
+The terminal wrapper at `3035d8d` ran in Konsole under i3 on a private X display. With `/hel` typed at the chat prompt, the window manager moved the window from (24, 68) to (242, 174) and kept its 846 × 514 client area. Before-and-after screenshots showed the same session ID and the same draft. Typing `p` and pressing Enter displayed ADA’s help and returned to the prompt.
+
 ## December 1, 2026
 
 The revised workspace prompt reduced average preload time from **86.42 to 78.67 seconds** in four alternating trials. In the paired coding test after preload, the revised prompt read fewer tokens and produced the same correct edit, but took **195.31 seconds versus 187.27 seconds**. The results support a preload improvement. One pair of coding runs cannot establish a general speed difference.
