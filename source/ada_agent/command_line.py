@@ -98,7 +98,7 @@ def completion_setup(commands: list[str] = COMMANDS):
 BRACKET_LEFT = "[ "
 BRACKET_RIGHT = " ]"
 GLYPH_RULE = "─"
-MARKER_CUT = ",,,"
+MARKER_CUT = "..."
 LENGTH_RULE_MINIMUM = 3
 
 def message_format(kind: str, text: str, is_color: bool) -> str:
