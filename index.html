@@ -3106,6 +3106,7 @@ bash ada/install.sh</code></pre>
 				const color_ink = color_split ( configuration_cloud.colors_theme.ink ) ;
 				const color_agent = color_split ( configuration_cloud.colors_theme.agent ) ;
 				const color_friction = color_split ( configuration_cloud.colors_theme.friction ) ;
+				const color_teal = color_split ( '#5fd7d7' ) ;
 
 				// card contents
 
@@ -4291,7 +4292,7 @@ bash ada/install.sh</code></pre>
 					const last = run.path [ hops ] ;
 					const alpha = run.stalls ? fade * Math.min ( cards.alpha [ run.path [ hops - 1 ] ], cards.alpha [ last ] ) : fade * cards.alpha [ last ] ;
 
-					frame.marks.set ( last, { stalls: run.stalls, alpha, pulse: Math.min ( 1, ( age - length ) / configuration.duration_run_pulse ) } ) ;
+					frame.marks.set ( last, { stalls: run.stalls, teal: run.path [ 0 ] % 2 === 0, alpha, pulse: Math.min ( 1, ( age - length ) / configuration.duration_run_pulse ) } ) ;
 
 				}
 
@@ -4420,7 +4421,7 @@ bash ada/install.sh</code></pre>
 
 						const mark = frame ? frame.marks.get ( index ) : null ;
 						const pulse = mark ? 1 - ( 1 - mark.pulse ) ** 3 : 1 ;
-						const color_mark = mark && mark.stalls ? color_friction : color_agent ;
+						const color_mark = mark && mark.stalls ? color_friction : mark && mark.teal ? color_teal : color_agent ;
 
 						// store card
 
