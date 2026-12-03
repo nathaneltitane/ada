@@ -16,6 +16,9 @@
   - Closing the terminal while ADA runs ends its panels too, instead of leaving them running in the background
   - The README and the website cover every feature, chat mode, resuming a session, the conversation pager, strict and lenient paths and the quick start at login included
   - The website’s terminal demonstration answers every command, /context and the /stats, /info and /config short forms included
+  - Keys typed while an answer streams stay out of the conversation and show up at the next prompt
+  - The panel's memory figure holds steady under load instead of falling back to Ollama's smaller one
+  - Panel drawing can no longer be split by an answer streaming at the same time
 
   </details>
 
@@ -57,6 +60,8 @@
   - Changing folders skips a new preload when the model and shared instructions stay the same
   - Startup shows the preload request, elapsed wait, and reported Ollama timings when it is ready
   - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
+  - /unload frees the model's memory when you need it for something else, and the next request loads it again
+  - Ctrl+C during the preload skips only the wait: the model keeps loading in the background and the first answer may wait for it
 
   </details>
 
@@ -112,6 +117,7 @@
   - Your tools: commands can use what you installed in your home folder, such as Node from nvm, Rust and your own scripts, without seeing the rest of it
   - Your name: commands know who you are, so Git and other tools stop warning
   - Internet on request: a command can install dependencies from the internet, and ADA asks you every time
+  - Real memory use: the panel shows the memory the model really holds, its share on the graphics card included, and draws its bar from that figure
 
   </details>
 
@@ -122,6 +128,9 @@
   - Safer commands: emptying a file, moving files out of the workspace or discarding uncommitted Git changes is refused or always asks
   - Approved edits: the change you approve is exactly the change written, and it is refused if the file changed while you looked
   - Resource caps: each sandboxed command gets a memory and process cap, so one runaway build cannot freeze the machine
+  - Hard links: reading a file with more than one hard link asks first, since it may point outside the workspace
+  - No endless retries: something that failed three times is not tried again for the rest of the request
+  - Your temperature: ADA's temperature setting wins over the model file, and the model file keeps its other sampling settings
   - Steadier tool use: a malformed or text-written tool call is caught and corrected instead of lost
   - Retries: a loading or briefly unreachable Ollama is tried again before a request fails
   - Unattended runs: a '-p' run stops and says what needs approval instead of running into its time limit

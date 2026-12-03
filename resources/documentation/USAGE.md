@@ -31,7 +31,8 @@ systemd user service `ada-preload.service` (Ollama keeps the model loaded with `
 start usually finishes in a few seconds. It also starts the service right after installing, so an update reads the new instructions
 in the background. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
 
-Slash commands: `/help /cd [directory] /statistics /context /history /reset /save /sessions /resume [id] /model [model] /configuration /memory [topic] /exit`.
+Slash commands: `/help /cd [directory] /statistics /context /history /reset /save /sessions /resume [id] /model [model] /unload /configuration /memory [topic] /exit`.
+`/unload` frees the model's memory in Ollama, and the next request loads it again. Page Up at the prompt opens the same pager as `/history` and keeps the line being typed.
 `/stats` and `/info` run `/statistics`, `/config` runs `/configuration`, and any unique start of a command runs it (`/sess` is `/sessions`).
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
@@ -55,7 +56,7 @@ For example, the session line changes in place and the Ready message appears bel
 [  >  ]
 ```
 
-Typing remains hidden until the prompt appears. Ctrl+C skips the startup wait. Interactive preload is skipped with `--resume`, `-p` and piped input.
+Typing remains hidden until the prompt appears. Ctrl+C skips the startup wait: the model keeps loading in the background, and the first request may wait for it. Interactive preload is skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
 `-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_characters`), 3 full tool results.
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
