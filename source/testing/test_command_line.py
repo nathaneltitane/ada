@@ -329,14 +329,14 @@ class CommandLineTests(unittest.TestCase):
 				self.assertTrue(module_command_line.session_redraw_setup(lambda: stream.write("session line")))
 				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
 				time.sleep(0.05)
-			self.assertEqual(stream.getvalue(), "\0337\033[12;1H\033[Jsession line\0338")
+			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338")
 			stream.seek(0)
 			stream.truncate()
 			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}):
 				module_command_line.session_redraw_setup(lambda: stream.write("loading"), lambda: True)
 				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
 				time.sleep(0.05)
-			self.assertEqual(stream.getvalue(), "\033[12;1H\033[Jloading")
+			self.assertEqual(stream.getvalue(), "\033[12;1Hloading")
 			stream.seek(0)
 			stream.truncate()
 			readline_mock = mock.Mock()
@@ -345,7 +345,7 @@ class CommandLineTests(unittest.TestCase):
 				module_command_line.session_redraw_setup(lambda: stream.write("session line"))
 				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
 				time.sleep(0.05)
-			self.assertEqual(stream.getvalue(), "\0337\033[12;1H\033[Jsession line\0338\r\033[K\033[1m[ > ]\033[0m half typed")
+			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338\r\033[K\033[1m[ > ]\033[0m half typed")
 			with mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: ""}):
 				self.assertFalse(module_command_line.session_redraw_setup(lambda: None))
 		finally:

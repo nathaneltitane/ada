@@ -198,10 +198,10 @@ def session_redraw_setup(header_show: Callable[[], None], is_preloading: Callabl
 		# save the cursor, draw on the row, put the cursor back and redraw a waiting prompt, unless preload continues drawing there
 
 		if is_preloading():
-			sys.stdout.write(f"\033[{text_row};1H\033[J")
+			sys.stdout.write(f"\033[{text_row};1H")
 			header_show()
 		else:
-			sys.stdout.write(f"\0337\033[{text_row};1H\033[J")
+			sys.stdout.write(f"\0337\033[{text_row};1H")
 			header_show()
 			sys.stdout.write("\0338")
 			input_redraw()
