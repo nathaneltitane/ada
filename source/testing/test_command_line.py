@@ -466,7 +466,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(len(line), width)
 			self.assertTrue(line.endswith("─ [ 20261127-180902-demo-bcccf6 ]"))
 		self.assertIn("· …", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 70, False))
-		self.assertIn("[ ... ]", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 58, False))
+		self.assertIn("[ ... ]", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 34, False))
 
 	def test_preload_interrupt_keeps_the_prompt(self):
 

@@ -116,22 +116,16 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 
 	color_start, color_end = (f"\033[{COLOR_MARKER}m", "\033[0m") if is_color else ("", "")
 	length_brackets = len(BRACKET_LEFT) + len(BRACKET_RIGHT)
-	text_part_session = f"{color_start}{BRACKET_LEFT}{color_end}{text_session}{color_start}{BRACKET_RIGHT}{color_end}"
-	room = width - 2 * length_brackets - len(text_session) - 2 - LENGTH_RULE_MINIMUM - len(text_information)
+	text_session_visible = text_session if width >= LENGTH_RULE_MINIMUM + 1 + length_brackets + len(text_session) else "..."
+	text_part_session = f"{color_start}{BRACKET_LEFT}{color_end}{text_session_visible}{color_start}{BRACKET_RIGHT}{color_end}"
+	room = width - 2 * length_brackets - len(text_session_visible) - 2 - LENGTH_RULE_MINIMUM - len(text_information)
 
 	# narrow terminal shortens the path
 
 	if len(text_path) > room:
 		text_path = MARKER_CUT + text_path[len(text_path) - room + len(MARKER_CUT):] if room > len(MARKER_CUT) else ""
 	if not text_path and room <= len(MARKER_CUT):
-		text_left = "..."
-		count_rule = width - 2 * length_brackets - len(text_left) - len(text_session) - 2
-
-		if count_rule >= LENGTH_RULE_MINIMUM:
-			return (f"{color_start}{BRACKET_LEFT}{color_end}{text_left}{color_start}{BRACKET_RIGHT} {GLYPH_RULE * count_rule}{color_end} "
-				f"{text_part_session}")
-
-		count_rule = max(LENGTH_RULE_MINIMUM, width - length_brackets - len(text_session) - 1)
+		count_rule = max(LENGTH_RULE_MINIMUM, width - length_brackets - len(text_session_visible) - 1)
 		return f"{color_start}{GLYPH_RULE * count_rule}{color_end} {text_part_session}"
 	text_left = text_information + text_path
 	count_rule = max(LENGTH_RULE_MINIMUM, width - 2 * length_brackets - len(text_left) - len(text_session) - 2)
