@@ -1,6 +1,19 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-03</summary>
+
+  - Resizing, maximizing, restoring or tiling the window draws the conversation again for the new size, with the line you were typing and the cursor where you left it
+  - Session lines and Done lines fit the new width instead of breaking across rows
+  - The session line no longer covers a line of the conversation after a resize
+  - Panel pieces no longer pile up in the terminal history after a resize
+  - Answers streaming during a resize carry on at the new width
+  - After an editor closes, the conversation comes back in place under the panels
+  - Leaving ADA after a refused setting keeps the shell prompt under the last message instead of over the status line
+
+  </details>
+
+  <details>
   <summary>2026-12-02</summary>
 
   - The installer adds missing requirements (Bubblewrap, curl, Git and Python) through the system package manager, then asks you to run it again as your user
@@ -11,7 +24,6 @@
   - Uninstalling installs a missing gio first instead of stopping with an error
   - A dry run lists the requirements, Ollama and model it would install
   - Upgrades keep your edited system prompt and save the new default beside it
-  - Terminal resize waits for ADA to redraw its session line before panel animation resumes
 - Each website footer link has a distinct ASCII icon for its section.
 - The website footer marks the Hardware link with I/O.
 - The website’s orbit tiles now show 46 glyphs, including shell operators, math symbols and the digits 0 through 9.

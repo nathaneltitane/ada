@@ -14,10 +14,9 @@ import sys
 import threading
 import time
 import textwrap
-from typing import Callable
 
 from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
-from . import symbols as module_symbols
+from . import screen as module_screen, symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import COLOR_FADED, COLOR_LABEL, COLOR_MARKER, INDENT, LABEL_TOOL, SEPARATOR_VALUES, STYLE_BOLD, detail_format, marker_build
@@ -134,11 +133,10 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 	return (f"{color_start}{BRACKET_LEFT}{color_end}{text_left}{color_start}{BRACKET_RIGHT} {GLYPH_RULE * count_rule}{color_end} "
 		f"{text_part_session}")
 
-def header_print(model: str, root: str, id_session: str, is_color: bool, text_status: str = "", is_final: bool = True) -> None:
+def header_line(model: str, root: str, id_session: str, is_color: bool, text_status: str, width: int) -> str:
 
-	# use to print the session line across the terminal, a status stands in for the path until it is final
+	# use to build the session line
 
-	width = shutil.get_terminal_size().columns
 	text_information = f"ADA {__version__}{SEPARATOR_VALUES}{model}{SEPARATOR_VALUES}"
 	text_line = header_build(text_information, text_status or root, id_session, width, is_color)
 	if text_status and text_status not in text_line:
@@ -150,73 +148,103 @@ def header_print(model: str, root: str, id_session: str, is_color: bool, text_st
 		text_line = (BRACKET_LEFT + text_visible + BRACKET_RIGHT)[:width]
 		if is_color:
 			text_line = f"\033[{COLOR_MARKER}m{text_line}\033[0m"
+	return text_line
+
+def header_print(model: str, root: str, id_session: str, is_color: bool, text_status: str = "", is_final: bool = True) -> None:
+
+	# use to print the session line
+
 	text_clear = "\r\033[K" if sys.stdout.isatty() else ""
-	sys.stdout.write(text_clear + text_line + ("\n\n" if is_final else ""))
+	sys.stdout.write(text_clear)
+	module_screen.text_built(sys.stdout, lambda width: header_line(model, root, id_session, is_color, text_status, width), shutil.get_terminal_size().columns)
+	sys.stdout.write("\n\n" if is_final else "")
 	sys.stdout.flush()
 
-# the prompt waiting for input, so a redraw can bring it back
+# prompt waiting for input
 
 state_input = {"prompt": None}
 
+def prompt_visible(prompt: str) -> str:
+
+	# use to drop readline markers
+
+	return prompt.replace("\001", "").replace("\002", "")
+
 def input_read(prompt: str) -> str:
 
-	# use to read a line while the redraw knows the prompt
+	# use to read and record a line
 
 	state_input["prompt"] = prompt
+	text_line = None
 	try:
-		return input(prompt)
+		text_line = input(prompt)
+		return text_line
 	finally:
 		state_input["prompt"] = None
 
-def input_redraw() -> None:
+		# record what readline drew
 
-	# use to draw the waiting prompt and typed text again on the cursor line
+		if text_line is not None:
+			module_screen.text_record(prompt_visible(prompt) + text_line + "\n")
+		else:
+			module_screen.text_record(prompt_visible(prompt) + input_buffer()[0])
+
+def input_buffer() -> tuple[str, int]:
+
+	# use to get typed text and cursor
+
+	readline = sys.modules.get("readline")
+	if readline is None:
+		return "", 0
+	text_typed = readline.get_line_buffer()
+	count_point = len(text_typed)
+
+	# readline cursor byte offset
+
+	try:
+		import ctypes
+		import ctypes.util
+		library = ctypes.CDLL(ctypes.util.find_library("readline") or "libreadline.so.8")
+		bytes_typed = text_typed.encode("utf-8")
+		count_point = len(bytes_typed[:ctypes.c_int.in_dll(library, "rl_point").value].decode("utf-8", "ignore"))
+	except (OSError, ValueError, AttributeError, TypeError):
+		pass
+	return text_typed, module_screen.width_measure(text_typed[:count_point])
+
+def input_state() -> tuple[str, int]:
+
+	# use to describe the waiting input
 
 	prompt = state_input["prompt"]
 	if prompt is None:
-		return
-	text_typed = ""
-	if "readline" in sys.modules:
-		text_typed = sys.modules["readline"].get_line_buffer()
-	sys.stdout.write("\r\033[K" + prompt.replace("\001", "").replace("\002", "") + text_typed)
+		return "", 0
+	text_prompt = prompt_visible(prompt)
+	text_typed, column_point = input_buffer()
+	return text_prompt + text_typed, module_screen.width_measure(text_prompt) + column_point
 
-# the wrapper redraws its panels on a resize, names the session line's row and asks for it again
+def screen_redraw_setup() -> bool:
 
-NAME_ROW_SESSION = "ADA_ROW_SESSION"
-NAME_PID_STATUS = "ADA_PID_STATUS"
-SIGNAL_SESSION_REDRAW = getattr(signal, "SIGUSR1", None)
-SIGNAL_SESSION_REDRAW_ACK = getattr(signal, "SIGUSR2", None)
+	# use to repaint on request
 
-def session_redraw_setup(header_show: Callable[[], None], is_preloading: Callable[[], bool] = lambda: False) -> bool:
-
-	# use to redraw the session line on its row when the wrapper asks, true when set up; a running preload keeps the cursor there
-
-	text_row = os.environ.get(NAME_ROW_SESSION, "")
-	if SIGNAL_SESSION_REDRAW is None or not text_row.isdigit() or not sys.stdout.isatty():
+	if not module_screen.screen_setup():
 		return False
 
-	def session_redraw(number_signal: int, frame_stack: object) -> None:
+	def screen_redraw(number_signal: int, frame_stack: object) -> None:
 
-		# save the cursor, draw on the row, put the cursor back and redraw a waiting prompt, unless preload continues drawing there
+		# repaint for the new size
 
-		if is_preloading():
-			sys.stdout.write(f"\033[{text_row};1H")
-			header_show()
-		else:
-			sys.stdout.write(f"\0337\033[{text_row};1H")
-			header_show()
-			sys.stdout.write("\0338")
-			input_redraw()
-		sys.stdout.flush()
-		pid_status = os.environ.get(NAME_PID_STATUS, "")
-		if SIGNAL_SESSION_REDRAW_ACK is not None and pid_status.isdigit():
-			try:
-				os.kill(int(pid_status), SIGNAL_SESSION_REDRAW_ACK)
-			except ProcessLookupError:
-				pass
+		module_screen.screen_repaint(input_state)
 
-	signal.signal(SIGNAL_SESSION_REDRAW, session_redraw)
+	signal.signal(module_screen.SIGNAL_REPAINT, screen_redraw)
 	return True
+
+def editor_run(command: list[str]) -> subprocess.CompletedProcess:
+
+	# use to run the editor
+
+	result = subprocess.run(command)
+	module_screen.screen_repaint(input_state)
+	return result
 
 def echo_set(is_echo: bool) -> list | None:
 
@@ -479,9 +507,17 @@ class Terminal:
 
 		self.stream_end()
 		self.block_space()
-		width = max(len(INDENT) + 1, shutil.get_terminal_size().columns)
-		text_wrapped = textwrap.fill(text, width=width, initial_indent=INDENT, subsequent_indent=INDENT)
-		print(self._color(COLOR_FADED, text_wrapped), file=sys.stderr, flush=True)
+
+		def summary_build(width: int) -> str:
+
+			# use to wrap the summary
+
+			text_wrapped = textwrap.fill(text, width=max(len(INDENT) + 1, width), initial_indent=INDENT, subsequent_indent=INDENT)
+			return "\n".join(self._color(COLOR_FADED, text_line) for text_line in text_wrapped.split("\n"))
+
+		module_screen.text_built(sys.stderr, summary_build, shutil.get_terminal_size().columns)
+		sys.stderr.write("\n")
+		sys.stderr.flush()
 
 	def information_show(self, text: str) -> None:
 
@@ -592,7 +628,7 @@ class Terminal:
 			os.makedirs(directory_draft, mode=0o700, exist_ok=True)
 			with open(path_draft, "w", encoding="utf-8") as handle:
 				handle.write(text)
-			result_editor = subprocess.run(editor_find() + [path_draft])
+			result_editor = editor_run(editor_find() + [path_draft])
 			with open(path_draft, encoding="utf-8") as handle:
 				text_edited = handle.read()
 		except (OSError, UnicodeDecodeError) as error:
@@ -655,7 +691,7 @@ def question_ask(lines: list[str], prompt: str) -> str:
 		sys.stderr.write(f"\r{sequence_up}\x1b[J{text_block}{prompt}")
 		sys.stderr.flush()
 
-	is_redrawn = sys.stdin.isatty() and hasattr(signal, "SIGWINCH") and "readline" not in sys.modules
+	is_redrawn = sys.stdin.isatty() and hasattr(signal, "SIGWINCH") and "readline" not in sys.modules and not module_screen.screen_active()
 	handler_previous = signal.signal(signal.SIGWINCH, block_redraw) if is_redrawn else None
 	try:
 		return input_read(prompt)
@@ -806,7 +842,7 @@ def memory_edit(name: str, interface) -> None:
 		return
 	path = os.path.join(directory, name + ".md")
 	if os.path.isfile(path):
-		subprocess.run(command_editor + [path])
+		editor_run(command_editor + [path])
 		module_memory.index_sync(directory, name)
 		interface.message_show("success", f"Topic saved: {path}. It counts from the next session or '/reset'.", sys.stdout)
 		return
@@ -819,7 +855,7 @@ def memory_edit(name: str, interface) -> None:
 	os.makedirs(directory_draft, exist_ok=True)
 	with open(path_draft, "w", encoding="utf-8") as handle:
 		handle.write(text_template)
-	subprocess.run(command_editor + [path_draft])
+	editor_run(command_editor + [path_draft])
 	with open(path_draft, encoding="utf-8") as handle:
 		text = handle.read()
 	if text == text_template or not text.strip():
@@ -903,6 +939,12 @@ def main(argv: list[str] | None = None) -> int:
 	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
 
 	is_interactive = arguments.prompt is None and not arguments.preload and sys.stdin.isatty()
+
+	# record for resize repaints
+
+	if is_interactive:
+		screen_redraw_setup()
+
 	errors_open = (module_configuration.ConfigurationError, PathError, module_permissions.PermissionsError)
 
 	def configuration_open(path: str | None) -> tuple:
@@ -1046,16 +1088,11 @@ def main(argv: list[str] | None = None) -> int:
 		except OSError as error:
 			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
 
-	# the session line's preload status, for a redraw after a resize
-
-	state_header = {"status": "", "is_preloading": False}
-
 	def model_preload(root: str, is_spaced: bool = True) -> None:
 
 		# use to preload the model, its progress shown in the session line
 
 		def header_show(text_status: str = "", is_final: bool = True) -> None:
-			state_header["status"], state_header["is_preloading"] = text_status, not is_final
 			header_print(configuration["model"], root, session["id"], interface.color, text_status, is_final)
 
 		if not configuration["preload_seconds"] or not sys.stdin.isatty() or not sys.stderr.isatty() or not sys.stdout.isatty():
@@ -1215,8 +1252,6 @@ def main(argv: list[str] | None = None) -> int:
 		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
-	session_redraw_setup(lambda: header_print(configuration["model"], session_key_find(), session["id"], interface.color, state_header["status"], False),
-						 lambda: state_header["is_preloading"])
 	if arguments.resume:
 		header_print(configuration["model"], session_key_find(), session["id"], interface.color)
 	else:

@@ -312,49 +312,63 @@ class CommandLineTests(unittest.TestCase):
 		self.assertTrue(text.endswith(" seconds\n"))
 		self.assertIn("Mapped /home/user · 1200 files · ", text)
 
-	def test_session_line_redrawn_when_the_wrapper_asks(self):
+	def test_conversation_repainted_when_the_wrapper_asks(self):
 
-		# use to check the session line is drawn back on its row after a resize, with a waiting prompt and its typed text
+		# use to check the repaint request
 
 		import io, signal
 		from unittest import mock
-		from ada_agent import command_line as module_command_line
+		from ada_agent import command_line as module_command_line, screen as module_screen
 		class StreamTerminal(io.StringIO):
 			def isatty(self):
 				return True
-		stream = StreamTerminal()
-		handler_previous = signal.getsignal(module_command_line.SIGNAL_SESSION_REDRAW)
-		acknowledgements = []
-		acknowledgement_previous = signal.getsignal(module_command_line.SIGNAL_SESSION_REDRAW_ACK)
+		handler_previous = signal.getsignal(module_screen.SIGNAL_REPAINT)
+		state_previous = dict(module_screen.state_screen)
+		readline_mock = mock.Mock()
+		readline_mock.get_line_buffer.return_value = "half typed"
+		writes = []
 		try:
-			signal.signal(module_command_line.SIGNAL_SESSION_REDRAW_ACK, lambda *_: acknowledgements.append(True))
-			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12", module_command_line.NAME_PID_STATUS: str(os.getpid())}):
-				self.assertTrue(module_command_line.session_redraw_setup(lambda: stream.write("session line")))
-				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
-				time.sleep(0.05)
-			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338")
-			self.assertEqual(acknowledgements, [True])
-			stream.seek(0)
-			stream.truncate()
-			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}):
-				module_command_line.session_redraw_setup(lambda: stream.write("loading"), lambda: True)
-				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
-				time.sleep(0.05)
-			self.assertEqual(stream.getvalue(), "\033[12;1Hloading")
-			stream.seek(0)
-			stream.truncate()
-			readline_mock = mock.Mock()
-			readline_mock.get_line_buffer.return_value = "half typed"
-			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}), mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_command_line.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}):
-				module_command_line.session_redraw_setup(lambda: stream.write("session line"))
-				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
-				time.sleep(0.05)
-			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338\r\033[K\033[1m[ > ]\033[0m half typed")
-			with mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: ""}):
-				self.assertFalse(module_command_line.session_redraw_setup(lambda: None))
+			with mock.patch.object(sys, "stdout", StreamTerminal()), mock.patch.object(sys, "stderr", StreamTerminal()), mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: "12"}):
+				self.assertTrue(module_command_line.screen_redraw_setup())
+				module_command_line.header_print("ada", "/workspace", "20261201-150028-terminal-5072f4", False)
+				with mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_command_line.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}), mock.patch("ctypes.CDLL", side_effect=OSError), mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes.append(data) or len(data)):
+					os.kill(os.getpid(), module_screen.SIGNAL_REPAINT)
+					time.sleep(0.05)
+			self.assertEqual(len(writes), 1)
+			text_repaint = writes[0].decode()
+			self.assertTrue(text_repaint.startswith("\033[0m\033[12;24r\033[12;1H\033[J"))
+			self.assertEqual(len(text_repaint.split("\033[J", 1)[1].split("\r\n", 1)[0]), 40)
+			self.assertTrue(text_repaint.endswith("\r\n\r\n\033[1m[ > ]\033[0m half typed\033[14;17H"))
+			with mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: ""}):
+				self.assertFalse(module_command_line.screen_redraw_setup())
 		finally:
-			signal.signal(module_command_line.SIGNAL_SESSION_REDRAW, handler_previous)
-			signal.signal(module_command_line.SIGNAL_SESSION_REDRAW_ACK, acknowledgement_previous)
+			signal.signal(module_screen.SIGNAL_REPAINT, handler_previous)
+			module_screen.state_screen.update(state_previous)
+
+	def test_typed_lines_and_editors_keep_the_record(self):
+
+		# use to check record hooks
+
+		import io, signal
+		from unittest import mock
+		from ada_agent import command_line as module_command_line, screen as module_screen
+		transcript = module_screen.Transcript()
+		state_previous = dict(module_screen.state_screen)
+		try:
+			module_screen.state_screen.update({"transcript": transcript, "row_top": 11})
+			with mock.patch("builtins.input", return_value="hello"):
+				self.assertEqual(module_command_line.input_read("\001\033[1m\002[ > ]\001\033[0m\002 "), "hello")
+			self.assertEqual(transcript.lines_render(80), ["\033[1m[ > ]\033[0m hello", ""])
+			with mock.patch("subprocess.run") as run_mock, mock.patch.object(module_screen, "screen_repaint") as repaint_mock:
+				module_command_line.editor_run(["editor", "file"])
+			run_mock.assert_called_once_with(["editor", "file"])
+			repaint_mock.assert_called_once()
+			with mock.patch.object(sys.stdin, "isatty", return_value=True), mock.patch.dict(sys.modules, {"readline": None}), mock.patch.object(signal, "signal") as signal_mock, mock.patch("builtins.input", return_value="y"), mock.patch.object(sys, "stderr", io.StringIO()):
+				del sys.modules["readline"]
+				module_command_line.question_ask(["question"], "answer: ")
+			signal_mock.assert_not_called()
+		finally:
+			module_screen.state_screen.update(state_previous)
 
 	def test_short_commands_expand(self):
 
