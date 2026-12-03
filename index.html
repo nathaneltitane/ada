@@ -3149,9 +3149,17 @@ bash ada/install.sh</code></pre>
 
 					// use to add glyph
 
+					const glyphs_shuffled = [ ...array_glyphs ] ;
 					const tiles_array = [] ;
 
-					array_glyphs.forEach ( ( glyph, index_glyph ) => {
+					for ( let index_glyph = glyphs_shuffled.length - 1 ; index_glyph > 0 ; index_glyph -- ) {
+
+						const index_swap = Math.floor ( Math.random ( ) * ( index_glyph + 1 ) ) ;
+						[ glyphs_shuffled [ index_glyph ], glyphs_shuffled [ index_swap ] ] = [ glyphs_shuffled [ index_swap ], glyphs_shuffled [ index_glyph ] ] ;
+
+					}
+
+					glyphs_shuffled.forEach ( ( glyph, index_glyph ) => {
 
 						tiles_array.push ( texts_tiles.length ) ;
 						texts_tiles.push ( [ null, `{${ keys_glyphs [ ( index_array + index_glyph ) % keys_glyphs.length ] }}${ glyph }` ] ) ;
