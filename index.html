@@ -3813,10 +3813,26 @@ bash ada/install.sh</code></pre>
 
 					for ( let index = 0 ; index < configuration_cloud.count_cards ; index ++ ) {
 
-						const list_glyphs_nearby = lists_neighbours [ index ].filter ( ( other ) => other < index ).map ( ( other ) => {
-							const lines = texts_tiles [ tiles [ other ] ] ;
-							return lines [ 0 ] === null && lines [ 1 ] ? lines [ 1 ].replace ( pattern_marker, '' ) : null ;
-						} ).filter ( Boolean ) ;
+						const list_glyphs_nearby = [] ;
+
+						for ( let other = 0 ; other < index ; other ++ ) {
+
+							const distance_x = positions [ index * 3 ] - positions [ other * 3 ] ;
+							const distance_y = positions [ index * 3 + 1 ] - positions [ other * 3 + 1 ] ;
+							const distance_z = positions [ index * 3 + 2 ] - positions [ other * 3 + 2 ] ;
+							const distance = distance_x * distance_x + distance_y * distance_y + distance_z * distance_z ;
+
+							if ( distance <= distance_limit ) {
+
+								const lines = texts_tiles [ tiles [ other ] ] ;
+
+								if ( lines [ 0 ] === null && lines [ 1 ] ) {
+									list_glyphs_nearby.push ( lines [ 1 ].replace ( pattern_marker, '' ) ) ;
+								}
+
+							}
+
+						}
 						let list_tiles_allowed = list_tiles_available.filter ( ( index_tile ) => {
 							const lines = texts_tiles [ index_tile ] ;
 							const glyph = lines [ 0 ] === null && lines [ 1 ] ? lines [ 1 ].replace ( pattern_marker, '' ) : null ;
