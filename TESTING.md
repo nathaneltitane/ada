@@ -2,7 +2,7 @@
 
 ## December 2, 2026
 
-The release follow-up used ADA `4ef6fa2`, local Ollama 0.40.19 and the 4 GiB Radeon. The full suite ran 315 tests in 83.67 seconds with one skip and zero failures using temporary settings and data directories.
+The release follow-up used ADA `70bd0aa`, local Ollama 0.40.19 and the 4 GiB Radeon. The full suite ran 315 tests in 83.67 seconds with one skip and zero failures using temporary settings and data directories.
 
 ### First launch while login preload is running
 
@@ -37,7 +37,7 @@ The revised workspace prompt reduced average preload time from **86.42 to 78.67 
 
 Intel NUC 8, Core i7-8809G, 32 GB RAM, Radeon RX Vega M GH with 4 GB VRAM, local Ollama with Vulkan and the `ada` model based on Qwen3 Coder 30B. The observed resident model used a 32,768-token context with a reported 32% CPU and 68% GPU split. No GPU setting was changed for the comparisons.
 
-The automated suite used throwaway configuration and data directories. Live CLI runs used temporary trusted workspaces, separate sessions and a configured Bubblewrap check. The three prompt variants were the original at `feab4e5`, an experimental shorter version, and the revision committed in `73f0c8e` with the worked example and explicit project-discovery instruction. The experimental version skipped project discovery in benchmark E.
+The automated suite used throwaway configuration and data directories. Live CLI runs used temporary trusted workspaces, separate sessions and a configured Bubblewrap check. The three prompt variants were the original at `cfb11dd`, an experimental shorter version, and the revision committed in `6783ea4` with the worked example and explicit project-discovery instruction. The experimental version skipped project discovery in benchmark E.
 
 ### Preload with resident weights
 
@@ -115,11 +115,11 @@ In the repeated installed probe, two workspaces with matching profiles used one 
 | Observation | Result and action |
 | --- | --- |
 | Cold terminal after small-model smoke | 68.7 s to Ready. The journal measured 7.78 s runner startup and 64.93 s for 3,299 uncached prompt tokens on different timing boundaries. |
-| Queued directory change | 55.1 s elapsed. An earlier preload evaluated its prompt for 54.42 s. The directory change reused 3,293 of 3,299 tokens and evaluated six in 0.38 s. Commit `d17db07` removed the redundant call. A matching directory change redrew in 0.013 s. |
+| Queued directory change | 55.1 s elapsed. An earlier preload evaluated its prompt for 54.42 s. The directory change reused 3,293 of 3,299 tokens and evaluated six in 0.38 s. Commit `330ea88` removed the redundant call. A matching directory change redrew in 0.013 s. |
 | Login and terminal profiles in the old trace | The terminal fixture disabled memory and used 16 tools. The installed workspace used 17 with memory enabled. Sharing requires matching instructions and tools. |
 | Terminal wrapper | Earlier resident launches reached Ready in 1.2 and 1.0 s, with 0.4 s directory changes. The draft survived pseudo-terminal resize. Idle polling dropped from three to two requests per 16 s in successive probes. Window-manager move behavior remains unverified. |
-| Routing before `2779f12` | Standalone `test` and the capabilities question called project (79.77 and 24.04 s). `teest` asked for clarification (5.97 s). After the fix the three standalone probes took at most 0.13 s in that run with zero tools. |
-| Named check before `2779f12` | Benchmark E failed after 110.43 s. Two shell attempts, no edit, no named verification, and the independent suite still failed. Direct verification failed the broken fixture and passed the corrected one. The checkout fix passed E in 94.75 and 93.53 s. |
+| Routing before `8507e61` | Standalone `test` and the capabilities question called project (79.77 and 24.04 s). `teest` asked for clarification (5.97 s). After the fix the three standalone probes took at most 0.13 s in that run with zero tools. |
+| Named check before `8507e61` | Benchmark E failed after 110.43 s. Two shell attempts, no edit, no named verification, and the independent suite still failed. Direct verification failed the broken fixture and passed the corrected one. The checkout fix passed E in 94.75 and 93.53 s. |
 | Installed prompt migration | The previous installed prompt passed E in 175.65 s after a redirected shell attempt. The migrated default passed in 90.97 s. Each independent suite passed. The revised installer migrated the prior bundled prompt in a throwaway home and retained a custom prompt with the new default saved beside it. |
 | Immediate preload | Fresh installs and upgrades start the service when the user manager is available. The fallback enables the next-login preload. The local installer reported successful service start after the revised prompt upgrade, and the installed prompt matched the bundle byte for byte. |
 | Placement | Journal entries showed 25/49 and 27/49 layers offloaded on different loads. Timing, cache state and hardware load varied. A controlled GPU comparison is still open. |
@@ -138,14 +138,14 @@ The small model repeatedly guessed the content without a tool call. The replacem
 
 | Revision | Local suite | Additional evidence |
 | --- | --- | --- |
-| `5192a29` | 308 tests, one skip | Earlier routing and install fixes |
-| `2779f12` and prompt migration | 310 tests, one skip | Checkout and installed benchmark E passed |
-| `feab4e5` shared preload and Ready layout | 311 tests, one skip, zero failures, 76.83 s | [GitHub Tests run 46727736606](https://github.com/nathaneltitane/ada/actions/runs/46727736606) passed |
-| `73f0c8e` revised prompt and migration | 311 tests, one skip, zero failures, 74.82 s | Bundled and built-in text matched. Upgrade preserved a custom prompt. |
+| `5bdfa77` | 308 tests, one skip | Earlier routing and install fixes |
+| `8507e61` and prompt migration | 310 tests, one skip | Checkout and installed benchmark E passed |
+| `cfb11dd` shared preload and Ready layout | 311 tests, one skip, zero failures, 76.83 s | [GitHub Tests run 46727736606](https://github.com/nathaneltitane/ada/actions/runs/46727736606) passed |
+| `6783ea4` revised prompt and migration | 311 tests, one skip, zero failures, 74.82 s | Bundled and built-in text matched. Upgrade preserved a custom prompt. |
 
 The final suite including the narrow-terminal regression ran 312 tests in 75.95 s with one skip and zero failures.
 
-The Tests workflow passed on `2cf75f3`, which contains `73f0c8e` plus a website update. [GitHub Tests run 46732598627](https://github.com/nathaneltitane/ada/actions/runs/46732598627)
+The Tests workflow passed on `d7a7cfb`, which contains `6783ea4` plus a website update. [GitHub Tests run 46732598627](https://github.com/nathaneltitane/ada/actions/runs/46732598627)
 
 ### Earlier live benchmark records
 

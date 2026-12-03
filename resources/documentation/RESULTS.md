@@ -43,7 +43,7 @@ Start-up 0.12 s. `project` cold 1.13 s, cached 0.001 s. `list` 0.006 s. `glob **
 
 ## Live regression on 2026-12-01
 
-Checkout `a0ba52d` ran the bundled prompt with the local `ada` model, an isolated configuration, and a throwaway calculator repository. Each conversation probe started a new session. A standalone `test` and “What can you do?” both invoked `project`. A standalone `teest` asked for clarification without a tool call.
+Checkout `e5a87c1` ran the bundled prompt with the local `ada` model, an isolated configuration, and a throwaway calculator repository. Each conversation probe started a new session. A standalone `test` and “What can you do?” both invoked `project`. A standalone `teest` asked for clarification without a tool call.
 
 Benchmark E took 110.43 seconds. ADA read the implementation and its tests and diagnosed the off-by-one error. It then tried two shell test commands that required approval and stopped with the fixture unchanged. It never invoked the requested `verify unit`. A direct diagnostic through the same permission policy and Bubblewrap allowed the named check, caught the bug, and passed both tests on a separately corrected copy.
 
