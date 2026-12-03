@@ -109,20 +109,20 @@ You’ll need Python 3.10 or newer, Git, [Bubblewrap](https://github.com/contain
 [Download a release](https://github.com/nathaneltitane/ada/releases) and run the installer from the unpacked folder.
 
 ```
-bash install.sh
+bash install
 ```
 
 Or clone the repository and run the installer.
 
 ```
 git clone https://github.com/nathaneltitane/ada.git
-bash ada/install.sh
+bash ada/install
 ```
 
 Add `--ollama` to install Ollama and `--model` to download the default model.
 
 ```
-bash install.sh --ollama --model
+bash install --ollama --model
 ```
 
 The installer adds ADA and its manual to your home directory and keeps your existing settings. See the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details) for upgrades and removal.

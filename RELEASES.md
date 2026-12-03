@@ -8,5 +8,5 @@ ADA publishes a release on GitHub, built and published by `.github/workflows/tes
 - On a push of `main` with code changed since the released date, the hook moves the version to today, uses the notice already written for today or writes one from the changes, then commits and pushes the bump instead.
 - The release notes are that version's notice in `NOTICE.md`.
 - One release carries the latest `main`: each push replaces the release and its tag at the pushed commit, and earlier date versions are removed with their tags.
-- Package: `ada-<version>.tar.gz`, the repository at that commit; unpack it and run `install.sh`.
+- Package: `ada-<version>.tar.gz`, the repository at that commit; unpack it and run `install`.
 - Enable the hook in a clone with `ln -s ../../tools/ada-version .git/hooks/pre-push`.

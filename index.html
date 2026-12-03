@@ -2596,16 +2596,16 @@
 
 				<p class="section-paragraph"><a class="section-link" href="https://github.com/nathaneltitane/ada/releases">Download a release</a> and run the installer from the unpacked folder.</p>
 
-				<pre class="terminal"><code class="terminal-code">bash install.sh</code></pre>
+				<pre class="terminal"><code class="terminal-code">bash install</code></pre>
 
 				<p class="section-paragraph">Or clone the repository and run the installer.</p>
 
 				<pre class="terminal"><code class="terminal-code">git clone https://github.com/nathaneltitane/ada.git
-bash ada/install.sh</code></pre>
+bash ada/install</code></pre>
 
 				<p class="section-paragraph">Add <code class="section-code">--ollama</code> to install Ollama and <code class="section-code">--model</code> to download the default model.</p>
 
-				<pre class="terminal"><code class="terminal-code">bash install.sh --ollama --model</code></pre>
+				<pre class="terminal"><code class="terminal-code">bash install --ollama --model</code></pre>
 
 				<p class="section-paragraph">The installer adds ADA and its manual to your home directory and keeps your existing settings. See the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details">install details</a> for upgrades and removal.</p>
 			</section>
@@ -3115,7 +3115,7 @@ bash ada/install.sh</code></pre>
 					[ 'ada', '{green}~/project {blue}${text} ada', '{purple}ADA {dim}// qwen3-coder:30b · 32768 tokens', '', '{blue}> {text}Where does this project read its settings?', '', '{dim}● {text}search {yellow}"load_settings"', '{dim}● {text}read {cyan}source/app/settings.py', '', '{text}Settings come from {cyan}settings.toml{text}, read', '{text}once at start by {yellow}load_settings ( ){text}.' ],
 					[ 'bash', '{blue}${text} ls -la source/app', '{dim}drwxr-xr-x  {text}.', '{dim}drwxr-xr-x  {text}..', '{dim}-rw-r--r--  {text}__init__.py', '{dim}-rw-r--r--  {text}command_line.py', '{dim}-rw-r--r--  {text}settings.py', '{dim}-rw-r--r--  {text}server.py', '{dim}-rw-r--r--  {text}storage.py', '{blue}${text} wc -l source/app/*.py', '{text} 1204 total' ],
 					[ 'settings.py', '{purple}def {blue}load_settings {text}( path ) :', '', '{dim}	# read the file once', '', '{text}	text = path.read_text ( )', '{text}	values = tomllib.loads ( text )', '', '{purple}	if {text}"model" {purple}not in {text}values :', '{purple}		raise {yellow}SettingsError {text}( {green}"no model" {text})', '', '{purple}	return {text}values' ],
-					[ 'README.md', '{blue}### Install', '', '{text}Run the installer from the', '{text}unpacked folder:', '', '{cyan}    bash install.sh', '', '{blue}### Use', '', '{text}Start it inside your project:', '', '{cyan}    ada' ],
+					[ 'README.md', '{blue}### Install', '', '{text}Run the installer from the', '{text}unpacked folder:', '', '{cyan}    bash install', '', '{blue}### Use', '', '{text}Start it inside your project:', '', '{cyan}    ada' ],
 					[ 'tree', '{blue}project/', '{dim}├── {blue}source/', '{dim}│   ├── {blue}app/', '{dim}│   │   ├── {text}settings.py', '{dim}│   │   └── {text}server.py', '{dim}│   └── {text}main.py', '{dim}├── {blue}tests/', '{dim}│   └── {text}test_settings.py', '{dim}├── {text}settings.toml', '{dim}└── {text}README.md', '', '{dim}4 directories, 7 files' ],
 					[ 'git', '{blue}${text} git log --oneline -6', '{yellow}84c5b55 {text}Code & Features Update', '{yellow}a975f0a {text}Code & Features Update', '{yellow}89311a5 {text}Code & Features Update', '{yellow}3f462bf {text}Code & Features Update', '', '{blue}${text} git status --short', '{yellow} M {text}source/app/settings.py', '{yellow} M {text}tests/test_settings.py', '{red}?? {text}notes.md' ],
 					[ 'ollama', '{dim}load: {text}model qwen3-coder:30b Q4_K_M', '{dim}load: {text}vulkan0 Radeon RX Vega M GH', '{dim}load: {text}offloaded {green}26{text}/49 layers to GPU', '{dim}load: {text}context 32768 tokens', '', '{dim}prompt: {text}3299 tokens  {green}51.2 {text}tokens/s', '{dim}cache:  {text}3293 tokens reused', '{dim}answer: {text}150 tokens  {green}3.7 {text}tokens/s', '', '{green}ready {dim}in 1.1 s' ],
@@ -3124,7 +3124,7 @@ bash ada/install.sh</code></pre>
 					[ 'system', '{purple}ada{text}@{purple}nuc', '{dim}─────────────────────', '{blue}OS       {text}Debian 12', '{blue}Host     {text}Intel NUC 8', '{blue}CPU      {text}i7-8809G · 8 threads', '{blue}GPU      {text}Radeon RX Vega M GH', '{blue}Memory   {text}32 GB DDR4-2666', '{blue}Vulkan   {text}1.3.230 · RADV', '{blue}Ollama   {text}0.40.19', '', '{red}██{yellow}██{green}██{cyan}██{blue}██{purple}██' ],
 					[ 'diff', '{dim}--- a/source/app/server.py', '{dim}+++ b/source/app/server.py', '{cyan}@@ -48,7 +48,7 @@', '{text}   count = 0', '{text}   for item in items :', '{red}-      if count > limit :', '{green}+      if count >= limit :', '{text}           break', '{text}       count += 1', '', '{dim}Write this change? {blue}[y/n]' ],
 					[ 'pytest', '{blue}${text} pytest -q', '{green}........................................', '{green}........................................', '{green}......................{yellow}s{green}.................', '', '{green}310 passed{text}, {yellow}1 skipped {dim}in 41.7 s', '', '{blue}${text} python3 -m compileall -q source', '{blue}${text} echo $?', '{text}0' ],
-					[ 'install.sh', '{dim}#!/bin/bash', '', '{dim}# install ADA into the home directory', '', '{text}directory_target={green}"${HOME}/.local"', '', '{purple}if {text}[ ! -d {green}"${directory_target}" {text}]', '{purple}then', '{text}	mkdir -p {green}"${directory_target}"', '{purple}fi', '', '{text}cp -r source {green}"${directory_target}"' ],
+					[ 'install', '{dim}#!/bin/bash', '', '{dim}# install ADA into the home directory', '', '{text}directory_target={green}"${HOME}/.local"', '', '{purple}if {text}[ ! -d {green}"${directory_target}" {text}]', '{purple}then', '{text}	mkdir -p {green}"${directory_target}"', '{purple}fi', '', '{text}cp -r source {green}"${directory_target}"' ],
 					[ 'statistics', '{text}{', '{blue}  "steps"{text}: {yellow}6{text},', '{blue}  "tool_calls"{text}: {yellow}4{text},', '{blue}  "tokens_prompt"{text}: {yellow}3299{text},', '{blue}  "tokens_answer"{text}: {yellow}150{text},', '{blue}  "checked"{text}: {purple}true{text},', '{blue}  "seconds"{text}: {yellow}91.0', '{text}}' ],
 					[ 'plan', '{purple}Plan', '', '{green}[x] {text}Find where the counter starts', '{green}[x] {text}Read the failing test', '{green}[x] {text}Fix the comparison', '{yellow}[ ] {text}Run the named test', '{dim}[ ] Report what changed', '', '{dim}step 4 of 5 · 2 tool calls left' ],
 					[ 'man ada', '{blue}NAME', '{text}       ada - local autonomous', '{text}       development agent', '', '{blue}SYNOPSIS', '{text}       ada [{blue}--chat{text}] [{blue}-p {dim}prompt{text}]', '', '{blue}DESCRIPTION', '{text}       ADA reads, edits and tests', '{text}       code with a local model.' ],

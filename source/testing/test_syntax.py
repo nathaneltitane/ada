@@ -22,7 +22,7 @@ class SyntaxTests(unittest.TestCase):
 
 		with open(os.path.join(ROOT, "ada")) as handle:
 			version_launcher = tuple(int(number) for number in re.search(r"VERSION_PYTHON = \((\d+), (\d+)\)", handle.read()).groups())
-		with open(os.path.join(ROOT, "install.sh")) as handle:
+		with open(os.path.join(ROOT, "install")) as handle:
 			text_installer = handle.read()
 		version_installer = (int(re.search(r'version_python_major="(\d+)"', text_installer).group(1)), int(re.search(r'version_python_minor="(\d+)"', text_installer).group(1)))
 		self.assertEqual(version_launcher, version_installer)

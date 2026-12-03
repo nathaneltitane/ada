@@ -32,7 +32,7 @@ def installer_run(directory_home, *arguments):
 	# test home commands first
 
 	environment_install["PATH"] = os.pathsep.join([os.path.join(directory_home, ".local/bin"), *path_without_ollama()])
-	return subprocess.run(["bash", os.path.join(ROOT, "install.sh"), *arguments], capture_output=True, text=True, env=environment_install)
+	return subprocess.run(["bash", os.path.join(ROOT, "install"), *arguments], capture_output=True, text=True, env=environment_install)
 
 def path_without_ollama():
 

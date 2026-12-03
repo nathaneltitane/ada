@@ -26,7 +26,7 @@ Profile options set any configuration key for one run, on top of the files: `--c
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
 `-s, --save` keeps the model, thinking, verbosity and profile options given in your own `configuration.json`; `roots` and `ignore`
 grow without duplicates, the system root is refused.
-`-l, --preload` loads the model for the directory of your latest session and exits. `install.sh` enables it at login as the
+`-l, --preload` loads the model for the directory of your latest session and exits. `install` enables it at login as the
 systemd user service `ada-preload.service` (Ollama keeps the model loaded with `OLLAMA_KEEP_ALIVE=-1`), so interactive preload at
 start usually finishes in a few seconds. It also starts the service right after installing, so an update reads the new instructions
 in the background. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
@@ -237,11 +237,11 @@ More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`,
 ## Install details
 
 ```text
-bash install.sh                        # install or upgrade
-bash install.sh --ollama --model       # also install Ollama and download the default model
-bash install.sh --dry-run              # show every step first
-bash install.sh --uninstall            # program to the Trash, settings and sessions kept
-bash install.sh --uninstall --purge    # settings, sessions, logs and backups to the Trash too
+bash install                        # install or upgrade
+bash install --ollama --model       # also install Ollama and download the default model
+bash install --dry-run              # show every step first
+bash install --uninstall            # program to the Trash, settings and sessions kept
+bash install --uninstall --purge    # settings, sessions, logs and backups to the Trash too
 ```
 
 Uninstalling never deletes: everything goes through `gio trash` and can be restored from the Trash.

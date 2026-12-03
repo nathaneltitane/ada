@@ -3,7 +3,7 @@
 import os
 import sys
 
-# oldest python that runs ada, as in install.sh
+# oldest python that runs ada, as in install
 
 VERSION_PYTHON = (3, 10)
 if sys.version_info < VERSION_PYTHON:
@@ -17,7 +17,7 @@ for directory_candidate in (os.environ.get("ADA_LIBRARY", ""),
 		sys.path.insert(0, os.path.realpath(directory_candidate))
 		break
 else:
-	sys.exit("ada: error: ada_agent package not found (reinstall with install.sh)")
+	sys.exit("ada: error: ada_agent package not found (reinstall with install)")
 
 from ada_agent.command_line import main
 

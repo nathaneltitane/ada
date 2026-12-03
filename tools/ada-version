@@ -85,7 +85,7 @@ pattern_date='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
 
 paths_code=(
 	ada
-	install.sh
+	install
 	source/ada_agent
 	resources/configuration
 	resources/documentation/ada.1

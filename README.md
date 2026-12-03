@@ -23,14 +23,14 @@ It plans the work, then searches, edits, runs and checks your project on its own
 
 **Install ↴**
 
-Download the [latest release](https://github.com/nathaneltitane/ada/releases/latest), unpack it and run `bash install.sh` from that folder. Releases are listed in [RELEASES.md](RELEASES.md). You can also get the repository and run the installer:
+Download the [latest release](https://github.com/nathaneltitane/ada/releases/latest), unpack it and run `bash install` from that folder. Releases are listed in [RELEASES.md](RELEASES.md). You can also get the repository and run the installer:
 
 ```
 git clone https://github.com/nathaneltitane/ada.git
 ```
 
 ```
-bash ada/install.sh
+bash ada/install
 ```
 
 Running the installer again upgrades ADA and keeps your settings. Add `--dry-run` (`-d`) to see the steps first, or `--help` (`-h`) to list the options.
@@ -38,7 +38,7 @@ Running the installer again upgrades ADA and keeps your settings. Add `--dry-run
 If you need Ollama, add `--ollama` (`-o`) to install it. Add `--model` (`-m`) to download the default model, `qwen3-coder:30b`, if it's missing. You can do both in one go:
 
 ```
-bash ada/install.sh --ollama --model
+bash ada/install --ollama --model
 ```
 
 To remove ADA and keep your settings and sessions, run the installer with `--uninstall` (`-u`). Add `--purge` (`-p`) alongside `--uninstall` to move your settings, sessions, logs and backups to the Trash too.
