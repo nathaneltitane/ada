@@ -124,6 +124,20 @@ class TrustTests(unittest.TestCase):
 		self.assertIs(handlers[signal.SIGWINCH], signal.SIG_DFL)
 
 class CommandLineTests(unittest.TestCase):
+	def test_summary_wraps_with_an_indent(self):
+
+		# use to keep wrapped summary lines aligned
+
+		import io
+		from unittest.mock import patch
+		from ada_agent.command_line import Terminal
+		terminal = Terminal({"color": "never", "verbosity": 1, "preview_characters": 80, "tool_characters": 1000})
+		with patch("shutil.get_terminal_size", return_value=os.terminal_size((30, 24))), patch("sys.stderr", new_callable=io.StringIO) as output:
+			terminal.summary_show("Preload · 0.3 seconds · model setup 0.0 seconds · prompt evaluation 0.3 seconds")
+		lines = output.getvalue().splitlines()
+		self.assertGreater(len(lines), 1)
+		self.assertTrue(all(line.startswith(" " * 8) for line in lines))
+
 	def test_invalid_workspace_is_concise(self):
 
 		# use to check invalid workspace is concise

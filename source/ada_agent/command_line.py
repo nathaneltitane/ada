@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import textwrap
 from typing import Callable
 
 from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
@@ -470,7 +471,9 @@ class Terminal:
 
 		self.stream_end()
 		self.block_space()
-		print(INDENT + self._color(COLOR_FADED, text), file=sys.stderr, flush=True)
+		width = max(len(INDENT) + 1, shutil.get_terminal_size().columns)
+		text_wrapped = textwrap.fill(text, width=width, initial_indent=INDENT, subsequent_indent=INDENT)
+		print(self._color(COLOR_FADED, text_wrapped), file=sys.stderr, flush=True)
 
 	def information_show(self, text: str) -> None:
 
