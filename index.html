@@ -3270,22 +3270,6 @@ bash ada/install.sh</code></pre>
 
 							const [ , key, glyph ] = lines [ 1 ].match ( new RegExp ( pattern_marker.source + '(.*)' ) ) ;
 
-							// glyph tile background
-
-							context_atlas.fillStyle = colors_theme.window ;
-							context_atlas.fillRect ( x, y, width_image, height_image ) ;
-							context_atlas.fillStyle = colors_theme.bar ;
-							context_atlas.fillRect ( x, y, width_image, height_bar ) ;
-
-							[ colors_theme.red, colors_theme.yellow, colors_theme.green ].forEach ( ( color, index_dot ) => {
-
-								context_atlas.fillStyle = color ;
-								context_atlas.beginPath ( ) ;
-								context_atlas.arc ( x + height_bar * ( 0.6 + index_dot * 0.55 ), y + height_bar / 2, height_bar * 0.17, 0, Math.PI * 2 ) ;
-								context_atlas.fill ( ) ;
-
-							} ) ;
-
 							context_atlas.font = `bold ${ Math.round ( height_image * 0.6 ) }px 'DejaVu Sans Mono', monospace` ;
 
 							context_atlas.fillStyle = colors_theme [ key ] ;
