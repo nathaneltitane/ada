@@ -117,7 +117,7 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 	color_start, color_end = (f"\033[{COLOR_MARKER}m", "\033[0m") if is_color else ("", "")
 	length_brackets = len(BRACKET_LEFT) + len(BRACKET_RIGHT)
 	room_session = width - 2 * length_brackets - len(text_session) - 2 - LENGTH_RULE_MINIMUM - len(text_information)
-	text_session_visible = text_session if room_session > len(MARKER_CUT) + LENGTH_RULE_MINIMUM and width >= LENGTH_RULE_MINIMUM + 1 + length_brackets + len(text_session) else "..."
+	text_session_visible = text_session if room_session > len(MARKER_CUT) + 2 * LENGTH_RULE_MINIMUM and width >= LENGTH_RULE_MINIMUM + 1 + length_brackets + len(text_session) else "..."
 	text_part_session = f"{color_start}{BRACKET_LEFT}{color_end}{text_session_visible}{color_start}{BRACKET_RIGHT}{color_end}"
 	room = width - 2 * length_brackets - len(text_session_visible) - 2 - LENGTH_RULE_MINIMUM - len(text_information)
 
@@ -129,7 +129,7 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 		count_rule = max(LENGTH_RULE_MINIMUM, width - length_brackets - len(text_session_visible) - 1)
 		return f"{color_start}{GLYPH_RULE * count_rule}{color_end} {text_part_session}"
 	text_left = text_information + text_path
-	count_rule = max(LENGTH_RULE_MINIMUM, width - 2 * length_brackets - len(text_left) - len(text_session) - 2)
+	count_rule = max(LENGTH_RULE_MINIMUM, width - 2 * length_brackets - len(text_left) - len(text_session_visible) - 2)
 	return (f"{color_start}{BRACKET_LEFT}{color_end}{text_left}{color_start}{BRACKET_RIGHT} {GLYPH_RULE * count_rule}{color_end} "
 		f"{text_part_session}")
 
