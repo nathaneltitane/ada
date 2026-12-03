@@ -140,6 +140,28 @@ class RecordTests(unittest.TestCase):
 		self.assertEqual(len(writes), 1)
 		self.assertEqual(writes[0].decode(), "\033[0m\033[11;20r\033[11;1H\033[J" + "=" * 12 + "\r\n\r\nanswer\r\n[ > ] hi\033[14;9H")
 
+class PagerTests(unittest.TestCase):
+	def test_pager_ends_with_ada(self):
+
+		# use to check that a pager does not outlive a killed ADA
+
+		directory_source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+		text_script = "import subprocess, sys, os; from ada_agent import screen; process = subprocess.Popen(['sleep', '30'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=screen.parent_death_follow); print(process.pid, flush=True); os._exit(0)"
+		result = subprocess.run([sys.executable, "-c", text_script], capture_output=True, text=True, cwd=directory_source, timeout=20)
+		pid_child = int(result.stdout.strip())
+		time_limit = time.monotonic() + 5
+		while time.monotonic() < time_limit:
+			try:
+				with open(f"/proc/{pid_child}/stat") as handle:
+					if handle.read().split()[2] == "Z":
+						break
+			except OSError:
+				break
+			time.sleep(0.1)
+		else:
+			os.kill(pid_child, signal.SIGKILL)
+			self.fail("the child outlived its parent")
+
 class TerminalResizeTests(unittest.TestCase):
 	def test_wrapper_resize_repaints_the_conversation(self):
 
@@ -272,6 +294,12 @@ class TerminalResizeTests(unittest.TestCase):
 				text_output = ""
 				os.write(descriptor_primary, b"e\r")
 				self.assertIn("/history", output_read("/history"))
+
+				# Up arrow skips the paging line
+
+				text_output = ""
+				os.write(descriptor_primary, b"\x1b[A\x1b[A\r")
+				self.assertIn("Messages so far", output_read("Messages so far"))
 				os.write(descriptor_primary, b"/exit\r")
 				self.assertEqual(process.wait(timeout=20), 0)
 			finally:

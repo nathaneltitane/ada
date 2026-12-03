@@ -26,6 +26,7 @@ COUNT_LINES_KEPT = 2000
 
 COMMAND_PAGER = "less"
 OPTIONS_PAGER = ["-R", "+G", "-PsConversation, q goes back"]
+NUMBER_PRCTL_DEATH_SIGNAL = 1
 
 # tab stops every eight columns
 
@@ -351,12 +352,22 @@ def screen_lent():
 		if is_held:
 			panels_signal(signal.SIGCONT)
 
+def parent_death_follow() -> None:
+
+	# use in the child to end the pager when ADA dies, Linux only
+
+	try:
+		import ctypes
+		ctypes.CDLL(None, use_errno=True).prctl(NUMBER_PRCTL_DEATH_SIGNAL, int(signal.SIGHUP))
+	except (OSError, AttributeError):
+		pass
+
 def pager_show() -> str:
 
 	# use to page through the record, returns the reason when it cannot
 
 	if not screen_active():
-		return "Nothing kept: the conversation is in the terminal's own history. Scroll back with Shift+Page Up."
+		return "No pager needed: the conversation is in the terminal's own history. Scroll back with Shift+Page Up."
 	path_pager = shutil.which(COMMAND_PAGER)
 	if not path_pager:
 		return f"No pager found: {COMMAND_PAGER} is not installed. Install it to read back."
@@ -374,7 +385,7 @@ def pager_show() -> str:
 	handler_interrupt = signal.signal(signal.SIGINT, signal.SIG_IGN)
 	try:
 		with screen_lent():
-			subprocess.run([path_pager] + OPTIONS_PAGER, input=bytes_text, stdout=sys.__stdout__, stderr=sys.__stderr__)
+			subprocess.run([path_pager] + OPTIONS_PAGER, input=bytes_text, stdout=sys.__stdout__, stderr=sys.__stderr__, preexec_fn=parent_death_follow)
 	except OSError as error:
 		return f"Pager not started: {error.strerror or error}. Check that {COMMAND_PAGER} runs."
 	finally:

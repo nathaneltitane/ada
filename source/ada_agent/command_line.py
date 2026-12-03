@@ -193,6 +193,7 @@ def input_read(prompt: str) -> str:
 			return text_line
 		index_point = text_line.index(CHARACTER_PAGER)
 		text_draft = text_line.replace(CHARACTER_PAGER, "")
+		history_drop_last()
 		history_show()
 
 def input_once(prompt: str, text_draft: str, index_point: int) -> str:
@@ -215,6 +216,17 @@ def input_once(prompt: str, text_draft: str, index_point: int) -> str:
 				module_screen.text_record(prompt_visible(prompt) + text_line + "\n")
 		else:
 			module_screen.text_record(prompt_visible(prompt) + input_buffer()[0])
+
+def history_drop_last() -> None:
+
+	# use to keep the paging line out of the Up arrow history
+
+	readline = sys.modules.get("readline")
+	if readline is None:
+		return
+	count_items = readline.get_current_history_length()
+	if count_items > 0 and CHARACTER_PAGER in (readline.get_history_item(count_items) or ""):
+		readline.remove_history_item(count_items - 1)
 
 def draft_put(text_draft: str, index_point: int) -> None:
 
@@ -1256,8 +1268,9 @@ def main(argv: list[str] | None = None) -> int:
 
 	def request_run(text: str) -> dict | None:
 
-		# use to run one request
+		# use to run one request, keys typed meanwhile wait unechoed for the next prompt
 
+		settings_terminal = echo_set(False) if "readline" in sys.modules and sys.stdin.isatty() else None
 		try:
 			result = agent.turn_run(text)
 		except KeyboardInterrupt:
@@ -1275,6 +1288,8 @@ def main(argv: list[str] | None = None) -> int:
 			interface.message_show("error", f"{text_error} The conversation is kept, so you can try again.")
 			session_persist()
 			return None
+		finally:
+			echo_restore(settings_terminal)
 		interface.stream_end()
 		if result["stop"] != "done":
 			interface.message_show("warning", f"Stopped: {result['stop']}")
