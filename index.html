@@ -3724,35 +3724,7 @@ bash ada/install.sh</code></pre>
 						positions [ index * 3 ] = Math.cos ( angle ) * radius ;
 						positions [ index * 3 + 1 ] = y ;
 						positions [ index * 3 + 2 ] = Math.sin ( angle ) * radius ;
-						const list_tiles_available = Array.from ( { length: count_tiles }, ( unused, index_tile ) => {
-
-							const index_array = list_tiles_glyphs.findIndex ( ( list_tiles ) => list_tiles.includes ( index_tile ) ) ;
-							return { index_array, index_tile } ;
-
-						} ) ;
-						let list_tiles_allowed = list_tiles_available ;
-
-						if ( index > 0 ) {
-
-							const index_array_previous = list_tiles_glyphs.findIndex ( ( list_tiles ) => list_tiles.includes ( tiles [ index - 1 ] ) ) ;
-							const previous_tile = texts_tiles [ tiles [ index - 1 ] ] ;
-							const previous_marker = previous_tile [ 1 ] && previous_tile [ 1 ].match ( pattern_marker ) ;
-							const previous_color = previous_marker ? previous_marker [ 1 ] : '' ;
-
-							if ( index_array_previous >= 0 ) {
-
-								list_tiles_allowed = list_tiles_available.filter ( ( tile ) => {
-									const candidate = texts_tiles [ tile.index_tile ] ;
-									const marker = candidate [ 1 ] && candidate [ 1 ].match ( pattern_marker ) ;
-									return tile.index_array < 0 || tile.index_array !== index_array_previous && marker && marker [ 1 ] !== previous_color ;
-								} ) ;
-
-							}
-
-						}
-
-						const tile_choice = list_tiles_allowed [ Math.floor ( number_random ( index + 101 ) * list_tiles_allowed.length ) ] ;
-						tiles [ index ] = tile_choice.index_tile ;
+						tiles [ index ] = index % count_tiles ;
 						values_appear [ index ] = number_random ( index + 41 ) ;
 						values_keep [ index ] = number_random ( index + 73 ) ;
 
@@ -3824,6 +3796,32 @@ bash ada/install.sh</code></pre>
 							}
 
 						}
+
+					}
+
+					// assign tiles without repeating nearby glyphs
+
+					const list_tiles_available = Array.from ( { length: count_tiles }, ( unused, index_tile ) => index_tile ) ;
+
+					for ( let index = 0 ; index < configuration_cloud.count_cards ; index ++ ) {
+
+						const list_glyphs_nearby = lists_neighbours [ index ].filter ( ( other ) => other < index ).map ( ( other ) => {
+							const lines = texts_tiles [ tiles [ other ] ] ;
+							return lines [ 0 ] === null && lines [ 1 ] ? lines [ 1 ].replace ( pattern_marker, '' ) : null ;
+						} ).filter ( Boolean ) ;
+						let list_tiles_allowed = list_tiles_available.filter ( ( index_tile ) => {
+							const lines = texts_tiles [ index_tile ] ;
+							const glyph = lines [ 0 ] === null && lines [ 1 ] ? lines [ 1 ].replace ( pattern_marker, '' ) : null ;
+							return ! glyph || ! list_glyphs_nearby.includes ( glyph ) ;
+						} ) ;
+
+						if ( list_tiles_allowed.length === 0 ) {
+
+							list_tiles_allowed = list_tiles_available ;
+
+						}
+
+						tiles [ index ] = list_tiles_allowed [ Math.floor ( number_random ( index + 101 ) * list_tiles_allowed.length ) ] ;
 
 					}
 
