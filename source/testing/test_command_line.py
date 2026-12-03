@@ -324,12 +324,16 @@ class CommandLineTests(unittest.TestCase):
 				return True
 		stream = StreamTerminal()
 		handler_previous = signal.getsignal(module_command_line.SIGNAL_SESSION_REDRAW)
+		acknowledgements = []
+		acknowledgement_previous = signal.getsignal(module_command_line.SIGNAL_SESSION_REDRAW_ACK)
 		try:
-			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}):
+			signal.signal(module_command_line.SIGNAL_SESSION_REDRAW_ACK, lambda *_: acknowledgements.append(True))
+			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12", module_command_line.NAME_PID_STATUS: str(os.getpid())}):
 				self.assertTrue(module_command_line.session_redraw_setup(lambda: stream.write("session line")))
 				os.kill(os.getpid(), module_command_line.SIGNAL_SESSION_REDRAW)
 				time.sleep(0.05)
 			self.assertEqual(stream.getvalue(), "\0337\033[12;1Hsession line\0338")
+			self.assertEqual(acknowledgements, [True])
 			stream.seek(0)
 			stream.truncate()
 			with mock.patch.object(sys, "stdout", stream), mock.patch.dict(os.environ, {module_command_line.NAME_ROW_SESSION: "12"}):
@@ -350,6 +354,7 @@ class CommandLineTests(unittest.TestCase):
 				self.assertFalse(module_command_line.session_redraw_setup(lambda: None))
 		finally:
 			signal.signal(module_command_line.SIGNAL_SESSION_REDRAW, handler_previous)
+			signal.signal(module_command_line.SIGNAL_SESSION_REDRAW_ACK, acknowledgement_previous)
 
 	def test_short_commands_expand(self):
 

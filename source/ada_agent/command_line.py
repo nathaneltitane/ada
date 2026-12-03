@@ -183,7 +183,9 @@ def input_redraw() -> None:
 # the wrapper redraws its panels on a resize, names the session line's row and asks for it again
 
 NAME_ROW_SESSION = "ADA_ROW_SESSION"
+NAME_PID_STATUS = "ADA_PID_STATUS"
 SIGNAL_SESSION_REDRAW = getattr(signal, "SIGUSR1", None)
+SIGNAL_SESSION_REDRAW_ACK = getattr(signal, "SIGUSR2", None)
 
 def session_redraw_setup(header_show: Callable[[], None], is_preloading: Callable[[], bool] = lambda: False) -> bool:
 
@@ -206,6 +208,12 @@ def session_redraw_setup(header_show: Callable[[], None], is_preloading: Callabl
 			sys.stdout.write("\0338")
 			input_redraw()
 		sys.stdout.flush()
+		pid_status = os.environ.get(NAME_PID_STATUS, "")
+		if SIGNAL_SESSION_REDRAW_ACK is not None and pid_status.isdigit():
+			try:
+				os.kill(int(pid_status), SIGNAL_SESSION_REDRAW_ACK)
+			except ProcessLookupError:
+				pass
 
 	signal.signal(SIGNAL_SESSION_REDRAW, session_redraw)
 	return True

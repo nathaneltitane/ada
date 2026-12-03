@@ -11,6 +11,7 @@
   - Uninstalling installs a missing gio first instead of stopping with an error
   - A dry run lists the requirements, Ollama and model it would install
   - Upgrades keep your edited system prompt and save the new default beside it
+  - Terminal resize waits for ADA to redraw its session line before panel animation resumes
 - Each website footer link has a distinct ASCII icon for its section.
 - The website footer marks the Hardware link with I/O.
 - The website’s orbit tiles now show 46 glyphs, including shell operators, math symbols and the digits 0 through 9.
