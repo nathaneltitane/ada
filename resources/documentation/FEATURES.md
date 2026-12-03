@@ -2,10 +2,12 @@
 
 ### Explore a project
 
+- **Talk first.** A greeting or a question gets an answer. ADA opens the project only when you ask for real work.
 - **Find the right code.** Search for text, definitions and references. ADA can map the project when the work calls for it.
 - **Follow a change through Git.** Look at diffs, past commits and a file’s history to see when its behavior changed.
 - **Check for errors as you read.** If a language server is available, ADA can show its errors and warnings for a file.
 - **Hand off a wide search.** A read-only helper can return a short report while the main conversation stays focused.
+- **Strict or lenient paths.** Strict, the default, takes paths exactly and maps projects only. Lenient fixes near paths and maps any folder.
 
 ### Make and check changes
 
@@ -19,15 +21,20 @@
 - **Choose what needs approval.** Set rules for allowed, denied and approval-required actions. A command that requests network access asks each time.
 - **Run project commands in a sandbox.** Bubblewrap limits what commands can see and change. The workspace is read-only unless a writable run is approved.
 - **Move files to the Trash.** Use the Trash action to remove a file with approval and recover it later if needed.
+- **Protect your settings.** ADA’s own settings, shell startup files and other tools’ settings can be read but never changed.
 
 ### Keep context between requests
 
 - **Use project instructions.** ADA reads project notes when it starts working in the workspace and reads folder notes as work reaches them.
 - **Save preferences.** Keep recurring rules as memory topics and review proposed changes before saving them.
 - **Resume a session.** Reopen a saved conversation in its workspace. ADA trims old results to fit the model’s context and keeps summaries for later steps.
+- **Read back the conversation.** Page Up or /history opens the whole conversation in a pager. A resized window draws it again with your typed line in place.
+- **See what happened.** Each tool call shows on its own line, and the Done line gives the time, tools and tokens of each answer.
 
 ### Work with a local model
 
+- **Start in a second.** The model loads in the background at login, a folder change keeps what it already read, and /unload frees its memory.
+- **Run on modest hardware.** ADA sizes its work to the model’s context. It is tested daily with Qwen3 Coder 30B on a 2018 computer with 4 GB of graphics memory.
 - **Choose a model you have.** Switch between installed Ollama models, or use chat mode for a conversation without project tools.
 - **Read responses in the terminal.** Headings, lists and highlighted code appear as the answer streams.
 - **Run one request in a script.** Pass a prompt and get the answer before ADA exits. Optional statistics report time, tokens and checks.

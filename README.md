@@ -65,6 +65,10 @@ Type `/help` once it runs, open the manual with `man ada`, or read the [usage re
 
 Ask for a change and ADA looks around your project, makes a short plan, edits the files, runs your checks and tells you what it did. For longer jobs you can watch it tick items off its list.
 
+**Talks first, works when asked ↴**
+
+Say hello or ask a question and ADA just answers. It only opens your project when you ask for real work, so small talk stays quick.
+
 **Thinks it through ↴**
 
 With a reasoning model, ADA keeps its thinking for the whole request, so it does not lose the thread between steps, and lets it go at the next request to save room.
@@ -105,6 +109,10 @@ Commands have no internet. When one needs it, for example to install a package, 
 
 ADA keeps an index of your project, so it can jump to where something is defined, find every place it is used and start each session with a short map of the files that matter most. It skips what your `.gitignore` files leave out, the same way Git does.
 
+**Strict or lenient ↴**
+
+Strict, the default, takes paths exactly as written and only maps real projects. Lenient fixes paths that are almost right and maps any folder, your home too. Pick one with `--mode`.
+
 **Sharper search ↴**
 
 Searches show the lines around each match, can list just the files or count matches, and get faster when ripgrep is installed.
@@ -143,7 +151,11 @@ A local model can only keep so much in mind. ADA measures exactly how full that 
 
 **Fits your model ↴**
 
-ADA asks Ollama how much your model can keep in mind and sizes its work to match, so you do not have to look it up.
+ADA asks Ollama how much your model can keep in mind and sizes its work to match, so you do not have to look it up. It runs well on low to mid tier hardware: it is tested every day with [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) on a 2018 computer with 4 GB of graphics memory.
+
+**Ready when you are ↴**
+
+ADA loads your model in the background when you log in, so it is ready in about a second when you open it. Changing folders does not make the model read everything again, and `/unload` frees its memory when you need it for something else.
 
 **Steady with slow local models ↴**
 
@@ -157,9 +169,25 @@ When a language server is installed, ADA asks it for errors and warnings in a fi
 
 Answers show headings, bold text, lists and code blocks with colors for keywords, text and comments, right in the terminal.
 
+**See what it did ↴**
+
+Each tool call shows on its own line with the tool and what it works on. After each answer, the Done line gives the time, the tools used and the tokens written, and `/statistics` and `/context` show more.
+
+**Keeps your place ↴**
+
+Resize, maximize or tile the window and the conversation is drawn again at the new size, with the line you were typing where you left it. Page Up or `/history` opens the whole conversation in a pager, and `q` brings you back.
+
+**Chat or code ↴**
+
+`ada --chat` is a plain conversation, with no project tools. Use it for questions that have nothing to do with your files.
+
 **Picks only models you have ↴**
 
 Switching models with `/model` lists the ones Ollama has installed and refuses a name it does not know, so a typo never ends in a failed request.
+
+**Pick up where you left off ↴**
+
+ADA saves after every step. `ada --resume` or `/resume` opens your last session again, and `/sessions` lists the others of the folder.
 
 **Sessions that stay tidy ↴**
 
@@ -181,7 +209,7 @@ Turn on `web` and ADA can search and read public pages, asking you each time. It
 
 ### Note:
 
-ADA needs Python 3.10 or newer, Git and Ollama. Commands it runs for you go through [Bubblewrap](https://github.com/containers/bubblewrap), without it ADA still reads and edits but refuses to run commands.
+ADA needs Python 3.10 or newer, Git, Ollama and [Bubblewrap](https://github.com/containers/bubblewrap), the sandbox that every command it runs for you goes through. The installer adds the missing ones, and `--ollama` installs Ollama.
 
 Every change to ADA is tested on Python 3.10 to 3.14 and against a real small model before it is released.
 
