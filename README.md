@@ -195,7 +195,7 @@ No NVIDIA, no problem: ADA runs through [Vulkan](https://www.vulkan.org) on a 20
 
 ADA is built and tested every day on a small computer from 2018 with 4 GB of graphics memory. The model does not fit on the graphics card, so Ollama splits it between the card and the processor, and ADA still finishes real work.
 
-<table style="width: 100%;">
+<table width="100%" style="width: 100% !important;">
 <tr><th>Component</th><th>Specification</th></tr>
 <tr><td>Computer</td><td>Intel NUC 8 [NUC8i7HVK · 2018]</td></tr>
 <tr><td>Processor</td><td>Intel Core i7-8809G · 4 cores · 8 threads · 3.1 GHz</td></tr>
@@ -210,7 +210,7 @@ ADA's own changes on that computer. Each previous figure was taken just before i
 
 **Vulkan makes each step faster · ADA takes fewer steps · the two multiply with no compromise.**
 
-<table style="width: 100%;">
+<table width="100%" style="width: 100% !important;">
 <tr><th>Measurement</th><th>Previous build</th><th>Current build</th><th>What changed?</th></tr>
 <tr><td>Start [no preload]</td><td>342.5 s</td><td>68.7 s to ready</td><td>Part of the model moved to the graphics card · <strong>ADA loads it in the background at login</strong></td></tr>
 <tr><td>Change folder [<code>cd</code>]</td><td>55.1 s</td><td>0.4 s</td><td>ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong>reused</strong></td></tr>
@@ -222,7 +222,7 @@ ADA's own changes on that computer. Each previous figure was taken just before i
 
 The model itself, on that computer with the current build.
 
-<table style="width: 100%;">
+<table width="100%" style="width: 100% !important;">
 <tr><th>Measurement</th><th>Result</th></tr>
 <tr><td>Start [preload]</td><td>1.1 s average to ready</td></tr>
 <tr><td>Reading speed [prompt]</td><td>about 51 tokens per second [previous build: 5 tokens per second]</td></tr>
