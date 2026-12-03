@@ -461,12 +461,14 @@ class CommandLineTests(unittest.TestCase):
 		# use to check the header fills the width
 
 		from ada_agent.command_line import header_build
-		for width in (100, 70, 40):
+		for width in (100, 70, 64, 40):
 			line = header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", width, False)
 			self.assertEqual(len(line), width)
-			self.assertTrue(line.endswith("─ [ 20261127-180902-demo-bcccf6 ]"))
+			if width > 64:
+				self.assertTrue(line.endswith("─ [ 20261127-180902-demo-bcccf6 ]"))
+			else:
+				self.assertTrue(line.endswith("[ ... ]"))
 		self.assertIn("· …", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 70, False))
-		self.assertIn("[ ... ]", header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", 34, False))
 
 	def test_preload_interrupt_keeps_the_prompt(self):
 

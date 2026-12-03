@@ -116,7 +116,8 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 
 	color_start, color_end = (f"\033[{COLOR_MARKER}m", "\033[0m") if is_color else ("", "")
 	length_brackets = len(BRACKET_LEFT) + len(BRACKET_RIGHT)
-	text_session_visible = text_session if width >= LENGTH_RULE_MINIMUM + 1 + length_brackets + len(text_session) else "..."
+	room_session = width - 2 * length_brackets - len(text_session) - 2 - LENGTH_RULE_MINIMUM - len(text_information)
+	text_session_visible = text_session if room_session > len(MARKER_CUT) + LENGTH_RULE_MINIMUM and width >= LENGTH_RULE_MINIMUM + 1 + length_brackets + len(text_session) else "..."
 	text_part_session = f"{color_start}{BRACKET_LEFT}{color_end}{text_session_visible}{color_start}{BRACKET_RIGHT}{color_end}"
 	room = width - 2 * length_brackets - len(text_session_visible) - 2 - LENGTH_RULE_MINIMUM - len(text_information)
 
