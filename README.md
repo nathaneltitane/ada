@@ -195,40 +195,37 @@ No NVIDIA, no problem: ADA runs through [Vulkan](https://www.vulkan.org) on a 20
 
 ADA is built and tested every day on a small computer from 2018 with 4 GB of graphics memory. The model does not fit on the graphics card, so Ollama splits it between the card and the processor, and ADA still finishes real work.
 
-<table width="100%" style="width: 100% !important;">
-<tr><th>Component</th><th>Specification</th></tr>
-<tr><td>Computer</td><td>Intel NUC 8 [NUC8i7HVK · 2018]</td></tr>
-<tr><td>Processor</td><td>Intel Core i7-8809G · 4 cores · 8 threads · 3.1 GHz</td></tr>
-<tr><td>Graphics</td><td>AMD Radeon RX Vega M GH · 4 GB</td></tr>
-<tr><td>Memory</td><td>32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM]</td></tr>
-<tr><td>System</td><td><a href="https://www.debian.org">Debian</a> 12 · <a href="https://github.com/ollama/ollama">Ollama</a> 0.40.19 · <a href="https://www.vulkan.org">Vulkan</a> 1.3.230 <a href="https://docs.mesa3d.org/drivers/radv.html">[RADV</a> · <a href="https://mesa3d.org">Mesa</a> 22.3.6]</td></tr>
-<tr><td>Model</td><td><a href="https://ollama.com/library/qwen3-coder">Qwen3 Coder 30B</a> [<code>qwen3-coder:30b</code> · Q4_K_M] · 32768 token context</td></tr>
-<tr><td>Placement</td><td>68% on the graphics card · 32% on the processor [25 to 27 of 49 layers on the card]</td></tr>
-</table>
+| Component | Specification |
+|---|---|
+| Computer | Intel NUC 8 [NUC8i7HVK · 2018] |
+| Processor | Intel Core i7-8809G · 4 cores · 8 threads · 3.1 GHz |
+| Graphics | AMD Radeon RX Vega M GH · 4 GB |
+| Memory | 32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM] |
+| System | [Debian](https://www.debian.org) 12 · [Ollama](https://github.com/ollama/ollama) 0.40.19 · [Vulkan](https://www.vulkan.org) 1.3.230 [[RADV](https://docs.mesa3d.org/drivers/radv.html) · [Mesa](https://mesa3d.org) 22.3.6] |
+| Model | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context |
+| Placement | 68% on the graphics card · 32% on the processor [25 to 27 of 49 layers on the card] |
 
 ADA's own changes on that computer. Each previous figure was taken just before its fix.
 
 **Vulkan makes each step faster · ADA takes fewer steps · the two multiply with no compromise.**
 
-<table width="100%" style="width: 100% !important;">
-<tr><th>Measurement</th><th>Previous build</th><th>Current build</th><th>What changed?</th></tr>
-<tr><td>Start [no preload]</td><td>342.5 s</td><td>68.7 s to ready</td><td>Part of the model moved to the graphics card · <strong>ADA loads it in the background at login</strong></td></tr>
-<tr><td>Change folder [<code>cd</code>]</td><td>55.1 s</td><td>0.4 s</td><td>ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong>reused</strong></td></tr>
-<tr><td>Short chat ["test" · "What can you do?"]</td><td>6.0 to 79.8 s · stray tool calls</td><td>0.13 s or less · no tool calls</td><td>Short chats are answered <strong>without calling the model</strong></td></tr>
-<tr><td>14 chat prompts in a row</td><td>84 tool calls</td><td>4 tool calls</td><td>Conversation comes first in the instructions · <strong>project tools wait for real work</strong></td></tr>
-<tr><td>Find and fix a bug · run the named test</td><td>876.1 s · right fix · named test never run</td><td>91.0 s · one line fixed · named test run and passed</td><td>ADA carries the named test into the work and steers the model to it</td></tr>
-<tr><td>Test suite</td><td>193 tests</td><td>310 tests</td><td>A test for <strong>each fix and feature</strong></td></tr>
-</table>
+| Measurement | Previous build | Current build | What changed? |
+|---|---|---|---|
+| Start [no preload] | 342.5 s | 68.7 s to ready | Part of the model moved to the graphics card · **ADA loads it in the background at login** |
+| Change folder [`cd`] | 55.1 s | 0.4 s | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused** |
+| Short chat ["test" · "What can you do?"] | 6.0 to 79.8 s · stray tool calls | 0.13 s or less · no tool calls | Short chats are answered **without calling the model** |
+| 14 chat prompts in a row | 84 tool calls | 4 tool calls | Conversation comes first in the instructions · **project tools wait for real work** |
+| Find and fix a bug · run the named test | 876.1 s · right fix · named test never run | 91.0 s · one line fixed · named test run and passed | ADA carries the named test into the work and steers the model to it |
+| Test suite | 193 tests | 310 tests | A test for **each fix and feature** |
 
 The model itself, on that computer with the current build.
 
-<table width="100%" style="width: 100% !important;">
-<tr><th>Measurement</th><th>Result</th></tr>
-<tr><td>Start [preload]</td><td>1.1 s average to ready</td></tr>
-<tr><td>Reading speed [prompt]</td><td>about 51 tokens per second [previous build: 5 tokens per second]</td></tr>
-<tr><td>Writing speed [answer]</td><td>about 3.7 tokens per second [previous build: 1.4 tokens per second]</td></tr>
-<tr><td>Start [no preload]</td><td>7.8 s to start the model · 64.9 s to ready [3,299 prompt tokens loaded]</td></tr>
-</table>
+| Measurement | Result |
+|---|---|
+| Start [preload] | 1.1 s average to ready |
+| Reading speed [prompt] | about 51 tokens per second [previous build: 5 tokens per second] |
+| Writing speed [answer] | about 3.7 tokens per second [previous build: 1.4 tokens per second] |
+| Start [no preload] | 7.8 s to start the model · 64.9 s to ready [3,299 prompt tokens loaded] |
 
 ---
 
