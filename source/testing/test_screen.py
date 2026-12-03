@@ -200,5 +200,86 @@ class TerminalResizeTests(unittest.TestCase):
 					process.kill()
 				os.close(descriptor_primary)
 
+	def test_page_up_pages_back_and_keeps_the_draft(self):
+
+		# use to check the pager, the held panels and the draft
+
+		import fcntl, pty, struct, termios
+		with Environment() as environment:
+			configuration = {"roots": [environment.directory_root], "host": "http://127.0.0.1:1", "color": "never", "context": 4096, "preload_seconds": 0}
+			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+				json.dump(configuration, handle)
+
+			# pager stand-in keeps what it got and the panels' state
+
+			directory_bin = os.path.join(environment.directory_root, "bin")
+			os.makedirs(directory_bin)
+			path_paged = os.path.join(environment.directory_root, "paged.txt")
+			path_state = os.path.join(environment.directory_root, "state.txt")
+			process_panels = subprocess.Popen(["sleep", "60"])
+			with open(os.path.join(directory_bin, "less"), "w") as handle:
+				handle.write(f"#!/bin/sh\ncat > '{path_paged}'\ncut -d ' ' -f 3 /proc/{process_panels.pid}/stat > '{path_state}'\n")
+			os.chmod(os.path.join(directory_bin, "less"), 0o755)
+			environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, module_screen.NAME_ROW_SESSION: "3", module_screen.NAME_PID_PANELS: str(process_panels.pid), "PATH": directory_bin + os.pathsep + os.environ.get("PATH", "")}
+			environment_variables.pop("COLUMNS", None)
+			environment_variables.pop("LINES", None)
+			descriptor_primary, descriptor_secondary = pty.openpty()
+			fcntl.ioctl(descriptor_secondary, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 80, 0, 0))
+			process = subprocess.Popen([sys.executable, ADA, "-w", environment.directory_root], stdin=descriptor_secondary, stdout=descriptor_secondary, stderr=descriptor_secondary, env=environment_variables, start_new_session=True)
+			os.close(descriptor_secondary)
+			text_output = ""
+
+			def output_read(text_wanted: str, seconds: float = 20) -> str:
+
+				# use to read until the text
+
+				nonlocal text_output
+				time_limit = time.monotonic() + seconds
+				while text_wanted not in text_output and time.monotonic() < time_limit:
+					list_ready, _, _ = select.select([descriptor_primary], [], [], 0.2)
+					if list_ready:
+						try:
+							text_output += os.read(descriptor_primary, 65536).decode("utf-8", "replace")
+						except OSError:
+							break
+				return text_output
+
+			try:
+				self.assertIn("[  >  ]", output_read("[  >  ]"))
+				os.write(descriptor_primary, b"/context\r")
+				output_read("Messages so far")
+
+				# draft with the cursor moved back, then Page Up
+
+				text_output = ""
+				os.write(descriptor_primary, b"/hlp\x1b[D\x1b[D\x1b[5~")
+				output_read("\033[3;20r\033[3;1H\033[J")
+				time_limit = time.monotonic() + 10
+				while not os.path.exists(path_state) and time.monotonic() < time_limit:
+					time.sleep(0.1)
+				with open(path_paged) as handle:
+					text_paged = handle.read()
+				self.assertIn("/context", text_paged)
+				self.assertIn("Messages so far", text_paged)
+				self.assertNotIn("/hlp", text_paged)
+				with open(path_state) as handle:
+					self.assertEqual(handle.read().strip(), "T")
+				with open(f"/proc/{process_panels.pid}/stat") as handle:
+					self.assertNotEqual(handle.read().split()[2], "T")
+
+				# draft back with the cursor where it was
+
+				text_output = ""
+				os.write(descriptor_primary, b"e\r")
+				self.assertIn("/history", output_read("/history"))
+				os.write(descriptor_primary, b"/exit\r")
+				self.assertEqual(process.wait(timeout=20), 0)
+			finally:
+				if process.poll() is None:
+					process.kill()
+				process_panels.kill()
+				process_panels.wait()
+				os.close(descriptor_primary)
+
 if __name__ == "__main__":
 	unittest.main()

@@ -39,6 +39,7 @@ HELP = """/help            show this help
 /cd [directory]  switch directory and start a new session, a plain 'cd directory' works too
 /statistics      statistics for the last request and the session, also /stats or /info
 /context         context use, measured and estimated
+/history         read back the conversation in a pager, also Page Up
 /reset           start a fresh session in this directory
 /save            save the session now, it also saves after every step
 /sessions        list the sessions of this directory
@@ -75,6 +76,11 @@ def command_complete(text, state):
 	list_matches = [command for command in commands_active if command.startswith(text)]
 	return list_matches[state] if state < len(list_matches) else None
 
+# Page Up and the mark it leaves in the line
+
+KEY_PAGE_UP = "\\e[5~"
+CHARACTER_PAGER = "\ue000"
+
 def completion_setup(commands: list[str] = COMMANDS):
 
 	# use to bind tab to slash command completion
@@ -92,6 +98,11 @@ def completion_setup(commands: list[str] = COMMANDS):
 	readline.set_completer_delims(readline.get_completer_delims().replace("/", ""))
 	readline.parse_and_bind("tab: complete")
 	readline.parse_and_bind("set show-all-if-ambiguous on")
+
+	# Page Up marks the draft and hands it back for the pager
+
+	if module_screen.screen_active():
+		readline.parse_and_bind(f'"{KEY_PAGE_UP}": "{CHARACTER_PAGER}\\n"')
 
 # session line pieces
 
@@ -172,22 +183,87 @@ def prompt_visible(prompt: str) -> str:
 
 def input_read(prompt: str) -> str:
 
-	# use to read and record a line
+	# use to read a line, Page Up pages back and keeps the draft
+
+	text_draft = ""
+	index_point = 0
+	while True:
+		text_line = input_once(prompt, text_draft, index_point)
+		if CHARACTER_PAGER not in text_line:
+			return text_line
+		index_point = text_line.index(CHARACTER_PAGER)
+		text_draft = text_line.replace(CHARACTER_PAGER, "")
+		history_show()
+
+def input_once(prompt: str, text_draft: str, index_point: int) -> str:
+
+	# use to read and record one line
 
 	state_input["prompt"] = prompt
 	text_line = None
+	draft_put(text_draft, index_point)
 	try:
 		text_line = input(prompt)
 		return text_line
 	finally:
 		state_input["prompt"] = None
 
-		# record what readline drew
+		# record what readline drew, a paging line is not part of the conversation
 
 		if text_line is not None:
-			module_screen.text_record(prompt_visible(prompt) + text_line + "\n")
+			if CHARACTER_PAGER not in text_line:
+				module_screen.text_record(prompt_visible(prompt) + text_line + "\n")
 		else:
 			module_screen.text_record(prompt_visible(prompt) + input_buffer()[0])
+
+def draft_put(text_draft: str, index_point: int) -> None:
+
+	# use to put a draft back in the next prompt, cursor where it was
+
+	readline = sys.modules.get("readline")
+	if readline is None:
+		return
+	if not text_draft:
+		readline.set_pre_input_hook(None)
+		return
+
+	def draft_insert() -> None:
+
+		# use to type the draft once
+
+		readline.set_pre_input_hook(None)
+		readline.insert_text(text_draft)
+		library = readline_library()
+		if library is not None:
+			try:
+				import ctypes
+				ctypes.c_int.in_dll(library, "rl_point").value = len(text_draft[:index_point].encode("utf-8"))
+			except (ValueError, AttributeError):
+				pass
+		readline.redisplay()
+
+	readline.set_pre_input_hook(draft_insert)
+
+def readline_library():
+
+	# use to reach readline's own variables, none when it cannot load
+
+	try:
+		import ctypes
+		import ctypes.util
+		return ctypes.CDLL(ctypes.util.find_library("readline") or "libreadline.so.8")
+	except (OSError, ImportError):
+		return None
+
+def history_show() -> None:
+
+	# use to page back through the conversation and repaint after
+
+	text_reason = module_screen.pager_show()
+	if text_reason:
+		message_print("information", text_reason, sys.stdout)
+		return
+	module_screen.screen_repaint(lambda: ("", 0))
 
 def input_buffer() -> tuple[str, int]:
 
@@ -201,14 +277,14 @@ def input_buffer() -> tuple[str, int]:
 
 	# readline cursor byte offset
 
-	try:
-		import ctypes
-		import ctypes.util
-		library = ctypes.CDLL(ctypes.util.find_library("readline") or "libreadline.so.8")
-		bytes_typed = text_typed.encode("utf-8")
-		count_point = len(bytes_typed[:ctypes.c_int.in_dll(library, "rl_point").value].decode("utf-8", "ignore"))
-	except (OSError, ValueError, AttributeError, TypeError):
-		pass
+	library = readline_library()
+	if library is not None:
+		try:
+			import ctypes
+			bytes_typed = text_typed.encode("utf-8")
+			count_point = len(bytes_typed[:ctypes.c_int.in_dll(library, "rl_point").value].decode("utf-8", "ignore"))
+		except (ValueError, AttributeError, TypeError):
+			pass
 	return text_typed, module_screen.width_measure(text_typed[:count_point])
 
 def input_state() -> tuple[str, int]:
@@ -242,7 +318,8 @@ def editor_run(command: list[str]) -> subprocess.CompletedProcess:
 
 	# use to run the editor
 
-	result = subprocess.run(command)
+	with module_screen.screen_lent():
+		result = subprocess.run(command)
 	module_screen.screen_repaint(input_state)
 	return result
 
@@ -1307,6 +1384,8 @@ def main(argv: list[str] | None = None) -> int:
 					text_measured = "" if not statistics or statistics.context_estimated else f", {statistics.latest_context_tokens:,} at the last measure"
 					print(f"Context: about {count_estimate:,} of {configuration['context']:,} tokens used, {100 * count_estimate / configuration['context']:.0f}%{text_measured}.\n"
 						  f"Older messages are trimmed at {int(configuration['prune_at'] * 100)}%. Messages so far: {len(agent.messages)}.")
+				elif command == "/history":
+					history_show()
 				elif command == "/reset":
 					session_persist()
 					agent.state_reset()

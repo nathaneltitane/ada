@@ -10,6 +10,8 @@
   - Answers streaming during a resize carry on at the new width
   - After an editor closes, the conversation comes back in place under the panels
   - Leaving ADA after a refused setting keeps the shell prompt under the last message instead of over the status line
+  - Page Up or /history opens the whole conversation in a pager, since the terminal's own history cannot hold it under the panels; q brings you back to the line you were typing
+  - The panels hold still while an editor or the pager has the screen, instead of drawing over it
 
   </details>
 

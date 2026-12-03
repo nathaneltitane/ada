@@ -4,19 +4,28 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import signal
+import subprocess
 import sys
 import unicodedata
+from contextlib import contextmanager
 from typing import Callable
 
 # names shared with the wrapper
 
 NAME_ROW_SESSION = "ADA_ROW_SESSION"
+NAME_PID_PANELS = "ADA_PID_PANELS"
 SIGNAL_REPAINT = getattr(signal, "SIGUSR1", None)
 
 # lines kept for a repaint
 
 COUNT_LINES_KEPT = 2000
+
+# pager over the record
+
+COMMAND_PAGER = "less"
+OPTIONS_PAGER = ["-R", "+G", "-PsConversation, q goes back"]
 
 # tab stops every eight columns
 
@@ -254,7 +263,7 @@ def repaint_build(lines: list[str], text_input: str, column_input: int, row_top:
 
 # record under the wrapper
 
-state_screen = {"transcript": None, "row_top": 0}
+state_screen = {"transcript": None, "row_top": 0, "pid_panels": 0}
 
 def screen_setup() -> bool:
 
@@ -265,6 +274,8 @@ def screen_setup() -> bool:
 		return False
 	transcript = Transcript()
 	state_screen["transcript"], state_screen["row_top"] = transcript, int(text_row)
+	text_pid = os.environ.get(NAME_PID_PANELS, "")
+	state_screen["pid_panels"] = int(text_pid) if text_pid.isdigit() else 0
 	sys.stdout = StreamRecorded(sys.stdout, transcript)
 	sys.stderr = StreamRecorded(sys.stderr, transcript)
 	return True
@@ -315,3 +326,57 @@ def screen_repaint(input_state: Callable[[], tuple[str, int]]) -> None:
 
 	except Exception:
 		pass
+
+def panels_signal(number_signal: int) -> None:
+
+	# use to stop or continue the wrapper's panels
+
+	if state_screen["pid_panels"] > 0:
+		try:
+			os.kill(state_screen["pid_panels"], number_signal)
+		except OSError:
+			pass
+
+@contextmanager
+def screen_lent():
+
+	# use to lend the whole screen to a pager or editor, panels held until it returns
+
+	is_held = screen_active() and hasattr(signal, "SIGSTOP")
+	if is_held:
+		panels_signal(signal.SIGSTOP)
+	try:
+		yield
+	finally:
+		if is_held:
+			panels_signal(signal.SIGCONT)
+
+def pager_show() -> str:
+
+	# use to page through the record, returns the reason when it cannot
+
+	if not screen_active():
+		return "Nothing kept: the conversation is in the terminal's own history. Scroll back with Shift+Page Up."
+	path_pager = shutil.which(COMMAND_PAGER)
+	if not path_pager:
+		return f"No pager found: {COMMAND_PAGER} is not installed. Install it to read back."
+	size = os.get_terminal_size(sys.__stdout__.fileno())
+	lines = state_screen["transcript"].lines_render(size.columns)
+
+	# trailing empty lines dropped
+
+	while lines and not PATTERN_CONTROL.sub("", lines[-1]).strip():
+		lines.pop()
+	bytes_text = ("\n".join(lines) + "\n").encode("utf-8", "replace")
+
+	# Ctrl+C belongs to the pager while it runs
+
+	handler_interrupt = signal.signal(signal.SIGINT, signal.SIG_IGN)
+	try:
+		with screen_lent():
+			subprocess.run([path_pager] + OPTIONS_PAGER, input=bytes_text, stdout=sys.__stdout__, stderr=sys.__stderr__)
+	except OSError as error:
+		return f"Pager not started: {error.strerror or error}. Check that {COMMAND_PAGER} runs."
+	finally:
+		signal.signal(signal.SIGINT, handler_interrupt)
+	return ""

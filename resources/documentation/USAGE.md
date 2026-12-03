@@ -31,7 +31,7 @@ systemd user service `ada-preload.service` (Ollama keeps the model loaded with `
 start usually finishes in a few seconds. It also starts the service right after installing, so an update reads the new instructions
 in the background. It waits up to 2 minutes for Ollama. Log: `journalctl --user -u ada-preload`.
 
-Slash commands: `/help /cd [directory] /statistics /context /reset /save /sessions /resume [id] /model [model] /configuration /memory [topic] /exit`.
+Slash commands: `/help /cd [directory] /statistics /context /history /reset /save /sessions /resume [id] /model [model] /configuration /memory [topic] /exit`.
 `/stats` and `/info` run `/statistics`, `/config` runs `/configuration`, and any unique start of a command runs it (`/sess` is `/sessions`).
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
