@@ -124,6 +124,13 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 	if len(text_path) > room:
 		text_path = MARKER_CUT + text_path[len(text_path) - room + len(MARKER_CUT):] if room > len(MARKER_CUT) else ""
 	if not text_path and room <= len(MARKER_CUT):
+		text_left = "..."
+		count_rule = width - 2 * length_brackets - len(text_left) - len(text_session) - 2
+
+		if count_rule >= LENGTH_RULE_MINIMUM:
+			return (f"{color_start}{BRACKET_LEFT}{color_end}{text_left}{color_start}{BRACKET_RIGHT} {GLYPH_RULE * count_rule}{color_end} "
+				f"{text_part_session}")
+
 		count_rule = max(LENGTH_RULE_MINIMUM, width - length_brackets - len(text_session) - 1)
 		return f"{color_start}{GLYPH_RULE * count_rule}{color_end} {text_part_session}"
 	text_left = text_information + text_path
