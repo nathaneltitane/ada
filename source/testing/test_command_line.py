@@ -1,6 +1,6 @@
 import json, os, re, subprocess, sys, time, unittest
 from helpers import *  # noqa
-from ada_agent import jsonc
+from ada_agent import __version__, jsonc
 from ada_agent.messages import DETAIL_WORKSPACE_READY, TICKER_ELAPSED, SEPARATOR_VALUES, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED
 
 ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ada")
@@ -433,7 +433,7 @@ class CommandLineTests(unittest.TestCase):
 			# a plain cd is only words in a chat
 
 			self.assertEqual(server_mock.requests[1]["messages"][-1]["content"], "cd ..")
-			self.assertIn("[ ADA 2026-12-03 ] ─", result.stdout)
+			self.assertIn(f"[ ADA {__version__} ] ─", result.stdout)
 			self.assertNotIn("· chat", result.stdout)
 			self.assertNotIn("/cd", result.stdout)
 			self.assertIn("-chat-", result.stdout)
