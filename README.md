@@ -296,22 +296,32 @@ The model itself, on that computer with the current build.
 
 **What:**
 
-Last used chat? Chat is preloaded. Code? Your folder is.
+Last used chat? Chat is preloaded.
+
+Code? Your folder is.
 
 **Why:**
 
-A matching preload is shared with the terminal you open. At 4 threads:
+A matching preload is shared with the terminal you open.
+
+At 4 threads:
 
 | Session | Parameter | Ready | First answer | Shared |
 |---|---|---|---|---|
 | Chat | `ada --chat` | 6 to 8 s | 8 to 10 s | Chat start · **one request only** |
 | Code | `ada` | 70 s | 73 s | **3,309 of 3,332 tokens** reused |
 
-A mismatch waits behind the wrong preload: up to 166 s at 8 threads.
+A mismatch waits behind the wrong preload.
+
+Up to 166 s at 8 threads.
 
 **How:**
 
-The login service runs `ada --preload`. The newest saved session decides: a chat loads chat, a folder loads that folder. No sessions? The first trusted folder.
+The login service runs `ada --preload`.
+
+The newest saved session decides: a chat loads chat, a folder loads that folder.
+
+No sessions? The first trusted folder.
 
 ---
 
