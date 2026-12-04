@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.parse
 from typing import Any
 
 from . import jsonc as module_jsonc
@@ -208,6 +209,10 @@ APPROVALS = ("general", "directory")
 MODE_STRICT, MODE_LENIENT = "strict", "lenient"
 MODES = (MODE_STRICT, MODE_LENIENT)
 
+# server address schemes
+
+SCHEMES_HOST = ("http", "https")
+
 # settings that take one of a few words
 
 CHOICES = {"color": COLORS, "approvals": APPROVALS, "mode": MODES}
@@ -363,7 +368,11 @@ def configuration_validate(configuration: dict) -> list[str]:
 		problems.append(ERROR_SETTING_CHOICE.format("approvals", ", ".join(APPROVALS)))
 	if configuration.get("mode") not in MODES:
 		problems.append(ERROR_SETTING_CHOICE.format("mode", ", ".join(MODES)))
-	if not isinstance(configuration.get("host"), str) or not configuration["host"]:
+	# the server address needs its scheme and host
+
+	host = configuration.get("host")
+	host_parsed = urllib.parse.urlparse(host) if isinstance(host, str) else None
+	if not host_parsed or host_parsed.scheme not in SCHEMES_HOST or not host_parsed.hostname:
 		problems.append(ERROR_SETTING_HOST)
 	if configuration.get("think") is not None and not isinstance(configuration["think"], bool):
 		problems.append(ERROR_SETTING_THINK)
