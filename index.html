@@ -1610,7 +1610,7 @@
 			</div>
 
 			<div class="landing-foot">
-				<p class="lead landing-introduction">Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.</p>
+				<p class="lead landing-introduction">Ask a question or ask for a change. ADA reads your code, edits files and runs tests, with a local model on your machine. No subscription.</p>
 
 				<div class="buttons landing-buttons">
 					<a class="button button-install" href="#install">Install</a>
@@ -1629,9 +1629,7 @@
 					<h2 class="section-title">Meet ADA</h2>
 				</header>
 
-				<p class="lead">ADA is a helper for people who write code. You ask in plain words, and it looks through your project, makes the change and checks that it works.</p>
-
-				<p class="section-paragraph">Why use it? Your code stays on your computer: private work <strong class="section-strong">stays private</strong>. There is no monthly fee and no cap on how much you ask, and it keeps working without an internet connection, once your model is downloaded.</p>
+				<p class="lead">Your code stays on your computer. No monthly fee, no cap, and it works offline once your model is downloaded.</p>
 
 				<p class="section-paragraph">Try it below: type a request or watch the session play.</p>
 
@@ -2767,13 +2765,13 @@
 					<h2 class="section-title">Overview</h2>
 				</header>
 
-				<p class="lead">ADA works in your terminal, the text window you already use for your projects. You talk to it like you would to a colleague, and keep going in the same conversation.</p>
+				<p class="lead">ADA works in your terminal. Talk to it like a colleague and keep going in the same conversation.</p>
 
-				<p class="section-paragraph">It thinks with a model that runs on your own computer. Your code never leaves your machine, and there is no account or monthly fee.</p>
+				<p class="section-paragraph">The model runs on your own computer: no account, no fee, nothing leaves your machine.</p>
 
-				<p class="section-paragraph">You don&#x27;t need a powerful computer: ADA fits its work to the model you have, so older and everyday machines get the job done.</p>
+				<p class="section-paragraph">No powerful computer needed: ADA fits its work to your model.</p>
 
-				<p class="section-paragraph">You stay in charge. ADA asks before it does something you haven&#x27;t allowed, and you decide what it may do on its own.</p>
+				<p class="section-paragraph">You stay in charge: ADA asks before anything you haven&#x27;t allowed.</p>
 			</section>
 
 			<section class="section reveal" id="hardware">
@@ -2782,7 +2780,7 @@
 					<h2 class="section-title">Hardware</h2>
 				</header>
 
-				<p class="lead">No NVIDIA, no problem: ADA runs through <a class="section-link" href="https://www.vulkan.org">Vulkan</a> on a 2018 AMD chip with 4 GB of graphics memory. <a class="section-link" href="https://developer.nvidia.com/cuda-toolkit">CUDA</a> cores are great, but they are not a must to get work done with local models. Through Vulkan, <a class="section-link" href="https://github.com/ollama/ollama">Ollama</a> runs on AMD, Intel or NVIDIA graphics: it runs on any graphics card.</p>
+				<p class="lead">No NVIDIA, no problem: ADA runs through <a class="section-link" href="https://www.vulkan.org">Vulkan</a> on a 2018 AMD chip with 4 GB of graphics memory. <a class="section-link" href="https://developer.nvidia.com/cuda-toolkit">CUDA</a> cores are great, not a must. Through Vulkan, <a class="section-link" href="https://github.com/ollama/ollama">Ollama</a> runs on AMD, Intel or NVIDIA graphics.</p>
 
 				<p class="statement" style="--characters: 68; --spaces: 14;"><strong class="statement-strong">No NVIDIA card · no cloud · no subscription · runs on what you have.</strong></p>
 			</section>
@@ -2793,13 +2791,13 @@
 					<h2 class="section-title">Privacy</h2>
 				</header>
 
-				<p class="lead">ADA runs on your computer and talks only to the <a class="section-link" href="https://ollama.com">Ollama</a> server you set, which runs on the same computer by default. It has no account, no telemetry and no cloud service.</p>
+				<p class="lead">ADA talks only to your <a class="section-link" href="https://ollama.com">Ollama</a> server, on the same computer by default. No account, no telemetry, no cloud.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Your code stays with you.</strong> Your prompts, your files and the model&#x27;s answers never leave your system. Sessions, statistics and memory are saved in your settings folder, and only you can read them.</p>
+				<p class="section-paragraph"><strong class="section-strong">Your code stays with you.</strong> Prompts, files and answers never leave your system. Sessions and memory stay in your settings folder.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Web access is off by default.</strong> Fetching pages and searching only work after you turn on <code class="section-code">web</code>, and every request asks you first. ADA reaches only public websites. Your local network and Ollama can&#x27;t be reached from the web tools.</p>
+				<p class="section-paragraph"><strong class="section-strong">Web is off by default.</strong> Turn on <code class="section-code">web</code> and each request asks first. Public sites only.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Secrets stay hidden.</strong> SSH and cloud keys, <code class="section-code">.env</code> files, credentials and tokens can&#x27;t be read by ADA&#x27;s tools, and they&#x27;re hidden inside the sandbox.</p>
+				<p class="section-paragraph"><strong class="section-strong">Secrets stay hidden.</strong> SSH and cloud keys, <code class="section-code">.env</code> files and tokens are out of reach.</p>
 			</section>
 
 			<section class="section reveal" id="safety">
@@ -2808,19 +2806,19 @@
 					<h2 class="section-title">Safety</h2>
 				</header>
 
-				<p class="lead">ADA works on your project without putting the rest of your system at risk.</p>
+				<p class="lead">ADA works on your project without risking the rest of your system.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Commands run in a sandbox.</strong> <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> runs each command without network access, without your home folder and with a clean environment. The project folder can be read but not changed unless you approve a run that can write. Memory, process count and run time are limited. If Bubblewrap is missing, ADA won&#x27;t start.</p>
+				<p class="section-paragraph"><strong class="section-strong">Commands run in a sandbox.</strong> <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a>: no network, no home folder, a clean environment, and a read-only project unless you approve a write. Memory, processes and run time are capped. No Bubblewrap, no ADA.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Your settings stay untouched.</strong> Shell startup files, autostart entries and ADA&#x27;s own settings can be read but never changed.</p>
+				<p class="section-paragraph"><strong class="section-strong">Your settings stay untouched.</strong> Shell startup files, autostart entries and ADA&#x27;s own settings are read-only.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Nothing is deleted.</strong> Removal commands are always refused. Files that ADA removes go to the <a class="section-link" href="https://specifications.freedesktop.org/trash/latest/">trash</a>, so you can get them back.</p>
+				<p class="section-paragraph"><strong class="section-strong">Nothing is deleted.</strong> Removals go to the <a class="section-link" href="https://specifications.freedesktop.org/trash/latest/">trash</a>, so you can get them back.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">You approve what matters.</strong> Edits, writable runs and anything that discards changes all ask you first. The edit you approve is the edit that gets made: if the file changed in the meantime, ADA refuses it. A project folder&#x27;s settings can only make the rules stricter. Text from the model, a file or a web page never counts as permission.</p>
+				<p class="section-paragraph"><strong class="section-strong">You approve what matters.</strong> You see the exact edit, and only that edit is written. Text from the model, a file or a web page never counts as permission.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Know the limits.</strong> Anything an approved command can read in your project, it can see. Check each command before you approve it, and read a cloned project&#x27;s <a class="section-link" href="https://agents.md">AGENTS.md</a> before you trust its folder.</p>
+				<p class="section-paragraph"><strong class="section-strong">Know the limits.</strong> An approved command sees what&#x27;s in your project. Check commands, and a cloned project&#x27;s <a class="section-link" href="https://agents.md">AGENTS.md</a>, before you trust them.</p>
 
-				<p class="section-paragraph">Read the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/SECURITY.md">security model</a> for the full list of boundaries and known limitations.</p>
+				<p class="section-paragraph">Full list: the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/SECURITY.md">security model</a>.</p>
 			</section>
 
 			<section class="section reveal" id="tested">
@@ -2829,7 +2827,7 @@
 					<h2 class="section-title">Tested</h2>
 				</header>
 
-				<p class="lead">ADA is built and tested every day on a small computer from 2018 with 4 GB of graphics memory. The model does not fit on the graphics card, so Ollama splits it between the card and the processor, and ADA still finishes real work.</p>
+				<p class="lead">Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model doesn&#x27;t fit on the card, so Ollama splits it with the processor, and ADA still gets real work done.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -2846,7 +2844,7 @@
 				</table>
 				</div>
 
-				<p class="section-paragraph">ADA&#x27;s own changes on that computer. Each previous figure was taken just before its fix.</p>
+				<p class="section-paragraph">ADA&#x27;s own changes on that computer, each previous figure taken right before its fix.</p>
 
 				<p class="statement" style="--characters: 92; --spaces: 16;"><strong class="statement-strong">Vulkan makes each step faster · ADA takes fewer steps · the two multiply with no compromise.</strong></p>
 
@@ -2881,9 +2879,13 @@
 
 				<p class="statement" style="--characters: 40; --spaces: 5;"><strong class="statement-strong">Login preload follows your last session.</strong></p>
 
-				<p class="section-paragraph"><strong class="section-strong">What:</strong> the login preload loads the profile you used last. If your newest session was a chat, it preloads chat; otherwise it preloads the folder of your latest session, for code.</p>
+				<p class="statement" style="--characters: 5; --spaces: 0;"><strong class="statement-strong">What:</strong></p>
 
-				<p class="section-paragraph"><strong class="section-strong">Why:</strong> a matching preload is shared with the terminal you open. At 4 threads, a session opened after a matching preload:</p>
+				<p class="section-paragraph">Last used chat? Chat is preloaded. Code? Your folder is.</p>
+
+				<p class="statement" style="--characters: 4; --spaces: 0;"><strong class="statement-strong">Why:</strong></p>
+
+				<p class="section-paragraph">A matching preload is shared with the terminal you open. At 4 threads:</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -2895,9 +2897,11 @@
 				</table>
 				</div>
 
-				<p class="section-paragraph">A mismatch costs a lot: a chat terminal after a code preload waited behind it, {-134} to {-166} s to the first answer at 8 threads.</p>
+				<p class="section-paragraph">A mismatch waits behind the wrong preload: up to {-166} s at 8 threads.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">How:</strong> the login service runs <code class="section-code">ada --preload</code>. ADA looks at the newest saved session: a chat preloads the chat profile, a folder preloads that folder. Runs with <code class="section-code">--no-session</code> save nothing, so they don&#x27;t count. With no sessions at all, it takes the first trusted folder, then the current folder.</p>
+				<p class="statement" style="--characters: 4; --spaces: 0;"><strong class="statement-strong">How:</strong></p>
+
+				<p class="section-paragraph">The login service runs <code class="section-code">ada --preload</code>. The newest saved session decides: a chat loads chat, a folder loads that folder. No sessions? The first trusted folder.</p>
 			</section>
 
 			<section class="section reveal" id="install">
@@ -2906,22 +2910,22 @@
 					<h2 class="section-title">Install</h2>
 				</header>
 
-				<p class="lead">You’ll need Python 3.10 or newer, Git, <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> and <a class="section-link" href="https://ollama.com">Ollama</a> on a Linux based system. The installer adds missing requirements, and can set up Ollama and its default model for you.</p>
+				<p class="lead">Needs Python 3.10 or newer, Git, <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> and <a class="section-link" href="https://ollama.com">Ollama</a> on a Linux based system. The installer adds what&#x27;s missing.</p>
 
-				<p class="section-paragraph"><a class="section-link" href="https://github.com/nathaneltitane/ada/releases">Download a release</a> and run the installer from the unpacked folder.</p>
+				<p class="section-paragraph"><a class="section-link" href="https://github.com/nathaneltitane/ada/releases">Download a release</a> and run:</p>
 
 				<pre class="terminal"><code class="terminal-code">bash install</code></pre>
 
-				<p class="section-paragraph">Or clone the repository and run the installer.</p>
+				<p class="section-paragraph">Or clone it:</p>
 
 				<pre class="terminal"><code class="terminal-code">git clone https://github.com/nathaneltitane/ada.git
 bash ada/install</code></pre>
 
-				<p class="section-paragraph">Add <code class="section-code">--ollama</code> to install Ollama and <code class="section-code">--model</code> to download the default model.</p>
+				<p class="section-paragraph">Add <code class="section-code">--ollama</code> and <code class="section-code">--model</code> to set up Ollama and the default model:</p>
 
 				<pre class="terminal"><code class="terminal-code">bash install --ollama --model</code></pre>
 
-				<p class="section-paragraph">The installer adds ADA and its manual to your home directory and keeps your existing settings. See the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details">install details</a> for upgrades and removal.</p>
+				<p class="section-paragraph">Upgrades keep your settings. More in the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details">install details</a>.</p>
 			</section>
 
 			<section class="section reveal" id="use">
@@ -2930,21 +2934,23 @@ bash ada/install</code></pre>
 					<h2 class="section-title">Use</h2>
 				</header>
 
-				<p class="lead">Open a terminal in your project folder and start ADA. If ADA asks whether you trust the folder, review the path before continuing.</p>
+				<p class="lead">Open a terminal in your project and start ADA. Asked to trust the folder? Check the path first.</p>
 
 				<pre class="terminal"><code class="terminal-code">ada</code></pre>
 
-				<p class="section-paragraph">Try asking “Where does this project read its settings?” or “Update the help text and run the tests.” Use chat mode for a conversation without project tools.</p>
+				<p class="section-paragraph">Try &quot;Where does this project read its settings?&quot; or &quot;Update the help text and run the tests.&quot;</p>
+
+				<p class="section-paragraph">Just chatting? No project tools:</p>
 
 				<pre class="terminal"><code class="terminal-code">ada --chat</code></pre>
 
-				<p class="section-paragraph">To start the same way every time, put the options in an alias in your <code class="section-code">.bashrc</code>:</p>
+				<p class="section-paragraph">Same options every time? Alias them in your <code class="section-code">.bashrc</code>:</p>
 
 				<pre class="terminal"><code class="terminal-code">alias ada=&#x27;ada --think&#x27;</code></pre>
 
-				<p class="section-paragraph">With the <code class="section-code">ada</code> function from <a class="section-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>, <code class="section-code">ada</code> chats and <code class="section-code">ada -c</code> codes, so <code class="section-code">alias ada=&#x27;ada -c&#x27;</code> opens the coding agent directly.</p>
+				<p class="section-paragraph">With <a class="section-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>&#x27;s <code class="section-code">ada</code> function, <code class="section-code">ada</code> chats and <code class="section-code">ada -c</code> codes: <code class="section-code">alias ada=&#x27;ada -c&#x27;</code> opens code directly.</p>
 
-				<p class="section-paragraph">Type <code class="section-code">/help</code> in ADA, open the manual with <code class="section-code">man ada</code>, or read the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md">usage guide</a>.</p>
+				<p class="section-paragraph"><code class="section-code">/help</code> in ADA, <code class="section-code">man ada</code>, or the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md">usage guide</a>.</p>
 			</section>
 
 			<section class="section reveal" id="features">
@@ -2960,58 +2966,58 @@ bash ada/install</code></pre>
 				<h3 class="section-subtitle">Explore a project</h3>
 
 				<ul class="points">
-					<li class="point"><strong class="point-strong">Talk first.</strong> A greeting or a question gets an answer. ADA opens the project only when you ask for real work.</li>
-					<li class="point"><strong class="point-strong">Find the right code.</strong> Search for text, definitions and references. ADA can map the project when the work calls for it.</li>
-					<li class="point"><strong class="point-strong">Follow a change through Git.</strong> Look at diffs, past commits and a file’s history to see when its behavior changed.</li>
-					<li class="point"><strong class="point-strong">Check for errors as you read.</strong> If a language server is available, ADA can show its errors and warnings for a file.</li>
-					<li class="point"><strong class="point-strong">Hand off a wide search.</strong> A read-only helper can return a short report while the main conversation stays focused.</li>
-					<li class="point"><strong class="point-strong">Strict or lenient paths.</strong> Strict, the default, takes paths exactly and maps projects only. Lenient fixes near paths and maps any folder.</li>
+					<li class="point"><strong class="point-strong">Talk first.</strong> Questions get answers. Your project opens only for real work.</li>
+					<li class="point"><strong class="point-strong">Find the right code.</strong> Text, definitions, references and a project map.</li>
+					<li class="point"><strong class="point-strong">Follow a change through Git.</strong> Diffs, past commits and file history.</li>
+					<li class="point"><strong class="point-strong">Catch errors as you read.</strong> Language server errors and warnings, when one is installed.</li>
+					<li class="point"><strong class="point-strong">Hand off a wide search.</strong> A helper searches and reports back short.</li>
+					<li class="point"><strong class="point-strong">Strict or lenient paths.</strong> Exact by default, near misses fixed with lenient.</li>
 				</ul>
 
 				<h3 class="section-subtitle">Make and check changes</h3>
 
 				<ul class="points">
-					<li class="point"><strong class="point-strong">Follow a plan.</strong> Longer tasks can show what’s pending, in progress and done. ADA can ask you to choose when it needs a decision.</li>
-					<li class="point"><strong class="point-strong">Edit related lines together.</strong> Changes to one file can be applied as one operation. When approval is needed, you can view the full diff or open the proposed file in your editor.</li>
-					<li class="point"><strong class="point-strong">Run the checks.</strong> ADA can run project tests after a change and report the result or say when verification was skipped.</li>
-					<li class="point"><strong class="point-strong">Keep long commands going.</strong> Builds and tests can run in the background while ADA continues with other work.</li>
+					<li class="point"><strong class="point-strong">Follow a plan.</strong> Long tasks show what&#x27;s pending, in progress and done.</li>
+					<li class="point"><strong class="point-strong">Edit related lines together.</strong> One operation per file. See the full diff or fix it in your editor first.</li>
+					<li class="point"><strong class="point-strong">Run the checks.</strong> Tests after a change, or a plain &quot;not checked&quot;.</li>
+					<li class="point"><strong class="point-strong">Keep long commands going.</strong> Builds and tests run in the background.</li>
 				</ul>
 
 				<h3 class="section-subtitle">Set workspace boundaries</h3>
 
 				<ul class="points">
-					<li class="point"><strong class="point-strong">Choose what needs approval.</strong> Set rules for allowed, denied and approval-required actions. A command that requests network access asks first; always keeps it for good after a second yes.</li>
-					<li class="point"><strong class="point-strong">Run project commands in a sandbox.</strong> Bubblewrap limits what commands can see and change. The workspace is read-only unless a writable run is approved.</li>
-					<li class="point"><strong class="point-strong">Move files to the Trash.</strong> Use the Trash action to remove a file with approval and recover it later if needed.</li>
-					<li class="point"><strong class="point-strong">Protect your settings.</strong> ADA’s own settings, shell startup files and other tools’ settings can be read but never changed.</li>
-					<li class="point"><strong class="point-strong">Yes, no or always.</strong> Every permission question offers yes, no or always. Always keeps the answer for good, and a new folder can be trusted until ADA exits or for good.</li>
+					<li class="point"><strong class="point-strong">Choose what needs approval.</strong> Allow, ask or deny, per action.</li>
+					<li class="point"><strong class="point-strong">Yes, no or always.</strong> Every permission prompt. Always means for good.</li>
+					<li class="point"><strong class="point-strong">Run commands in a sandbox.</strong> Bubblewrap, read-only project unless you approve a write.</li>
+					<li class="point"><strong class="point-strong">Move files to the Trash.</strong> After asking, never deleted.</li>
+					<li class="point"><strong class="point-strong">Protect your settings.</strong> ADA&#x27;s settings, shell files and other tools&#x27; settings stay read-only.</li>
 				</ul>
 
 				<h3 class="section-subtitle">Keep context between requests</h3>
 
 				<ul class="points">
-					<li class="point"><strong class="point-strong">Use project instructions.</strong> ADA reads project notes when it starts working in the workspace and reads folder notes as work reaches them.</li>
-					<li class="point"><strong class="point-strong">Save preferences.</strong> Keep recurring rules as memory topics and review proposed changes before saving them.</li>
-					<li class="point"><strong class="point-strong">Resume a session.</strong> Reopen a saved conversation in its workspace. ADA trims old results to fit the model’s context and keeps summaries for later steps.</li>
-					<li class="point"><strong class="point-strong">Move between folders.</strong> <code class="point-code">cd</code> or <code class="point-code">/cd</code> carries on in another folder with a fresh session, after asking to trust it.</li>
-					<li class="point"><strong class="point-strong">Read back the conversation.</strong> Page Up or /history opens the whole conversation in a pager. A resized window draws it again with your typed line in place.</li>
-					<li class="point"><strong class="point-strong">See what happened.</strong> Each tool call shows on its own line, and the Done line gives the time, tools and tokens of each answer.</li>
-					<li class="point"><strong class="point-strong">Watch the status.</strong> With the <code class="point-code">ada</code> function from Terminal, panels show the model, its context, how its memory splits between processor and graphics card, processor load and temperature, system memory, the server and the session. The session line shows the current step with a running time.</li>
-					<li class="point"><strong class="point-strong">Complete with Tab.</strong> Tab completes slash commands, and <code class="point-code">/</code> then Tab lists them all. With the <code class="point-code">ada</code> function, Tab after <code class="point-code">ada</code> completes options, installed models and folders.</li>
-					<li class="point"><strong class="point-strong">Stop any time.</strong> Ctrl+C stops the answer in progress and keeps the conversation. At start it skips the wait while the model keeps loading.</li>
+					<li class="point"><strong class="point-strong">Use project notes.</strong> <code class="point-code">AGENTS.md</code> at the start, folder notes as work reaches them.</li>
+					<li class="point"><strong class="point-strong">Save preferences.</strong> Rules kept as memory topics.</li>
+					<li class="point"><strong class="point-strong">Resume a session.</strong> Old results trimmed to fit, summaries kept.</li>
+					<li class="point"><strong class="point-strong">Move between folders.</strong> <code class="point-code">cd</code> starts a fresh session there.</li>
+					<li class="point"><strong class="point-strong">Read back the conversation.</strong> Page Up or /history. Resizes redraw it.</li>
+					<li class="point"><strong class="point-strong">See what happened.</strong> One line per tool call, a Done line per answer.</li>
+					<li class="point"><strong class="point-strong">Watch the status.</strong> With Terminal&#x27;s <code class="point-code">ada</code> function: model, memory split, processor, server and session, live.</li>
+					<li class="point"><strong class="point-strong">Complete with Tab.</strong> Commands inside ADA. Options, models and folders in the shell.</li>
+					<li class="point"><strong class="point-strong">Stop any time.</strong> Ctrl+C stops the answer and keeps the conversation.</li>
 				</ul>
 
 				<h3 class="section-subtitle">Work with a local model</h3>
 
 				<ul class="points">
-					<li class="point"><strong class="point-strong">Start in a second.</strong> The model loads in the background at login, for the kind of session you used last, chat or code, a folder change keeps what it already read, and /unload frees its memory.</li>
-					<li class="point"><strong class="point-strong">Run on modest hardware.</strong> ADA sizes its work to the model’s context. It is tested daily with Qwen3 Coder 30B on a 2018 computer with 4 GB of graphics memory.</li>
-					<li class="point"><strong class="point-strong">Choose a model you have.</strong> Switch between installed Ollama models, or use chat mode for a conversation without project tools.</li>
-					<li class="point"><strong class="point-strong">Read responses in the terminal.</strong> Headings, lists and highlighted code appear as the answer streams.</li>
-					<li class="point"><strong class="point-strong">Run one request in a script.</strong> Pass a prompt and get the answer before ADA exits. Optional statistics report time, tokens and checks.</li>
-					<li class="point"><strong class="point-strong">Adjust settings per run.</strong> Every setting is also an option for one run, and <code class="point-code">--save</code> keeps it. <code class="point-code">--think</code> lets a reasoning model think first, <code class="point-code">--verbosity</code> sets the tool output and <code class="point-code">/configuration</code> shows every setting and its file.</li>
-					<li class="point"><strong class="point-strong">Ask about an image.</strong> Configure a local vision model to describe a screenshot or diagram.</li>
-					<li class="point"><strong class="point-strong">Read public web pages when enabled.</strong> Web search and reading are optional. ADA asks before each request.</li>
+					<li class="point"><strong class="point-strong">Start in a second.</strong> Loads at login for your last session, chat or code. /unload frees memory.</li>
+					<li class="point"><strong class="point-strong">Run on modest hardware.</strong> Tested daily with Qwen3 Coder 30B on 4 GB of graphics memory.</li>
+					<li class="point"><strong class="point-strong">Choose a model you have.</strong> Installed models only, or chat mode without project tools.</li>
+					<li class="point"><strong class="point-strong">Read answers in the terminal.</strong> Headings, lists and highlighted code as it streams.</li>
+					<li class="point"><strong class="point-strong">Run one request in a script.</strong> <code class="point-code">-p</code> answers once, with optional statistics.</li>
+					<li class="point"><strong class="point-strong">Adjust settings per run.</strong> Any setting as an option, <code class="point-code">--save</code> keeps it.</li>
+					<li class="point"><strong class="point-strong">Ask about an image.</strong> With a local vision model.</li>
+					<li class="point"><strong class="point-strong">Read the web when enabled.</strong> Off by default, each request asks.</li>
 				</ul>
 			</section>
 

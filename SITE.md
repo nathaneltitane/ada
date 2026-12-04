@@ -4,11 +4,9 @@
 
 [//]: # (introduction | pink | Meet ADA)
 
-Open ADA in your project to ask a question or ask for a change. It can read the code, edit files and run tests with a local model on your machine, with no subscription to pay.
+Ask a question or ask for a change. ADA reads your code, edits files and runs tests, with a local model on your machine. No subscription.
 
-ADA is a helper for people who write code. You ask in plain words, and it looks through your project, makes the change and checks that it works.
-
-Why use it? Your code stays on your computer: private work **stays private**. There is no monthly fee and no cap on how much you ask, and it keeps working without an internet connection, once your model is downloaded.
+Your code stays on your computer. No monthly fee, no cap, and it works offline once your model is downloaded.
 
 Try it below: type a request or watch the session play.
 
@@ -16,19 +14,19 @@ Try it below: type a request or watch the session play.
 
 [//]: # (overview | cyan | Overview)
 
-ADA works in your terminal, the text window you already use for your projects. You talk to it like you would to a colleague, and keep going in the same conversation.
+ADA works in your terminal. Talk to it like a colleague and keep going in the same conversation.
 
-It thinks with a model that runs on your own computer. Your code never leaves your machine, and there is no account or monthly fee.
+The model runs on your own computer: no account, no fee, nothing leaves your machine.
 
-You don't need a powerful computer: ADA fits its work to the model you have, so older and everyday machines get the job done.
+No powerful computer needed: ADA fits its work to your model.
 
-You stay in charge. ADA asks before it does something you haven't allowed, and you decide what it may do on its own.
+You stay in charge: ADA asks before anything you haven't allowed.
 
 ## Hardware
 
 [//]: # (hardware | orange | Hardware)
 
-No NVIDIA, no problem: ADA runs through [Vulkan](https://www.vulkan.org) on a 2018 AMD chip with 4 GB of graphics memory. [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, but they are not a must to get work done with local models. Through Vulkan, [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics: it runs on any graphics card.
+No NVIDIA, no problem: ADA runs through [Vulkan](https://www.vulkan.org) on a 2018 AMD chip with 4 GB of graphics memory. [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, not a must. Through Vulkan, [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics.
 
 **No NVIDIA card · no cloud · no subscription · runs on what you have.**
 
@@ -36,37 +34,37 @@ No NVIDIA, no problem: ADA runs through [Vulkan](https://www.vulkan.org) on a 20
 
 [//]: # (privacy | yellow | Privacy)
 
-ADA runs on your computer and talks only to the [Ollama](https://ollama.com) server you set, which runs on the same computer by default. It has no account, no telemetry and no cloud service.
+ADA talks only to your [Ollama](https://ollama.com) server, on the same computer by default. No account, no telemetry, no cloud.
 
-**Your code stays with you.** Your prompts, your files and the model's answers never leave your system. Sessions, statistics and memory are saved in your settings folder, and only you can read them.
+**Your code stays with you.** Prompts, files and answers never leave your system. Sessions and memory stay in your settings folder.
 
-**Web access is off by default.** Fetching pages and searching only work after you turn on `web`, and every request asks you first. ADA reaches only public websites. Your local network and Ollama can't be reached from the web tools.
+**Web is off by default.** Turn on `web` and each request asks first. Public sites only.
 
-**Secrets stay hidden.** SSH and cloud keys, `.env` files, credentials and tokens can't be read by ADA's tools, and they're hidden inside the sandbox.
+**Secrets stay hidden.** SSH and cloud keys, `.env` files and tokens are out of reach.
 
 ## Safety
 
 [//]: # (safety | red | Safety)
 
-ADA works on your project without putting the rest of your system at risk.
+ADA works on your project without risking the rest of your system.
 
-**Commands run in a sandbox.** [Bubblewrap](https://github.com/containers/bubblewrap) runs each command without network access, without your home folder and with a clean environment. The project folder can be read but not changed unless you approve a run that can write. Memory, process count and run time are limited. If Bubblewrap is missing, ADA won't start.
+**Commands run in a sandbox.** [Bubblewrap](https://github.com/containers/bubblewrap): no network, no home folder, a clean environment, and a read-only project unless you approve a write. Memory, processes and run time are capped. No Bubblewrap, no ADA.
 
-**Your settings stay untouched.** Shell startup files, autostart entries and ADA's own settings can be read but never changed.
+**Your settings stay untouched.** Shell startup files, autostart entries and ADA's own settings are read-only.
 
-**Nothing is deleted.** Removal commands are always refused. Files that ADA removes go to the [trash](https://specifications.freedesktop.org/trash/latest/), so you can get them back.
+**Nothing is deleted.** Removals go to the [trash](https://specifications.freedesktop.org/trash/latest/), so you can get them back.
 
-**You approve what matters.** Edits, writable runs and anything that discards changes all ask you first. The edit you approve is the edit that gets made: if the file changed in the meantime, ADA refuses it. A project folder's settings can only make the rules stricter. Text from the model, a file or a web page never counts as permission.
+**You approve what matters.** You see the exact edit, and only that edit is written. Text from the model, a file or a web page never counts as permission.
 
-**Know the limits.** Anything an approved command can read in your project, it can see. Check each command before you approve it, and read a cloned project's [AGENTS.md](https://agents.md) before you trust its folder.
+**Know the limits.** An approved command sees what's in your project. Check commands, and a cloned project's [AGENTS.md](https://agents.md), before you trust them.
 
-Read the [security model](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/SECURITY.md) for the full list of boundaries and known limitations.
+Full list: the [security model](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/SECURITY.md).
 
 ## Tested
 
 [//]: # (tested | blue | Tested)
 
-ADA is built and tested every day on a small computer from 2018 with 4 GB of graphics memory. The model does not fit on the graphics card, so Ollama splits it between the card and the processor, and ADA still finishes real work.
+Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it with the processor, and ADA still gets real work done.
 
 | Component | Specification |
 |---|---|
@@ -78,7 +76,7 @@ ADA is built and tested every day on a small computer from 2018 with 4 GB of gra
 | Model | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context |
 | Placement | 68% on the graphics card · 32% on the processor [25 to 27 of 49 layers on the card] · 4 processor threads, one per core |
 
-ADA's own changes on that computer. Each previous figure was taken just before its fix.
+ADA's own changes on that computer, each previous figure taken right before its fix.
 
 **Vulkan makes each step faster · ADA takes fewer steps · the two multiply with no compromise.**
 
@@ -103,71 +101,79 @@ The model itself, on that computer with the current build.
 
 **Login preload follows your last session.**
 
-**What:** the login preload loads the profile you used last. If your newest session was a chat, it preloads chat; otherwise it preloads the folder of your latest session, for code.
+**What:**
 
-**Why:** a matching preload is shared with the terminal you open. At 4 threads, a session opened after a matching preload:
+Last used chat? Chat is preloaded. Code? Your folder is.
+
+**Why:**
+
+A matching preload is shared with the terminal you open. At 4 threads:
 
 | Session | Parameter | Ready | First answer | Shared |
 |---|---|---|---|---|
 | Chat | `ada --chat` | {+6} to {+8} s | {+8} to {+10} s | Chat start · **one request only** |
 | Code | `ada` | {+70} s | {+73} s | **3,309 of 3,332 tokens** reused |
 
-A mismatch costs a lot: a chat terminal after a code preload waited behind it, {-134} to {-166} s to the first answer at 8 threads.
+A mismatch waits behind the wrong preload: up to {-166} s at 8 threads.
 
-**How:** the login service runs `ada --preload`. ADA looks at the newest saved session: a chat preloads the chat profile, a folder preloads that folder. Runs with `--no-session` save nothing, so they don't count. With no sessions at all, it takes the first trusted folder, then the current folder.
+**How:**
+
+The login service runs `ada --preload`. The newest saved session decides: a chat loads chat, a folder loads that folder. No sessions? The first trusted folder.
 
 ## Install
 
 [//]: # (install | violet | Install)
 
-You’ll need Python 3.10 or newer, Git, [Bubblewrap](https://github.com/containers/bubblewrap) and [Ollama](https://ollama.com) on a Linux based system. The installer adds missing requirements, and can set up Ollama and its default model for you.
+Needs Python 3.10 or newer, Git, [Bubblewrap](https://github.com/containers/bubblewrap) and [Ollama](https://ollama.com) on a Linux based system. The installer adds what's missing.
 
-[Download a release](https://github.com/nathaneltitane/ada/releases) and run the installer from the unpacked folder.
+[Download a release](https://github.com/nathaneltitane/ada/releases) and run:
 
 ```
 bash install
 ```
 
-Or clone the repository and run the installer.
+Or clone it:
 
 ```
 git clone https://github.com/nathaneltitane/ada.git
 bash ada/install
 ```
 
-Add `--ollama` to install Ollama and `--model` to download the default model.
+Add `--ollama` and `--model` to set up Ollama and the default model:
 
 ```
 bash install --ollama --model
 ```
 
-The installer adds ADA and its manual to your home directory and keeps your existing settings. See the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details) for upgrades and removal.
+Upgrades keep your settings. More in the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details).
 
 ## Use
 
 [//]: # (use | lavender | Use)
 
-Open a terminal in your project folder and start ADA. If ADA asks whether you trust the folder, review the path before continuing.
+Open a terminal in your project and start ADA. Asked to trust the folder? Check the path first.
 
 ```
 ada
 ```
 
-Try asking “Where does this project read its settings?” or “Update the help text and run the tests.” Use chat mode for a conversation without project tools.
+Try "Where does this project read its settings?" or "Update the help text and run the tests."
+
+Just chatting? No project tools:
 
 ```
 ada --chat
 ```
 
-To start the same way every time, put the options in an alias in your `.bashrc`:
+Same options every time? Alias them in your `.bashrc`:
 
 ```
 alias ada='ada --think'
 ```
 
-With the `ada` function from [Terminal](https://github.com/nathaneltitane/terminal), `ada` chats and `ada -c` codes, so `alias ada='ada -c'` opens the coding agent directly.
+With [Terminal](https://github.com/nathaneltitane/terminal)'s `ada` function, `ada` chats and `ada -c` codes: `alias ada='ada -c'` opens code directly.
 
-Type `/help` in ADA, open the manual with `man ada`, or read the [usage guide](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md).
+`/help` in ADA, `man ada`, or the [usage guide](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md).
 
 ## Features
 
