@@ -1,6 +1,14 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-04</summary>
+
+  - Without Bubblewrap, ADA now refuses to start and says how to install it, instead of starting and then refusing every command
+  - The manual says ADA will not start without Bubblewrap
+
+  </details>
+
+  <details>
   <summary>2026-12-03</summary>
 
   - Command outputs such as /context, /model, /sessions, /statistics and /configuration follow one layout: indented under the prompt, in their own color, as Label: value · value lines that wrap at the window width
