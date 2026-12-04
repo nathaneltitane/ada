@@ -144,11 +144,11 @@ def header_build(text_information: str, text_path: str, text_session: str, width
 	return (f"{color_start}{BRACKET_LEFT}{color_end}{text_left}{color_start}{BRACKET_RIGHT} {GLYPH_RULE * count_rule}{color_end} "
 		f"{text_part_session}")
 
-def header_line(model: str, root: str, id_session: str, is_color: bool, text_status: str, width: int) -> str:
+def header_line(root: str, id_session: str, is_color: bool, text_status: str, width: int) -> str:
 
 	# use to build the session line
 
-	text_information = f"ADA {__version__}{SEPARATOR_VALUES}{model}{SEPARATOR_VALUES}"
+	text_information = f"ADA {__version__}{SEPARATOR_VALUES}"
 	text_line = header_build(text_information, text_status or root, id_session, width, is_color)
 	if text_status and text_status not in text_line:
 
@@ -161,13 +161,13 @@ def header_line(model: str, root: str, id_session: str, is_color: bool, text_sta
 			text_line = f"\033[{COLOR_MARKER}m{text_line}\033[0m"
 	return text_line
 
-def header_print(model: str, root: str, id_session: str, is_color: bool, text_status: str = "", is_final: bool = True) -> None:
+def header_print(root: str, id_session: str, is_color: bool, text_status: str = "", is_final: bool = True) -> None:
 
 	# use to print the session line
 
 	text_clear = "\r\033[K" if sys.stdout.isatty() else ""
 	sys.stdout.write(text_clear)
-	module_screen.text_built(sys.stdout, lambda width: header_line(model, root, id_session, is_color, text_status, width), shutil.get_terminal_size().columns)
+	module_screen.text_built(sys.stdout, lambda width: header_line(root, id_session, is_color, text_status, width), shutil.get_terminal_size().columns)
 	sys.stdout.write("\n\n" if is_final else "")
 	sys.stdout.flush()
 
@@ -1202,7 +1202,7 @@ def main(argv: list[str] | None = None) -> int:
 		# use to preload the model, its progress shown in the session line
 
 		def header_show(text_status: str = "", is_final: bool = True) -> None:
-			header_print(configuration["model"], root, session["id"], interface.color, text_status, is_final)
+			header_print(root, session["id"], interface.color, text_status, is_final)
 
 		if not configuration["preload_seconds"] or not sys.stdin.isatty() or not sys.stderr.isatty() or not sys.stdout.isatty():
 			header_show()
@@ -1284,7 +1284,7 @@ def main(argv: list[str] | None = None) -> int:
 		if preload_changed:
 			model_preload(workspace.root, is_spaced=False)
 		else:
-			header_print(configuration["model"], workspace.root, session["id"], interface.color)
+			header_print(workspace.root, session["id"], interface.color)
 
 	def request_run(text: str) -> dict | None:
 
@@ -1365,7 +1365,7 @@ def main(argv: list[str] | None = None) -> int:
 		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
 	prompt_input = f"{text_marker} "
 	if arguments.resume:
-		header_print(configuration["model"], session_key_find(), session["id"], interface.color)
+		header_print(session_key_find(), session["id"], interface.color)
 	else:
 		model_preload(session_key_find())
 	while True:

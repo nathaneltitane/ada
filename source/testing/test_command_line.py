@@ -348,7 +348,7 @@ class CommandLineTests(unittest.TestCase):
 		try:
 			with mock.patch.object(sys, "stdout", StreamTerminal()), mock.patch.object(sys, "stderr", StreamTerminal()), mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: "12"}):
 				self.assertTrue(module_command_line.screen_redraw_setup())
-				module_command_line.header_print("ada", "/workspace", "20261201-150028-terminal-5072f4", False)
+				module_command_line.header_print("/workspace", "20261201-150028-terminal-5072f4", False)
 				with mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_command_line.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}), mock.patch("ctypes.CDLL", side_effect=OSError), mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes.append(data) or len(data)):
 					os.kill(os.getpid(), module_screen.SIGNAL_REPAINT)
 					time.sleep(0.05)
@@ -613,7 +613,7 @@ class CommandLineTests(unittest.TestCase):
 		status = "Waiting for existing preload · 42 seconds elapsed"
 		for width in (28, 80):
 			with patch("shutil.get_terminal_size", return_value=os.terminal_size((width, 24))), patch("sys.stdout", new_callable=io.StringIO) as output:
-				header_print("ada", "/workspace", "20261201-150028-terminal-5072f4", False, status, False)
+				header_print("/workspace", "20261201-150028-terminal-5072f4", False, status, False)
 				line = output.getvalue()
 				self.assertLessEqual(len(line), width)
 				self.assertIn(status if width == 80 else "Waiting for existing", line)
