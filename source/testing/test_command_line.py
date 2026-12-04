@@ -749,6 +749,36 @@ class CommandLineTests(unittest.TestCase):
 			self.assertNotIn("Workspace: ", messages_preload[0]["content"])
 			self.assertEqual(messages_preload[1], {"role": "user", "content": f"Workspace: {directory_other}"})
 
+	def test_preload_flag_follows_the_newest_session(self):
+
+		# use to check the login preload loads chat after a chat, the folder after a folder
+
+		with Environment() as environment:
+			directory_sessions = os.path.join(environment.directory_data, "sessions")
+			os.makedirs(directory_sessions, exist_ok=True)
+			for id_session, workspace, updated in (("aa-folder", environment.directory_workspace, "2026-12-04T10:00:00"), ("bb-chat", "chat", "2026-12-04T11:00:00")):
+				with open(os.path.join(directory_sessions, f"{id_session}.json"), "w") as handle:
+					json.dump({"id": id_session, "workspace": workspace, "updated": updated, "messages": []}, handle)
+			server_mock = MockOllama([chunks_text("", count_prompt=9, count_generated=1), chunks_text("", count_prompt=800, count_generated=1)])
+			result = ada_run(environment, ["-l"], server_mock=server_mock)
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn("Loaded qwen3-coder:30b for chat", result.stdout)
+
+			# chat profile: no tools and no workspace line
+
+			self.assertFalse(server_mock.requests[-1].get("tools"))
+			self.assertNotIn("Workspace: ", json.dumps(server_mock.requests[-1]["messages"]))
+
+			# a newer folder session brings the folder back
+
+			with open(os.path.join(directory_sessions, "cc-folder.json"), "w") as handle:
+				json.dump({"id": "cc-folder", "workspace": environment.directory_workspace, "updated": "2026-12-04T12:00:00", "messages": []}, handle)
+			result = ada_run(environment, ["-l"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(f"Loaded qwen3-coder:30b for {environment.directory_workspace}", result.stdout)
+			self.assertTrue(server_mock.requests[-1].get("tools"))
+
 	def test_preload_flag_gives_up_on_errors(self):
 
 		# use to check model errors are not retried

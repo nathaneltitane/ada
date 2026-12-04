@@ -50,7 +50,7 @@ ADA runs on your computer and talks only to the [Ollama](https://ollama.com) ser
 
 ADA works on your project without putting the rest of your system at risk.
 
-**Commands run in a sandbox.** [Bubblewrap](https://github.com/containers/bubblewrap) runs each command without network access, without your home folder and with a clean environment. The project folder can be read but not changed unless you approve a run that can write. Memory, process count and run time are limited. If Bubblewrap is missing, ADA won't run commands at all.
+**Commands run in a sandbox.** [Bubblewrap](https://github.com/containers/bubblewrap) runs each command without network access, without your home folder and with a clean environment. The project folder can be read but not changed unless you approve a run that can write. Memory, process count and run time are limited. If Bubblewrap is missing, ADA won't start.
 
 **Your settings stay untouched.** Shell startup files, autostart entries and ADA's own settings can be read but never changed.
 
@@ -100,6 +100,21 @@ The model itself, on that computer with the current build.
 | Reading speed [prompt] | about {+51} tokens per second [previous build: {-5} tokens per second] |
 | Writing speed [answer] | about {+3.7} tokens per second [previous build: {-1.4} tokens per second] |
 | Start [no preload] | {+5.0} s to start the model · {-70} s to ready [3,315 prompt tokens loaded] · first answer {+2.7} s later |
+
+**Login preload follows your last session.**
+
+**What:** the login preload loads the profile you used last. If your newest session was a chat, it preloads chat; otherwise it preloads the folder of your latest session, for code.
+
+**Why:** a matching preload is shared with the terminal you open. At 4 threads that means:
+
+| Opened after a matching preload | Ready | First answer |
+|---|---|---|
+| Chat [`ada --chat`] | {+6} to {+8} s | {+8} to {+10} s |
+| Code [`ada`] | {+70} s | {+73} s |
+
+A mismatch costs a lot: a chat terminal after a code preload waited behind it, {-134} to {-166} s to the first answer at 8 threads.
+
+**How:** the login service runs `ada --preload`. ADA looks at the newest saved session: a chat preloads the chat profile, a folder preloads that folder. Runs with `--no-session` save nothing, so they don't count. With no sessions at all, it takes the first trusted folder, then the current folder.
 
 ## Install
 

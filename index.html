@@ -2810,7 +2810,7 @@
 
 				<p class="lead">ADA works on your project without putting the rest of your system at risk.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Commands run in a sandbox.</strong> <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> runs each command without network access, without your home folder and with a clean environment. The project folder can be read but not changed unless you approve a run that can write. Memory, process count and run time are limited. If Bubblewrap is missing, ADA won&#x27;t run commands at all.</p>
+				<p class="section-paragraph"><strong class="section-strong">Commands run in a sandbox.</strong> <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> runs each command without network access, without your home folder and with a clean environment. The project folder can be read but not changed unless you approve a run that can write. Memory, process count and run time are limited. If Bubblewrap is missing, ADA won&#x27;t start.</p>
 
 				<p class="section-paragraph"><strong class="section-strong">Your settings stay untouched.</strong> Shell startup files, autostart entries and ADA&#x27;s own settings can be read but never changed.</p>
 
@@ -2878,6 +2878,26 @@
 				</tbody>
 				</table>
 				</div>
+
+				<p class="statement" style="--characters: 40; --spaces: 5;"><strong class="statement-strong">Login preload follows your last session.</strong></p>
+
+				<p class="section-paragraph"><strong class="section-strong">What:</strong> the login preload loads the profile you used last. If your newest session was a chat, it preloads chat; otherwise it preloads the folder of your latest session, for code.</p>
+
+				<p class="section-paragraph"><strong class="section-strong">Why:</strong> a matching preload is shared with the terminal you open. At 4 threads that means:</p>
+
+				<div class="table">
+				<table class="table-grid">
+				<tbody class="table-body">
+					<tr class="table-row"><th class="table-heading">Opened after a matching preload</th><th class="table-heading">Ready</th><th class="table-heading">First answer</th></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Opened after a matching preload">Chat [<code class="table-code">ada --chat</code>]</td><td class="table-cell" data-label="Ready"><span class="figure-better">6</span> to <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">8</span> to <span class="figure-better">10</span> s</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Opened after a matching preload">Code [<code class="table-code">ada</code>]</td><td class="table-cell" data-label="Ready"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">73</span> s</td></tr>
+				</tbody>
+				</table>
+				</div>
+
+				<p class="section-paragraph">A mismatch costs a lot: a chat terminal after a code preload waited behind it, {-134} to {-166} s to the first answer at 8 threads.</p>
+
+				<p class="section-paragraph"><strong class="section-strong">How:</strong> the login service runs <code class="section-code">ada --preload</code>. ADA looks at the newest saved session: a chat preloads the chat profile, a folder preloads that folder. Runs with <code class="section-code">--no-session</code> save nothing, so they don&#x27;t count. With no sessions at all, it takes the first trusted folder, then the current folder.</p>
 			</section>
 
 			<section class="section reveal" id="install">
@@ -2984,7 +3004,7 @@ bash ada/install</code></pre>
 				<h3 class="section-subtitle">Work with a local model</h3>
 
 				<ul class="points">
-					<li class="point"><strong class="point-strong">Start in a second.</strong> The model loads in the background at login, a folder change keeps what it already read, and /unload frees its memory.</li>
+					<li class="point"><strong class="point-strong">Start in a second.</strong> The model loads in the background at login, for the kind of session you used last, chat or code, a folder change keeps what it already read, and /unload frees its memory.</li>
 					<li class="point"><strong class="point-strong">Run on modest hardware.</strong> ADA sizes its work to the model’s context. It is tested daily with Qwen3 Coder 30B on a 2018 computer with 4 GB of graphics memory.</li>
 					<li class="point"><strong class="point-strong">Choose a model you have.</strong> Switch between installed Ollama models, or use chat mode for a conversation without project tools.</li>
 					<li class="point"><strong class="point-strong">Read responses in the terminal.</strong> Headings, lists and highlighted code appear as the answer streams.</li>

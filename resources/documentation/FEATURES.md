@@ -40,7 +40,7 @@ ADA is a coding agent for the terminal that runs on a local model. No subscripti
 
 ### Work with a local model
 
-- **Start in a second.** The model loads in the background at login, a folder change keeps what it already read, and /unload frees its memory.
+- **Start in a second.** The model loads in the background at login, for the kind of session you used last, chat or code, a folder change keeps what it already read, and /unload frees its memory.
 - **Run on modest hardware.** ADA sizes its work to the model’s context. It is tested daily with Qwen3 Coder 30B on a 2018 computer with 4 GB of graphics memory.
 - **Choose a model you have.** Switch between installed Ollama models, or use chat mode for a conversation without project tools.
 - **Read responses in the terminal.** Headings, lists and highlighted code appear as the answer streams.

@@ -41,6 +41,7 @@ Ctrl+C during a request stops it and saves the conversation so far; at the promp
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
 ADA preloads the model on interactive startup and after a directory change that changes the preload profile.
+The login preload (`--preload`) follows the newest saved session: after a chat it loads the chat profile, so the next `ada --chat` shares it; otherwise it loads the latest session's folder. With no sessions it takes the first trusted folder, then the current folder.
 `preload_seconds` is a legacy setting name. A positive value enables interactive preload and `0` disables it.
 The session line shows when ADA requests preload and how long it has been waiting for Ollama. That wait can include time in the queue, model setup, and prompt evaluation. When the model is ready, the line returns to showing the path and ADA reports the elapsed time and any available Ollama timings.
 

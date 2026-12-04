@@ -175,7 +175,7 @@ ADA asks Ollama how much your model can keep in mind and sizes its work to match
 
 **Ready when you are ↴**
 
-ADA loads your model in the background when you log in, so it is ready in about a second when you open it. Changing folders does not make the model read everything again, and `/unload` frees its memory when you need it for something else.
+ADA loads your model in the background when you log in, for the kind of session you used last, chat or code, so it is ready in about a second when you open it. Changing folders does not make the model read everything again, and `/unload` frees its memory when you need it for something else.
 
 **Steady with slow local models ↴**
 
@@ -295,6 +295,21 @@ The model itself, on that computer with the current build.
 | Reading speed [prompt] | about 51 tokens per second [previous build: 5 tokens per second] |
 | Writing speed [answer] | about 3.7 tokens per second [previous build: 1.4 tokens per second] |
 | Start [no preload] | 5.0 s to start the model · 70 s to ready [3,315 prompt tokens loaded] · first answer 2.7 s later |
+
+**Login preload follows your last session.**
+
+**What:** the login preload loads the profile you used last. If your newest session was a chat, it preloads chat; otherwise it preloads the folder of your latest session, for code.
+
+**Why:** a matching preload is shared with the terminal you open. At 4 threads that means:
+
+| Opened after a matching preload | Ready | First answer |
+|---|---|---|
+| Chat [`ada --chat`] | 6 to 8 s | 8 to 10 s |
+| Code [`ada`] | 70 s | 73 s |
+
+A mismatch costs a lot: a chat terminal after a code preload waited behind it, 134 to 166 s to the first answer at 8 threads.
+
+**How:** the login service runs `ada --preload`. ADA looks at the newest saved session: a chat preloads the chat profile, a folder preloads that folder. Runs with `--no-session` save nothing, so they don't count. With no sessions at all, it takes the first trusted folder, then the current folder.
 
 ---
 

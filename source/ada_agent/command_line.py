@@ -1149,6 +1149,12 @@ def main(argv: list[str] | None = None) -> int:
 					  workspace_context=lambda: workspace_context_load(configuration, workspace))
 		return configuration, workspace, SEPARATOR_VALUES.join([system_source] + sources), interface, agent
 
+	# login preload follows the newest session, so a chat loads what the next chat shares
+
+	if arguments.preload and not arguments.chat and not arguments.workspace:
+		list_sessions = store.sessions_list()
+		arguments.chat = bool(list_sessions) and list_sessions[0]["workspace"] == WORKSPACE_CHAT
+
 	# preload picks a trusted directory
 
 	list_candidates = [path_workspace]
