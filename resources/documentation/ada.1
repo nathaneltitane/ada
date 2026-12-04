@@ -221,6 +221,11 @@ Inside ADA, these commands start with a slash.
 Tab completes them, and
 .B /
 then Tab lists them all.
+.PP
+Ctrl+C during a request stops it and saves the conversation so far;
+at the prompt it drops the typed line.
+Ctrl+D at an empty prompt ends the session, like
+.BR /exit .
 .TP
 .B /help
 Show the commands.

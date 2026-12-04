@@ -2957,6 +2957,7 @@ bash ada/install</code></pre>
 					<li class="point"><strong class="point-strong">Run project commands in a sandbox.</strong> Bubblewrap limits what commands can see and change. The workspace is read-only unless a writable run is approved.</li>
 					<li class="point"><strong class="point-strong">Move files to the Trash.</strong> Use the Trash action to remove a file with approval and recover it later if needed.</li>
 					<li class="point"><strong class="point-strong">Protect your settings.</strong> ADA’s own settings, shell startup files and other tools’ settings can be read but never changed.</li>
+					<li class="point"><strong class="point-strong">Yes, no or always.</strong> Every permission question offers yes, no or always. Always keeps the answer for good, and a new folder can be trusted until ADA exits or for good.</li>
 				</ul>
 
 				<h3 class="section-subtitle">Keep context between requests</h3>
@@ -2965,8 +2966,12 @@ bash ada/install</code></pre>
 					<li class="point"><strong class="point-strong">Use project instructions.</strong> ADA reads project notes when it starts working in the workspace and reads folder notes as work reaches them.</li>
 					<li class="point"><strong class="point-strong">Save preferences.</strong> Keep recurring rules as memory topics and review proposed changes before saving them.</li>
 					<li class="point"><strong class="point-strong">Resume a session.</strong> Reopen a saved conversation in its workspace. ADA trims old results to fit the model’s context and keeps summaries for later steps.</li>
+					<li class="point"><strong class="point-strong">Move between folders.</strong> <code class="point-code">cd</code> or <code class="point-code">/cd</code> carries on in another folder with a fresh session, after asking to trust it.</li>
 					<li class="point"><strong class="point-strong">Read back the conversation.</strong> Page Up or /history opens the whole conversation in a pager. A resized window draws it again with your typed line in place.</li>
 					<li class="point"><strong class="point-strong">See what happened.</strong> Each tool call shows on its own line, and the Done line gives the time, tools and tokens of each answer.</li>
+					<li class="point"><strong class="point-strong">Watch the status.</strong> With the <code class="point-code">ada</code> function from Terminal, panels show the model, its context, how its memory splits between processor and graphics card, processor load and temperature, system memory, the server and the session. The session line shows the current step with a running time.</li>
+					<li class="point"><strong class="point-strong">Complete with Tab.</strong> Tab completes slash commands, and <code class="point-code">/</code> then Tab lists them all. With the <code class="point-code">ada</code> function, Tab after <code class="point-code">ada</code> completes options, installed models and folders.</li>
+					<li class="point"><strong class="point-strong">Stop any time.</strong> Ctrl+C stops the answer in progress and keeps the conversation. At start it skips the wait while the model keeps loading.</li>
 				</ul>
 
 				<h3 class="section-subtitle">Work with a local model</h3>
@@ -2977,6 +2982,7 @@ bash ada/install</code></pre>
 					<li class="point"><strong class="point-strong">Choose a model you have.</strong> Switch between installed Ollama models, or use chat mode for a conversation without project tools.</li>
 					<li class="point"><strong class="point-strong">Read responses in the terminal.</strong> Headings, lists and highlighted code appear as the answer streams.</li>
 					<li class="point"><strong class="point-strong">Run one request in a script.</strong> Pass a prompt and get the answer before ADA exits. Optional statistics report time, tokens and checks.</li>
+					<li class="point"><strong class="point-strong">Adjust settings per run.</strong> Every setting is also an option for one run, and <code class="point-code">--save</code> keeps it. <code class="point-code">--think</code> lets a reasoning model think first, <code class="point-code">--verbosity</code> sets the tool output and <code class="point-code">/configuration</code> shows every setting and its file.</li>
 					<li class="point"><strong class="point-strong">Ask about an image.</strong> Configure a local vision model to describe a screenshot or diagram.</li>
 					<li class="point"><strong class="point-strong">Read public web pages when enabled.</strong> Web search and reading are optional. ADA asks before each request.</li>
 				</ul>

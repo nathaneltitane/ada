@@ -89,6 +89,10 @@ ADA takes at most 50 steps per request, then reports what it did and what is lef
 
 Reading is free, but writing, running commands and committing follow rules you set. You see the exact change before you say yes, and that exact change is what gets written. You can open the whole diff, or fix the change in your own editor first and have your version written instead.
 
+**Yes, no or always ↴**
+
+Every question that needs your permission offers yes, no or always. Yes counts this once, always keeps the answer for good. A new folder works the same way: yes trusts it until ADA exits, always keeps it trusted.
+
 **Nothing gets deleted ↴**
 
 ADA can never erase files. When something has to go, it moves it to the Trash and asks you first, so you can always get it back. Commands that would quietly wipe a file count as deleting too.
@@ -177,6 +181,22 @@ Each tool call shows on its own line with the tool and what it works on. After e
 
 Resize, maximize or tile the window and the conversation is drawn again at the new size, with the line you were typing where you left it. Page Up or `/history` opens the whole conversation in a pager, and `q` brings you back.
 
+**Status at a glance ↴**
+
+With the `ada` function from [Terminal](https://github.com/nathaneltitane/terminal), panels above the conversation show the model, its context, how its memory splits between processor and graphics card, the processor's load and temperature, system memory, the server and the session. The session line shows what ADA is doing right now, with a running time.
+
+**Completes as you type ↴**
+
+Tab completes slash commands, and `/` then Tab lists them all. With the `ada` function, Tab after `ada` in the shell completes its options, your installed models and folders.
+
+**Stop any time ↴**
+
+Ctrl+C stops the answer in progress and keeps the conversation so far. At start, it skips the wait for the model, which keeps loading in the background.
+
+**Moves with you ↴**
+
+Type `cd` or `/cd` and a folder to carry on somewhere else. ADA starts a fresh session there and asks before working in a folder you have not trusted yet.
+
 **Chat or code ↴**
 
 `ada --chat` is a plain conversation, with no project tools. Use it for questions that have nothing to do with your files.
@@ -196,6 +216,10 @@ ADA keeps your last 100 sessions and sends older ones to the Trash, and lists th
 **Works in scripts too ↴**
 
 `ada -p "..."` answers once and exits, and `--json-statistics` adds a line of numbers for scripts to read, such as steps, tokens and whether the change was checked.
+
+**Your settings, per run ↴**
+
+Every setting is also an option for a single run, such as `--context` or `--temperature`, and `--save` keeps them. `--think` lets a reasoning model think first, `--verbosity` sets how much tool output you see, and `/configuration` shows every setting and where its file is.
 
 **Reads pictures ↴**
 

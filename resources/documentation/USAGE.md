@@ -37,6 +37,7 @@ Slash commands: `/help /cd [directory] /statistics /context /history /reset /sav
 `/unload` frees the model's memory in Ollama, and the next request loads it again. Page Up at the prompt opens the same pager as `/history` and keeps the line being typed.
 `/stats` and `/info` run `/statistics`, `/config` runs `/configuration`, and any unique start of a command runs it (`/sess` is `/sessions`).
 Tab completes slash commands at the start of the line; `/` then Tab lists them all.
+Ctrl+C during a request stops it and saves the conversation so far; at the prompt it drops the typed line. Ctrl+D at an empty prompt ends the session, like `/exit`.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
 ADA preloads the model on interactive startup and after a directory change that changes the preload profile.
