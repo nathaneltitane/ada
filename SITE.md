@@ -94,12 +94,12 @@ ADA's own changes on that computer. Each previous figure was taken just before i
 
 The model itself, on that computer with the current build.
 
-| Measurement | Parameter | Result |
-|---|---|---|
-| Start | preload | {+1.1} s average to ready |
-| Reading speed | prompt | about {+51} tokens per second [previous build: {-5} tokens per second] |
-| Writing speed | answer | about {+3.7} tokens per second [previous build: {-1.4} tokens per second] |
-| Start | no preload | {+5.0} s to start the model · {-70} s to ready [3,315 prompt tokens loaded] · first answer {+2.7} s later |
+| Measurement | Parameter | Previous build | Current build | What changed? |
+|---|---|---|---|---|
+| Start | preload | {-68.7} s without it | {+1.1} s average to ready | The login preload has the model ready **before you open ADA** |
+| Reading speed | prompt | {-5} tokens per second | about {+51} tokens per second | Part of the model moved to the graphics card **through Vulkan** |
+| Writing speed | answer | {-1.4} tokens per second | about {+3.7} tokens per second | Part of the model moved to the graphics card **through Vulkan** |
+| Start | no preload | {-7.8} s to start the model · 64.9 s to ready [3,299 prompt tokens] | {+5.0} s to start the model · 70 s to ready [3,315 prompt tokens] · first answer {+2.7} s later | 4 processor threads, one per core · the instructions grew by 16 tokens |
 
 **Login preload follows your last session.**
 
@@ -107,10 +107,10 @@ The model itself, on that computer with the current build.
 
 **Why:** a matching preload is shared with the terminal you open. At 4 threads that means:
 
-| Opened after a matching preload | Parameter | Ready | First answer |
-|---|---|---|---|
-| Chat | `ada --chat` | {+6} to {+8} s | {+8} to {+10} s |
-| Code | `ada` | {+70} s | {+73} s |
+| Opened after a matching preload | Parameter | Ready | First answer | What it shares |
+|---|---|---|---|---|
+| Chat | `ada --chat` | {+6} to {+8} s | {+8} to {+10} s | The login preload's chat start · **one request instead of two** |
+| Code | `ada` | {+70} s | {+73} s | The 3,315-token start · the first question **reuses 3,309 of 3,332 tokens** |
 
 A mismatch costs a lot: a chat terminal after a code preload waited behind it, {-134} to {-166} s to the first answer at 8 threads.
 
