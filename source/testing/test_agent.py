@@ -54,7 +54,7 @@ class OllamaTransportTests(unittest.TestCase):
 			environment.configuration["host"] = "http://127.0.0.1:1"
 			with self.assertRaises(module_ollama.OllamaError) as error_raised:
 				module_ollama.chat_request(environment.configuration, [], [], None)
-			self.assertIn("Ollama not reachable", str(error_raised.exception))
+			self.assertIn("Server not reachable", str(error_raised.exception))
 			server_mock = MockOllama([(404, {"error": "model 'x' not found"}), [{"message": {"content": "partial"}, "done": False}]])
 			environment.configuration["host"] = server_mock.url
 			with self.assertRaises(module_ollama.OllamaError) as error_raised:

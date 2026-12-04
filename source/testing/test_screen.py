@@ -138,7 +138,7 @@ class RecordTests(unittest.TestCase):
 		self.assertEqual(stream_output.getvalue(), "=" * 30 + "\n\n")
 		self.assertEqual(stream_error.getvalue(), "answer\n")
 		self.assertEqual(len(writes), 1)
-		self.assertEqual(writes[0].decode(), "\033[0m\033[11;20r\033[11;1H\033[J" + "=" * 12 + "\r\n\r\nanswer\r\n[ > ] hi\033[14;9H")
+		self.assertEqual(writes[0].decode(), "\033[0m\033[12;20r\033[12;1H\033[J\r\n" + "=" * 12 + "\r\n\r\nanswer\r\n[ > ] hi\033[16;9H")
 
 class PagerTests(unittest.TestCase):
 	def test_pager_ends_with_ada(self):
@@ -208,11 +208,12 @@ class TerminalResizeTests(unittest.TestCase):
 				time.sleep(0.2)
 				os.kill(process.pid, module_screen.SIGNAL_REPAINT)
 				text_repaint = output_read("[  >  ] /help")
-				self.assertIn("\033[3;20r\033[3;1H\033[J", text_repaint)
+				self.assertIn("\033[4;20r\033[4;1H\033[J", text_repaint)
 
-				# session line, draft and cursor
+				# session line on its own row, draft and cursor
 
-				line_session = text_repaint.split("\033[J", 1)[1].split("\n", 1)[0].rstrip("\r")
+				self.assertIn("\0337\033[3;1H\033[2K", text_repaint)
+				line_session = text_repaint.split("\033[3;1H\033[2K", 1)[1].split("\0338", 1)[0]
 				self.assertEqual(len(line_session), 40, repr(text_repaint))
 				self.assertTrue(text_repaint.endswith("[  >  ] /help\033[5;14H"), repr(text_repaint[-80:]))
 				os.write(descriptor_primary, b"\x15/exit\r")

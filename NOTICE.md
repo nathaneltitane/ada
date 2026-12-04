@@ -21,6 +21,12 @@
   - Panel drawing can no longer be split by an answer streaming at the same time
   - Every approval offers yes, no and always, and always keeps it for good: starting in a new directory asks yes for this session, no or always
   - Always for a command that deletes, writes or reaches the internet warns and asks a second yes before keeping it; no runs it this once
+  - The session line keeps its own row and always shows what is happening: loading, waiting, thinking, answering, running a tool, waiting for an approval or unloading, with the seconds and a turning quarter circle
+  - The session line no longer names the model, and a chat shows no folder in it
+  - Changing folders updates the session line in place instead of adding a new one
+  - The request after /unload shows the model loading again
+  - Preload statuses read Preload requested, Preload in progress and Preload pending
+  - Messages say server instead of naming the model server
 
   </details>
 

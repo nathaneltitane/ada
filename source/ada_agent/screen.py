@@ -8,6 +8,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import unicodedata
 from contextlib import contextmanager
 from typing import Callable
@@ -48,6 +49,12 @@ class Transcript:
 		self.lines: list[list] = [[]]
 		self.index_line = 0
 		self.is_line_start = False
+
+	def gap_open(self) -> None:
+
+		# use to leave the blank line under the session line
+
+		self.lines, self.index_line = [[], []], 1
 
 	def write(self, text: str) -> None:
 
@@ -151,9 +158,10 @@ class StreamRecorded:
 
 		# use to write, flush and record
 
-		count = self._stream.write(text)
-		self._stream.flush()
-		self._transcript.write(text)
+		with LOCK_WRITE:
+			count = self._stream.write(text)
+			self._stream.flush()
+			self._transcript.write(text)
 		return count
 
 	def flush(self) -> None:
@@ -264,7 +272,11 @@ def repaint_build(lines: list[str], text_input: str, column_input: int, row_top:
 
 # record under the wrapper
 
-state_screen = {"transcript": None, "row_top": 0, "pid_panels": 0}
+state_screen = {"transcript": None, "row_top": 0, "row_session": 0, "pid_panels": 0, "header": None, "stream": None}
+
+# one writer at a time, the session line is drawn from the status thread
+
+LOCK_WRITE = threading.Lock()
 
 def screen_setup() -> bool:
 
@@ -274,7 +286,12 @@ def screen_setup() -> bool:
 	if SIGNAL_REPAINT is None or not text_row.isdigit() or not sys.stdout.isatty() or not sys.stderr.isatty():
 		return False
 	transcript = Transcript()
-	state_screen["transcript"], state_screen["row_top"] = transcript, int(text_row)
+	transcript.gap_open()
+
+	# the session line keeps its own row above the conversation
+
+	state_screen["transcript"], state_screen["row_session"], state_screen["row_top"] = transcript, int(text_row), int(text_row) + 1
+	state_screen["header"], state_screen["stream"] = None, sys.stdout
 	text_pid = os.environ.get(NAME_PID_PANELS, "")
 	state_screen["pid_panels"] = int(text_pid) if text_pid.isdigit() else 0
 	sys.stdout = StreamRecorded(sys.stdout, transcript)
@@ -298,6 +315,30 @@ def text_built(stream, builder: Callable[[int], str], width: int) -> None:
 	else:
 		stream.write(builder(width))
 
+def header_sequence(builder: Callable[[int], str], width: int) -> str:
+
+	# use to build the session line drawn on its row
+
+	return f"\x1b7\x1b[{state_screen['row_session']};1H\x1b[2K{builder(width)}\x1b8"
+
+def header_draw(builder: Callable[[int], str]) -> None:
+
+	# use to draw the session line in place, kept for repaints
+
+	state_screen["header"] = builder
+	try:
+		descriptor = sys.__stdout__.fileno()
+		bytes_output = header_sequence(builder, os.get_terminal_size(descriptor).columns).encode("utf-8", "replace")
+		with LOCK_WRITE:
+			state_screen["stream"].flush()
+
+			# short writes continue
+
+			while bytes_output:
+				bytes_output = bytes_output[os.write(descriptor, bytes_output):]
+	except Exception:
+		pass
+
 def text_record(text: str) -> None:
 
 	# use to record readline's text
@@ -316,6 +357,11 @@ def screen_repaint(input_state: Callable[[], tuple[str, int]]) -> None:
 		size = os.get_terminal_size(descriptor)
 		text_input, column_input = input_state()
 		text_output = repaint_build(state_screen["transcript"].lines_render(size.columns), text_input, column_input, state_screen["row_top"], size.lines, size.columns)
+
+		# the session line comes back on its row
+
+		if state_screen["header"] is not None:
+			text_output = header_sequence(state_screen["header"], size.columns) + text_output
 		bytes_output = text_output.encode("utf-8", "replace")
 
 		# short writes continue

@@ -216,7 +216,7 @@ class CommandLineTests(unittest.TestCase):
 		with Environment() as environment:
 			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi"])
 			self.assertEqual(result.returncode, 1)
-			self.assertIn("Ollama not reachable", result.stderr)
+			self.assertIn("Server not reachable", result.stderr)
 			self.assertNotIn("Traceback", result.stderr)
 
 	def test_unload_frees_the_model(self):
@@ -349,15 +349,19 @@ class CommandLineTests(unittest.TestCase):
 		try:
 			with mock.patch.object(sys, "stdout", StreamTerminal()), mock.patch.object(sys, "stderr", StreamTerminal()), mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: "12"}):
 				self.assertTrue(module_command_line.screen_redraw_setup())
-				module_command_line.header_print("/workspace", "20261201-150028-terminal-5072f4", False)
+				writes_header = []
+				with mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes_header.append(data) or len(data)):
+					module_command_line.header_print("/workspace", "20261201-150028-terminal-5072f4", False)
+				self.assertTrue(writes_header[0].decode().startswith("\0337\033[12;1H\033[2K[ ADA "))
 				with mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_command_line.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}), mock.patch("ctypes.CDLL", side_effect=OSError), mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes.append(data) or len(data)):
 					os.kill(os.getpid(), module_screen.SIGNAL_REPAINT)
 					time.sleep(0.05)
 			self.assertEqual(len(writes), 1)
 			text_repaint = writes[0].decode()
-			self.assertTrue(text_repaint.startswith("\033[0m\033[12;24r\033[12;1H\033[J"))
-			self.assertEqual(len(text_repaint.split("\033[J", 1)[1].split("\r\n", 1)[0]), 40)
-			self.assertTrue(text_repaint.endswith("\r\n\r\n\033[1m[ > ]\033[0m half typed\033[14;17H"))
+			text_header, text_conversation = text_repaint.split("\0338", 1)
+			self.assertEqual(len(text_header.split("\033[2K", 1)[1]), 40)
+			self.assertTrue(text_conversation.startswith("\033[0m\033[13;24r\033[13;1H\033[J"))
+			self.assertTrue(text_conversation.endswith("\r\n\033[1m[ > ]\033[0m half typed\033[14;17H"))
 			with mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: ""}):
 				self.assertFalse(module_command_line.screen_redraw_setup())
 		finally:
@@ -492,6 +496,26 @@ class CommandLineTests(unittest.TestCase):
 		# the mocked input writes no prompt line, so the blank lines around it meet
 
 		self.assertEqual(output.getvalue(), "[  ?  ] shell pwd\n        Arbitrary command.\n\n\n[  ▷  ] Tool · shell · pwd\n\nthe answer\n\n[  i  ] Done.\n")
+
+	def test_terminal_reports_each_activity(self):
+
+		# use to check the session line hears every phase of a request
+
+		import io
+		from unittest import mock as module_mock
+		from ada_agent.command_line import Terminal
+		from ada_agent.messages import STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS
+		terminal = Terminal({"color": "never", "verbosity": 1, "preview_characters": 80, "tool_characters": 1000}, interactive=True)
+		phases = []
+		terminal.on_phase = phases.append
+		output = io.StringIO()
+		with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", return_value="y"):
+			terminal.thinking_stream("hmm")
+			terminal.stream("the answer")
+			terminal.approval_ask("shell pwd", "arbitrary command", "")
+			terminal.tool_announce("shell pwd")
+			terminal.result_show("/workspace", False, 0.1)
+		self.assertEqual(phases, [STATUS_THINKING_PROGRESS, STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_TOOL_PROGRESS + SEPARATOR_VALUES + "shell", STATUS_REQUEST_PROGRESS])
 
 	def test_always_confirmation_warns_and_asks(self):
 
@@ -724,7 +748,7 @@ class CommandLineTests(unittest.TestCase):
 		with Environment() as environment:
 			result = ada_run(environment, ["--preload", "-w", environment.directory_workspace], server_mock=MockOllama([]))
 			self.assertEqual(result.returncode, 1)
-			self.assertIn("Ollama error: 500", result.stderr)
+			self.assertIn("Server error: 500", result.stderr)
 
 class ProfileTests(unittest.TestCase):
 	def test_profile_options_reach_ollama(self):

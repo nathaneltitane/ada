@@ -64,7 +64,7 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 			# wait before retrying
 
 			time.sleep(seconds_delay)
-	raise OllamaError("Ollama error: no attempt made.")
+	raise OllamaError("Server error: no attempt made.")
 
 def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], on_content: Callable[[str], None] | None = None,
 				  on_thinking: Callable[[str], None] | None = None) -> tuple[dict, dict]:
@@ -104,8 +104,8 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 			# do not retry a timeout
 
 			if isinstance(error, TimeoutError):
-				raise OllamaError(f"Ollama took too long: no answer within {configuration['request_timeout']} seconds. Raise 'request_timeout' or narrow the request.")
-			raise OllamaUnreachableError(f"Ollama not reachable at {configuration['host']}: {detail_format(error)}. Check the service with 'systemctl status ollama'.")
+				raise OllamaError(f"Server took too long: no answer within {configuration['request_timeout']} seconds. Raise 'request_timeout' or narrow the request.")
+			raise OllamaUnreachableError(f"Server not reachable at {configuration['host']}: {detail_format(error)}. Check that the model server runs.")
 		if response.status != 200:
 			text_detail = response.read(2000).decode("utf-8", "replace")
 			try:
@@ -118,8 +118,8 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 			# retry a busy service
 
 			if response.status in STATUS_RETRY:
-				raise OllamaRetryError(f"Ollama error: {response.status}, {detail_format(text_detail)}.")
-			raise OllamaError(f"Ollama error: {response.status}, {detail_format(text_detail)}.")
+				raise OllamaRetryError(f"Server error: {response.status}, {detail_format(text_detail)}.")
+			raise OllamaError(f"Server error: {response.status}, {detail_format(text_detail)}.")
 		while True:
 			try:
 				line_response = response.readline()
@@ -128,7 +128,7 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 				# retry a drop before output
 
 				class_error = OllamaError if is_started or isinstance(error, TimeoutError) else OllamaRetryError
-				raise class_error(f"Connection to Ollama dropped: {detail_format(error)}.")
+				raise class_error(f"Connection to the server dropped: {detail_format(error)}.")
 			if not line_response:
 				break
 			line_response = line_response.strip()
@@ -137,9 +137,9 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 			try:
 				chunk_response = json.loads(line_response)
 			except ValueError:
-				raise OllamaError("Ollama answer unreadable: malformed data.")
+				raise OllamaError("Server answer unreadable: malformed data.")
 			if chunk_response.get("error"):
-				raise OllamaError(f"Ollama error: {detail_format(chunk_response['error'])}.")
+				raise OllamaError(f"Server error: {detail_format(chunk_response['error'])}.")
 			message_chunk = chunk_response.get("message") or {}
 
 			# mark output as started
@@ -284,18 +284,18 @@ def image_describe(configuration: dict, model: str, question: str, text_image: s
 			response = connection.getresponse()
 			body = response.read(2_000_000)
 		except (OSError, http.client.HTTPException) as error:
-			raise OllamaError(f"Ollama not reachable at {configuration['host']}: {detail_format(error)}.")
+			raise OllamaError(f"Server not reachable at {configuration['host']}: {detail_format(error)}.")
 	finally:
 		connection.close()
 	try:
 		answer = json.loads(body or b"{}")
 	except ValueError:
-		raise OllamaError("Ollama answer unreadable: malformed data.")
+		raise OllamaError("Server answer unreadable: malformed data.")
 
 	# report missing models plainly
 
 	if response.status == 404:
 		raise OllamaError(f"Vision model not installed: {model}. Install it with 'ollama pull {model}'.")
 	if response.status != 200 or answer.get("error"):
-		raise OllamaError(f"Ollama error: {response.status}, {detail_format(answer.get('error') or 'no detail')}.")
+		raise OllamaError(f"Server error: {response.status}, {detail_format(answer.get('error') or 'no detail')}.")
 	return ((answer.get("message") or {}).get("content") or "").strip()

@@ -53,6 +53,17 @@ STATUS_PRELOAD_PENDING = "Preload pending"
 DETAIL_SETTINGS_READY = "settings ready"
 DETAIL_WORKSPACE_READY = "workspace ready"
 
+# session line status while a request runs
+
+STATUS_LOAD_PROGRESS = "Load in progress"
+STATUS_REQUEST_PROGRESS = "Request in progress"
+STATUS_THINKING_PROGRESS = "Thinking in progress"
+STATUS_ANSWER_PROGRESS = "Answer in progress"
+STATUS_TOOL_PROGRESS = "Tool in progress"
+STATUS_APPROVAL_PENDING = "Approval pending"
+STATUS_QUESTION_PENDING = "Question pending"
+STATUS_UNLOAD_PROGRESS = "Unload in progress"
+
 # ticker beside the elapsed time, a quarter turning clockwise
 
 TICKER_ELAPSED = ("◴", "◷", "◶", "◵")

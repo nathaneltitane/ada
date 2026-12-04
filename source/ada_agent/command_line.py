@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Callable
 import textwrap
 
 from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
@@ -20,7 +21,8 @@ from . import screen as module_screen, symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_SETTINGS_READY, DETAIL_WORKSPACE_READY, INDENT, LABEL_TOOL, SEPARATOR_VALUES,
-					   STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED, STYLE_BOLD, SECONDS_TICKER, TICKER_ELAPSED, detail_format, marker_build)
+					   STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_LOAD_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
+					   STATUS_QUESTION_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS, STATUS_UNLOAD_PROGRESS, STYLE_BOLD, SECONDS_TICKER, TICKER_ELAPSED, detail_format, marker_build)
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .session import SessionError, SessionStore
@@ -169,6 +171,11 @@ def header_print(root: str, id_session: str, is_color: bool, text_status: str = 
 
 	# use to print the session line
 
+	# under the wrapper the session line has its own row
+
+	if module_screen.screen_active():
+		module_screen.header_draw(lambda width: header_line(root, id_session, is_color, text_status, width))
+		return
 	text_clear = "\r\033[K" if sys.stdout.isatty() else ""
 	sys.stdout.write(text_clear)
 	module_screen.text_built(sys.stdout, lambda width: header_line(root, id_session, is_color, text_status, width), shutil.get_terminal_size().columns)
@@ -431,6 +438,10 @@ class Terminal:
 		self._streaming = False
 		self._thinking = False
 
+		# the session line follows what happens
+
+		self.on_phase: Callable[[str], None] | None = None
+
 		# blank line sits above
 
 		self._is_spaced = True
@@ -446,6 +457,13 @@ class Terminal:
 		# markdown styling on color terminals
 
 		self.render = MarkdownRender()
+
+	def phase_set(self, text: str) -> None:
+
+		# use to pass the current activity to the session line
+
+		if self.on_phase is not None:
+			self.on_phase(text)
 
 	def block_space(self) -> None:
 
@@ -474,6 +492,7 @@ class Terminal:
 
 		# use to print streamed text
 
+		self.phase_set(STATUS_ANSWER_PROGRESS)
 		if self._thinking:
 			self.thinking_end()
 			sys.stdout.write("\n\n")
@@ -492,6 +511,7 @@ class Terminal:
 
 		# use to print streamed thinking, dimmed
 
+		self.phase_set(STATUS_THINKING_PROGRESS)
 		if not self._thinking:
 			self.stream_end()
 			self.block_space()
@@ -622,10 +642,11 @@ class Terminal:
 
 		# use to announce a tool call
 
-		if self.configuration["verbosity"] < 1:
-			return
 		match = PATTERN_SUMMARY.match(summary)
 		name_tool, text_argument = match.groups() if match else (summary, "")
+		self.phase_set(STATUS_TOOL_PROGRESS + SEPARATOR_VALUES + name_tool)
+		if self.configuration["verbosity"] < 1:
+			return
 		text = self._color(COLOR_LABEL, LABEL_TOOL) + SEPARATOR_VALUES + self._color(STYLE_BOLD, name_tool)
 		if text_argument:
 			text += SEPARATOR_VALUES + text_argument
@@ -635,6 +656,7 @@ class Terminal:
 
 		# use to show a tool result
 
+		self.phase_set(STATUS_REQUEST_PROGRESS)
 		level_verbosity = self.configuration["verbosity"]
 
 		# the result sits apart from its call, a blank line above and below
@@ -656,12 +678,14 @@ class Terminal:
 
 		# use to show a refused call
 
+		self.phase_set(STATUS_REQUEST_PROGRESS)
 		self.message_show("error", f"Refused: {summary}, {detail_format(reason)}.")
 
 	def approval_ask(self, summary: str, reason: str, text_diff: str, details: dict | None = None) -> str:
 
 		# use to ask for approval
 
+		self.phase_set(STATUS_APPROVAL_PENDING)
 		details = details if details is not None else {}
 		self.message_show("question", f"{summary}\n{sentence_build(reason)}")
 		lines_diff = text_diff.splitlines()[:LINES_DIFF_SHOWN]
@@ -712,6 +736,7 @@ class Terminal:
 
 		# use to confirm always for a risky call
 
+		self.phase_set(STATUS_APPROVAL_PENDING)
 		self.message_show("warning", f"Always keeps this for good: {summary} {kind_risk}, and it will run without asking in later sessions too.")
 		self.block_space()
 		try:
@@ -747,6 +772,8 @@ class Terminal:
 	def question_answer(self, question: str, options: list[str]) -> str | None:
 
 		# use to put the model's question to the user
+
+		self.phase_set(STATUS_QUESTION_PENDING)
 
 		if not self.interactive:
 			return None
@@ -830,7 +857,7 @@ def parser_build() -> argparse.ArgumentParser:
 
 	parser = argparse.ArgumentParser(prog="ada", description="ADA - Local Autonomous Development Agent")
 	parser.add_argument("--workspace", "-w", help="workspace directory (default: current directory)")
-	parser.add_argument("--model", "-m", help="Ollama model")
+	parser.add_argument("--model", "-m", help="model")
 	parser.add_argument("--chat", "-c", action="store_true", help="chat without tools or a workspace")
 	parser.add_argument("--think", "-t", nargs="?", const="true", choices=("true", "false"), help="let the model think before it answers, or turn thinking off")
 	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help="resume the latest (or given) session")
@@ -1174,6 +1201,10 @@ def main(argv: list[str] | None = None) -> int:
 		return model_preload_wait(agent, configuration, session_key_find())
 	store.count_keep = configuration["sessions_keep"]
 	session = store.session_create(session_key_find(), configuration["model"])
+
+	# an unloaded model loads again with the next request
+
+	state_model = {"is_unloaded": False}
 	try:
 		if arguments.resume:
 			id_session = store.latest_find(session_key_find()) if arguments.resume == "latest" else arguments.resume
@@ -1293,11 +1324,34 @@ def main(argv: list[str] | None = None) -> int:
 		else:
 			header_print(workspace.root, session["id"], interface.color)
 
+	def status_follow(event_stop: threading.Event, state_phase: dict) -> None:
+
+		# use to show the current activity, its seconds and the ticker in the session line
+
+		time_started = time.monotonic()
+		index_ticker = 0
+		while not event_stop.wait(SECONDS_TICKER):
+			text_elapsed = count_build(int(time.monotonic() - time_started), "second", "seconds")
+			text_ticker = TICKER_ELAPSED[index_ticker % len(TICKER_ELAPSED)]
+			index_ticker += 1
+			header_print(session_key_find(), session["id"], interface.color, f"{state_phase['text']}{SEPARATOR_VALUES}{text_elapsed} {text_ticker}", False)
+
 	def request_run(text: str) -> dict | None:
 
 		# use to run one request, keys typed meanwhile wait unechoed for the next prompt
 
 		settings_terminal = echo_set(False) if "readline" in sys.modules and sys.stdin.isatty() else None
+
+		# the session line follows the request under the wrapper
+
+		event_stop = threading.Event()
+		thread_status = None
+		if module_screen.screen_active():
+			state_phase = {"text": STATUS_LOAD_PROGRESS if state_model["is_unloaded"] else STATUS_REQUEST_PROGRESS}
+			interface.on_phase = lambda text_phase: state_phase.update(text=text_phase)
+			thread_status = threading.Thread(target=status_follow, args=(event_stop, state_phase), daemon=True)
+			thread_status.start()
+		state_model["is_unloaded"] = False
 		try:
 			result = agent.turn_run(text)
 		except KeyboardInterrupt:
@@ -1317,6 +1371,14 @@ def main(argv: list[str] | None = None) -> int:
 			return None
 		finally:
 			echo_restore(settings_terminal)
+
+			# back to the folder once the request ends
+
+			if thread_status is not None:
+				event_stop.set()
+				thread_status.join()
+				interface.on_phase = None
+				header_print(session_key_find(), session["id"], interface.color)
 		interface.stream_end()
 		if result["stop"] != "done":
 			interface.message_show("warning", f"Stopped: {result['stop']}")
@@ -1478,14 +1540,20 @@ def main(argv: list[str] | None = None) -> int:
 						agent.context.limit = module_ollama.context_resolve(configuration)
 						agent.context.calibration_reset()
 						if names_installed is None:
-							interface.message_show("warning", f"Model set unchecked: {configuration['model']}, Ollama did not answer. The next request shows whether it exists.")
+							interface.message_show("warning", f"Model set unchecked: {configuration['model']}, the server did not answer. The next request shows whether it exists.")
 						else:
 							interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
 					else:
 						text_installed = f"\nInstalled: {', '.join(names_installed) or 'none'}" if names_installed is not None else ""
 						print(f"Model: {configuration['model']}{text_installed}")
 				elif command == "/unload":
-					if module_ollama.model_unload(configuration):
+					if module_screen.screen_active():
+						header_print(session_key_find(), session["id"], interface.color, STATUS_UNLOAD_PROGRESS, False)
+					is_unloaded = module_ollama.model_unload(configuration)
+					if module_screen.screen_active():
+						header_print(session_key_find(), session["id"], interface.color)
+					if is_unloaded:
+						state_model["is_unloaded"] = True
 
 						# nothing stays cached once the model is gone
 
@@ -1493,7 +1561,7 @@ def main(argv: list[str] | None = None) -> int:
 							agent.prompt_previous = 0
 						interface.message_show("success", f"Model unloaded: {configuration['model']}. The next request loads it again.", sys.stdout)
 					else:
-						interface.message_show("error", f"Model not unloaded: Ollama at {configuration['host']} did not confirm it.")
+						interface.message_show("error", f"Model not unloaded: the server at {configuration['host']} did not confirm it.")
 				elif command == "/memory" and not arguments.chat:
 					if text_rest:
 						memory_edit(text_rest, interface)
