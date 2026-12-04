@@ -62,7 +62,7 @@ def summary_build(session: dict, path_session: str) -> dict:
 	except OSError:
 		modified, size = 0, 0
 	return {"updated": str(session.get("updated") or ""), "workspace": str(session.get("workspace") or ""),
-			"preview": text_first_request.replace("\n", " ")[:LENGTH_PREVIEW], "modified": modified, "size": size}
+			"preview": text_first_request.replace("\n", " ")[:LENGTH_PREVIEW], "messages": len(session.get("messages") or []), "modified": modified, "size": size}
 
 def id_create(workspace: str) -> str:
 
@@ -163,7 +163,7 @@ class SessionStore:
 			# read only new or changed files
 
 			entry = entries.get(id_session)
-			if isinstance(entry, dict) and entry.get("modified") == status_file.st_mtime_ns and entry.get("size") == status_file.st_size:
+			if isinstance(entry, dict) and entry.get("modified") == status_file.st_mtime_ns and entry.get("size") == status_file.st_size and "messages" in entry:
 				continue
 			try:
 				with open(item_directory.path, encoding="utf-8") as handle:
@@ -234,7 +234,7 @@ class SessionStore:
 			if workspace and entry.get("workspace") != workspace:
 				continue
 			list_summaries.append({"id": id_session, "updated": str(entry.get("updated") or ""), "workspace": str(entry.get("workspace") or ""),
-						"preview": str(entry.get("preview") or "")})
+						"preview": str(entry.get("preview") or ""), "messages": int(entry.get("messages") or 0)})
 		return sorted(list_summaries, key=lambda summary_session: summary_session["updated"], reverse=True)
 
 	def latest_find(self, workspace: str) -> str | None:

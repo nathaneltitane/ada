@@ -35,6 +35,7 @@ STYLE_BOLD = "1"
 
 COLOR_MARKER = COLOR_LAVENDER
 COLOR_FADED = COLOR_SLATE
+COLOR_OUTPUT = "38;5;60"
 COLOR_LABEL = COLOR_TAN
 
 # label that opens every tool call line
@@ -44,6 +45,8 @@ LABEL_TOOL = "Tool"
 # separator between statistic items
 
 SEPARATOR_VALUES = " · "
+SEPARATOR_LISTED = ", "
+SEPARATOR_WRAPPED = SEPARATOR_VALUES.rstrip()
 
 # session line status while the model preloads
 
@@ -200,6 +203,7 @@ PROMPT_ALLOW = "Allow? {}: "
 PROMPT_KEEP = "Keep it for good? [y]es / [n]o: "
 PROMPT_ANSWER = "Answer"
 PROMPT_ANSWER_OPTIONS = " (number or text)"
+ITEM_OPTION = "{}. {}"
 QUESTION_TRUST = "{} is not in your trusted directories list."
 MESSAGE_TRUST_EFFECT = "By adding it, ADA can read, search and edit everything inside it."
 PROMPT_TRUST = "Add directory? [y]es for this session / [n]o / [a]lways: "
@@ -222,8 +226,10 @@ MESSAGE_TOPIC_SAVED = "Topic saved: {}. It counts from the next session or '/res
 MESSAGE_TOPIC_CREATED = "Topic created: {}. It counts from the next session or '/reset'."
 MESSAGE_TOPIC_UNCHANGED = "Topic not created: the template was left unchanged."
 DETAIL_TOPIC_DESCRIPTION = "one line saying what this topic covers"
-MESSAGE_MEMORY_INDEX = "Memory ({}): {}\n\n{}"
-DETAIL_MEMORY_EMPTY = "(empty: ADA saves topics as you correct it, or type /memory <topic>)"
+LABEL_MEMORY = "Memory:"
+LABEL_TOPICS = "Topics:"
+ITEM_TOPICS_NONE = "none"
+ITEM_TOPICS_HINT = "ADA saves topics as you correct it, or type /memory <topic>"
 LABEL_STATE_ON = "on"
 LABEL_STATE_OFF = "off"
 
@@ -243,7 +249,13 @@ ERROR_SESSION_SAVE = "Session not saved: {}."
 MESSAGE_SESSION_STARTED = "Session started: {}."
 MESSAGE_SESSION_SAVED = "Session saved: {}."
 MESSAGE_SESSION_RESUMED = "Session resumed: {}, {} messages."
-MESSAGE_SESSIONS_NONE = "No saved sessions in this {} yet."
+LABEL_SESSIONS = "Sessions:"
+ITEM_SESSIONS_NONE = "none in this {}"
+ITEM_SESSIONS_COUNT = "{} in this {}"
+ITEM_SESSION_LINE = "{}:"
+LENGTH_SESSION_PREVIEW = 60
+FORMAT_SESSION_TIME = "%Y-%m-%d %H:%M"
+FORMAT_SESSION_STORED = "%Y-%m-%dT%H:%M:%S"
 WARNING_INSTRUCTIONS_KEPT = "Instructions kept: {}"
 
 # preload
@@ -278,50 +290,55 @@ LABEL_ITEM_BYTES = "{:.1f} bytes per token"
 
 LABEL_STATISTICS_LAST = "Last request:"
 LABEL_STATISTICS_SESSION = "Session:"
-MESSAGE_CONTEXT_USE = "Context: about {:,} of {:,} tokens used, {:.0f}%{}.\nOlder messages are trimmed at {}%. Messages so far: {}."
-DETAIL_CONTEXT_MEASURED = ", {:,} at the last measure"
-MESSAGE_MODEL_CURRENT = "Model: {}{}"
-DETAIL_MODEL_INSTALLED = "Installed: {}"
+LABEL_CONTEXT = "Context:"
+ITEM_CONTEXT_USE = "≈ {:,} of {:,} tokens"
+ITEM_CONTEXT_PERCENT = "{:.0f}% used"
+ITEM_CONTEXT_TRIM = "trimmed at {}%"
+ITEM_CONTEXT_MEASURED = "{:,} measured at the last request"
+UNIT_MESSAGE = ("message", "messages")
+LABEL_MODEL = "Model:"
+LABEL_INSTALLED = "Installed:"
 MESSAGE_MODEL_SET = "Model set: {}."
 WARNING_MODEL_UNCHECKED = "Model set unchecked: {}, the server did not answer. The next request shows whether it exists."
 MESSAGE_MODEL_UNLOADED = "Model unloaded: {}. The next request loads it again."
 ERROR_MODEL_UNLOAD = "Model not unloaded: the server at {} did not confirm it."
-MESSAGE_CONFIGURATION_LOCATIONS = "Settings folder: {}\nData folder: {}\nInstructions: {}"
+LABEL_SETTINGS_FOLDER = "Settings folder:"
+LABEL_DATA_FOLDER = "Data folder:"
+LABEL_INSTRUCTIONS = "Instructions:"
+LABEL_SETTINGS = "Settings:"
+ITEM_SETTING = "{} {}"
+VALUE_SETTING_NONE = "none"
 ERROR_COMMAND_UNKNOWN = "Not a command: {}. Type '/help' to see them all."
 
-# /statistics labels
+# /statistics lines
 
-LABEL_STATISTIC_PASSES = "Inference passes"
-LABEL_STATISTIC_TOOL_CALLS = "Tool calls"
-LABEL_STATISTIC_PROMPT_SENT = "Prompt tokens sent (sum over passes)"
-LABEL_STATISTIC_CACHED = "Cached tokens (estimated)"
-LABEL_STATISTIC_PROMPT_PROCESSED = "Prompt tokens processed"
-LABEL_STATISTIC_CONTEXT = "Latest context tokens ({})"
-LABEL_STATISTIC_UTILIZATION = "Context utilization"
-LABEL_STATISTIC_GENERATED = "Generated tokens"
-LABEL_STATISTIC_LOADING = "Model loading"
-LABEL_STATISTIC_EVALUATION = "Prompt evaluation"
-LABEL_STATISTIC_GENERATION = "Generation"
-LABEL_STATISTIC_INFERENCE = "Inference total"
-LABEL_STATISTIC_TOOL_EXECUTION = "Tool execution"
-LABEL_STATISTIC_APPROVAL = "Approval waiting"
-LABEL_STATISTIC_WAITING = "Waiting for the model"
-LABEL_STATISTIC_ELAPSED = "Total elapsed"
-LABEL_STATISTIC_READING_RATE = "Reading rate"
-LABEL_STATISTIC_GENERATION_RATE = "Generation rate"
-LABEL_STATISTIC_BYTES = "Bytes per token"
-LABEL_STATISTIC_TRUNCATED = "Truncated tool responses"
-LABEL_STATISTIC_PRUNING = "Context pruning events"
-
-# /statistics values
-
+LABEL_STATISTICS_TIMES = "Times:"
+LABEL_STATISTICS_RATES = "Rates:"
+LABEL_STATISTICS_TRIMMING = "Trimming:"
+UNIT_TOOL_CALL = ("tool call", "tool calls")
+UNIT_TRUNCATED = ("truncated tool response", "truncated tool responses")
+UNIT_PRUNING = ("pruning event", "pruning events")
+ITEM_STATISTIC_SENT = "{:,} tokens sent"
+ITEM_STATISTIC_CACHED = "≈ {:,} cached"
+ITEM_STATISTIC_CACHED_NONE = "cached unavailable"
+ITEM_STATISTIC_CONTEXT = "context {:,} of {:,} tokens"
+ITEM_STATISTIC_CONTEXT_ESTIMATED = "context ≈ {:,} of {:,} tokens"
+ITEM_STATISTIC_TIME = "{} {}"
+LABEL_TIME_LOADING = "loading"
+LABEL_TIME_EVALUATION = "evaluation"
+LABEL_TIME_GENERATION = "generation"
+LABEL_TIME_INFERENCE = "inference"
+LABEL_TIME_TOOLS = "tools"
+LABEL_TIME_APPROVALS = "approvals"
+LABEL_TIME_WAITING = "waiting"
+LABEL_TIME_TOTAL = "total"
+ITEM_STATISTIC_RATE = "{} {}"
+LABEL_RATE_READING = "reading"
+LABEL_RATE_GENERATION = "generation"
+ITEM_RATE_BYTES_NONE = "bytes per token not measured"
 UNIT_SECONDS_PRECISE = "{:.2f} seconds"
 UNIT_TOKENS_RATE = "{:.1f} tokens/s"
-DETAIL_UTILIZATION = "{:.1f}% of {}"
-DETAIL_UNAVAILABLE = "unavailable"
 DETAIL_NOT_MEASURED = "not measured"
-DETAIL_ESTIMATED = "estimated"
-DETAIL_MEASURED = "measured"
 
 # model server errors
 
@@ -862,6 +879,18 @@ DETAIL_SUMMARY_JOB_LIST = "list"
 DETAIL_SUMMARY_JOB_STOP = " stop"
 DETAIL_SUMMARY_BUILTIN = "(built-in)"
 UNIT_ITEMS = "{} items"
+
+def count_build(count: int, singular: str, plural: str) -> str:
+
+	# use to write a count with its word
+
+	return f"{count:,} {singular if count == 1 else plural}"
+
+def items_join(label: str, items: list[str]) -> str:
+
+	# use to write a label with its values
+
+	return label + (" " + SEPARATOR_VALUES.join(items) if items else "")
 
 def marker_build(kind: str) -> str:
 

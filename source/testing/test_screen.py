@@ -270,7 +270,7 @@ class TerminalResizeTests(unittest.TestCase):
 			try:
 				self.assertIn("[  >  ]", output_read("[  >  ]"))
 				os.write(descriptor_primary, b"/context\r")
-				output_read("Messages so far")
+				output_read("0 messages")
 
 				# draft with the cursor moved back, then Page Up
 
@@ -283,7 +283,7 @@ class TerminalResizeTests(unittest.TestCase):
 				with open(path_paged) as handle:
 					text_paged = handle.read()
 				self.assertIn("/context", text_paged)
-				self.assertIn("Messages so far", text_paged)
+				self.assertIn("0 messages", text_paged)
 				self.assertNotIn("/hlp", text_paged)
 				with open(path_state) as handle:
 					self.assertEqual(handle.read().strip(), "T")
@@ -300,7 +300,7 @@ class TerminalResizeTests(unittest.TestCase):
 
 				text_output = ""
 				os.write(descriptor_primary, b"\x1b[A\x1b[A\r")
-				self.assertIn("Messages so far", output_read("Messages so far"))
+				self.assertIn("0 messages", output_read("0 messages"))
 				os.write(descriptor_primary, b"/exit\r")
 				self.assertEqual(process.wait(timeout=20), 0)
 			finally:

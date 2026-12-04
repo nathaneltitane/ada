@@ -2,6 +2,8 @@ import json, os, time, unittest
 from helpers import *  # noqa
 from ada_agent.agent import Agent, text_clip, question_asks, MESSAGE_PRELOAD
 from ada_agent.statistics import Statistics
+from ada_agent.messages import (ITEM_STATISTIC_CACHED, ITEM_STATISTIC_CACHED_NONE, ITEM_STATISTIC_CONTEXT, ITEM_STATISTIC_CONTEXT_ESTIMATED, ITEM_STATISTIC_SENT, ITEM_STATISTIC_TIME,
+	LABEL_ITEM_BYTES, LABEL_STATISTICS_SESSION, LABEL_TIME_WAITING, UNIT_SECONDS_PRECISE)
 from ada_agent import ollama as module_ollama
 from ada_agent.context import messages_validate
 
@@ -111,7 +113,8 @@ class AgentLoopTests(unittest.TestCase):
 			# the second pass reuses the first prompt
 
 			self.assertEqual(result["statistics"].cached_tokens, 300)
-			self.assertIn("Prompt tokens processed                     500", result["statistics"].summary_render(8192))
+			self.assertIn(ITEM_STATISTIC_SENT.format(result["statistics"].prompt_tokens), result["statistics"].total_lines(8192, LABEL_STATISTICS_SESSION)[0])
+			self.assertIn(ITEM_STATISTIC_CACHED.format(300), result["statistics"].total_lines(8192, LABEL_STATISTICS_SESSION)[0])
 			self.assertGreater(result["statistics"].elapsed_seconds, 0)
 
 	def test_tool_error_recovery(self):
@@ -302,8 +305,8 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual((statistics.passes, statistics.prompt_tokens, statistics.generated_tokens), (2, 1300, 5))
 			self.assertEqual(agent.last_turn.passes, 1)
 			self.assertEqual(statistics.cached_tokens, 600)
-			self.assertIn("Cached tokens (estimated)", statistics.summary_render(8192))
-			self.assertIn("unavailable", agent_make(environment, [])[0].session_statistics.summary_render(8192))
+			self.assertIn(ITEM_STATISTIC_CACHED.format(600), statistics.total_lines(8192, LABEL_STATISTICS_SESSION)[0])
+			self.assertIn(ITEM_STATISTIC_CACHED_NONE, agent_make(environment, [])[0].session_statistics.total_lines(8192, LABEL_STATISTICS_SESSION)[0])
 
 	def test_verify_needs_a_change_first(self):
 
@@ -338,7 +341,7 @@ class AgentLoopTests(unittest.TestCase):
 
 		statistics = Statistics(load_seconds=0.5, prompt_evaluation_seconds=0.5, generation_seconds=1.0, tool_seconds=2.0, approval_seconds=1.0, elapsed_seconds=50.0)
 		self.assertAlmostEqual(statistics.waiting_compute(), 45.0)
-		self.assertIn("Waiting for the model", statistics.summary_render(8192))
+		self.assertIn(ITEM_STATISTIC_TIME.format(LABEL_TIME_WAITING, UNIT_SECONDS_PRECISE.format(45.0)), statistics.detail_lines()[0])
 		self.assertEqual(Statistics(generation_seconds=2.0, elapsed_seconds=1.0).waiting_compute(), 0.0)
 
 	def test_bytes_per_token_follow_the_prompt(self):
@@ -352,7 +355,7 @@ class AgentLoopTests(unittest.TestCase):
 			statistics = result["statistics"]
 			self.assertGreater(statistics.prompt_bytes, 0)
 			self.assertAlmostEqual(statistics.bytes_compute(), statistics.prompt_bytes / 10)
-			self.assertIn("Bytes per token", statistics.summary_render(8192))
+			self.assertIn(LABEL_ITEM_BYTES.format(statistics.prompt_bytes / 10), statistics.detail_lines()[1])
 		self.assertIsNone(Statistics().bytes_compute())
 
 	def test_question_back_waits_for_the_answer(self):
@@ -512,11 +515,11 @@ class AgentLoopTests(unittest.TestCase):
 			agent, server_mock, interface = agent_make(environment, [chunks_text("first", count_prompt=0, count_generated=2), chunks_text("second", count_prompt=9999, count_generated=2)])
 			result_first = agent.turn_run("first request")
 			self.assertTrue(result_first["statistics"].context_estimated)
-			self.assertIn("estimated", result_first["statistics"].summary_render(8192))
+			self.assertIn(ITEM_STATISTIC_CONTEXT_ESTIMATED.format(result_first["statistics"].latest_context_tokens, 8192), result_first["statistics"].total_lines(8192, LABEL_STATISTICS_SESSION)[0])
 			result_second = agent.turn_run("second request")
 			server_mock.close()
 			self.assertFalse(result_second["statistics"].context_estimated)
-			self.assertIn("measured", result_second["statistics"].summary_render(8192))
+			self.assertIn(ITEM_STATISTIC_CONTEXT.format(result_second["statistics"].latest_context_tokens, 8192), result_second["statistics"].total_lines(8192, LABEL_STATISTICS_SESSION)[0])
 
 	def test_context_pruning_in_loop_and_exhaustion(self):
 

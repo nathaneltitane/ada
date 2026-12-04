@@ -14,31 +14,32 @@ import sys
 import threading
 import time
 from typing import Callable
-import textwrap
 
 from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
-from . import screen as module_screen, symbols as module_symbols
+from . import output as module_output, screen as module_screen, symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
-from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_CONTEXT_MEASURED, DETAIL_INSTALLED_NONE, DETAIL_INSTRUCTIONS_CHAT, DETAIL_MEMORY_EMPTY,
-	DETAIL_MODEL_INSTALLED, DETAIL_PLACE_CHAT, DETAIL_PLACE_DIRECTORY, DETAIL_PREVIEW_MORE, DETAIL_SETTINGS_READY, DETAIL_TOPIC_DESCRIPTION,
-	DETAIL_WORKSPACE_READY, ERROR_COMMAND_UNKNOWN, ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_MODEL_MISSING, ERROR_MODEL_UNLOAD, ERROR_REFUSED,
-	ERROR_ROOT_REFUSED, ERROR_SAVE_EMPTY, ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TOPIC_EDITOR, ERROR_TOPIC_OPEN, ERROR_TURN_KEPT,
-	ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION, ERROR_UNEXPECTED, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_IGNORE,
-	HELP_OPTION_JSON_STATISTICS, HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME, HELP_OPTION_ROOT,
-	HELP_OPTION_SAVE, HELP_OPTION_THINK, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, INDENT, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
-	LABEL_ITEM_GENERATED, LABEL_ITEM_INFERENCE, LABEL_ITEM_TOOLS, LABEL_ITEM_WAITING, LABEL_PRELOAD, LABEL_PRELOAD_SHARED, LABEL_STATE_OFF, LABEL_STATE_ON,
-	LABEL_STATISTICS_LAST, LABEL_STATISTICS_SESSION, LABEL_TIMING_LOAD, LABEL_TIMING_PROMPT, LABEL_TOOL, LABEL_VERSION, MESSAGE_CONFIGURATION_LOCATIONS,
-	MESSAGE_CONTEXT_USE, MESSAGE_MEMORY_INDEX, MESSAGE_MODEL_CURRENT, MESSAGE_MODEL_LOADED, MESSAGE_MODEL_SET, MESSAGE_MODEL_UNLOADED,
-	MESSAGE_PRELOAD_BACKGROUND, MESSAGE_READY, MESSAGE_RESULT_SHORTENED, MESSAGE_SESSIONS_NONE, MESSAGE_SESSION_RESUMED, MESSAGE_SESSION_SAVED,
+from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_INSTALLED_NONE, DETAIL_INSTRUCTIONS_CHAT, DETAIL_PLACE_CHAT,
+	DETAIL_PLACE_DIRECTORY, DETAIL_PREVIEW_MORE, DETAIL_SETTINGS_READY, DETAIL_TOPIC_DESCRIPTION, DETAIL_WORKSPACE_READY, ERROR_COMMAND_UNKNOWN,
+	ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_MODEL_MISSING, ERROR_MODEL_UNLOAD, ERROR_REFUSED, ERROR_ROOT_REFUSED, ERROR_SAVE_EMPTY,
+	ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TOPIC_EDITOR, ERROR_TOPIC_OPEN, ERROR_TURN_KEPT, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
+	ERROR_UNEXPECTED, FORMAT_SESSION_STORED, FORMAT_SESSION_TIME, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_IGNORE,
+	HELP_OPTION_JSON_STATISTICS, HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
+	HELP_OPTION_ROOT, HELP_OPTION_SAVE, HELP_OPTION_THINK, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, INDENT, ITEM_CONTEXT_MEASURED,
+	ITEM_CONTEXT_PERCENT, ITEM_CONTEXT_TRIM, ITEM_CONTEXT_USE, ITEM_OPTION, ITEM_SESSIONS_COUNT, ITEM_SESSIONS_NONE, ITEM_SESSION_LINE, ITEM_SETTING,
+	ITEM_TOPICS_HINT, ITEM_TOPICS_NONE, LABEL_CONTEXT, LABEL_DATA_FOLDER, LABEL_INSTALLED, LABEL_INSTRUCTIONS, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
+	LABEL_ITEM_GENERATED, LABEL_ITEM_INFERENCE, LABEL_ITEM_TOOLS, LABEL_ITEM_WAITING, LABEL_MEMORY, LABEL_MODEL, LABEL_PRELOAD, LABEL_PRELOAD_SHARED,
+	LABEL_SESSIONS, LABEL_SETTINGS, LABEL_SETTINGS_FOLDER, LABEL_STATE_OFF, LABEL_STATE_ON, LABEL_STATISTICS_LAST, LABEL_STATISTICS_SESSION,
+	LABEL_TIMING_LOAD, LABEL_TIMING_PROMPT, LABEL_TOOL, LABEL_TOPICS, LABEL_VERSION, LENGTH_SESSION_PREVIEW, MESSAGE_MODEL_LOADED, MESSAGE_MODEL_SET,
+	MESSAGE_MODEL_UNLOADED, MESSAGE_PRELOAD_BACKGROUND, MESSAGE_READY, MESSAGE_RESULT_SHORTENED, MESSAGE_SESSION_RESUMED, MESSAGE_SESSION_SAVED,
 	MESSAGE_SESSION_STARTED, MESSAGE_SETTINGS_SAVED, MESSAGE_STEPS_REPAIRED, MESSAGE_TOPIC_CREATED, MESSAGE_TOPIC_SAVED, MESSAGE_TOPIC_UNCHANGED,
 	MESSAGE_TRUST_EFFECT, PROMPT_ALLOW, PROMPT_ANSWER, PROMPT_ANSWER_OPTIONS, PROMPT_KEEP, PROMPT_TRUST, QUESTION_CHOICES, QUESTION_CHOICE_DIFF,
-	QUESTION_CHOICE_EDIT, QUESTION_TRUST, SECONDS_TICKER, SEPARATOR_VALUES, STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_DONE,
-	STATUS_LOAD_PROGRESS, STATUS_MAP_DONE, STATUS_MAP_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
-	STATUS_QUESTION_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS, STATUS_UNLOAD_PROGRESS, STYLE_BOLD, TICKER_ELAPSED,
-	UNIT_FILES, UNIT_PASS, UNIT_SECOND, UNIT_SECONDS, UNIT_SECONDS_DECIMAL, UNIT_TOOL, WARNING_ALWAYS_RISK, WARNING_DECLINED_UNATTENDED,
-	WARNING_INSTRUCTIONS_KEPT, WARNING_INTERRUPTED, WARNING_MODEL_UNCHECKED, WARNING_NOT_CHECKED, WARNING_PRELOAD_FAILED, WARNING_STOPPED, detail_format,
-	marker_build)
+	QUESTION_CHOICE_EDIT, QUESTION_TRUST, SECONDS_TICKER, SEPARATOR_LISTED, SEPARATOR_VALUES, STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING,
+	STATUS_DONE, STATUS_LOAD_PROGRESS, STATUS_MAP_DONE, STATUS_MAP_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
+	STATUS_QUESTION_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS, STATUS_UNLOAD_PROGRESS, STYLE_BOLD,
+	TICKER_ELAPSED, UNIT_FILES, UNIT_MESSAGE, UNIT_PASS, UNIT_SECOND, UNIT_SECONDS, UNIT_SECONDS_DECIMAL, UNIT_TOOL, VALUE_SETTING_NONE,
+	WARNING_ALWAYS_RISK, WARNING_DECLINED_UNATTENDED, WARNING_INSTRUCTIONS_KEPT, WARNING_INTERRUPTED, WARNING_MODEL_UNCHECKED, WARNING_NOT_CHECKED,
+	WARNING_PRELOAD_FAILED, WARNING_STOPPED, count_build, detail_format, items_join)
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .session import SessionError, SessionStore
@@ -135,15 +136,6 @@ GLYPH_RULE = "─"
 MARKER_CUT = "..."
 LENGTH_RULE_MINIMUM = 3
 
-def message_format(kind: str, text: str, is_color: bool) -> str:
-
-	# use to put a marker before text
-
-	marker = marker_build(kind)
-	if is_color:
-		marker = f"\033[{COLOR_MARKER}m{marker}\033[0m"
-	return f"{marker} " + text.replace("\n", "\n" + INDENT)
-
 def header_build(text_information: str, text_path: str, text_session: str, width: int, is_color: bool) -> str:
 
 	# use to build the session line
@@ -197,10 +189,9 @@ def header_print(root: str, id_session: str, is_color: bool, text_status: str = 
 		module_screen.header_draw(lambda width: header_line(root, id_session, is_color, text_status, width))
 		return
 	text_clear = "\r\033[K" if sys.stdout.isatty() else ""
-	sys.stdout.write(text_clear)
-	module_screen.text_built(sys.stdout, lambda width: header_line(root, id_session, is_color, text_status, width), shutil.get_terminal_size().columns)
-	sys.stdout.write("\n\n" if is_final else "")
-	sys.stdout.flush()
+	module_output.text_write(text_clear, sys.stdout)
+	module_screen.text_built(sys.stdout, lambda width: header_line(root, id_session, is_color, text_status, width), module_output.width_get())
+	module_output.text_write("\n\n" if is_final else "", sys.stdout)
 
 # prompt waiting for input
 
@@ -304,7 +295,7 @@ def history_show() -> None:
 
 	text_reason = module_screen.pager_show()
 	if text_reason:
-		message_print("information", text_reason, sys.stdout)
+		module_output.message_print("information", text_reason, sys.stdout)
 		return
 	module_screen.screen_repaint(lambda: ("", 0))
 
@@ -392,20 +383,6 @@ def echo_restore(settings: list | None) -> None:
 	except (ImportError, OSError, ValueError):
 		pass
 
-def line_space() -> None:
-
-	# use to put a blank line
-
-	sys.stdout.flush()
-	sys.stderr.write("\n")
-	sys.stderr.flush()
-
-def color_check(stream) -> bool:
-
-	# use to check that a stream takes color
-
-	return stream.isatty() and "NO_COLOR" not in os.environ
-
 def editor_find() -> list[str]:
 
 	# use to find the user's editor command
@@ -414,13 +391,6 @@ def editor_find() -> list[str]:
 	if not command_editor or not shutil.which(command_editor[0]):
 		return []
 	return command_editor
-
-def message_print(kind: str, text: str, stream=None) -> None:
-
-	# use to print a message outside the terminal interface
-
-	stream = stream or sys.stderr
-	print(message_format(kind, text, color_check(stream)), file=stream, flush=True)
 
 def command_expand(command: str, commands: list[str]) -> str:
 
@@ -432,11 +402,37 @@ def command_expand(command: str, commands: list[str]) -> str:
 	matches = [name_command for name_command in commands if name_command.startswith(command)]
 	return matches[0] if len(matches) == 1 else command
 
-def count_build(count: int, singular: str, plural: str) -> str:
+# settings the configuration command leaves out
 
-	# use to write a count with its word
+SETTINGS_HIDDEN = ("system", "context_auto", "output_set")
 
-	return f"{count:,} {singular if count == 1 else plural}"
+def setting_format(value: object) -> str:
+
+	# use to write a setting value as plain words
+
+	if isinstance(value, bool):
+		return LABEL_STATE_ON if value else LABEL_STATE_OFF
+	if isinstance(value, (list, tuple)):
+		return SEPARATOR_LISTED.join(str(item) for item in value) or VALUE_SETTING_NONE
+	if isinstance(value, dict):
+		return SEPARATOR_LISTED.join(ITEM_SETTING.format(name_item, setting_format(value_item)) for name_item, value_item in value.items()) or VALUE_SETTING_NONE
+	if value is None or value == "":
+		return VALUE_SETTING_NONE
+	return str(value)
+
+def session_line_build(entry_session: dict) -> str:
+
+	# use to write one session as an item line
+
+	text_updated = entry_session["updated"]
+	try:
+		text_updated = time.strftime(FORMAT_SESSION_TIME, time.strptime(text_updated, FORMAT_SESSION_STORED))
+	except ValueError:
+		pass
+	items_session = [count_build(entry_session["messages"], *UNIT_MESSAGE), text_updated]
+	if entry_session["preview"]:
+		items_session.append(entry_session["preview"][:LENGTH_SESSION_PREVIEW])
+	return items_join(ITEM_SESSION_LINE.format(entry_session["id"]), items_session)
 
 def elapsed_build(seconds: int) -> str:
 
@@ -460,7 +456,7 @@ class Terminal:
 
 		self.configuration, self.interactive = configuration, interactive
 		setting_color = configuration.get("color", "auto")
-		self.color = setting_color == "always" or (setting_color == "auto" and sys.stdout.isatty() and "NO_COLOR" not in os.environ)
+		self.color = setting_color == "always" or (setting_color == "auto" and module_output.color_check(sys.stdout))
 		self._streaming = False
 		self._thinking = False
 
@@ -470,7 +466,7 @@ class Terminal:
 
 		# blank line sits above
 
-		self._is_spaced = True
+		module_output.space_set(True)
 
 		# indent answers on a terminal, or when color is forced
 
@@ -491,28 +487,17 @@ class Terminal:
 		if self.on_phase is not None:
 			self.on_phase(text)
 
-	def block_space(self) -> None:
-
-		# use to part blocks with a blank line
-
-		if not self._is_spaced:
-			sys.stdout.flush()
-			sys.stderr.write("\n")
-			sys.stderr.flush()
-		self._is_spaced = False
-
 	def line_space(self) -> None:
 
 		# use to write a counted blank line
 
-		line_space()
-		self._is_spaced = True
+		module_output.line_space()
 
 	def _color(self, code: str, text: str) -> str:
 
 		# use to color text when allowed
 
-		return f"\033[{code}m{text}\033[0m" if self.color else text
+		return module_output.color_apply(code, text, self.color)
 
 	def stream(self, text: str) -> None:
 
@@ -521,17 +506,17 @@ class Terminal:
 		self.phase_set(STATUS_ANSWER_PROGRESS)
 		if self._thinking:
 			self.thinking_end()
-			sys.stdout.write("\n\n")
-			self._streaming, self._is_spaced = False, True
+			module_output.text_write("\n\n")
+			self._streaming = False
+			module_output.space_set(True)
 		if not self._streaming:
-			self.block_space()
+			module_output.block_space()
 			self._streaming = True
 			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
 			self.render.state_reset()
 		if self.is_indented:
 			text = self.text_indent(text)
-		sys.stdout.write(text)
-		sys.stdout.flush()
+		module_output.text_write(text)
 
 	def thinking_stream(self, text: str) -> None:
 
@@ -540,14 +525,12 @@ class Terminal:
 		self.phase_set(STATUS_THINKING_PROGRESS)
 		if not self._thinking:
 			self.stream_end()
-			self.block_space()
+			module_output.block_space()
 			self._thinking, self._streaming = True, True
 			self._line_start, self._column, self._word, self._spaces = True, 0, "", ""
 		if self.is_indented:
 			text = self.text_indent(text)
-		if text:
-			sys.stdout.write(self._color(COLOR_FADED, text))
-		sys.stdout.flush()
+		module_output.text_write(self._color(COLOR_FADED, text) if text else "")
 
 	def thinking_end(self) -> None:
 
@@ -556,7 +539,7 @@ class Terminal:
 		if self.is_indented:
 			text_word = self.word_flush()
 			if text_word:
-				sys.stdout.write(self._color(COLOR_FADED, text_word))
+				module_output.text_write(self._color(COLOR_FADED, text_word))
 		self._thinking = False
 
 	def text_indent(self, text: str) -> str:
@@ -612,7 +595,7 @@ class Terminal:
 		# code lines keep their length
 
 		is_wrapped = not (is_rendered and (self.render.is_fenced or self.render.is_fence_line))
-		if is_wrapped and self._column > len(INDENT) and self._column + len(text_spaces) + length_word > shutil.get_terminal_size().columns:
+		if is_wrapped and self._column > len(INDENT) and module_output.line_overflows(self._column, len(text_spaces) + length_word, module_output.width_get()):
 			text += "\n" + INDENT
 			self._column = len(INDENT)
 			text_spaces = ""
@@ -626,10 +609,9 @@ class Terminal:
 		if self._thinking:
 			self.thinking_end()
 		elif self._streaming and self.is_indented:
-			sys.stdout.write(self.word_flush())
+			module_output.text_write(self.word_flush())
 		if self._streaming:
-			sys.stdout.write("\n")
-			sys.stdout.flush()
+			module_output.text_write("\n")
 			self._streaming = False
 
 	def message_show(self, kind: str, text: str, stream=None) -> None:
@@ -637,26 +619,21 @@ class Terminal:
 		# use to print a message with its marker
 
 		self.stream_end()
-		self.block_space()
-		print(message_format(kind, text, self.color), file=stream or sys.stderr, flush=True)
+		module_output.message_print(kind, text, stream, self.color)
 
 	def summary_show(self, text: str) -> None:
 
 		# use to print the closing summary of a request, faded and indented without a marker
 
 		self.stream_end()
-		self.block_space()
+		module_output.summary_print(text, sys.stderr, self.color)
 
-		def summary_build(width: int) -> str:
+	def output_show(self, lines: list[str], is_wrapped: bool = True) -> None:
 
-			# use to wrap the summary
+		# use to print command output, indented and dim without a marker
 
-			text_wrapped = textwrap.fill(text, width=max(len(INDENT) + 1, width), initial_indent=INDENT, subsequent_indent=INDENT)
-			return "\n".join(self._color(COLOR_FADED, text_line) for text_line in text_wrapped.split("\n"))
-
-		module_screen.text_built(sys.stderr, summary_build, shutil.get_terminal_size().columns)
-		sys.stderr.write("\n")
-		sys.stderr.flush()
+		self.stream_end()
+		module_output.output_print(lines, sys.stdout, self.color, is_wrapped)
 
 	def information_show(self, text: str) -> None:
 
@@ -685,18 +662,17 @@ class Terminal:
 		self.phase_set(STATUS_REQUEST_PROGRESS)
 		level_verbosity = self.configuration["verbosity"]
 
-		# the result sits apart from its call, a blank line above and below
+		# the result sits apart from its call
 
 		if level_verbosity >= 2:
 			self.stream_end()
-			self.block_space()
 		if level_verbosity >= 3:
-			print(text_raw, file=sys.stderr)
+			module_output.detail_print(text_raw.splitlines(), sys.stderr, self.color, is_wrapped=False)
 		elif level_verbosity == 2:
 			text_first = text_raw.strip().replace("\n", " ⏎ ")
 			count_limit = self.configuration["preview_characters"]
 			text_more = DETAIL_PREVIEW_MORE.format(len(text_first) - count_limit) if len(text_first) > count_limit else ""
-			print(INDENT + self._color(COLOR_FADED, f"{text_first[:count_limit]}{text_more}"), file=sys.stderr)
+			module_output.detail_print([f"{text_first[:count_limit]}{text_more}"], sys.stderr, self.color, module_output.COLOR_KIND_PREVIEW)
 		if level_verbosity >= 1 and is_truncated:
 			self.message_show("information", MESSAGE_RESULT_SHORTENED.format(len(text_raw), self.configuration["tool_characters"]))
 
@@ -716,8 +692,7 @@ class Terminal:
 		self.message_show("question", f"{summary}\n{sentence_build(reason)}")
 		lines_diff = text_diff.splitlines()[:LINES_DIFF_SHOWN]
 		if lines_diff:
-			self.block_space()
-			print("\n".join(INDENT + line_diff for line_diff in lines_diff), file=sys.stderr)
+			module_output.detail_print(lines_diff, sys.stderr, self.color, is_wrapped=False)
 		if not self.interactive:
 			self.message_show("warning", WARNING_DECLINED_UNATTENDED)
 			return "no"
@@ -732,15 +707,13 @@ class Terminal:
 		is_editable = isinstance(details.get("content"), str) and bool(editor_find())
 		text_choices = QUESTION_CHOICES + (QUESTION_CHOICE_DIFF if is_longer else "") + (QUESTION_CHOICE_EDIT if is_editable else "")
 		while True:
-			self.block_space()
 			try:
-				answer = input_read(INDENT + PROMPT_ALLOW.format(text_choices)).strip().lower()
+				answer = module_output.prompt_print(PROMPT_ALLOW.format(text_choices), input_read).strip().lower()
 			except (EOFError, KeyboardInterrupt):
 				return "no"
 			if is_longer and answer in ("d", "diff"):
-				self.line_space()
-				self._is_spaced = False
-				print("\n".join(INDENT + line_diff for line_diff in lines_full), file=sys.stderr)
+				module_output.line_space()
+				module_output.detail_print(lines_full, sys.stderr, self.color, is_wrapped=False)
 				continue
 			if is_editable and answer in ("e", "edit"):
 				text_edited = self.content_edit(details["content"], str(details.get("path") or ""))
@@ -764,9 +737,8 @@ class Terminal:
 
 		self.phase_set(STATUS_APPROVAL_PENDING)
 		self.message_show("warning", WARNING_ALWAYS_RISK.format(summary, kind_risk))
-		self.block_space()
 		try:
-			answer = input_read(INDENT + PROMPT_KEEP).strip().lower()
+			answer = module_output.prompt_print(PROMPT_KEEP, input_read).strip().lower()
 		except (EOFError, KeyboardInterrupt):
 			return False
 		return answer in ("y", "yes")
@@ -806,12 +778,9 @@ class Terminal:
 		self.stream_end()
 		self.message_show("question", question)
 		if options:
-			self.block_space()
-		for number, option in enumerate(options, 1):
-			print(f"{INDENT}{number}. {option}", file=sys.stderr)
-		self.block_space()
+			module_output.detail_print([ITEM_OPTION.format(number, option) for number, option in enumerate(options, 1)], sys.stderr, self.color)
 		try:
-			answer = input_read(INDENT + PROMPT_ANSWER + (PROMPT_ANSWER_OPTIONS if options else "") + ": ").strip()
+			answer = module_output.prompt_print(PROMPT_ANSWER + (PROMPT_ANSWER_OPTIONS if options else "") + ": ", input_read).strip()
 		except (EOFError, KeyboardInterrupt):
 			return None
 
@@ -836,8 +805,7 @@ def question_ask(lines: list[str], prompt: str) -> str:
 	# use to ask and redraw on resize
 
 	text_block = "".join(f"{line_text}\n" for line_text in lines)
-	sys.stderr.write(text_block)
-	sys.stderr.flush()
+	module_output.text_write(text_block, sys.stderr)
 
 	def block_redraw(number_signal: int, frame_stack: object) -> None:
 
@@ -846,8 +814,7 @@ def question_ask(lines: list[str], prompt: str) -> str:
 		count_columns = max(1, shutil.get_terminal_size().columns)
 		count_rows = sum(max(1, -(-len(PATTERN_ESCAPE.sub("", line_text)) // count_columns)) for line_text in lines)
 		sequence_up = f"\x1b[{count_rows}A" if count_rows else ""
-		sys.stderr.write(f"\r{sequence_up}\x1b[J{text_block}{prompt}")
-		sys.stderr.flush()
+		module_output.text_write(f"\r{sequence_up}\x1b[J{text_block}{prompt}", sys.stderr)
 
 	is_redrawn = sys.stdin.isatty() and hasattr(signal, "SIGWINCH") and "readline" not in sys.modules and not module_screen.screen_active()
 	handler_previous = signal.signal(signal.SIGWINCH, block_redraw) if is_redrawn else None
@@ -861,20 +828,22 @@ def trust_ask(path: str) -> str:
 
 	# use to ask before trusting a directory
 
+	is_color = module_output.color_check(sys.stderr)
+	width = module_output.width_get()
 	lines_question = [
-		message_format("question", QUESTION_TRUST.format(path), color_check(sys.stderr)),
-		INDENT + MESSAGE_TRUST_EFFECT,
+		*module_output.message_format("question", QUESTION_TRUST.format(path), is_color, width).split("\n"),
+		*module_output.detail_build([MESSAGE_TRUST_EFFECT], width, is_color).split("\n"),
 		"",
 	]
 	try:
-		answer = question_ask(lines_question, INDENT + PROMPT_TRUST).strip().lower()
+		answer = question_ask(lines_question, module_output.prompt_format(PROMPT_TRUST)).strip().lower()
 	except (EOFError, KeyboardInterrupt):
 		return "no"
 	finally:
 
 		# blank line after the question
 
-		print(file=sys.stderr)
+		module_output.line_space()
 	return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
 
 def parser_build() -> argparse.ArgumentParser:
@@ -947,8 +916,7 @@ class MapProgress:
 		if not self.stream.isatty() or seconds < SECONDS_WAITING_SHOWN:
 			return
 		self.is_shown = True
-		self.stream.write("\r\033[K" + message_format("information", self.text_build(STATUS_MAP_PROGRESS, seconds), color_check(self.stream)))
-		self.stream.flush()
+		module_output.text_write("\r\033[K" + module_output.message_format("information", self.text_build(STATUS_MAP_PROGRESS, seconds), module_output.color_check(self.stream)), self.stream)
 
 	def text_build(self, text_action: str, seconds: float) -> str:
 
@@ -961,8 +929,8 @@ class MapProgress:
 		# use to leave the final count and time once a line was shown
 
 		if self.is_shown:
-			self.stream.write("\r\033[K" + message_format("information", self.text_build(STATUS_MAP_DONE, time.monotonic() - self.time_started), color_check(self.stream)) + "\n")
-			self.stream.flush()
+			module_output.text_write("\r\033[K" + module_output.message_format("information", self.text_build(STATUS_MAP_DONE, time.monotonic() - self.time_started),
+																			  module_output.color_check(self.stream)) + "\n", self.stream)
 
 def instructions_load(configuration: dict) -> tuple[str, str, list[str]]:
 
@@ -1056,7 +1024,7 @@ def error_report(message: str, code: int = 2) -> int:
 
 	# use to print an error
 
-	message_print("error", message)
+	module_output.message_print("error", message)
 	return code
 
 def model_preload_wait(agent: Agent, configuration: dict, path_workspace: str) -> int:
@@ -1075,7 +1043,7 @@ def model_preload_wait(agent: Agent, configuration: dict, path_workspace: str) -
 				return error_report(str(error), 1)
 			time.sleep(SECONDS_OLLAMA_RETRY)
 			continue
-		message_print("information", MESSAGE_MODEL_LOADED.format(configuration["model"], path_workspace, seconds), sys.stdout)
+		module_output.message_print("information", MESSAGE_MODEL_LOADED.format(configuration["model"], path_workspace, seconds), sys.stdout)
 		return 0
 
 def main(argv: list[str] | None = None) -> int:
@@ -1120,7 +1088,7 @@ def main(argv: list[str] | None = None) -> int:
 
 		configuration, warnings = configuration_open(None)
 		for warning in warnings:
-			message_print("warning", warning)
+			module_output.message_print("warning", warning)
 
 		# zero context reads the model
 
@@ -1164,7 +1132,7 @@ def main(argv: list[str] | None = None) -> int:
 		policy = module_permissions.Policy(module_permissions.permissions_load(module_configuration.configuration_locate(), workspace.root), workspace, module_configuration.configuration_locate(), configuration["approvals"])
 		system, system_source, sources = instructions_load(configuration)
 		for warning in warnings:
-			message_print("warning", warning)
+			module_output.message_print("warning", warning)
 
 		# zero context reads the model
 
@@ -1172,7 +1140,7 @@ def main(argv: list[str] | None = None) -> int:
 		interface = Terminal(configuration, interactive=is_interactive)
 		agent = Agent(configuration, Tools(workspace, configuration, module_configuration.data_locate(), module_configuration.memory_locate()), policy, interface, system,
 					  workspace_context=lambda: workspace_context_load(configuration, workspace))
-		return configuration, workspace, ", ".join([system_source] + sources), interface, agent
+		return configuration, workspace, SEPARATOR_VALUES.join([system_source] + sources), interface, agent
 
 	# preload picks a trusted directory
 
@@ -1214,7 +1182,7 @@ def main(argv: list[str] | None = None) -> int:
 			file_saved = module_configuration.configuration_save({**overrides, **lists})
 		except module_configuration.ConfigurationError as error:
 			return error_report(str(error))
-		message_print("success", MESSAGE_SETTINGS_SAVED.format(file_saved))
+		module_output.message_print("success", MESSAGE_SETTINGS_SAVED.format(file_saved))
 
 	def session_key_find() -> str:
 
@@ -1439,7 +1407,7 @@ def main(argv: list[str] | None = None) -> int:
 	if arguments.prompt is not None:
 		result = request_run(arguments.prompt)
 		if arguments.json_statistics and result:
-			print(json.dumps({"stop": result["stop"], "checked": result["checked"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
+			module_output.machine_print(json.dumps({"stop": result["stop"], "checked": result["checked"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
 							  "session_statistics": agent.session_statistics.dictionary_create()}))
 		return 0 if result and result["stop"] == "done" else 1
 
@@ -1454,11 +1422,7 @@ def main(argv: list[str] | None = None) -> int:
 
 	# mark color codes for readline
 
-	text_marker = marker_build("input")
-	if interface.color:
-		text_start, text_end = ("\001", "\002") if is_readline else ("", "")
-		text_marker = f"{text_start}\033[{COLOR_MARKER}m{text_end}{text_marker}{text_start}\033[0m{text_end}"
-	prompt_input = f"{text_marker} "
+	prompt_input = module_output.prompt_marker_build(interface.color, is_readline)
 	if arguments.resume:
 		header_print(session_key_find(), session["id"], interface.color)
 	else:
@@ -1467,10 +1431,10 @@ def main(argv: list[str] | None = None) -> int:
 		try:
 			line_input = input_read(prompt_input).strip()
 		except EOFError:
-			print()
+			module_output.text_write("\n")
 			break
 		except KeyboardInterrupt:
-			print()
+			module_output.text_write("\n")
 			continue
 		if not line_input:
 			continue
@@ -1495,25 +1459,24 @@ def main(argv: list[str] | None = None) -> int:
 				if command in ("/exit", "/quit"):
 					break
 				elif command == "/help":
-					print(HELP_CHAT if arguments.chat else HELP)
+					interface.output_show((HELP_CHAT if arguments.chat else HELP).splitlines(), is_wrapped=False)
 				elif command == "/cd" and not arguments.chat:
 					workspace_switch(text_rest.strip("'\""))
 				elif command == "/statistics":
+					lines_statistics = []
 					if agent.last_turn:
-						print(agent.last_turn.summary_render(configuration["context"], LABEL_STATISTICS_LAST, not arguments.chat))
-
-					# session shown once it differs
-
-					if not agent.last_turn or agent.session_statistics.passes != agent.last_turn.passes:
-						if agent.last_turn:
-							print()
-						print(agent.session_statistics.summary_render(configuration["context"], LABEL_STATISTICS_SESSION, not arguments.chat))
+						lines_statistics += agent.last_turn.total_lines(configuration["context"], LABEL_STATISTICS_LAST, not arguments.chat)
+					lines_statistics += agent.session_statistics.total_lines(configuration["context"], LABEL_STATISTICS_SESSION, not arguments.chat)
+					lines_statistics += agent.session_statistics.detail_lines(not arguments.chat)
+					interface.output_show(lines_statistics)
 				elif command == "/context":
 					count_estimate = agent.context.tokens_count(agent._messages_full())
 					statistics = agent.last_turn
-					text_measured = "" if not statistics or statistics.context_estimated else DETAIL_CONTEXT_MEASURED.format(statistics.latest_context_tokens)
-					print(MESSAGE_CONTEXT_USE.format(count_estimate, configuration["context"], 100 * count_estimate / configuration["context"], text_measured,
-													 int(configuration["prune_at"] * 100), len(agent.messages)))
+					items_context = [ITEM_CONTEXT_USE.format(count_estimate, configuration["context"]), ITEM_CONTEXT_PERCENT.format(100 * count_estimate / configuration["context"]),
+									 ITEM_CONTEXT_TRIM.format(int(configuration["prune_at"] * 100)), count_build(len(agent.messages), *UNIT_MESSAGE)]
+					if statistics and not statistics.context_estimated:
+						items_context.append(ITEM_CONTEXT_MEASURED.format(statistics.latest_context_tokens))
+					interface.output_show([items_join(LABEL_CONTEXT, items_context)])
 				elif command == "/history":
 					history_show()
 				elif command == "/reset":
@@ -1525,7 +1488,7 @@ def main(argv: list[str] | None = None) -> int:
 					if workspace:
 						try:
 							agent.system, system_base, sources = instructions_load(configuration)
-							system_source = ", ".join([system_base] + sources)
+							system_source = SEPARATOR_VALUES.join([system_base] + sources)
 						except module_configuration.ConfigurationError as error:
 							interface.message_show("warning", WARNING_INSTRUCTIONS_KEPT.format(error))
 					session = store.session_create(session_key_find(), configuration["model"])
@@ -1534,11 +1497,11 @@ def main(argv: list[str] | None = None) -> int:
 					session_persist()
 					interface.message_show("success", MESSAGE_SESSION_SAVED.format(store.path_build(session["id"])), sys.stdout)
 				elif command == "/sessions":
-					list_sessions = store.sessions_list(session_key_find())[:20]
-					if not list_sessions:
-						print(MESSAGE_SESSIONS_NONE.format(text_place))
-					for entry_session in list_sessions:
-						print(f"{entry_session['id']}  {entry_session['updated']}  {entry_session['preview']}")
+					list_sessions = store.sessions_list(session_key_find())
+					lines_sessions = [items_join(LABEL_SESSIONS, [ITEM_SESSIONS_COUNT.format(len(list_sessions), text_place) if list_sessions else ITEM_SESSIONS_NONE.format(text_place)])]
+					for entry_session in list_sessions[:20]:
+						lines_sessions.append(session_line_build(entry_session))
+					interface.output_show(lines_sessions)
 				elif command == "/resume":
 					try:
 						id_session = text_rest or store.latest_find(session_key_find())
@@ -1570,8 +1533,10 @@ def main(argv: list[str] | None = None) -> int:
 						else:
 							interface.message_show("success", MESSAGE_MODEL_SET.format(configuration["model"]), sys.stdout)
 					else:
-						text_installed = "\n" + DETAIL_MODEL_INSTALLED.format(", ".join(names_installed) or DETAIL_INSTALLED_NONE) if names_installed is not None else ""
-						print(MESSAGE_MODEL_CURRENT.format(configuration["model"], text_installed))
+						lines_model = [items_join(LABEL_MODEL, [configuration["model"]])]
+						if names_installed is not None:
+							lines_model.append(items_join(LABEL_INSTALLED, names_installed or [DETAIL_INSTALLED_NONE]))
+						interface.output_show(lines_model)
 				elif command == "/unload":
 					if module_screen.screen_active():
 						header_print(session_key_find(), session["id"], interface.color, STATUS_UNLOAD_PROGRESS, False)
@@ -1595,14 +1560,14 @@ def main(argv: list[str] | None = None) -> int:
 						directory_memory = module_configuration.memory_locate()
 						text_index, _ = module_memory.index_read(directory_memory, 0)
 						text_state = LABEL_STATE_ON if configuration["memory"] else LABEL_STATE_OFF
-						print(MESSAGE_MEMORY_INDEX.format(text_state, directory_memory, text_index or DETAIL_MEMORY_EMPTY))
+						lines_memory = [items_join(LABEL_MEMORY, [text_state, directory_memory])]
+						lines_memory += text_index.splitlines() if text_index else [items_join(LABEL_TOPICS, [ITEM_TOPICS_NONE, ITEM_TOPICS_HINT])]
+						interface.output_show(lines_memory)
 				elif command == "/configuration":
-					print(MESSAGE_CONFIGURATION_LOCATIONS.format(module_configuration.configuration_locate(), module_configuration.data_locate(), system_source))
-
-					# show settings only, a blank line apart
-
-					print()
-					print(json.dumps({key: value for key, value in configuration.items() if key not in ("system", "context_auto", "output_set")}, indent=1))
+					interface.output_show([items_join(LABEL_SETTINGS_FOLDER, [module_configuration.configuration_locate()]), items_join(LABEL_DATA_FOLDER, [module_configuration.data_locate()]),
+										   items_join(LABEL_INSTRUCTIONS, [system_source]),
+										   items_join(LABEL_SETTINGS, [ITEM_SETTING.format(name_setting, setting_format(value)) for name_setting, value in configuration.items()
+																		if name_setting not in SETTINGS_HIDDEN])])
 				else:
 					interface.message_show("error", ERROR_COMMAND_UNKNOWN.format(command))
 				continue

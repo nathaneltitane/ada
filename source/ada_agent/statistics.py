@@ -5,18 +5,13 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, asdict, field
 
-from .messages import (DETAIL_ESTIMATED, DETAIL_MEASURED, DETAIL_NOT_MEASURED, DETAIL_UNAVAILABLE, DETAIL_UTILIZATION, LABEL_STATISTIC_APPROVAL, LABEL_STATISTIC_BYTES,
-	LABEL_STATISTIC_CACHED, LABEL_STATISTIC_CONTEXT, LABEL_STATISTIC_ELAPSED, LABEL_STATISTIC_EVALUATION, LABEL_STATISTIC_GENERATED,
-	LABEL_STATISTIC_GENERATION, LABEL_STATISTIC_GENERATION_RATE, LABEL_STATISTIC_INFERENCE, LABEL_STATISTIC_LOADING, LABEL_STATISTIC_PASSES,
-	LABEL_STATISTIC_PROMPT_PROCESSED, LABEL_STATISTIC_PROMPT_SENT, LABEL_STATISTIC_PRUNING, LABEL_STATISTIC_READING_RATE, LABEL_STATISTIC_TOOL_CALLS,
-	LABEL_STATISTIC_TOOL_EXECUTION, LABEL_STATISTIC_TRUNCATED, LABEL_STATISTIC_UTILIZATION, LABEL_STATISTIC_WAITING, UNIT_SECONDS_PRECISE,
-	UNIT_TOKENS_RATE)
+from .messages import (DETAIL_NOT_MEASURED, ITEM_RATE_BYTES_NONE, ITEM_STATISTIC_CACHED, ITEM_STATISTIC_CACHED_NONE, ITEM_STATISTIC_CONTEXT,
+	ITEM_STATISTIC_CONTEXT_ESTIMATED, ITEM_STATISTIC_RATE, ITEM_STATISTIC_SENT, ITEM_STATISTIC_TIME, LABEL_ITEM_BYTES, LABEL_RATE_GENERATION,
+	LABEL_RATE_READING, LABEL_STATISTICS_RATES, LABEL_STATISTICS_TIMES, LABEL_STATISTICS_TRIMMING, LABEL_TIME_APPROVALS, LABEL_TIME_EVALUATION,
+	LABEL_TIME_GENERATION, LABEL_TIME_INFERENCE, LABEL_TIME_LOADING, LABEL_TIME_TOOLS, LABEL_TIME_TOTAL, LABEL_TIME_WAITING, UNIT_PASS, UNIT_PRUNING,
+	UNIT_SECONDS_PRECISE, UNIT_TOKENS_RATE, UNIT_TOOL_CALL, UNIT_TRUNCATED, count_build, items_join)
 
 SECONDS_PER_NANOSECOND = 1e-9
-
-# rows filled by tools only
-
-ROWS_TOOLS = (LABEL_STATISTIC_TOOL_CALLS, LABEL_STATISTIC_TOOL_EXECUTION, LABEL_STATISTIC_APPROVAL, LABEL_STATISTIC_TRUNCATED)
 
 # turn statistics
 
@@ -118,45 +113,40 @@ class Statistics:
 		seconds_inference = self.load_seconds + self.prompt_evaluation_seconds + self.generation_seconds
 		return max(0.0, self.elapsed_seconds - seconds_inference - self.tool_seconds - self.approval_seconds)
 
-	def summary_render(self, context_limit: int, title: str = "", is_tools: bool = True) -> str:
+	def total_lines(self, context_limit: int, label: str, is_tools: bool = True) -> list[str]:
 
-		# use to describe the statistics
+		# use to describe the totals as one item line
 
-		text_cached = DETAIL_UNAVAILABLE if self.cached_tokens is None else str(self.cached_tokens)
+		items_total = [count_build(self.passes, *UNIT_PASS)]
+		if is_tools:
+			items_total.append(count_build(self.tool_calls, *UNIT_TOOL_CALL))
+		items_total.append(ITEM_STATISTIC_SENT.format(self.prompt_tokens))
+		items_total.append(ITEM_STATISTIC_CACHED_NONE if self.cached_tokens is None else ITEM_STATISTIC_CACHED.format(self.cached_tokens))
+		items_total.append((ITEM_STATISTIC_CONTEXT_ESTIMATED if self.context_estimated else ITEM_STATISTIC_CONTEXT).format(self.latest_context_tokens, context_limit))
+		return [items_join(label, items_total)]
+
+	def detail_lines(self, is_tools: bool = True) -> list[str]:
+
+		# use to describe times, rates and trimming as item lines
+
 		count_processed = self.prompt_tokens - (self.cached_tokens or 0)
 		rate_prompt = count_processed / self.prompt_evaluation_seconds if self.prompt_evaluation_seconds > 0 else None
 		rate_generation = self.rate_compute()
 		rate_bytes = self.bytes_compute()
-		percent_utilization = 100.0 * self.latest_context_tokens / context_limit if context_limit else 0.0
-		text_kind = DETAIL_ESTIMATED if self.context_estimated else DETAIL_MEASURED
 		seconds_inference = self.load_seconds + self.prompt_evaluation_seconds + self.generation_seconds
-		rows_summary = [
-			(LABEL_STATISTIC_PASSES, self.passes),
-			(LABEL_STATISTIC_TOOL_CALLS, self.tool_calls),
-			(LABEL_STATISTIC_PROMPT_SENT, self.prompt_tokens),
-			(LABEL_STATISTIC_CACHED, text_cached),
-			(LABEL_STATISTIC_PROMPT_PROCESSED, count_processed),
-			(LABEL_STATISTIC_CONTEXT.format(text_kind), self.latest_context_tokens),
-			(LABEL_STATISTIC_UTILIZATION, DETAIL_UTILIZATION.format(percent_utilization, context_limit)),
-			(LABEL_STATISTIC_GENERATED, self.generated_tokens),
-			(LABEL_STATISTIC_LOADING, UNIT_SECONDS_PRECISE.format(self.load_seconds)),
-			(LABEL_STATISTIC_EVALUATION, UNIT_SECONDS_PRECISE.format(self.prompt_evaluation_seconds)),
-			(LABEL_STATISTIC_GENERATION, UNIT_SECONDS_PRECISE.format(self.generation_seconds)),
-			(LABEL_STATISTIC_INFERENCE, UNIT_SECONDS_PRECISE.format(seconds_inference)),
-			(LABEL_STATISTIC_TOOL_EXECUTION, UNIT_SECONDS_PRECISE.format(self.tool_seconds)),
-			(LABEL_STATISTIC_APPROVAL, UNIT_SECONDS_PRECISE.format(self.approval_seconds)),
-			(LABEL_STATISTIC_WAITING, UNIT_SECONDS_PRECISE.format(self.waiting_compute())),
-			(LABEL_STATISTIC_ELAPSED, UNIT_SECONDS_PRECISE.format(self.elapsed_seconds)),
-			(LABEL_STATISTIC_READING_RATE, DETAIL_NOT_MEASURED if rate_prompt is None else UNIT_TOKENS_RATE.format(rate_prompt)),
-			(LABEL_STATISTIC_GENERATION_RATE, DETAIL_NOT_MEASURED if rate_generation is None else UNIT_TOKENS_RATE.format(rate_generation)),
-			(LABEL_STATISTIC_BYTES, DETAIL_NOT_MEASURED if rate_bytes is None else f"{rate_bytes:.1f}"),
-			(LABEL_STATISTIC_TRUNCATED, self.truncated_results),
-			(LABEL_STATISTIC_PRUNING, self.prune_events),
-		]
-		if not is_tools:
-			rows_summary = [row_summary for row_summary in rows_summary if row_summary[0] not in ROWS_TOOLS]
-		text_heading = f"{title}\n" if title else ""
-		return text_heading + "\n".join(f"  {row_name:<44}{row_value}" for row_name, row_value in rows_summary)
+		rows_times = [(LABEL_TIME_LOADING, self.load_seconds), (LABEL_TIME_EVALUATION, self.prompt_evaluation_seconds),
+					  (LABEL_TIME_GENERATION, self.generation_seconds), (LABEL_TIME_INFERENCE, seconds_inference)]
+		if is_tools:
+			rows_times += [(LABEL_TIME_TOOLS, self.tool_seconds), (LABEL_TIME_APPROVALS, self.approval_seconds)]
+		rows_times += [(LABEL_TIME_WAITING, self.waiting_compute()), (LABEL_TIME_TOTAL, self.elapsed_seconds)]
+		items_times = [ITEM_STATISTIC_TIME.format(label_time, UNIT_SECONDS_PRECISE.format(seconds)) for label_time, seconds in rows_times]
+		items_rates = [ITEM_STATISTIC_RATE.format(LABEL_RATE_READING, DETAIL_NOT_MEASURED if rate_prompt is None else UNIT_TOKENS_RATE.format(rate_prompt)),
+					   ITEM_STATISTIC_RATE.format(LABEL_RATE_GENERATION, DETAIL_NOT_MEASURED if rate_generation is None else UNIT_TOKENS_RATE.format(rate_generation)),
+					   ITEM_RATE_BYTES_NONE if rate_bytes is None else LABEL_ITEM_BYTES.format(rate_bytes)]
+		items_trimming = [count_build(self.prune_events, *UNIT_PRUNING)]
+		if is_tools:
+			items_trimming.insert(0, count_build(self.truncated_results, *UNIT_TRUNCATED))
+		return [items_join(LABEL_STATISTICS_TIMES, items_times), items_join(LABEL_STATISTICS_RATES, items_rates), items_join(LABEL_STATISTICS_TRIMMING, items_trimming)]
 
 	def dictionary_create(self) -> dict:
 

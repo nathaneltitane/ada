@@ -250,10 +250,10 @@ class CommandLineTests(unittest.TestCase):
 			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/statistics\n/context\n/sessions\n/model\n/model bar:2\n/model foo:1\n/configuration\n/reset\n/bogus\n/exit\n", server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			for needle in ("/resume [id]", "hello", "Inference passes", "Cached tokens", "unavailable", "Context: about", "Model set: foo:1.", "Instructions: built-in", "Session started:"):
+			for needle in ("/resume [id]", "hello", "Session:", "Times:", "cached unavailable", "Context: ≈", "Model set: foo:1.", "Instructions: built-in", "Session started:"):
 				self.assertIn(needle, result.stdout, needle)
 			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
-			self.assertIn("Installed: foo:1, qwen3-coder:30b", result.stdout)
+			self.assertIn("Installed: foo:1 · qwen3-coder:30b", result.stdout)
 			self.assertIn("Model not found: bar:2, installed are foo:1, qwen3-coder:30b.", result.stderr)
 
 	def test_preload_progress_lives_in_the_session_line(self):
@@ -410,7 +410,7 @@ class CommandLineTests(unittest.TestCase):
 			result = ada_run(environment, ["--chat", "-w", "/nowhere-ada"], stdin="hi\n/stats\n/info\n/config\n/s\n/exit\n", server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn("Inference passes", result.stdout)
+			self.assertIn("Session:", result.stdout)
 			self.assertIn("Settings folder:", result.stdout)
 			self.assertIn("Not a command: /s.", result.stderr)
 

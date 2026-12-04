@@ -3,6 +3,8 @@
   <details open>
   <summary>2026-12-03</summary>
 
+  - Command outputs such as /context, /model, /sessions, /statistics and /configuration follow one layout: indented under the prompt, in their own color, as Label: value · value lines that wrap at the window width
+  - /sessions shows how many messages each session holds
   - Resizing, maximizing, restoring or tiling the window draws the conversation again for the new size, with the line you were typing and the cursor where you left it
   - Session lines and Done lines fit the new width instead of breaking across rows
   - The session line no longer covers a line of the conversation after a resize
