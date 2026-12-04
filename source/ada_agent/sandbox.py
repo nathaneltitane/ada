@@ -15,6 +15,8 @@ import tempfile
 import time
 
 from .filesystem import DEFAULT_EXCLUDES, PROTECTED_DIRECTORIES, protected_check
+from .messages import (DETAIL_JOB_RUNNING, DETAIL_JOB_STOPPED, DETAIL_JOB_TIMEOUT, ERROR_COMMAND_START, ERROR_JOB_LIMIT, ERROR_JOB_UNKNOWN, ERROR_SANDBOX_MASK, ERROR_SANDBOX_MISSING,
+	ERROR_SANDBOX_UNAVAILABLE, RESULT_BYTES_OMITTED, RESULT_BYTES_OMITTED_EARLIER, RESULT_JOBS_NONE)
 
 HARD_DRAIN_CAP = 64 * 1024 * 1024
 _sandbox_state: dict = {}
@@ -50,7 +52,7 @@ def bounded_run(argv: list[str], directory_working: str, environment: dict, time
 		process = subprocess.Popen(argv, cwd=directory_working, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
 								stderr=subprocess.PIPE if is_separated else subprocess.STDOUT, start_new_session=True, preexec_fn=function_preexecute)
 	except OSError as error:
-		return {"returncode": None, "output": "", "errors": "", "error": f"cannot start {argv[0]}: {error}", "timed_out": False,
+		return {"returncode": None, "output": "", "errors": "", "error": ERROR_COMMAND_START.format(argv[0], error), "timed_out": False,
 				"omitted": 0, "duration": 0.0}
 
 	# one head and tail per stream
@@ -126,7 +128,7 @@ def bounded_run(argv: list[str], directory_working: str, environment: dict, time
 		count_omitted += count_missing
 		text = state["head"].decode("utf-8", "replace")
 		if count_missing:
-			text += f"\n[... {count_missing} bytes omitted ...]\n" + state["tail"].decode("utf-8", "replace")
+			text += RESULT_BYTES_OMITTED.format(count_missing) + state["tail"].decode("utf-8", "replace")
 		texts.append(text)
 	return {"returncode": None if timed_out else process.returncode, "output": texts[0], "errors": texts[1] if is_separated else "", "timed_out": timed_out,
 			"omitted": count_omitted, "duration": time.monotonic() - time_start, "error": ""}
@@ -198,7 +200,7 @@ def sandbox_check() -> tuple[bool, str]:
 							 capture_output=True, timeout=10)
 		result = (True, "ok") if result_process.returncode == 0 else (False, result_process.stderr.decode("utf-8", "replace").strip()[:200])
 	except FileNotFoundError:
-		result = (False, "bubblewrap (bwrap) is not installed: sudo apt install bubblewrap")
+		result = (False, ERROR_SANDBOX_MISSING)
 	except (OSError, subprocess.SubprocessError) as error:
 		result = (False, str(error))
 	_sandbox_state["result"] = result
@@ -497,11 +499,10 @@ def sandbox_prepare(root: str, argv: list[str], write: bool, limit_mask: int, pa
 
 	is_available, text_reason = sandbox_check()
 	if not is_available:
-		return {"error": f"sandbox unavailable, refusing to run unsandboxed: {text_reason}"}
+		return {"error": ERROR_SANDBOX_UNAVAILABLE.format(text_reason)}
 	files_masked, directories_masked, is_truncated = masks_find(root, limit_mask)
 	if is_truncated:
-		return {"error": "workspace too large to mask protected files safely; "
-				f"raise sandbox_mask_limit (now {limit_mask}) or narrow the workspace"}
+		return {"error": ERROR_SANDBOX_MASK.format(limit_mask)}
 
 	# build the sandbox command
 
@@ -564,7 +565,7 @@ class Jobs:
 		# use to start one background command
 
 		if self.running_count() >= self.count_limit:
-			return {"error": f"{self.count_limit} background commands already running; stop one with the job tool first"}
+			return {"error": ERROR_JOB_LIMIT.format(self.count_limit)}
 		number = self.number_next
 		self.number_next += 1
 		directory = self._directory_make()
@@ -577,7 +578,7 @@ class Jobs:
 			process = subprocess.Popen(prepared["command"], cwd="/", env=prepared["environment"], stdin=subprocess.DEVNULL, stdout=handle_output, stderr=handle_errors,
 									start_new_session=True, preexec_fn=prepared["function_preexecute"])
 		except OSError as error:
-			return {"error": f"cannot start {label}: {error}"}
+			return {"error": ERROR_COMMAND_START.format(label, error)}
 		finally:
 			handle_output.close()
 			handle_errors.close()
@@ -592,7 +593,7 @@ class Jobs:
 
 		if job["process"].poll() is None and time.monotonic() - job["started"] > job["timeout"]:
 			self._kill(job)
-			job["stopped"] = "time limit reached"
+			job["stopped"] = DETAIL_JOB_TIMEOUT
 
 	@staticmethod
 	def _kill(job: dict) -> None:
@@ -614,7 +615,7 @@ class Jobs:
 
 		job = self.jobs.get(number)
 		if job is None:
-			return {"error": f"no background command {number}"}
+			return {"error": ERROR_JOB_UNKNOWN.format(number)}
 		self._timeout_enforce(job)
 		texts = {}
 		for name_stream, path in job["paths"].items():
@@ -629,7 +630,7 @@ class Jobs:
 			# keep the newest output
 
 			if len(bytes_new) > bytes_maximum:
-				bytes_new = f"[... {len(bytes_new) - bytes_maximum} earlier bytes omitted ...]\n".encode() + bytes_new[-bytes_maximum:]
+				bytes_new = RESULT_BYTES_OMITTED_EARLIER.format(len(bytes_new) - bytes_maximum).encode() + bytes_new[-bytes_maximum:]
 			texts[name_stream] = bytes_new.decode("utf-8", "replace")
 		code = job["process"].poll()
 		return {"error": "", "label": job["label"], "returncode": code, "stopped": job["stopped"], "output": texts["output"], "errors": texts["errors"],
@@ -641,10 +642,10 @@ class Jobs:
 
 		job = self.jobs.get(number)
 		if job is None:
-			return {"error": f"no background command {number}"}
+			return {"error": ERROR_JOB_UNKNOWN.format(number)}
 		if job["process"].poll() is None:
 			self._kill(job)
-			job["stopped"] = "stopped on request"
+			job["stopped"] = DETAIL_JOB_STOPPED
 		return {"error": ""}
 
 	def list_render(self) -> str:
@@ -655,9 +656,9 @@ class Jobs:
 		for job in self.jobs.values():
 			self._timeout_enforce(job)
 			code = job["process"].poll()
-			status = "running" if code is None else (job["stopped"] or f"exit={code}")
+			status = DETAIL_JOB_RUNNING if code is None else (job["stopped"] or f"exit={code}")
 			lines.append(f"{job['number']}: {status}, {job['label']}")
-		return "\n".join(lines) or "(no background commands)"
+		return "\n".join(lines) or RESULT_JOBS_NONE
 
 	def stop_all(self) -> None:
 

@@ -5,6 +5,9 @@ from __future__ import annotations
 import json
 import re
 
+from .messages import (DETAIL_FACT_CHANGED, DETAIL_FACT_CLEAN, DETAIL_FACT_EMPTY, DETAIL_FACT_LATEST, DETAIL_MORE, DETAIL_REPAIR_ORPHAN, DETAIL_REPAIR_UNMATCHED,
+	MESSAGE_PRUNED, MESSAGE_PRUNED_DIGEST, RESULT_INTERRUPTED, UNIT_COMMIT_WORD, UNIT_ENTRIES, UNIT_ENTRY, UNIT_FILE_WORD, UNIT_LINES, UNIT_LINE_WORD)
+
 CHARACTERS_PER_TOKEN = 3.5
 
 # ratio bounds and learning
@@ -96,25 +99,25 @@ def _verdict_build(name: str, arguments: dict, lines: list[str], text: str) -> s
 	operation = arguments.get("operation")
 	if name in ("read", "fetch"):
 		footers = [match.group(1) for match in map(PATTERN_FOOTER.match, lines) if match]
-		return footers[-1] if footers else f"{len(lines)} lines"
+		return footers[-1] if footers else UNIT_LINES.format(len(lines))
 	if name in TOOLS_LISTING:
 		names = [line.split("  ")[0] for line in lines if not line.startswith("[")]
-		return ("1 entry" if len(names) == 1 else f"{len(names)} entries") + ": " + ", ".join(names[:FACT_ENTRIES]) + (", …" if len(names) > FACT_ENTRIES else "")
+		return (UNIT_ENTRY if len(names) == 1 else UNIT_ENTRIES.format(len(names))) + ": " + ", ".join(names[:FACT_ENTRIES]) + (", …" if len(names) > FACT_ENTRIES else "")
 	if name == "git" and operation == "diff" or name == "git" and lines[0].startswith("diff --git"):
 		paths = re.findall(r"^diff --git a/(\S+) b/", text, re.M)
 		count_added = sum(1 for line in text.splitlines() if line.startswith("+") and not line.startswith("+++"))
 		count_removed = sum(1 for line in text.splitlines() if line.startswith("-") and not line.startswith("---"))
 		if paths:
-			return f"{_count_word(len(paths), 'file')} (+{count_added} -{count_removed}): " + ", ".join(paths[:FACT_ENTRIES]) + (", …" if len(paths) > FACT_ENTRIES else "")
+			return f"{_count_word(len(paths), UNIT_FILE_WORD)} (+{count_added} -{count_removed}): " + ", ".join(paths[:FACT_ENTRIES]) + (", …" if len(paths) > FACT_ENTRIES else "")
 	if name == "git" and operation == "status" and lines[0].startswith("##"):
-		return f"{lines[0]}; " + (f"{len(lines) - 1} changed: " + ", ".join(lines[1:1 + FACT_ENTRIES]) if len(lines) > 1 else "clean")
+		return f"{lines[0]}; " + (DETAIL_FACT_CHANGED.format(len(lines) - 1) + ", ".join(lines[1:1 + FACT_ENTRIES]) if len(lines) > 1 else DETAIL_FACT_CLEAN)
 	if name == "git" and operation == "log":
 		commits = [line for line in lines if PATTERN_COMMIT.match(line)]
 		if commits:
-			return f"{_count_word(len(commits), 'commit')}, latest {commits[0]}"
+			return DETAIL_FACT_LATEST.format(_count_word(len(commits), UNIT_COMMIT_WORD), commits[0])
 	if name in TOOLS_SUMMARY or len(lines) == 1:
 		return lines[0]
-	return f"{lines[0]} (+{_count_word(len(lines) - 1, 'line')})"
+	return f"{lines[0]} (+{_count_word(len(lines) - 1, UNIT_LINE_WORD)})"
 
 def result_fact(name: str, arguments: dict, text: str, root: str = "") -> str:
 
@@ -124,7 +127,7 @@ def result_fact(name: str, arguments: dict, text: str, root: str = "") -> str:
 	text_label = " ".join([name or "tool"] + values_target[:2])
 	lines = [line.strip() for line in (text or "").splitlines() if line.strip() and not PATTERN_RULE.match(line.strip())]
 	if not lines:
-		return f"{text_label}: empty result"
+		return DETAIL_FACT_EMPTY.format(text_label)
 	is_failed = bool(PATTERN_FAILED.search(lines[0]))
 
 	# every check of a verify run
@@ -168,7 +171,7 @@ def result_fact(name: str, arguments: dict, text: str, root: str = "") -> str:
 		if location not in locations and location not in "; ".join(parts[1:]):
 			locations.append(location)
 	if locations:
-		text_more = f" and {len(locations) - FACT_LOCATIONS} more" if len(locations) > FACT_LOCATIONS else ""
+		text_more = DETAIL_MORE.format(len(locations) - FACT_LOCATIONS) if len(locations) > FACT_LOCATIONS else ""
 		parts.append("at " + ", ".join(locations[:FACT_LOCATIONS]) + text_more)
 	return "; ".join(parts)
 
@@ -208,11 +211,11 @@ def messages_validate(messages: list[dict]) -> list[str]:
 		if message.get("role") == "assistant" and calls:
 			messages_following = messages[index + 1:index + 1 + len(calls)]
 			if len(messages_following) != len(calls) or any(item.get("role") != "tool" for item in messages_following):
-				list_problems.append(f"message {index}: {len(calls)} tool calls without matching results")
+				list_problems.append(DETAIL_REPAIR_UNMATCHED.format(index, len(calls)))
 			index += 1 + len(calls)
 			continue
 		if message.get("role") == "tool":
-			list_problems.append(f"message {index}: orphan tool result")
+			list_problems.append(DETAIL_REPAIR_ORPHAN.format(index))
 		index += 1
 	return list_problems
 
@@ -242,7 +245,7 @@ def messages_repair(messages: list[dict]) -> int:
 				count_results += 1
 			for call in calls[count_results:]:
 				messages_repaired.append({"role": "tool", "tool_name": call.get("function", {}).get("name", ""),
-							"content": "[interrupted: not executed]"})
+							"content": RESULT_INTERRUPTED})
 				count_repairs += 1
 	messages[:] = messages_repaired
 	return count_repairs
@@ -413,7 +416,7 @@ class ContextManager:
 			if len(text_body) <= 120:
 				continue
 			text_fact = message_fact(messages, index, mapping, self.root)
-			messages[index] = {**messages[index], "content": f"[pruned {len(text_body)} characters, call again to see it] {text_fact}", "_pruned": True, "_fact": text_fact}
+			messages[index] = {**messages[index], "content": MESSAGE_PRUNED.format(len(text_body), text_fact), "_pruned": True, "_fact": text_fact}
 			count_changed += 1
 		return count_changed
 
@@ -472,7 +475,7 @@ class ContextManager:
 		# merge into one user message
 
 		messages[index_first_kept] = {**message_kept, "_digest_text": text_digest, "_request": text_request,
-								"content": f"[earlier requests pruned from context]\n{text_digest}\n\n[current request]\n{text_request}"}
+								"content": MESSAGE_PRUNED_DIGEST.format(text_digest, text_request)}
 		messages[:] = messages[:index_head] + messages[index_first_kept:]
 		return count_dropped
 

@@ -10,6 +10,7 @@ import signal
 import subprocess
 import time
 import urllib.parse
+from .messages import DETAIL_SEVERITY_DEFAULT, ERROR_DIAGNOSTICS_FAILED, ERROR_DIAGNOSTICS_LATE, ERROR_DIAGNOSTICS_NONE, ERROR_DIAGNOSTICS_START, RESULT_DIAGNOSTICS_CLEAN, RESULT_DIAGNOSTICS_HIDDEN
 
 # executable search path inside the sandbox
 
@@ -160,7 +161,7 @@ def diagnostics_collect(prepared: dict, root: str, path: str, text: str, timeout
 		process = subprocess.Popen(prepared["command"], cwd="/", env=prepared["environment"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
 								stderr=subprocess.DEVNULL, start_new_session=True, preexec_fn=prepared["function_preexecute"])
 	except OSError as error:
-		return [], f"cannot start the language server: {error}"
+		return [], ERROR_DIAGNOSTICS_START.format(error)
 	connection = Connection(process)
 	uri_root, uri_file = "file://" + urllib.parse.quote(root), "file://" + urllib.parse.quote(path)
 	deadline = time.monotonic() + timeout
@@ -177,7 +178,7 @@ def diagnostics_collect(prepared: dict, root: str, path: str, text: str, timeout
 		while True:
 			message = connection.receive(deadline)
 			if message is None:
-				return [], "the language server did not start in time"
+				return [], ERROR_DIAGNOSTICS_LATE
 			if message.get("id") == number_initialize and "method" not in message:
 				break
 			if "id" in message and "method" in message:
@@ -203,7 +204,7 @@ def diagnostics_collect(prepared: dict, root: str, path: str, text: str, timeout
 				diagnostics, is_received = message["params"].get("diagnostics") or [], True
 				deadline_settle = time.monotonic() + 1.5
 		if not is_received:
-			note = f"no diagnostics within {timeout:.0f} seconds"
+			note = ERROR_DIAGNOSTICS_NONE.format(timeout)
 		else:
 
 			# say goodbye politely
@@ -214,7 +215,7 @@ def diagnostics_collect(prepared: dict, root: str, path: str, text: str, timeout
 			except OSError:
 				pass
 	except (OSError, ValueError) as error:
-		note = f"the language server failed: {error}"
+		note = ERROR_DIAGNOSTICS_FAILED.format(error)
 	finally:
 		connection.close()
 	return diagnostics, note
@@ -224,16 +225,16 @@ def diagnostics_render(path_relative: str, diagnostics: list[dict], limit: int =
 	# use to format diagnostics
 
 	if not diagnostics:
-		return f"{path_relative}: no problems reported"
+		return RESULT_DIAGNOSTICS_CLEAN.format(path_relative)
 	lines = []
 	for item in sorted(diagnostics, key=lambda entry: (entry.get("severity") or 9, ((entry.get("range") or {}).get("start") or {}).get("line", 0)))[:limit]:
 		start = (item.get("range") or {}).get("start") or {}
-		severity = SEVERITIES.get(item.get("severity"), "problem")
+		severity = SEVERITIES.get(item.get("severity"), DETAIL_SEVERITY_DEFAULT)
 		source = f" [{item['source']}]" if item.get("source") else ""
 		message = " ".join(str(item.get("message") or "").split())[:300]
 		lines.append(f"{path_relative}:{start.get('line', 0) + 1}:{start.get('character', 0) + 1}: {severity}: {message}{source}")
 	counts = {}
 	for item in diagnostics:
-		counts[SEVERITIES.get(item.get("severity"), "problem")] = counts.get(SEVERITIES.get(item.get("severity"), "problem"), 0) + 1
+		counts[SEVERITIES.get(item.get("severity"), DETAIL_SEVERITY_DEFAULT)] = counts.get(SEVERITIES.get(item.get("severity"), DETAIL_SEVERITY_DEFAULT), 0) + 1
 	header = ", ".join(f"{count} {name}" for name, count in counts.items())
-	return header + "\n" + "\n".join(lines) + (f"\n[{len(diagnostics) - limit} more not shown]" if len(diagnostics) > limit else "")
+	return header + "\n" + "\n".join(lines) + ("\n" + RESULT_DIAGNOSTICS_HIDDEN.format(len(diagnostics) - limit) if len(diagnostics) > limit else "")

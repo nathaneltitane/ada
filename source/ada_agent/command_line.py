@@ -20,9 +20,25 @@ from . import __version__, configuration as module_configuration, memory as modu
 from . import screen as module_screen, symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
-from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_SETTINGS_READY, DETAIL_WORKSPACE_READY, INDENT, LABEL_TOOL, SEPARATOR_VALUES,
-					   STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_LOAD_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
-					   STATUS_QUESTION_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS, STATUS_UNLOAD_PROGRESS, STYLE_BOLD, SECONDS_TICKER, TICKER_ELAPSED, detail_format, marker_build)
+from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_CONTEXT_MEASURED, DETAIL_INSTALLED_NONE, DETAIL_INSTRUCTIONS_CHAT, DETAIL_MEMORY_EMPTY,
+	DETAIL_MODEL_INSTALLED, DETAIL_PLACE_CHAT, DETAIL_PLACE_DIRECTORY, DETAIL_PREVIEW_MORE, DETAIL_SETTINGS_READY, DETAIL_TOPIC_DESCRIPTION,
+	DETAIL_WORKSPACE_READY, ERROR_COMMAND_UNKNOWN, ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_MODEL_MISSING, ERROR_MODEL_UNLOAD, ERROR_REFUSED,
+	ERROR_ROOT_REFUSED, ERROR_SAVE_EMPTY, ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TOPIC_EDITOR, ERROR_TOPIC_OPEN, ERROR_TURN_KEPT,
+	ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION, ERROR_UNEXPECTED, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_IGNORE,
+	HELP_OPTION_JSON_STATISTICS, HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME, HELP_OPTION_ROOT,
+	HELP_OPTION_SAVE, HELP_OPTION_THINK, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, INDENT, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
+	LABEL_ITEM_GENERATED, LABEL_ITEM_INFERENCE, LABEL_ITEM_TOOLS, LABEL_ITEM_WAITING, LABEL_PRELOAD, LABEL_PRELOAD_SHARED, LABEL_STATE_OFF, LABEL_STATE_ON,
+	LABEL_STATISTICS_LAST, LABEL_STATISTICS_SESSION, LABEL_TIMING_LOAD, LABEL_TIMING_PROMPT, LABEL_TOOL, LABEL_VERSION, MESSAGE_CONFIGURATION_LOCATIONS,
+	MESSAGE_CONTEXT_USE, MESSAGE_MEMORY_INDEX, MESSAGE_MODEL_CURRENT, MESSAGE_MODEL_LOADED, MESSAGE_MODEL_SET, MESSAGE_MODEL_UNLOADED,
+	MESSAGE_PRELOAD_BACKGROUND, MESSAGE_READY, MESSAGE_RESULT_SHORTENED, MESSAGE_SESSIONS_NONE, MESSAGE_SESSION_RESUMED, MESSAGE_SESSION_SAVED,
+	MESSAGE_SESSION_STARTED, MESSAGE_SETTINGS_SAVED, MESSAGE_STEPS_REPAIRED, MESSAGE_TOPIC_CREATED, MESSAGE_TOPIC_SAVED, MESSAGE_TOPIC_UNCHANGED,
+	MESSAGE_TRUST_EFFECT, PROMPT_ALLOW, PROMPT_ANSWER, PROMPT_ANSWER_OPTIONS, PROMPT_KEEP, PROMPT_TRUST, QUESTION_CHOICES, QUESTION_CHOICE_DIFF,
+	QUESTION_CHOICE_EDIT, QUESTION_TRUST, SECONDS_TICKER, SEPARATOR_VALUES, STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_DONE,
+	STATUS_LOAD_PROGRESS, STATUS_MAP_DONE, STATUS_MAP_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
+	STATUS_QUESTION_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS, STATUS_UNLOAD_PROGRESS, STYLE_BOLD, TICKER_ELAPSED,
+	UNIT_FILES, UNIT_PASS, UNIT_SECOND, UNIT_SECONDS, UNIT_SECONDS_DECIMAL, UNIT_TOOL, WARNING_ALWAYS_RISK, WARNING_DECLINED_UNATTENDED,
+	WARNING_INSTRUCTIONS_KEPT, WARNING_INTERRUPTED, WARNING_MODEL_UNCHECKED, WARNING_NOT_CHECKED, WARNING_PRELOAD_FAILED, WARNING_STOPPED, detail_format,
+	marker_build)
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .session import SessionError, SessionStore
@@ -84,6 +100,10 @@ def command_complete(text, state):
 KEY_PAGE_UP = "\\e[5~"
 CHARACTER_PAGER = "\ue000"
 
+# readline setting for completion lists
+
+CONFIGURATION_READLINE_AMBIGUOUS = "set show-all-if-ambiguous on"
+
 def completion_setup(commands: list[str] = COMMANDS):
 
 	# use to bind tab to slash command completion
@@ -100,7 +120,7 @@ def completion_setup(commands: list[str] = COMMANDS):
 
 	readline.set_completer_delims(readline.get_completer_delims().replace("/", ""))
 	readline.parse_and_bind("tab: complete")
-	readline.parse_and_bind("set show-all-if-ambiguous on")
+	readline.parse_and_bind(CONFIGURATION_READLINE_AMBIGUOUS)
 
 	# Page Up marks the draft and hands it back for the pager
 
@@ -154,7 +174,7 @@ def header_line(root: str, id_session: str, is_color: bool, text_status: str, wi
 	# a chat has no folder, its session key is only the name in the record
 
 	text_place = "" if root == WORKSPACE_CHAT else root
-	text_information = f"ADA {__version__}" + (SEPARATOR_VALUES if text_place or text_status else "")
+	text_information = LABEL_VERSION.format(__version__) + (SEPARATOR_VALUES if text_place or text_status else "")
 	text_line = header_build(text_information, text_status or text_place, id_session, width, is_color)
 	if text_status and text_status not in text_line:
 
@@ -418,6 +438,12 @@ def count_build(count: int, singular: str, plural: str) -> str:
 
 	return f"{count:,} {singular if count == 1 else plural}"
 
+def elapsed_build(seconds: int) -> str:
+
+	# use to write the elapsed time at a fixed width
+
+	return f"{seconds:2d} {UNIT_SECOND if seconds == 1 else UNIT_SECONDS}"
+
 def sentence_build(text: str) -> str:
 
 	# use to turn a lowercase detail into a sentence
@@ -669,17 +695,17 @@ class Terminal:
 		elif level_verbosity == 2:
 			text_first = text_raw.strip().replace("\n", " ⏎ ")
 			count_limit = self.configuration["preview_characters"]
-			text_more = f" … +{len(text_first) - count_limit:,} characters" if len(text_first) > count_limit else ""
+			text_more = DETAIL_PREVIEW_MORE.format(len(text_first) - count_limit) if len(text_first) > count_limit else ""
 			print(INDENT + self._color(COLOR_FADED, f"{text_first[:count_limit]}{text_more}"), file=sys.stderr)
 		if level_verbosity >= 1 and is_truncated:
-			self.message_show("information", f"Result shortened for the model: {len(text_raw):,} characters, limit {self.configuration['tool_characters']:,}.")
+			self.message_show("information", MESSAGE_RESULT_SHORTENED.format(len(text_raw), self.configuration["tool_characters"]))
 
 	def denial_show(self, summary: str, reason: str) -> None:
 
 		# use to show a refused call
 
 		self.phase_set(STATUS_REQUEST_PROGRESS)
-		self.message_show("error", f"Refused: {summary}, {detail_format(reason)}.")
+		self.message_show("error", ERROR_REFUSED.format(summary, detail_format(reason)))
 
 	def approval_ask(self, summary: str, reason: str, text_diff: str, details: dict | None = None) -> str:
 
@@ -693,7 +719,7 @@ class Terminal:
 			self.block_space()
 			print("\n".join(INDENT + line_diff for line_diff in lines_diff), file=sys.stderr)
 		if not self.interactive:
-			self.message_show("warning", "Declined: no one to ask in a non-interactive run.")
+			self.message_show("warning", WARNING_DECLINED_UNATTENDED)
 			return "no"
 
 		# offer the full diff when some is hidden
@@ -704,11 +730,11 @@ class Terminal:
 		# offer editing for file changes
 
 		is_editable = isinstance(details.get("content"), str) and bool(editor_find())
-		text_choices = "[y]es / [n]o / [a]lways for this exact call" + (" / [d]iff in full" if is_longer else "") + (" / [e]dit first" if is_editable else "")
+		text_choices = QUESTION_CHOICES + (QUESTION_CHOICE_DIFF if is_longer else "") + (QUESTION_CHOICE_EDIT if is_editable else "")
 		while True:
 			self.block_space()
 			try:
-				answer = input_read(f"{INDENT}Allow? {text_choices}: ").strip().lower()
+				answer = input_read(INDENT + PROMPT_ALLOW.format(text_choices)).strip().lower()
 			except (EOFError, KeyboardInterrupt):
 				return "no"
 			if is_longer and answer in ("d", "diff"):
@@ -737,10 +763,10 @@ class Terminal:
 		# use to confirm always for a risky call
 
 		self.phase_set(STATUS_APPROVAL_PENDING)
-		self.message_show("warning", f"Always keeps this for good: {summary} {kind_risk}, and it will run without asking in later sessions too.")
+		self.message_show("warning", WARNING_ALWAYS_RISK.format(summary, kind_risk))
 		self.block_space()
 		try:
-			answer = input_read(f"{INDENT}Keep it for good? [y]es / [n]o: ").strip().lower()
+			answer = input_read(INDENT + PROMPT_KEEP).strip().lower()
 		except (EOFError, KeyboardInterrupt):
 			return False
 		return answer in ("y", "yes")
@@ -762,10 +788,10 @@ class Terminal:
 			with open(path_draft, encoding="utf-8") as handle:
 				text_edited = handle.read()
 		except (OSError, UnicodeDecodeError) as error:
-			self.message_show("error", f"Edit dropped: {detail_format(error)}. Answer again.")
+			self.message_show("error", ERROR_EDIT_DROPPED.format(detail_format(error)))
 			return None
 		if result_editor.returncode != 0:
-			self.message_show("error", f"Edit dropped: the editor ended with code {result_editor.returncode}. Answer again.")
+			self.message_show("error", ERROR_EDIT_EDITOR.format(result_editor.returncode))
 			return None
 		return text_edited
 
@@ -785,7 +811,7 @@ class Terminal:
 			print(f"{INDENT}{number}. {option}", file=sys.stderr)
 		self.block_space()
 		try:
-			answer = input_read(f"{INDENT}Answer" + (" (number or text)" if options else "") + ": ").strip()
+			answer = input_read(INDENT + PROMPT_ANSWER + (PROMPT_ANSWER_OPTIONS if options else "") + ": ").strip()
 		except (EOFError, KeyboardInterrupt):
 			return None
 
@@ -836,12 +862,12 @@ def trust_ask(path: str) -> str:
 	# use to ask before trusting a directory
 
 	lines_question = [
-		message_format("question", f"{path} is not in your trusted directories list.", color_check(sys.stderr)),
-		f"{INDENT}By adding it, ADA can read, search and edit everything inside it.",
+		message_format("question", QUESTION_TRUST.format(path), color_check(sys.stderr)),
+		INDENT + MESSAGE_TRUST_EFFECT,
 		"",
 	]
 	try:
-		answer = question_ask(lines_question, f"{INDENT}Add directory? [y]es for this session / [n]o / [a]lways: ").strip().lower()
+		answer = question_ask(lines_question, INDENT + PROMPT_TRUST).strip().lower()
 	except (EOFError, KeyboardInterrupt):
 		return "no"
 	finally:
@@ -855,31 +881,31 @@ def parser_build() -> argparse.ArgumentParser:
 
 	# use to define the options
 
-	parser = argparse.ArgumentParser(prog="ada", description="ADA - Local Autonomous Development Agent")
-	parser.add_argument("--workspace", "-w", help="workspace directory (default: current directory)")
-	parser.add_argument("--model", "-m", help="model")
-	parser.add_argument("--chat", "-c", action="store_true", help="chat without tools or a workspace")
-	parser.add_argument("--think", "-t", nargs="?", const="true", choices=("true", "false"), help="let the model think before it answers, or turn thinking off")
-	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help="resume the latest (or given) session")
-	parser.add_argument("--prompt", "-p", help="run one request non-interactively and exit")
-	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help="0 quiet .. 3 full tool results")
-	parser.add_argument("--json-statistics", "-j", action="store_true", help="print request statistics as JSON on exit (with --prompt)")
-	parser.add_argument("--no-session", "-n", action="store_true", help="do not persist this run")
-	parser.add_argument("--preload", "-l", action="store_true", help="load the model for the latest session's directory and exit (login service)")
+	parser = argparse.ArgumentParser(prog="ada", description=HELP_DESCRIPTION)
+	parser.add_argument("--workspace", "-w", help=HELP_OPTION_WORKSPACE)
+	parser.add_argument("--model", "-m", help=HELP_OPTION_MODEL)
+	parser.add_argument("--chat", "-c", action="store_true", help=HELP_OPTION_CHAT)
+	parser.add_argument("--think", "-t", nargs="?", const="true", choices=("true", "false"), help=HELP_OPTION_THINK)
+	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help=HELP_OPTION_RESUME)
+	parser.add_argument("--prompt", "-p", help=HELP_OPTION_PROMPT)
+	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help=HELP_OPTION_VERBOSITY)
+	parser.add_argument("--json-statistics", "-j", action="store_true", help=HELP_OPTION_JSON_STATISTICS)
+	parser.add_argument("--no-session", "-n", action="store_true", help=HELP_OPTION_NO_SESSION)
+	parser.add_argument("--preload", "-l", action="store_true", help=HELP_OPTION_PRELOAD)
 	parser.add_argument("--version", "-V", action="version", version=f"ada {__version__}")
 
 	# one option per setting
 
-	group_profile = parser.add_argument_group("profile", "settings for this run, on top of configuration.json; --save keeps them")
+	group_profile = parser.add_argument_group("profile", HELP_GROUP_PROFILE)
 	for name_setting, (kind, text_help) in module_configuration.PROFILE_OPTIONS.items():
 		name_option = "--" + name_setting.replace("_", "-")
 		if kind in module_configuration.CHOICES:
 			group_profile.add_argument(name_option, choices=module_configuration.CHOICES[kind], help=text_help)
 		else:
 			group_profile.add_argument(name_option, type=PROFILE_TYPES[kind], metavar=kind.upper(), help=text_help)
-	group_profile.add_argument("--root", action="append", metavar="DIRECTORY", help="trust one more directory, repeatable")
-	group_profile.add_argument("--ignore", action="append", metavar="PATTERN", help="ignore one more pattern, repeatable")
-	group_profile.add_argument("--save", "-s", action="store_true", help="keep the model, thinking, verbosity and profile settings given in configuration.json")
+	group_profile.add_argument("--root", action="append", metavar="DIRECTORY", help=HELP_OPTION_ROOT)
+	group_profile.add_argument("--ignore", action="append", metavar="PATTERN", help=HELP_OPTION_IGNORE)
+	group_profile.add_argument("--save", "-s", action="store_true", help=HELP_OPTION_SAVE)
 	return parser
 
 def keep_alive_type(text: str):
@@ -888,7 +914,7 @@ def keep_alive_type(text: str):
 
 	value = module_configuration.keep_alive_parse(text)
 	if value is None:
-		raise argparse.ArgumentTypeError(f"not seconds, a duration such as 10m, or -1: '{text}'")
+		raise argparse.ArgumentTypeError(ERROR_TYPE_DURATION.format(text))
 	return value
 
 def boolean_type(text: str) -> bool:
@@ -899,7 +925,7 @@ def boolean_type(text: str) -> bool:
 		return True
 	if text.lower() in ("false", "off", "no"):
 		return False
-	raise argparse.ArgumentTypeError(f"not true or false: '{text}'")
+	raise argparse.ArgumentTypeError(ERROR_TYPE_BOOLEAN.format(text))
 
 PROFILE_TYPES = {"number": int, "decimal": float, "text": str, "duration": keep_alive_type, "boolean": boolean_type}
 
@@ -921,21 +947,21 @@ class MapProgress:
 		if not self.stream.isatty() or seconds < SECONDS_WAITING_SHOWN:
 			return
 		self.is_shown = True
-		self.stream.write("\r\033[K" + message_format("information", self.text_build("Mapping", seconds), color_check(self.stream)))
+		self.stream.write("\r\033[K" + message_format("information", self.text_build(STATUS_MAP_PROGRESS, seconds), color_check(self.stream)))
 		self.stream.flush()
 
 	def text_build(self, text_action: str, seconds: float) -> str:
 
 		# use to word the line
 
-		return f"{text_action} {self.root}{SEPARATOR_VALUES}{self.count_files} files{SEPARATOR_VALUES}{seconds:.1f} seconds"
+		return f"{text_action} {self.root}{SEPARATOR_VALUES}{UNIT_FILES.format(self.count_files)}{SEPARATOR_VALUES}{UNIT_SECONDS_DECIMAL.format(seconds)}"
 
 	def finish(self) -> None:
 
 		# use to leave the final count and time once a line was shown
 
 		if self.is_shown:
-			self.stream.write("\r\033[K" + message_format("information", self.text_build("Mapped", time.monotonic() - self.time_started), color_check(self.stream)) + "\n")
+			self.stream.write("\r\033[K" + message_format("information", self.text_build(STATUS_MAP_DONE, time.monotonic() - self.time_started), color_check(self.stream)) + "\n")
 			self.stream.flush()
 
 def instructions_load(configuration: dict) -> tuple[str, str, list[str]]:
@@ -966,24 +992,24 @@ def memory_edit(name: str, interface) -> None:
 	try:
 		module_memory.name_check(name)
 	except module_memory.MemoryTopicError as error:
-		interface.message_show("error", f"Topic not opened: {error}.")
+		interface.message_show("error", ERROR_TOPIC_OPEN.format(error))
 		return
 	command_editor = editor_find()
 	if not command_editor:
-		interface.message_show("error", "Topic not opened: no editor set. Set VISUAL or EDITOR, or edit the file directly.")
+		interface.message_show("error", ERROR_TOPIC_EDITOR)
 		return
 	path = os.path.join(directory, name + ".md")
 	if os.path.isfile(path):
 		editor_run(command_editor + [path])
 		module_memory.index_sync(directory, name)
-		interface.message_show("success", f"Topic saved: {path}. It counts from the next session or '/reset'.", sys.stdout)
+		interface.message_show("success", MESSAGE_TOPIC_SAVED.format(path), sys.stdout)
 		return
 
 	# draft a new topic in the cache
 
 	directory_draft = os.path.join(module_configuration.data_locate(), "cache")
 	path_draft = os.path.join(directory_draft, "memory-draft.md")
-	text_template = module_memory.topic_format(name, "one line saying what this topic covers", "feedback", "", TEMPLATE_TOPIC)
+	text_template = module_memory.topic_format(name, DETAIL_TOPIC_DESCRIPTION, "feedback", "", TEMPLATE_TOPIC)
 	os.makedirs(directory_draft, exist_ok=True)
 	with open(path_draft, "w", encoding="utf-8") as handle:
 		handle.write(text_template)
@@ -991,12 +1017,12 @@ def memory_edit(name: str, interface) -> None:
 	with open(path_draft, encoding="utf-8") as handle:
 		text = handle.read()
 	if text == text_template or not text.strip():
-		interface.information_show("Topic not created: the template was left unchanged.")
+		interface.information_show(MESSAGE_TOPIC_UNCHANGED)
 		return
 	os.makedirs(directory, exist_ok=True)
 	os.replace(path_draft, path)
 	module_memory.index_sync(directory, name)
-	interface.message_show("success", f"Topic created: {path}. It counts from the next session or '/reset'.", sys.stdout)
+	interface.message_show("success", MESSAGE_TOPIC_CREATED.format(path), sys.stdout)
 
 def overrides_collect(arguments: argparse.Namespace) -> dict:
 
@@ -1024,7 +1050,7 @@ def model_missing_text(name: str, names_installed: list[str]) -> str:
 
 	# use to word a model that is not installed
 
-	return f"Model not found: {name}, installed are {', '.join(names_installed) or 'none'}. Pull it with 'ollama pull {name}', then try again."
+	return ERROR_MODEL_MISSING.format(name, ", ".join(names_installed) or DETAIL_INSTALLED_NONE, name)
 
 def error_report(message: str, code: int = 2) -> int:
 
@@ -1049,7 +1075,7 @@ def model_preload_wait(agent: Agent, configuration: dict, path_workspace: str) -
 				return error_report(str(error), 1)
 			time.sleep(SECONDS_OLLAMA_RETRY)
 			continue
-		message_print("information", f"Loaded {configuration['model']} for {path_workspace}: {seconds:.1f} seconds.", sys.stdout)
+		message_print("information", MESSAGE_MODEL_LOADED.format(configuration["model"], path_workspace, seconds), sys.stdout)
 		return 0
 
 def main(argv: list[str] | None = None) -> int:
@@ -1063,9 +1089,9 @@ def main(argv: list[str] | None = None) -> int:
 	# the whole system is never trusted
 
 	if os.sep in lists.get("roots", []):
-		return error_report("Directory refused: the system root is never trusted.")
+		return error_report(ERROR_ROOT_REFUSED)
 	if arguments.save and not overrides and not lists:
-		return error_report("Nothing to save: give the settings to keep with --save.")
+		return error_report(ERROR_SAVE_EMPTY)
 
 	store = SessionStore(module_configuration.data_locate())
 	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
@@ -1101,7 +1127,7 @@ def main(argv: list[str] | None = None) -> int:
 		module_ollama.context_resolve(configuration)
 		interface = Terminal(configuration, interactive=is_interactive)
 		agent = Agent(configuration, None, None, interface, "")
-		return configuration, None, "none in a chat", interface, agent
+		return configuration, None, DETAIL_INSTRUCTIONS_CHAT, interface, agent
 
 	def workspace_open(path: str) -> tuple:
 
@@ -1188,7 +1214,7 @@ def main(argv: list[str] | None = None) -> int:
 			file_saved = module_configuration.configuration_save({**overrides, **lists})
 		except module_configuration.ConfigurationError as error:
 			return error_report(str(error))
-		message_print("success", f"Settings saved: {file_saved}.")
+		message_print("success", MESSAGE_SETTINGS_SAVED.format(file_saved))
 
 	def session_key_find() -> str:
 
@@ -1196,7 +1222,7 @@ def main(argv: list[str] | None = None) -> int:
 
 		return workspace.root if workspace else WORKSPACE_CHAT
 
-	text_place = "chat" if arguments.chat else "directory"
+	text_place = DETAIL_PLACE_CHAT if arguments.chat else DETAIL_PLACE_DIRECTORY
 	if arguments.preload:
 		return model_preload_wait(agent, configuration, session_key_find())
 	store.count_keep = configuration["sessions_keep"]
@@ -1209,12 +1235,12 @@ def main(argv: list[str] | None = None) -> int:
 		if arguments.resume:
 			id_session = store.latest_find(session_key_find()) if arguments.resume == "latest" else arguments.resume
 			if not id_session:
-				return error_report(f"Session not found: no earlier session in this {text_place}.")
+				return error_report(ERROR_SESSION_MISSING.format(text_place))
 			session = store.session_load(id_session, session_key_find())
 			agent.messages = session["messages"]
 			agent.session_statistics = Statistics.dictionary_load(session.get("statistics", {}))
 			if session.get("repairs"):
-				interface.information_show(f"Steps repaired: {session['repairs']} were cut off last time.")
+				interface.information_show(MESSAGE_STEPS_REPAIRED.format(session["repairs"]))
 	except SessionError as error:
 		return error_report(str(error))
 
@@ -1230,7 +1256,7 @@ def main(argv: list[str] | None = None) -> int:
 		try:
 			store.session_save(session)
 		except OSError as error:
-			interface.message_show("error", f"Session not saved: {detail_format(error)}.")
+			interface.message_show("error", ERROR_SESSION_SAVE.format(detail_format(error)))
 
 	def model_preload(root: str, is_spaced: bool = True) -> None:
 
@@ -1265,14 +1291,14 @@ def main(argv: list[str] | None = None) -> int:
 			index_ticker = 0
 			while not event_finished.wait(SECONDS_TICKER):
 				seconds_elapsed = int(time.monotonic() - time_started)
-				text_elapsed = count_build(seconds_elapsed, "second", "seconds")
+				text_elapsed = elapsed_build(seconds_elapsed)
 				text_wait = STATUS_PRELOAD_PENDING if event_shared.is_set() else STATUS_PRELOAD_PROGRESS
 				text_ticker = TICKER_ELAPSED[index_ticker % len(TICKER_ELAPSED)]
 				index_ticker += 1
 				header_show(f"{text_wait}{SEPARATOR_VALUES}{text_elapsed} {text_ticker}", False)
 		except KeyboardInterrupt:
 			header_show()
-			interface.information_show("Preload continues in the background: the first answer may wait for it.")
+			interface.information_show(MESSAGE_PRELOAD_BACKGROUND)
 			if is_spaced:
 				interface.line_space()
 			return
@@ -1284,19 +1310,19 @@ def main(argv: list[str] | None = None) -> int:
 			# keep the first error sentence
 
 			text_reason = detail_format(str(result_preload["error"]).split(". ")[0]).replace(": ", ", ", 1)
-			interface.message_show("warning", f"Model not loaded ahead of time: {text_reason}. The first request tries again.")
+			interface.message_show("warning", WARNING_PRELOAD_FAILED.format(text_reason))
 			if is_spaced:
 				interface.line_space()
 			return
-		interface.information_show("Ready.")
+		interface.information_show(MESSAGE_READY)
 		timings = result_preload["timings"]
 		parts_timing = [
-			f"{label} {nanoseconds / 1_000_000_000:.1f} seconds"
-			for key, label in (("load_duration", "model setup"), ("prompt_eval_duration", "prompt evaluation"))
+			f"{label} {UNIT_SECONDS_DECIMAL.format(nanoseconds / 1_000_000_000)}"
+			for key, label in (("load_duration", LABEL_TIMING_LOAD), ("prompt_eval_duration", LABEL_TIMING_PROMPT))
 			if isinstance(nanoseconds := timings.get(key), (int, float))
 		]
-		label_preload = "Shared preload" if timings.get("shared") else "Preload"
-		interface.summary_show(SEPARATOR_VALUES.join([label_preload, f"{result_preload['seconds']:.1f} seconds", *parts_timing]))
+		label_preload = LABEL_PRELOAD_SHARED if timings.get("shared") else LABEL_PRELOAD
+		interface.summary_show(SEPARATOR_VALUES.join([label_preload, UNIT_SECONDS_DECIMAL.format(result_preload["seconds"]), *parts_timing]))
 		if is_spaced:
 			interface.line_space()
 
@@ -1331,7 +1357,7 @@ def main(argv: list[str] | None = None) -> int:
 		time_started = time.monotonic()
 		index_ticker = 0
 		while not event_stop.wait(SECONDS_TICKER):
-			text_elapsed = count_build(int(time.monotonic() - time_started), "second", "seconds")
+			text_elapsed = elapsed_build(int(time.monotonic() - time_started))
 			text_ticker = TICKER_ELAPSED[index_ticker % len(TICKER_ELAPSED)]
 			index_ticker += 1
 			header_print(session_key_find(), session["id"], interface.color, f"{state_phase['text']}{SEPARATOR_VALUES}{text_elapsed} {text_ticker}", False)
@@ -1356,7 +1382,7 @@ def main(argv: list[str] | None = None) -> int:
 			result = agent.turn_run(text)
 		except KeyboardInterrupt:
 			interface.stream_end()
-			interface.message_show("warning", "Stopped: you pressed Ctrl+C. The conversation so far is kept.")
+			interface.message_show("warning", WARNING_INTERRUPTED)
 			session_persist()
 			return None
 		except Exception as error:
@@ -1365,8 +1391,8 @@ def main(argv: list[str] | None = None) -> int:
 			# keep history for retry
 
 			agent.messages = list(agent.messages)
-			text_error = str(error) if isinstance(error, OllamaError) else f"Unexpected error: {type(error).__name__}, {detail_format(error)}."
-			interface.message_show("error", f"{text_error} The conversation is kept, so you can try again.")
+			text_error = str(error) if isinstance(error, OllamaError) else ERROR_UNEXPECTED.format(type(error).__name__, detail_format(error))
+			interface.message_show("error", ERROR_TURN_KEPT.format(text_error))
 			session_persist()
 			return None
 		finally:
@@ -1381,33 +1407,33 @@ def main(argv: list[str] | None = None) -> int:
 				header_print(session_key_find(), session["id"], interface.color)
 		interface.stream_end()
 		if result["stop"] != "done":
-			interface.message_show("warning", f"Stopped: {result['stop']}")
+			interface.message_show("warning", WARNING_STOPPED.format(result["stop"]))
 
 		# say when a change went unchecked
 
 		if not result.get("checked", True):
-			interface.message_show("warning", "Not checked: files changed and no check ran after the last change. Ask for a check before trusting the change.")
+			interface.message_show("warning", WARNING_NOT_CHECKED)
 		session_persist()
 		if configuration["verbosity"] >= 1:
 			statistics = result["statistics"]
 			seconds_inference = statistics.load_seconds + statistics.prompt_evaluation_seconds + statistics.generation_seconds
-			list_items = [f"{statistics.elapsed_seconds:.1f} seconds"]
+			list_items = [UNIT_SECONDS_DECIMAL.format(statistics.elapsed_seconds)]
 			if not arguments.chat:
 				text_names = f" ({', '.join(statistics.tool_names)})" if statistics.tool_names else ""
-				list_items += [count_build(statistics.passes, "pass", "passes"), count_build(statistics.tool_calls, "tool", "tools") + text_names]
-			list_items += [f"{statistics.generated_tokens:,} tokens out", f"inference {seconds_inference:.1f} seconds"]
+				list_items += [count_build(statistics.passes, *UNIT_PASS), count_build(statistics.tool_calls, *UNIT_TOOL) + text_names]
+			list_items += [LABEL_ITEM_GENERATED.format(statistics.generated_tokens), LABEL_ITEM_INFERENCE.format(seconds_inference)]
 			if not arguments.chat:
-				list_items += [f"tools {statistics.tool_seconds:.1f} seconds", f"approvals {statistics.approval_seconds:.1f} seconds"]
+				list_items += [LABEL_ITEM_TOOLS.format(statistics.tool_seconds), LABEL_ITEM_APPROVALS.format(statistics.approval_seconds)]
 
 			# a busy model shows its wait
 
 			seconds_waiting = statistics.waiting_compute()
 			if seconds_waiting >= SECONDS_WAITING_SHOWN:
-				list_items.append(f"waiting for the model {seconds_waiting:.1f} seconds")
+				list_items.append(LABEL_ITEM_WAITING.format(seconds_waiting))
 			rate_bytes = statistics.bytes_compute()
 			if rate_bytes is not None:
-				list_items.append(f"{rate_bytes:.1f} bytes per token")
-			interface.summary_show("Done" + "".join(SEPARATOR_VALUES + text_item for text_item in list_items))
+				list_items.append(LABEL_ITEM_BYTES.format(rate_bytes))
+			interface.summary_show(STATUS_DONE + "".join(SEPARATOR_VALUES + text_item for text_item in list_items))
 		return result
 
 	if arguments.prompt is not None:
@@ -1474,20 +1500,20 @@ def main(argv: list[str] | None = None) -> int:
 					workspace_switch(text_rest.strip("'\""))
 				elif command == "/statistics":
 					if agent.last_turn:
-						print(agent.last_turn.summary_render(configuration["context"], "Last request:", not arguments.chat))
+						print(agent.last_turn.summary_render(configuration["context"], LABEL_STATISTICS_LAST, not arguments.chat))
 
 					# session shown once it differs
 
 					if not agent.last_turn or agent.session_statistics.passes != agent.last_turn.passes:
 						if agent.last_turn:
 							print()
-						print(agent.session_statistics.summary_render(configuration["context"], "Session:", not arguments.chat))
+						print(agent.session_statistics.summary_render(configuration["context"], LABEL_STATISTICS_SESSION, not arguments.chat))
 				elif command == "/context":
 					count_estimate = agent.context.tokens_count(agent._messages_full())
 					statistics = agent.last_turn
-					text_measured = "" if not statistics or statistics.context_estimated else f", {statistics.latest_context_tokens:,} at the last measure"
-					print(f"Context: about {count_estimate:,} of {configuration['context']:,} tokens used, {100 * count_estimate / configuration['context']:.0f}%{text_measured}.\n"
-						  f"Older messages are trimmed at {int(configuration['prune_at'] * 100)}%. Messages so far: {len(agent.messages)}.")
+					text_measured = "" if not statistics or statistics.context_estimated else DETAIL_CONTEXT_MEASURED.format(statistics.latest_context_tokens)
+					print(MESSAGE_CONTEXT_USE.format(count_estimate, configuration["context"], 100 * count_estimate / configuration["context"], text_measured,
+													 int(configuration["prune_at"] * 100), len(agent.messages)))
 				elif command == "/history":
 					history_show()
 				elif command == "/reset":
@@ -1501,28 +1527,28 @@ def main(argv: list[str] | None = None) -> int:
 							agent.system, system_base, sources = instructions_load(configuration)
 							system_source = ", ".join([system_base] + sources)
 						except module_configuration.ConfigurationError as error:
-							interface.message_show("warning", f"Instructions kept: {error}")
+							interface.message_show("warning", WARNING_INSTRUCTIONS_KEPT.format(error))
 					session = store.session_create(session_key_find(), configuration["model"])
-					interface.message_show("success", f"Session started: {session['id']}.", sys.stdout)
+					interface.message_show("success", MESSAGE_SESSION_STARTED.format(session["id"]), sys.stdout)
 				elif command == "/save":
 					session_persist()
-					interface.message_show("success", f"Session saved: {store.path_build(session['id'])}.", sys.stdout)
+					interface.message_show("success", MESSAGE_SESSION_SAVED.format(store.path_build(session["id"])), sys.stdout)
 				elif command == "/sessions":
 					list_sessions = store.sessions_list(session_key_find())[:20]
 					if not list_sessions:
-						print(f"No saved sessions in this {text_place} yet.")
+						print(MESSAGE_SESSIONS_NONE.format(text_place))
 					for entry_session in list_sessions:
 						print(f"{entry_session['id']}  {entry_session['updated']}  {entry_session['preview']}")
 				elif command == "/resume":
 					try:
 						id_session = text_rest or store.latest_find(session_key_find())
 						if not id_session:
-							raise SessionError(f"Session not found: no earlier session in this {text_place}.")
+							raise SessionError(ERROR_SESSION_MISSING.format(text_place))
 						session_persist()
 						session = store.session_load(id_session, session_key_find())
 						agent.messages = session["messages"]
 						agent.session_statistics = Statistics.dictionary_load(session.get("statistics", {}))
-						interface.message_show("success", f"Session resumed: {id_session}, {len(agent.messages)} messages.", sys.stdout)
+						interface.message_show("success", MESSAGE_SESSION_RESUMED.format(id_session, len(agent.messages)), sys.stdout)
 					except SessionError as error:
 						interface.message_show("error", str(error))
 				elif command == "/model":
@@ -1540,12 +1566,12 @@ def main(argv: list[str] | None = None) -> int:
 						agent.context.limit = module_ollama.context_resolve(configuration)
 						agent.context.calibration_reset()
 						if names_installed is None:
-							interface.message_show("warning", f"Model set unchecked: {configuration['model']}, the server did not answer. The next request shows whether it exists.")
+							interface.message_show("warning", WARNING_MODEL_UNCHECKED.format(configuration["model"]))
 						else:
-							interface.message_show("success", f"Model set: {configuration['model']}.", sys.stdout)
+							interface.message_show("success", MESSAGE_MODEL_SET.format(configuration["model"]), sys.stdout)
 					else:
-						text_installed = f"\nInstalled: {', '.join(names_installed) or 'none'}" if names_installed is not None else ""
-						print(f"Model: {configuration['model']}{text_installed}")
+						text_installed = "\n" + DETAIL_MODEL_INSTALLED.format(", ".join(names_installed) or DETAIL_INSTALLED_NONE) if names_installed is not None else ""
+						print(MESSAGE_MODEL_CURRENT.format(configuration["model"], text_installed))
 				elif command == "/unload":
 					if module_screen.screen_active():
 						header_print(session_key_find(), session["id"], interface.color, STATUS_UNLOAD_PROGRESS, False)
@@ -1559,26 +1585,26 @@ def main(argv: list[str] | None = None) -> int:
 
 						with agent.lock_measure:
 							agent.prompt_previous = 0
-						interface.message_show("success", f"Model unloaded: {configuration['model']}. The next request loads it again.", sys.stdout)
+						interface.message_show("success", MESSAGE_MODEL_UNLOADED.format(configuration["model"]), sys.stdout)
 					else:
-						interface.message_show("error", f"Model not unloaded: the server at {configuration['host']} did not confirm it.")
+						interface.message_show("error", ERROR_MODEL_UNLOAD.format(configuration["host"]))
 				elif command == "/memory" and not arguments.chat:
 					if text_rest:
 						memory_edit(text_rest, interface)
 					else:
 						directory_memory = module_configuration.memory_locate()
 						text_index, _ = module_memory.index_read(directory_memory, 0)
-						text_state = "on" if configuration["memory"] else "off"
-						print(f"Memory ({text_state}): {directory_memory}\n\n{text_index or '(empty: ADA saves topics as you correct it, or type /memory <topic>)'}")
+						text_state = LABEL_STATE_ON if configuration["memory"] else LABEL_STATE_OFF
+						print(MESSAGE_MEMORY_INDEX.format(text_state, directory_memory, text_index or DETAIL_MEMORY_EMPTY))
 				elif command == "/configuration":
-					print(f"Settings folder: {module_configuration.configuration_locate()}\nData folder: {module_configuration.data_locate()}\nInstructions: {system_source}")
+					print(MESSAGE_CONFIGURATION_LOCATIONS.format(module_configuration.configuration_locate(), module_configuration.data_locate(), system_source))
 
 					# show settings only, a blank line apart
 
 					print()
 					print(json.dumps({key: value for key, value in configuration.items() if key not in ("system", "context_auto", "output_set")}, indent=1))
 				else:
-					interface.message_show("error", f"Not a command: {command}. Type '/help' to see them all.")
+					interface.message_show("error", ERROR_COMMAND_UNKNOWN.format(command))
 				continue
 			request_run(line_input)
 		finally:

@@ -9,7 +9,13 @@ import shlex
 
 from . import jsonc as module_jsonc
 from .filesystem import Workspace, protected_check
-from .messages import detail_format
+from .messages import (ERROR_ARGV_INVALID, ERROR_EXECUTABLE_DENIED, ERROR_GIT_UNSUPPORTED, ERROR_MEMORY_UNSUPPORTED, ERROR_PATH_HOME,
+	ERROR_PATH_OUTSIDE, ERROR_PATH_PROTECTED_DENIED, ERROR_PERMISSIONS_ACTION, ERROR_PERMISSIONS_AUTONOMY, ERROR_PERMISSIONS_OBJECT,
+	ERROR_PERMISSIONS_UNREADABLE, ERROR_TOOL_UNKNOWN, MESSAGE_APPROVALS_HEADER, REASON_ARBITRARY, REASON_BUILTIN_CHECK, REASON_COPY_DENIED,
+	REASON_DISCARDS_CHANGES, REASON_DISCARDS_STASH, REASON_EMPTYING_DENIED, REASON_FILE_MODIFICATION, REASON_FIND_EXECUTES, REASON_GIT,
+	REASON_INTERPRETER, REASON_INTERPRETER_OVERWRITE, REASON_MEMORY_CHANGES, REASON_MEMORY_READS, REASON_MOVE_DENIED, REASON_NETWORK_ASK,
+	REASON_NETWORK_OFF, REASON_PROTECTED_CHANGE, REASON_PUSH_DENIED, REASON_READ_ONLY, REASON_REMOVAL_DENIED, REASON_REWRITES_FILES, REASON_TRASH,
+	REASON_VALIDATION, REASON_WEB, REASON_WRITABLE, detail_format)
 
 ALLOW, ASK, DENY = "allow", "ask", "deny"
 _ORDER = {ALLOW: 0, ASK: 1, DENY: 2}
@@ -124,7 +130,7 @@ def argv_destructive(argv) -> str | None:
 
 		# report the reason
 
-		return "it discards uncommitted changes"
+		return REASON_DISCARDS_CHANGES
 
 	# restore can discard work
 
@@ -132,7 +138,7 @@ def argv_destructive(argv) -> str | None:
 
 		# report the reason
 
-		return "it discards uncommitted changes"
+		return REASON_DISCARDS_CHANGES
 
 	# hard reset discards work
 
@@ -140,7 +146,7 @@ def argv_destructive(argv) -> str | None:
 
 		# report the reason
 
-		return "it discards uncommitted changes"
+		return REASON_DISCARDS_CHANGES
 
 	# dropping stashes loses work
 
@@ -148,7 +154,7 @@ def argv_destructive(argv) -> str | None:
 
 		# report the reason
 
-		return "it discards stashed changes"
+		return REASON_DISCARDS_STASH
 
 	# forced switch discards work
 
@@ -156,7 +162,7 @@ def argv_destructive(argv) -> str | None:
 
 		# report the reason
 
-		return "it discards uncommitted changes"
+		return REASON_DISCARDS_CHANGES
 
 	# anything else is fine
 
@@ -177,12 +183,12 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 		with open(path_permissions, encoding="utf-8") as handle:
 			loaded = module_jsonc.text_parse(handle.read())
 		if not isinstance(loaded, dict):
-			raise ValueError("it must hold a JSON object")
+			raise ValueError(ERROR_PERMISSIONS_OBJECT)
 		permissions.update(loaded)
 	except FileNotFoundError:
 		pass
 	except (OSError, ValueError) as error:
-		raise PermissionsError(f"Permissions unreadable: {path_permissions}, {detail_format(error)}.")
+		raise PermissionsError(ERROR_PERMISSIONS_UNREADABLE.format(path_permissions, detail_format(error)))
 
 	# project rules can only tighten
 
@@ -198,20 +204,12 @@ def permissions_load(directory_configuration: str, workspace_root: str | None = 
 			pass
 	for rule in permissions["rules"]:
 		if rule.get("action") not in _ORDER:
-			raise PermissionsError("Permissions invalid: unknown action in rule. Use 'allow', 'ask' or 'deny'.")
+			raise PermissionsError(ERROR_PERMISSIONS_ACTION)
 	if permissions.get("autonomy") not in ("guided", "strict"):
-		raise PermissionsError("Permissions invalid: 'autonomy' must be 'guided' or 'strict'.")
+		raise PermissionsError(ERROR_PERMISSIONS_AUTONOMY)
 	return permissions
 
 # approvals kept between sessions
-
-APPROVALS_HEADER = (
-	"// ADA approvals: written by ADA each time you answer \"always\"\n"
-	"// \"calls\" count in every directory, \"workspaces\" only in the directory they name.\n"
-	"// The approvals setting in configuration.json picks the list that is read: general or directory.\n"
-	"// Delete a line to be asked again; ADA rewrites this file and keeps these lines.\n"
-	"\n"
-)
 
 def approvals_read(path: str) -> dict:
 
@@ -271,7 +269,7 @@ class Policy:
 		os.makedirs(os.path.dirname(self.path_approvals), exist_ok=True)
 		path_temporary = f"{self.path_approvals}.{os.getpid()}.tmp"
 		with open(path_temporary, "w", encoding="utf-8") as handle:
-			handle.write(APPROVALS_HEADER + json.dumps(approvals, indent="\t", ensure_ascii=False) + "\n")
+			handle.write(MESSAGE_APPROVALS_HEADER + json.dumps(approvals, indent="\t", ensure_ascii=False) + "\n")
 		os.replace(path_temporary, self.path_approvals)
 
 	# -- helpers ------------------------------------------------------------
@@ -334,10 +332,10 @@ class Policy:
 		# use to check argv for hard denies
 
 		if not argv or not all(isinstance(argument, str) for argument in argv):
-			return DENY, "argv must be a non-empty list of strings"
+			return DENY, ERROR_ARGV_INVALID
 		executable = os.path.basename(argv[0])
 		if executable in DENIED_EXECUTABLES:
-			return DENY, f"'{executable}' is not permitted (privilege escalation / network)"
+			return DENY, ERROR_EXECUTABLE_DENIED.format(executable)
 
 		# find the git subcommand
 
@@ -349,7 +347,7 @@ class Policy:
 
 			# report the denial
 
-			return DENY, "git push is denied"
+			return DENY, REASON_PUSH_DENIED
 
 		# git deletes by subcommand
 
@@ -367,9 +365,9 @@ class Policy:
 
 			# point to the trash tool
 
-			return DENY, "removal is denied; use the trash tool"
+			return DENY, REASON_REMOVAL_DENIED
 		if executable in ("mv", "cp", "install", "ln") and "/dev/null" in argv[1:]:
-			return DENY, "removal is denied; use the trash tool"
+			return DENY, REASON_REMOVAL_DENIED
 
 		# emptying files counts as removal
 
@@ -377,7 +375,7 @@ class Policy:
 
 			# point to edit or trash
 
-			return DENY, "emptying or overwriting files is denied; use the edit or trash tool"
+			return DENY, REASON_EMPTYING_DENIED
 
 		# targets outside the workspace
 
@@ -397,17 +395,17 @@ class Policy:
 
 					# refuse the move
 
-					return DENY, "moving files out of the workspace loses them; use the trash tool"
+					return DENY, REASON_MOVE_DENIED
 
 				# refuse the copy
 
-				return DENY, "copies outside the workspace are lost when the command ends; copy inside it"
+				return DENY, REASON_COPY_DENIED
 
 		# interpreters are read for removals
 
 		if executable in INTERPRETERS or executable == "find":
 			if any(os.path.basename(argument) in DELETING_EXECUTABLES for argument in argv[1:]) or any(PATTERN_DELETING.search(argument) for argument in argv[1:]):
-				return DENY, "removal is denied; use the trash tool"
+				return DENY, REASON_REMOVAL_DENIED
 		for token in argv[1:]:
 			text_refusal = self._token_path_check(token)
 			if text_refusal:
@@ -418,10 +416,10 @@ class Policy:
 		if executable in INTERPRETERS and "-c" in argv[1:-1]:
 			command = argv[argv.index("-c") + 1]
 			if PATTERN_PUSH.search(command):
-				return DENY, "git push is denied"
+				return DENY, REASON_PUSH_DENIED
 			for word in command_words(command):
 				if os.path.basename(word) in DENIED_EXECUTABLES:
-					return DENY, f"'{os.path.basename(word)}' is not permitted (privilege escalation / network)"
+					return DENY, ERROR_EXECUTABLE_DENIED.format(os.path.basename(word))
 				text_refusal = self._token_path_check(word)
 				if text_refusal:
 					return DENY, text_refusal
@@ -433,8 +431,8 @@ class Policy:
 
 				# ask about overwrites
 
-				return ASK, "it runs a command interpreter and may overwrite files"
-			return ASK, "it runs a command interpreter"
+				return ASK, REASON_INTERPRETER_OVERWRITE
+			return ASK, REASON_INTERPRETER
 
 		# in place rewrites ask
 
@@ -442,9 +440,9 @@ class Policy:
 
 			# ask about rewrites
 
-			return ASK, "it rewrites files in place"
+			return ASK, REASON_REWRITES_FILES
 		if executable in ("find",) and any(argument in ("-exec", "-execdir", "-ok", "-okdir") for argument in argv):
-			return ASK, "find can execute commands"
+			return ASK, REASON_FIND_EXECUTES
 		return None
 
 	@staticmethod
@@ -507,7 +505,7 @@ class Policy:
 			if not (piece.startswith(("/", "~", ".")) or "/" in piece):
 				continue
 			if piece.startswith("~"):
-				return f"home-directory path denied: {piece}"
+				return ERROR_PATH_HOME.format(piece)
 			path_full = os.path.normpath(piece if os.path.isabs(piece) else os.path.join(self.workspace.root, piece))
 			path_real = os.path.realpath(path_full)
 			if not Workspace.inside_check(path_real, self.workspace.root):
@@ -519,9 +517,9 @@ class Policy:
 					prefixes = tuple(prefix for prefix in prefixes if prefix != "/tmp")
 				if path_real.startswith(prefixes):
 					continue
-				return f"path outside workspace denied: {piece}"
+				return ERROR_PATH_OUTSIDE.format(piece)
 			if protected_check(self.workspace.path_relativize(path_real)) or protected_check(self.workspace.path_relativize(path_full)):
-				return f"protected path denied: {piece}"
+				return ERROR_PATH_PROTECTED_DENIED.format(piece)
 		return None
 
 	# -- main entry ---------------------------------------------------------
@@ -537,8 +535,8 @@ class Policy:
 			if action == DENY:
 				return action, reason
 			if self._action_default_find("network") == DENY:
-				return DENY, "network access is turned off in permissions.json"
-			return ASK, "network access: the command can reach the internet and services on this machine"
+				return DENY, REASON_NETWORK_OFF
+			return ASK, REASON_NETWORK_ASK
 		if tool in ("shell", "verify"):
 			argv = arguments.get("argv")
 			if tool == "shell":
@@ -557,33 +555,33 @@ class Policy:
 					# writable commands ask
 
 					actions_matched = [action_matched for action_matched in self._rules_match(tool, argv, None) if action_matched != ALLOW]
-					return self._actions_combine(action_base, actions_matched), "writable workspace requested"
-				return self._actions_combine(action_base, self._rules_match(tool, argv, None)), "arbitrary command"
+					return self._actions_combine(action_base, actions_matched), REASON_WRITABLE
+				return self._actions_combine(action_base, self._rules_match(tool, argv, None)), REASON_ARBITRARY
 			if arguments.get("internal"):
-				return ALLOW, "built-in read-only check"
+				return ALLOW, REASON_BUILTIN_CHECK
 			category = "verify.write" if arguments.get("write") else "verify"
 			actions_matched = self._rules_match(tool, argv, None)
 			if category == "verify.write":
 				actions_matched = [action_matched for action_matched in actions_matched if action_matched != ALLOW]
-			return self._actions_combine(self._action_default_find(category), actions_matched), "configured validation command"
+			return self._actions_combine(self._action_default_find(category), actions_matched), REASON_VALIDATION
 		if tool == "git":
 			operation = arguments.get("operation")
 			if operation == "push":
-				return DENY, "git push is denied"
+				return DENY, REASON_PUSH_DENIED
 			category = f"git.{operation}"
 			if category not in BUILTIN_DEFAULTS:
-				return DENY, f"unsupported git operation: {operation}"
+				return DENY, ERROR_GIT_UNSUPPORTED.format(operation)
 			actions_matched = self._rules_match("git", None, None)
 			if category == "git.commit":
 				# commits always ask
 
 				actions_matched = [action_matched for action_matched in actions_matched if action_matched != ALLOW]
-			return self._actions_combine(self._action_default_find(category), actions_matched), "git"
+			return self._actions_combine(self._action_default_find(category), actions_matched), REASON_GIT
 		if tool == "memory":
 			category = f"memory.{arguments.get('operation')}"
 			if category not in BUILTIN_DEFAULTS:
-				return DENY, f"unsupported memory operation: {arguments.get('operation')}"
-			reason = "changes your memory" if category in ("memory.save", "memory.forget") else "reads your memory"
+				return DENY, ERROR_MEMORY_UNSUPPORTED.format(arguments.get("operation"))
+			reason = REASON_MEMORY_CHANGES if category in ("memory.save", "memory.forget") else REASON_MEMORY_READS
 			return self._actions_combine(self._action_default_find(category), self._rules_match("memory", None, None)), reason
 		if tool == "trash":
 			paths = arguments.get("paths")
@@ -603,9 +601,9 @@ class Policy:
 
 					# report the refusal
 
-					return DENY, f"{refusal}; change it yourself outside ADA"
+					return DENY, REASON_PROTECTED_CHANGE.format(refusal)
 			actions_matched = [action_matched for path_item in paths if isinstance(path_item, str) for action_matched in self._rules_match(tool, None, path_item)]
-			return self._actions_combine(self._action_default_find(tool), actions_matched), "moves files to the trash"
+			return self._actions_combine(self._action_default_find(tool), actions_matched), REASON_TRASH
 		if tool in ("write", "edit"):
 			path = arguments.get("path") or ""
 
@@ -619,17 +617,17 @@ class Policy:
 
 				# report the refusal
 
-				return DENY, f"{refusal}; change it yourself outside ADA"
+				return DENY, REASON_PROTECTED_CHANGE.format(refusal)
 			path_relative = path
 			try:
 				path_relative = self.workspace.path_relativize(self.workspace.path_resolve(path, must_exist=(tool == "edit")))
 			except Exception:
 				pass
 			actions_matched = self._rules_match(tool, None, path_relative)
-			return self._actions_combine(self._action_default_find(tool), actions_matched), "file modification"
+			return self._actions_combine(self._action_default_find(tool), actions_matched), REASON_FILE_MODIFICATION
 		if tool in ("fetch", "search"):
-			return self._actions_combine(self._action_default_find(tool), self._rules_match(tool, None, None)), "reads the web"
+			return self._actions_combine(self._action_default_find(tool), self._rules_match(tool, None, None)), REASON_WEB
 		if tool in BUILTIN_DEFAULTS:
 			path = arguments.get("path") or ""
-			return self._actions_combine(self._action_default_find(tool), self._rules_match(tool, None, path)), "read-only"
-		return DENY, f"unknown tool: {tool}"
+			return self._actions_combine(self._action_default_find(tool), self._rules_match(tool, None, path)), REASON_READ_ONLY
+		return DENY, ERROR_TOOL_UNKNOWN.format(tool)

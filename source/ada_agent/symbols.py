@@ -14,7 +14,14 @@ import warnings
 from typing import Callable
 
 from .filesystem import PathError, Workspace, file_open
+from .messages import (DETAIL_SYMBOL_SOME, MESSAGE_REPOSITORY_MAP, RESULT_MAP_INCOMPLETE, RESULT_SYMBOL_INCOMPLETE, RESULT_SYMBOL_MORE, RESULT_SYMBOL_MORE_FILES,
+	RESULT_SYMBOL_NONE)
 from .project import MANIFEST_NAMES, MANIFEST_SUFFIXES
+
+# function keywords in signatures
+
+SYNTAX_ASYNC_DEF = "async def"
+SYNTAX_DEF = "def"
 
 CACHE_VERSION = 2
 
@@ -165,7 +172,7 @@ def _python_symbols(text: str) -> list[list] | None:
 
 			elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
 				kind = "method" if parent and any(symbol[0] == parent.rsplit(".", 1)[-1] and symbol[1] == "class" for symbol in symbols) else "function"
-				prefix = "async def" if isinstance(child, ast.AsyncFunctionDef) else "def"
+				prefix = SYNTAX_ASYNC_DEF if isinstance(child, ast.AsyncFunctionDef) else SYNTAX_DEF
 				symbols.append([child.name, kind, child.lineno, getattr(child, "end_lineno", 0) or 0, parent, f"{prefix} {child.name}({_unparse(child.args)})"])
 				node_visit(child, child.name if not parent else f"{parent}.{child.name}")
 
@@ -504,7 +511,7 @@ class SymbolIndex:
 
 		if self.is_complete:
 			return ""
-		return f"\n[index incomplete: {self.count_pending or 'some'} files not read yet in the time limit; call again to continue]"
+		return RESULT_SYMBOL_INCOMPLETE.format(self.count_pending or DETAIL_SYMBOL_SOME)
 
 	# -- queries ------------------------------------------------------------
 
@@ -577,8 +584,8 @@ class SymbolIndex:
 			span = f"{symbol[2]}-{symbol[3]}" if symbol[3] and symbol[3] != symbol[2] else str(symbol[2])
 			lines.append("\t" * depth + f"{span} {symbol[1]} {symbol[5]}")
 		if len(entry[2]) > limit:
-			lines.append(f"[{len(entry[2]) - limit} more symbols]")
-		return "\n".join(lines) or "(no symbols found)"
+			lines.append(RESULT_SYMBOL_MORE.format(len(entry[2]) - limit))
+		return "\n".join(lines) or RESULT_SYMBOL_NONE
 
 	def map_render(self, characters: int, prefix: str = "", paths_entry: list[str] | None = None) -> str:
 
@@ -641,7 +648,7 @@ class SymbolIndex:
 			more = f", +{len(symbols_top) - 8}" if len(symbols_top) > 8 else ""
 			line = f"{path_relative}: {', '.join(labels)}{more}"
 			if count_used + len(line) + 1 > characters:
-				lines.append(f"[{len(paths_ranked) - index_path} more files; symbol operation map with path narrows]")
+				lines.append(RESULT_SYMBOL_MORE_FILES.format(len(paths_ranked) - index_path))
 				break
 			lines.append(line)
 			count_used += len(line) + 1
@@ -693,5 +700,4 @@ def map_build(workspace: Workspace, directory_data: str | None, characters: int,
 	text_map = index.map_render(characters, paths_entry=paths_entry)
 	if not text_map:
 		return ""
-	return ("Repository map, most used files first (the symbol tool finds definitions, references and outlines):\n" + text_map
-			+ ("\n[map incomplete: the index is still being built]" if not index.is_complete else ""))
+	return MESSAGE_REPOSITORY_MAP.format(text_map, RESULT_MAP_INCOMPLETE if not index.is_complete else "")

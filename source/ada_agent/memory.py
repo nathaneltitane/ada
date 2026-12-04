@@ -6,6 +6,10 @@ import os
 import re
 import subprocess
 import time
+from .messages import (DETAIL_CUT, DETAIL_EMPTY, DETAIL_SOURCE_MAP, DETAIL_SOURCE_MEMORY, DETAIL_TOPICS_NONE, ERROR_MEMORY_CONTENT, ERROR_MEMORY_DESCRIPTION,
+	ERROR_MEMORY_KIND, ERROR_MEMORY_LENGTH, ERROR_MEMORY_MISSING, ERROR_MEMORY_MISSING_LIST, ERROR_MEMORY_NAME, ERROR_MEMORY_NO_GIO, ERROR_MEMORY_TRASH,
+	MESSAGE_INSTRUCTIONS_CUT, MESSAGE_INSTRUCTIONS_PROJECT, MESSAGE_MEMORY_HINT, MESSAGE_MEMORY_INDEX_CUT, MESSAGE_MEMORY_INDEX_MODEL, RESULT_MEMORY_SAVED,
+	PROMPT_MEMORY_RULES, RESULT_MEMORY_TRASHED, RESULT_MEMORY_UPDATED)
 
 
 NAME_INDEX = "MEMORY.md"
@@ -42,7 +46,7 @@ def name_check(name) -> str:
 	# use to check a topic name
 
 	if not isinstance(name, str) or not PATTERN_NAME.fullmatch(name):
-		raise MemoryTopicError("name must be lowercase letters, digits and hyphens, such as code-style")
+		raise MemoryTopicError(ERROR_MEMORY_NAME)
 	return name
 
 def topic_parse(text: str) -> tuple[dict, str]:
@@ -159,8 +163,8 @@ def topic_read(directory: str, name: str) -> str:
 
 	path = os.path.join(directory, name_check(name) + ".md")
 	if not os.path.isfile(path):
-		names = ", ".join(topic["name"] for topic in topics_list(directory)) or "none yet"
-		raise MemoryTopicError(f"no topic named {name}; topics: {names}")
+		names = ", ".join(topic["name"] for topic in topics_list(directory)) or DETAIL_TOPICS_NONE
+		raise MemoryTopicError(ERROR_MEMORY_MISSING_LIST.format(name, names))
 	return _file_read(path)
 
 def topic_save(directory: str, name: str, description: str, kind: str, body: str, keywords: str = "") -> str:
@@ -171,20 +175,20 @@ def topic_save(directory: str, name: str, description: str, kind: str, body: str
 	description = " ".join(str(description or "").split())
 	keywords = " ".join(str(keywords or "").split())
 	if not description:
-		raise MemoryTopicError("description required: one line saying what the topic covers")
+		raise MemoryTopicError(ERROR_MEMORY_DESCRIPTION)
 	if kind not in KINDS:
-		raise MemoryTopicError("kind must be " + ", ".join(KINDS))
+		raise MemoryTopicError(ERROR_MEMORY_KIND.format(", ".join(KINDS)))
 	if not isinstance(body, str) or not body.strip():
-		raise MemoryTopicError("content required")
+		raise MemoryTopicError(ERROR_MEMORY_CONTENT)
 	text = topic_format(name, description, kind, keywords, body)
 	if len(text) > LENGTH_TOPIC:
-		raise MemoryTopicError(f"topic over {LENGTH_TOPIC} characters; split it into two topics")
+		raise MemoryTopicError(ERROR_MEMORY_LENGTH.format(LENGTH_TOPIC))
 	path = os.path.join(directory, name + ".md")
 	is_new = not os.path.exists(path)
 	os.makedirs(directory, exist_ok=True)
 	_file_write(path, text)
 	index_line_set(directory, name, index_line_build(name, description))
-	return ("saved new topic " if is_new else "updated topic ") + name
+	return (RESULT_MEMORY_SAVED if is_new else RESULT_MEMORY_UPDATED).format(name)
 
 def index_sync(directory: str, name: str) -> None:
 
@@ -199,15 +203,15 @@ def topic_forget(directory: str, name: str) -> str:
 
 	path = os.path.join(directory, name_check(name) + ".md")
 	if not os.path.isfile(path):
-		raise MemoryTopicError(f"no topic named {name}")
+		raise MemoryTopicError(ERROR_MEMORY_MISSING.format(name))
 	try:
 		result = subprocess.run(["gio", "trash", "--", path], capture_output=True, text=True, timeout=60)
 	except FileNotFoundError:
-		raise MemoryTopicError("gio is not installed, so the topic cannot be trashed")
+		raise MemoryTopicError(ERROR_MEMORY_NO_GIO)
 	if result.returncode != 0:
-		raise MemoryTopicError("trash failed: " + (result.stderr or result.stdout).strip()[:300])
+		raise MemoryTopicError(ERROR_MEMORY_TRASH.format((result.stderr or result.stdout).strip()[:300]))
 	index_line_set(directory, name, None)
-	return f"trashed topic {name}"
+	return RESULT_MEMORY_TRASHED.format(name)
 
 def words_split(text: str) -> set[str]:
 
@@ -246,7 +250,7 @@ def hint_build(directory: str, text: str) -> str:
 	names = topics_match(directory, text, score_minimum=SCORE_HINT)
 	if not names:
 		return ""
-	return f"\n\n(Memory topics that may apply: {', '.join(names)}. If this message asks for work, read them with the memory tool first.)"
+	return "\n\n" + MESSAGE_MEMORY_HINT.format(", ".join(names))
 
 # instructions file read when the configured one is missing
 
@@ -317,11 +321,6 @@ def project_files_nested(root: str, path_target: str, name: str, limit: int, pat
 
 	return found[::-1]
 
-INSTRUCTIONS_MEMORY = (
-	"Memory topics hold the user's own rules: read one before work it touches. "
-	"When the user corrects you or states a lasting rule, save it, updating an existing topic over adding one."
-)
-
 def instructions_build(system: str, configuration: dict, directory_memory: str | None) -> tuple[str, list[str]]:
 
 	# use to join the base prompt parts, the same in every folder; the workspace line and project context come after the tools
@@ -330,9 +329,9 @@ def instructions_build(system: str, configuration: dict, directory_memory: str |
 	sources = []
 	if configuration.get("memory") and directory_memory:
 		text_index, is_cut_index = index_read(directory_memory, configuration.get("memory_index_characters", 0))
-		parts.append(INSTRUCTIONS_MEMORY)
-		parts.append("Memory index:\n" + (text_index or "(empty)") + ("\n[index cut at the memory_index_characters limit]" if is_cut_index else ""))
-		sources.append(f"memory {os.path.join(directory_memory, NAME_INDEX)}" + (" (cut)" if is_cut_index else ""))
+		parts.append(PROMPT_MEMORY_RULES)
+		parts.append(MESSAGE_MEMORY_INDEX_MODEL.format(text_index or DETAIL_EMPTY) + ("\n" + MESSAGE_MEMORY_INDEX_CUT if is_cut_index else ""))
+		sources.append(DETAIL_SOURCE_MEMORY.format(os.path.join(directory_memory, NAME_INDEX)) + (DETAIL_CUT if is_cut_index else ""))
 	return "\n\n".join(parts), sources
 
 def workspace_context_build(root: str, configuration: dict, text_map: str = "") -> tuple[str, list[str]]:
@@ -342,9 +341,9 @@ def workspace_context_build(root: str, configuration: dict, text_map: str = "") 
 	parts, sources = [], []
 	text, path, is_cut_project = project_file_read(root, configuration.get("project_file", ""), configuration.get("project_file_characters", 0))
 	if text:
-		parts.append(f"Project instructions from the user's {os.path.basename(path)}:\n{text}" + ("\n[cut at the project_file_characters limit]" if is_cut_project else ""))
-		sources.append(os.path.basename(path) + (" (cut)" if is_cut_project else ""))
+		parts.append(MESSAGE_INSTRUCTIONS_PROJECT.format(os.path.basename(path), text) + ("\n" + MESSAGE_INSTRUCTIONS_CUT if is_cut_project else ""))
+		sources.append(os.path.basename(path) + (DETAIL_CUT if is_cut_project else ""))
 	if text_map:
 		parts.append(text_map)
-		sources.append(f"repository map ({len(text_map)} characters)")
+		sources.append(DETAIL_SOURCE_MAP.format(len(text_map)))
 	return "\n\n".join(parts), sources

@@ -5,11 +5,18 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, asdict, field
 
+from .messages import (DETAIL_ESTIMATED, DETAIL_MEASURED, DETAIL_NOT_MEASURED, DETAIL_UNAVAILABLE, DETAIL_UTILIZATION, LABEL_STATISTIC_APPROVAL, LABEL_STATISTIC_BYTES,
+	LABEL_STATISTIC_CACHED, LABEL_STATISTIC_CONTEXT, LABEL_STATISTIC_ELAPSED, LABEL_STATISTIC_EVALUATION, LABEL_STATISTIC_GENERATED,
+	LABEL_STATISTIC_GENERATION, LABEL_STATISTIC_GENERATION_RATE, LABEL_STATISTIC_INFERENCE, LABEL_STATISTIC_LOADING, LABEL_STATISTIC_PASSES,
+	LABEL_STATISTIC_PROMPT_PROCESSED, LABEL_STATISTIC_PROMPT_SENT, LABEL_STATISTIC_PRUNING, LABEL_STATISTIC_READING_RATE, LABEL_STATISTIC_TOOL_CALLS,
+	LABEL_STATISTIC_TOOL_EXECUTION, LABEL_STATISTIC_TRUNCATED, LABEL_STATISTIC_UTILIZATION, LABEL_STATISTIC_WAITING, UNIT_SECONDS_PRECISE,
+	UNIT_TOKENS_RATE)
+
 SECONDS_PER_NANOSECOND = 1e-9
 
 # rows filled by tools only
 
-ROWS_TOOLS = ("Tool calls", "Tool execution", "Approval waiting", "Truncated tool responses")
+ROWS_TOOLS = (LABEL_STATISTIC_TOOL_CALLS, LABEL_STATISTIC_TOOL_EXECUTION, LABEL_STATISTIC_APPROVAL, LABEL_STATISTIC_TRUNCATED)
 
 # turn statistics
 
@@ -115,36 +122,36 @@ class Statistics:
 
 		# use to describe the statistics
 
-		text_cached = "unavailable" if self.cached_tokens is None else str(self.cached_tokens)
+		text_cached = DETAIL_UNAVAILABLE if self.cached_tokens is None else str(self.cached_tokens)
 		count_processed = self.prompt_tokens - (self.cached_tokens or 0)
 		rate_prompt = count_processed / self.prompt_evaluation_seconds if self.prompt_evaluation_seconds > 0 else None
 		rate_generation = self.rate_compute()
 		rate_bytes = self.bytes_compute()
 		percent_utilization = 100.0 * self.latest_context_tokens / context_limit if context_limit else 0.0
-		text_kind = "estimated" if self.context_estimated else "measured"
+		text_kind = DETAIL_ESTIMATED if self.context_estimated else DETAIL_MEASURED
 		seconds_inference = self.load_seconds + self.prompt_evaluation_seconds + self.generation_seconds
 		rows_summary = [
-			("Inference passes", self.passes),
-			("Tool calls", self.tool_calls),
-			("Prompt tokens sent (sum over passes)", self.prompt_tokens),
-			("Cached tokens (estimated)", text_cached),
-			("Prompt tokens processed", count_processed),
-			(f"Latest context tokens ({text_kind})", self.latest_context_tokens),
-			("Context utilization", f"{percent_utilization:.1f}% of {context_limit}"),
-			("Generated tokens", self.generated_tokens),
-			("Model loading", f"{self.load_seconds:.2f} seconds"),
-			("Prompt evaluation", f"{self.prompt_evaluation_seconds:.2f} seconds"),
-			("Generation", f"{self.generation_seconds:.2f} seconds"),
-			("Inference total", f"{seconds_inference:.2f} seconds"),
-			("Tool execution", f"{self.tool_seconds:.2f} seconds"),
-			("Approval waiting", f"{self.approval_seconds:.2f} seconds"),
-			("Waiting for the model", f"{self.waiting_compute():.2f} seconds"),
-			("Total elapsed", f"{self.elapsed_seconds:.2f} seconds"),
-			("Reading rate", "not measured" if rate_prompt is None else f"{rate_prompt:.1f} tokens/s"),
-			("Generation rate", "not measured" if rate_generation is None else f"{rate_generation:.1f} tokens/s"),
-			("Bytes per token", "not measured" if rate_bytes is None else f"{rate_bytes:.1f}"),
-			("Truncated tool responses", self.truncated_results),
-			("Context pruning events", self.prune_events),
+			(LABEL_STATISTIC_PASSES, self.passes),
+			(LABEL_STATISTIC_TOOL_CALLS, self.tool_calls),
+			(LABEL_STATISTIC_PROMPT_SENT, self.prompt_tokens),
+			(LABEL_STATISTIC_CACHED, text_cached),
+			(LABEL_STATISTIC_PROMPT_PROCESSED, count_processed),
+			(LABEL_STATISTIC_CONTEXT.format(text_kind), self.latest_context_tokens),
+			(LABEL_STATISTIC_UTILIZATION, DETAIL_UTILIZATION.format(percent_utilization, context_limit)),
+			(LABEL_STATISTIC_GENERATED, self.generated_tokens),
+			(LABEL_STATISTIC_LOADING, UNIT_SECONDS_PRECISE.format(self.load_seconds)),
+			(LABEL_STATISTIC_EVALUATION, UNIT_SECONDS_PRECISE.format(self.prompt_evaluation_seconds)),
+			(LABEL_STATISTIC_GENERATION, UNIT_SECONDS_PRECISE.format(self.generation_seconds)),
+			(LABEL_STATISTIC_INFERENCE, UNIT_SECONDS_PRECISE.format(seconds_inference)),
+			(LABEL_STATISTIC_TOOL_EXECUTION, UNIT_SECONDS_PRECISE.format(self.tool_seconds)),
+			(LABEL_STATISTIC_APPROVAL, UNIT_SECONDS_PRECISE.format(self.approval_seconds)),
+			(LABEL_STATISTIC_WAITING, UNIT_SECONDS_PRECISE.format(self.waiting_compute())),
+			(LABEL_STATISTIC_ELAPSED, UNIT_SECONDS_PRECISE.format(self.elapsed_seconds)),
+			(LABEL_STATISTIC_READING_RATE, DETAIL_NOT_MEASURED if rate_prompt is None else UNIT_TOKENS_RATE.format(rate_prompt)),
+			(LABEL_STATISTIC_GENERATION_RATE, DETAIL_NOT_MEASURED if rate_generation is None else UNIT_TOKENS_RATE.format(rate_generation)),
+			(LABEL_STATISTIC_BYTES, DETAIL_NOT_MEASURED if rate_bytes is None else f"{rate_bytes:.1f}"),
+			(LABEL_STATISTIC_TRUNCATED, self.truncated_results),
+			(LABEL_STATISTIC_PRUNING, self.prune_events),
 		]
 		if not is_tools:
 			rows_summary = [row_summary for row_summary in rows_summary if row_summary[0] not in ROWS_TOOLS]

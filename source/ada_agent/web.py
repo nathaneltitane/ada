@@ -12,6 +12,8 @@ import urllib.request
 from html.parser import HTMLParser
 
 from . import __version__
+from .messages import (DETAIL_WEB_BARE_NAME, DETAIL_WEB_RANGE, ERROR_WEB_HOST_UNKNOWN, ERROR_WEB_NOT_TEXT, ERROR_WEB_NO_HOST, ERROR_WEB_PRIVATE, ERROR_WEB_SCHEME,
+	ERROR_WEB_STATUS, ERROR_WEB_TIMEOUT, ERROR_WEB_UNREACHABLE, MESSAGE_WEB_MORE, RESULT_SEARCH_NO_LINKS, RESULT_WEB_EMPTY)
 
 # largest page read
 
@@ -43,20 +45,20 @@ def address_check(url: str) -> None:
 
 	parsed = urllib.parse.urlparse(url)
 	if parsed.scheme not in ("http", "https"):
-		raise WebError(f"only http and https addresses are fetched, not {parsed.scheme or 'a bare name'}")
+		raise WebError(ERROR_WEB_SCHEME.format(parsed.scheme or DETAIL_WEB_BARE_NAME))
 	if not parsed.hostname:
-		raise WebError("the address has no host")
+		raise WebError(ERROR_WEB_NO_HOST)
 	try:
 		addresses = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
 	except socket.gaierror as error:
-		raise WebError(f"host not found: {parsed.hostname} ({error.strerror})")
+		raise WebError(ERROR_WEB_HOST_UNKNOWN.format(parsed.hostname, error.strerror))
 
 	# every resolved address must be public
 
 	for entry in addresses:
 		address = ipaddress.ip_address(entry[4][0].split("%")[0])
 		if not address.is_global or address.is_multicast:
-			raise WebError(f"{parsed.hostname} points to a local or private address ({address}); only public sites are fetched")
+			raise WebError(ERROR_WEB_PRIVATE.format(parsed.hostname, address))
 
 # redirects checked hop by hop
 
@@ -84,21 +86,21 @@ def page_get(url: str) -> tuple[str, str, str]:
 			charset = response.headers.get_content_charset() or "utf-8"
 			url_final = response.geturl()
 	except urllib.error.HTTPError as error:
-		raise WebError(f"the site answered {error.code} {error.reason}")
+		raise WebError(ERROR_WEB_STATUS.format(error.code, error.reason))
 	except urllib.error.URLError as error:
 		reason = error.reason
 		if isinstance(reason, WebError):
 			raise reason
-		raise WebError(f"the site could not be reached: {reason}")
+		raise WebError(ERROR_WEB_UNREACHABLE.format(reason))
 	except (TimeoutError, socket.timeout):
-		raise WebError(f"no answer within {SECONDS_TIMEOUT} seconds")
+		raise WebError(ERROR_WEB_TIMEOUT.format(SECONDS_TIMEOUT))
 	if len(bytes_body) > BYTES_PAGE:
 		bytes_body = bytes_body[:BYTES_PAGE]
 
 	# only text is returned
 
 	if not (type_content.startswith("text/") or type_content in ("application/json", "application/xml", "application/xhtml+xml")):
-		raise WebError(f"the page is {type_content}, not text")
+		raise WebError(ERROR_WEB_NOT_TEXT.format(type_content))
 	try:
 		text = bytes_body.decode(charset, "replace")
 	except LookupError:
@@ -179,9 +181,9 @@ def page_fetch(url: str, start: int = 0) -> str:
 	count_total = len(text)
 	start = max(0, min(start, count_total))
 	part = text[start:start + CHARACTERS_PAGE]
-	header = f"{url_final}" + (f" | {title}" if title else "") + f" [{type_content}, characters {start}-{start + len(part)} of {count_total}]"
-	footer = f"\n[more available, continue with start={start + len(part)}]" if start + len(part) < count_total else ""
-	return header + "\n\n" + (part or "(no text)") + footer
+	header = f"{url_final}" + (f" | {title}" if title else "") + DETAIL_WEB_RANGE.format(type_content, start, start + len(part), count_total)
+	footer = "\n" + MESSAGE_WEB_MORE.format(start + len(part)) if start + len(part) < count_total else ""
+	return header + "\n\n" + (part or RESULT_WEB_EMPTY) + footer
 
 # search result links
 
@@ -248,7 +250,7 @@ def web_search(url_template: str, query: str, count: int) -> str:
 
 	if not results:
 		text_plain, _ = html_text(text) if "html" in type_content else (text, "")
-		return f"no result links read from {urllib.parse.urlparse(url).hostname}; page text follows\n\n{text_plain[:4000]}"
+		return RESULT_SEARCH_NO_LINKS.format(urllib.parse.urlparse(url).hostname, text_plain[:4000])
 	lines = []
 	for number, result in enumerate(results, 1):
 		lines.append(f"{number}. {' '.join(result['title'].split())}\n   {result['url']}" + (f"\n   {' '.join(result['snippet'].split())[:300]}" if result["snippet"].strip() else ""))

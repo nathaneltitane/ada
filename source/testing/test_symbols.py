@@ -2,6 +2,7 @@ import os, time, unittest
 from unittest import mock
 
 from helpers import Environment
+from ada_agent import messages as module_messages
 from ada_agent import sandbox as module_sandbox
 from ada_agent import symbols as module_symbols
 from ada_agent.filesystem import IgnoreRules, glob_match
@@ -254,7 +255,7 @@ class SymbolIndexTests(unittest.TestCase):
 		# the instructions name the tool
 
 		from ada_agent import configuration as module_configuration
-		self.assertIn("with symbol before grep", module_configuration.BUILTIN_SYSTEM)
+		self.assertIn("with symbol before grep", module_messages.PROMPT_SYSTEM_BUILTIN)
 
 	def test_cache_reuse_and_refresh(self):
 

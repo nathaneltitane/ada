@@ -13,6 +13,8 @@ import unicodedata
 from contextlib import contextmanager
 from typing import Callable
 
+from .messages import ERROR_PAGER_FAILED, ERROR_PAGER_MISSING, MESSAGE_PAGER_NOT_NEEDED
+
 # names shared with the wrapper
 
 NAME_ROW_SESSION = "ADA_ROW_SESSION"
@@ -413,10 +415,10 @@ def pager_show() -> str:
 	# use to page through the record, returns the reason when it cannot
 
 	if not screen_active():
-		return "No pager needed: the conversation is in the terminal's own history. Scroll back with Shift+Page Up."
+		return MESSAGE_PAGER_NOT_NEEDED
 	path_pager = shutil.which(COMMAND_PAGER)
 	if not path_pager:
-		return f"No pager found: {COMMAND_PAGER} is not installed. Install it to read back."
+		return ERROR_PAGER_MISSING.format(COMMAND_PAGER)
 	size = os.get_terminal_size(sys.__stdout__.fileno())
 	lines = state_screen["transcript"].lines_render(size.columns)
 
@@ -433,7 +435,7 @@ def pager_show() -> str:
 		with screen_lent():
 			subprocess.run([path_pager] + OPTIONS_PAGER, input=bytes_text, stdout=sys.__stdout__, stderr=sys.__stderr__, preexec_fn=parent_death_follow)
 	except OSError as error:
-		return f"Pager not started: {error.strerror or error}. Check that {COMMAND_PAGER} runs."
+		return ERROR_PAGER_FAILED.format(error.strerror or error, COMMAND_PAGER)
 	finally:
 		signal.signal(signal.SIGINT, handler_interrupt)
 	return ""

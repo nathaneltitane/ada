@@ -12,7 +12,15 @@ from typing import Callable
 from . import memory as module_memory
 from . import ollama as module_ollama
 from .context import ContextManager, head_count, messages_repair
-from .messages import detail_format
+from .messages import (DETAIL_DECLINED, DETAIL_DESTRUCTIVE, DETAIL_RISK_DESTRUCTIVE, DETAIL_RISK_NETWORK, DETAIL_RISK_WRITE, ERROR_ARGUMENTS_JSON, ERROR_ARGUMENTS_OBJECT,
+	ERROR_CALL_FAILED, ERROR_CALL_REPEATED, ERROR_HELPER_NESTED, ERROR_PROMPT_REQUIRED, ERROR_QUESTION_REQUIRED, ERROR_QUESTION_UNATTENDED,
+	ERROR_VERIFY_REQUIRED, ERROR_VERIFY_UNCHANGED, MESSAGE_ALLOWED_ONCE, MESSAGE_ANSWER_EMPTY, MESSAGE_CAPABILITIES_PLAIN, MESSAGE_CAPABILITIES_TOOLS,
+	MESSAGE_CHECK_REMINDER, MESSAGE_CONTEXT_READ, MESSAGE_CONTEXT_TRIMMED, MESSAGE_HELPER_ANNOUNCE, MESSAGE_INSTRUCTIONS_CUT, MESSAGE_INSTRUCTIONS_NESTED,
+	MESSAGE_INSTRUCTIONS_READ, MESSAGE_REMINDER_SENT, MESSAGE_SUMMARY_REFUSED, MESSAGE_SUMMARY_STEP_LIMIT, MESSAGE_TEXT_OMITTED, MESSAGE_TOOL_CALL_TEXT,
+	MESSAGE_TOOL_CALL_UNREADABLE, MESSAGE_VERIFY_HINT, MESSAGE_VERIFY_NAMED, MESSAGE_VERIFY_NAMELESS, QUESTION_TEST_TARGET, RESULT_ANSWER_NONE,
+	RESULT_ANSWER_USER, RESULT_DENIED, RESULT_DENIED_DECLINED, RESULT_DENIED_UNATTENDED, RESULT_HELPER_EMPTY, RESULT_HELPER_REPORT, RESULT_HELPER_STOPPED,
+	RESULT_QUESTION_SWITCH, RESULT_STOP_APPROVAL, RESULT_STOP_CONTEXT_FULL, RESULT_STOP_LENGTH, RESULT_STOP_STEP_LIMIT, WARNING_APPROVAL_SESSION,
+	detail_format)
 from .permissions import ALLOW, ASK, DENY, Policy
 from .preload import preload_share
 from .statistics import Statistics
@@ -47,7 +55,7 @@ def text_clip(text: str, limit: int) -> tuple[str, bool]:
 	length_tail = max(200, limit // 4)
 	length_head = max(0, limit - length_tail - 60)
 	count_omitted = len(text) - length_head - length_tail
-	return f"{text[:length_head]}\n[... {count_omitted} characters omitted; narrow the request ...]\n{text[-length_tail:]}", True
+	return f"{text[:length_head]}\n{MESSAGE_TEXT_OMITTED.format(count_omitted)}\n{text[-length_tail:]}", True
 
 # after a passing check on a change
 
@@ -207,7 +215,7 @@ class HelperInterface:
 		# use to show helper steps
 
 		if hasattr(self.parent, "tool_announce"):
-			self.parent.tool_announce("helper: " + summary)
+			self.parent.tool_announce(MESSAGE_HELPER_ANNOUNCE.format(summary))
 
 	def approval_ask(self, summary: str, reason: str, text_diff: str, details: dict | None = None) -> str:
 
@@ -341,9 +349,8 @@ class Agent:
 		# use to word the reminder to check a change
 
 		names = [name_requested] if name_requested else self.tools.verify_names() if self.tools else []
-		text_names = f"verify with {' or '.join(repr(name) for name in names[:3])}" if names else "verify with no name for the syntax and diff checks"
-		return (f"Files changed and no check ran after the last change. Run {text_names}; if it fails, read the output, fix the cause and check again. "
-				"Then give the final report with the check and its result.")
+		text_names = MESSAGE_VERIFY_NAMED.format(" or ".join(repr(name) for name in names[:3])) if names else MESSAGE_VERIFY_NAMELESS
+		return MESSAGE_CHECK_REMINDER.format(text_names)
 
 	def _workspace_context_add(self, names_called: list[str]) -> None:
 
@@ -360,7 +367,7 @@ class Agent:
 		if text:
 			self.note_add(text, _workspace=True)
 			if not is_built:
-				self.interface.information_show(f"Project context read: {', '.join(sources)}.")
+				self.interface.information_show(MESSAGE_CONTEXT_READ.format(", ".join(sources)))
 
 	def _instructions_nested(self, name: str, arguments: dict) -> None:
 
@@ -377,9 +384,9 @@ class Agent:
 		for text, path, is_cut in found:
 			path_relative = os.path.relpath(path, os.path.realpath(root))
 			directory_relative = os.path.dirname(path_relative)
-			self.note_add(f"Project instructions from the user's {path_relative}, for files under {directory_relative}/; they add to the earlier ones and win where they differ:\n{text}"
-						  + ("\n[cut at the project_file_characters limit]" if is_cut else ""), _instructions=path)
-			self.interface.information_show(f"Instructions read: {path_relative}.")
+			self.note_add(MESSAGE_INSTRUCTIONS_NESTED.format(path_relative, directory_relative, text)
+						  + ("\n" + MESSAGE_INSTRUCTIONS_CUT if is_cut else ""), _instructions=path)
+			self.interface.information_show(MESSAGE_INSTRUCTIONS_READ.format(path_relative))
 
 	def state_reset(self) -> None:
 
@@ -421,9 +428,9 @@ class Agent:
 		answer_direct = ""
 		text_request = user_text.strip()
 		if PATTERN_CAPABILITIES.fullmatch(text_request):
-			answer_direct = "I can answer questions, explain code, edit files, and run project checks." if self.tools else "I can answer questions and explain code."
+			answer_direct = MESSAGE_CAPABILITIES_TOOLS if self.tools else MESSAGE_CAPABILITIES_PLAIN
 		elif not self.messages and PATTERN_TEST_ALONE.fullmatch(text_request):
-			answer_direct = "What would you like me to test?"
+			answer_direct = QUESTION_TEST_TARGET
 
 		match_verify = PATTERN_VERIFY_REQUEST.search(text_request) if self.tools else None
 		name_verify = match_verify[1] if match_verify and match_verify[1] in self.configuration.get("verify", {}) else None
@@ -434,7 +441,7 @@ class Agent:
 
 		self._thinking_clear()
 		name_redirect = name_verify if not re.search(r"\bshell\b", text_request, re.IGNORECASE) else None
-		text_verify = f"\n\nUse verify with name {name_verify!r} for the requested check. Use read and edit for a source fix. Shell test commands are unnecessary." if name_verify else ""
+		text_verify = "\n\n" + MESSAGE_VERIFY_HINT.format(name_verify) if name_verify else ""
 		self.messages.append({"role": "user", "content": user_text + text_hint + text_verify})
 		try:
 			if answer_direct:
@@ -448,9 +455,9 @@ class Agent:
 					self.prompt_previous = 0
 					self.messages = messages_full[head_count(messages_full):]
 					turn.prune_events += 1
-					self.interface.information_show("Context trimmed: older tool results and turns made room.")
+					self.interface.information_show(MESSAGE_CONTEXT_TRIMMED)
 				if is_exhausted:
-					reason_stop = "the task no longer fits in the context. Narrow it down, or start fresh with '/reset'."
+					reason_stop = RESULT_STOP_CONTEXT_FULL
 					break
 				message, chunk_final = self._pass_run(messages_full, turn, self.definitions)
 				text = message.get("content", "")
@@ -480,17 +487,17 @@ class Agent:
 						message["content"], text = text_remaining, text_remaining
 					elif calls:
 						message["tool_calls"], message["content"], text = calls, text_remaining, text_remaining
-						self.interface.information_show(f"Tool call read from the answer text: {', '.join(call['function']['name'] for call in calls)}.")
+						self.interface.information_show(MESSAGE_TOOL_CALL_TEXT.format(", ".join(call["function"]["name"] for call in calls)))
 
 					# ask again for an unreadable call
 
 					elif "<tool_call>" in text or "<function=" in text:
 						if count_nudges < NUDGES_LIMIT:
 							count_nudges += 1
-							self.note_add("Your tool call could not be read. Send it again as a tool call with a JSON object of arguments, or answer in plain text.")
+							self.note_add(MESSAGE_TOOL_CALL_UNREADABLE)
 							continue
 				if chunk_final.get("done_reason") == "length" and not calls:
-					reason_stop = "the answer hit the length limit. Raise 'output' in the settings to allow longer answers."
+					reason_stop = RESULT_STOP_LENGTH
 					break
 				if not calls:
 
@@ -498,7 +505,7 @@ class Agent:
 
 					if not text.strip() and count_empty < RETRIES_EMPTY:
 						count_empty += 1
-						self.note_add("Your answer was empty. Call the next tool, or give the final answer in plain text.")
+						self.note_add(MESSAGE_ANSWER_EMPTY)
 						continue
 
 					# remind to check a change once
@@ -546,12 +553,11 @@ class Agent:
 
 				if is_unattended and len(list_refusals) >= REFUSALS_UNATTENDED:
 					text_refused = ", ".join(dict.fromkeys(list_refusals))
-					reason_stop = f"needs approval for {text_refused}. Run the request interactively, or allow these in permissions.json."
-					text = self._summary_run(turn, f"These steps were refused because they need approval: {text_refused}. Do not call tools. "
-											 "Report in a few lines what is done and what is left; name a refused step only if the work still needs it.") or text
+					reason_stop = RESULT_STOP_APPROVAL.format(text_refused)
+					text = self._summary_run(turn, MESSAGE_SUMMARY_REFUSED.format(text_refused)) or text
 					break
 			else:
-				reason_stop = f"the request took {self.configuration['step_limit']} steps, the most allowed. Send a follow-up to continue."
+				reason_stop = RESULT_STOP_STEP_LIMIT.format(self.configuration["step_limit"])
 				text = self._summary_run(turn) or text
 		except KeyboardInterrupt:
 			messages_repair(self.messages)
@@ -604,7 +610,7 @@ class Agent:
 		# use to remind the model to check its change
 
 		self.interface.stream_end()
-		self.interface.information_show("Reminder sent: files changed without a check.")
+		self.interface.information_show(MESSAGE_REMINDER_SENT)
 		self.note_add(self._check_reminder_build(name_requested))
 
 	@staticmethod
@@ -622,7 +628,7 @@ class Agent:
 				return False
 		return bool(calls)
 
-	def _summary_run(self, turn: Statistics, text_note: str = "Step limit reached. Do not call tools. Report in a few lines what is done, what is left, and the next step.") -> str:
+	def _summary_run(self, turn: Statistics, text_note: str = MESSAGE_SUMMARY_STEP_LIMIT) -> str:
 
 		# use to report when the run stops early
 
@@ -652,10 +658,10 @@ class Agent:
 			try:
 				arguments_parsed = json.loads(arguments)
 			except ValueError as error:
-				return f"error: arguments are not valid JSON ({error}): {arguments[:300]!r}. Send the call again with a JSON object."
+				return ERROR_ARGUMENTS_JSON.format(error, arguments[:300])
 			if isinstance(arguments_parsed, dict):
 				return None
-		return f"error: arguments must be a JSON object, got {type(arguments).__name__}: {str(arguments)[:300]!r}. Send the call again with a JSON object."
+		return ERROR_ARGUMENTS_OBJECT.format(type(arguments).__name__, str(arguments)[:300])
 
 	# tool execution
 
@@ -667,16 +673,16 @@ class Agent:
 		key_call = name + json.dumps(arguments, sort_keys=True, default=str)
 		counts_seen[key_call] = counts_seen.get(key_call, 0) + 1
 		if counts_seen[key_call] > 2:
-			return "error: identical call repeated 3 times; try a different approach or answer with what you have"
+			return ERROR_CALL_REPEATED
 
 		# block a target that keeps failing
 
 		name_target = target_name_build(name, arguments)
 		if self.failures.get(name_target, 0) >= FAILURES_TARGET:
-			return f"error: {name_target} failed {self.failures[name_target]} times in this request; stop retrying it, try another approach or report what blocks you"
+			return ERROR_CALL_FAILED.format(name_target, self.failures[name_target])
 		is_checked_before = self.is_checked
 		if name_verify and name == "shell" and PATTERN_SHELL_TEST.search(json.dumps([arguments.get("command"), arguments.get("argv")])):
-			result = f"error: use verify with name {name_verify!r} for this check. If a defect is identified and the request asks for a fix, make the targeted edit first."
+			result = ERROR_VERIFY_REQUIRED.format(name_verify)
 		else:
 			result = self._call_run(name, arguments, turn, key_call)
 
@@ -698,7 +704,7 @@ class Agent:
 
 		question = arguments.get("question")
 		if not isinstance(question, str) or not question.strip():
-			return "error: question required"
+			return ERROR_QUESTION_REQUIRED
 		options = [str(option) for option in arguments.get("options") or [] if str(option).strip()][:9] if isinstance(arguments.get("options"), list) else []
 
 		# permission for a switch is the call's own approval, so the user is not asked twice
@@ -706,15 +712,15 @@ class Agent:
 		match_switch = PATTERN_SWITCH_QUESTION.search(question)
 		if match_switch:
 			switch = "write" if "write" in match_switch.group(0).lower() else "network"
-			return f"not asked: make the call with {switch} true; its approval asks the user, so a question first would ask twice"
+			return RESULT_QUESTION_SWITCH.format(switch)
 		answer_function = getattr(self.interface, "question_answer", None)
 		time_asked = time.monotonic()
 		answer = answer_function(question.strip(), options) if answer_function else None
 		if self.last_turn_live is not None:
 			self.last_turn_live.approval_seconds += time.monotonic() - time_asked
 		if answer is None:
-			return "error: no one can answer in this unattended run; choose the most reasonable option yourself and state the assumption in your answer"
-		return f"user answered: {answer}" if answer.strip() else "user gave no answer; choose yourself and state the assumption"
+			return ERROR_QUESTION_UNATTENDED
+		return RESULT_ANSWER_USER.format(answer) if answer.strip() else RESULT_ANSWER_NONE
 
 	def _helper_run(self, arguments: dict, turn: Statistics) -> str:
 
@@ -722,9 +728,9 @@ class Agent:
 
 		prompt = arguments.get("prompt")
 		if not isinstance(prompt, str) or not prompt.strip():
-			return "error: prompt required"
+			return ERROR_PROMPT_REQUIRED
 		if self.is_helper:
-			return "error: helpers cannot start helpers; search yourself"
+			return ERROR_HELPER_NESTED
 		tools_helper = Tools(self.tools.workspace, self.configuration, self.tools.directory_data, None)
 		configuration_helper = {**self.configuration, "step_limit": min(self.configuration["step_limit"], self.configuration["helper_steps"])}
 		helper = Agent(configuration_helper, tools_helper, self.policy, HelperInterface(self.interface), SYSTEM_HELPER, self.chat)
@@ -740,17 +746,17 @@ class Agent:
 		result = helper.turn_run(prompt.strip())
 		turn.statistics_merge(result["statistics"])
 		self.prompt_previous = 0
-		text = (result["text"] or "").strip() or "(the helper gave no report)"
+		text = (result["text"] or "").strip() or RESULT_HELPER_EMPTY
 		if result["stop"] != "done":
-			text += f"\n[helper stopped: {result['stop']}]"
-		return "helper report:\n" + text
+			text += "\n" + RESULT_HELPER_STOPPED.format(result["stop"])
+		return RESULT_HELPER_REPORT.format(text)
 
 	def _call_run(self, name: str, arguments: dict, turn: Statistics, key_call: str) -> str:
 
 		# use to ask about and run one tool call
 
 		if name == "verify" and not arguments.get("name") and not self.is_changed:
-			return "error: nothing was changed in this request; the built-in checks run only after an edit, write or shell change. Answer instead."
+			return ERROR_VERIFY_UNCHANGED
 		preflight = self.tools.call_preflight(name, arguments)
 		action, reason = self.policy.action_decide(preflight["policy_tool"], preflight["policy_args"])
 
@@ -765,7 +771,7 @@ class Agent:
 
 			# use the specific reason
 
-			reason = preflight.get("destructive_reason") or "potentially destructive change"
+			reason = preflight.get("destructive_reason") or DETAIL_DESTRUCTIVE
 		elif action == ALLOW and preflight.get("caution"):
 
 			# ask when caution applies
@@ -774,7 +780,7 @@ class Agent:
 		key_approval = key_call
 		if action == DENY:
 			self.interface.denial_show(preflight["summary"], reason)
-			return f"denied: {reason}. Do not retry this operation."
+			return RESULT_DENIED.format(reason)
 		if action == ASK and key_approval not in self.approvals_always:
 			time_asked = time.monotonic()
 
@@ -794,26 +800,24 @@ class Agent:
 
 			if answer == "always":
 				arguments_policy = preflight["policy_args"] or {}
-				kind_risk = "deletes or discards" if is_destructive else "reaches the network" if arguments_policy.get("network") else "writes" if arguments_policy.get("write") else ""
+				kind_risk = DETAIL_RISK_DESTRUCTIVE if is_destructive else DETAIL_RISK_NETWORK if arguments_policy.get("network") else DETAIL_RISK_WRITE if arguments_policy.get("write") else ""
 				confirm = getattr(self.interface, "approval_confirm", None)
 				if kind_risk and not (callable(confirm) and confirm(preflight["summary"], kind_risk)):
-					self.interface.information_show("Allowed this once, not kept as always.")
+					self.interface.information_show(MESSAGE_ALLOWED_ONCE)
 				else:
 					self.approvals_always.add(key_approval)
 					try:
 						self.policy.approval_save(key_approval)
 					except OSError as error:
-						self.interface.message_show("warning", f"Approval kept for this session only: {detail_format(error)}.")
+						self.interface.message_show("warning", WARNING_APPROVAL_SESSION.format(detail_format(error)))
 			elif answer != "yes":
-				self.interface.denial_show(preflight["summary"], "you declined it")
+				self.interface.denial_show(preflight["summary"], DETAIL_DECLINED)
 
 				# say why when no one can approve
 
 				if not getattr(self.interface, "interactive", True):
-					return (f"denied: {preflight['summary']} needs approval and no one can give it in this unattended run. "
-							"Do not retry it or run the same thing another way, such as through shell. "
-							"Finish the steps that need no approval, then give the final answer; name a refused step only if the work still needs it.")
-				return "denied: user declined this operation. Do not retry it; ask the user or choose another approach."
+					return RESULT_DENIED_UNATTENDED.format(preflight["summary"])
+				return RESULT_DENIED_DECLINED
 		self.interface.tool_announce(preflight["summary"])
 		time_began = time.monotonic()
 

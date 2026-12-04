@@ -9,6 +9,10 @@ import re
 import time
 
 from .filesystem import Workspace, binary_check
+from .messages import (DETAIL_EVIDENCE_LANGUAGE, DETAIL_EVIDENCE_LISTED, DETAIL_EVIDENCE_MATCH, DETAIL_EVIDENCE_NAME, DETAIL_EVIDENCE_ROLE, DETAIL_EVIDENCE_ROOT,
+	DETAIL_EVIDENCE_STATIC, DETAIL_PROJECT_CONFIGURED, DETAIL_PROJECT_TRUNCATED, DETAIL_REFERENCE_CARGO, DETAIL_REFERENCE_CMAKE, DETAIL_REFERENCE_MESON,
+	DETAIL_REFERENCE_NODE, DETAIL_REFERENCE_QMAKE, LABEL_PROJECT_BUILD, LABEL_PROJECT_ENTRY, LABEL_PROJECT_ENTRY_LINE, LABEL_PROJECT_FOLDER, LABEL_PROJECT_GIT,
+	LABEL_PROJECT_LANGUAGES, LABEL_PROJECT_LANGUAGES_NONE, LABEL_PROJECT_MORE, LABEL_PROJECT_REPOSITORIES, LABEL_PROJECT_ROOT, LABEL_PROJECT_TESTS, LABEL_PROJECT_VERIFY)
 
 try:
 	# python 3.11 and newer
@@ -294,7 +298,7 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 			if information["template"] == "app":
 				app_names.add((information["target"] or os.path.splitext(os.path.basename(path_relative))[0]).lower())
 				for source in information["sources"]:
-					reference_add(source, depth, "qmake app", information["target"] or os.path.splitext(os.path.basename(path_relative))[0], path_relative)
+					reference_add(source, depth, DETAIL_REFERENCE_QMAKE, information["target"] or os.path.splitext(os.path.basename(path_relative))[0], path_relative)
 			if "testcase" in information["config"] or "qtestlib" in information["config"]:
 				entry["tests"] = True
 		elif kind == "cmake":
@@ -303,7 +307,7 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 			for executable in information["executables"]:
 				app_names.add(executable["name"].lower())
 				for source in executable["sources"]:
-					reference_add(source, depth, "cmake executable", executable["name"], path_relative)
+					reference_add(source, depth, DETAIL_REFERENCE_CMAKE, executable["name"], path_relative)
 			if information["tests"]:
 				entry["tests"] = True
 		elif kind == "meson":
@@ -311,7 +315,7 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 			entry["executables"] = [executable_entry["name"] for executable_entry in information["executables"]][:8]
 			for executable in information["executables"]:
 				for source in executable["sources"]:
-					reference_add(source, depth, "meson executable", executable["name"], path_relative)
+					reference_add(source, depth, DETAIL_REFERENCE_MESON, executable["name"], path_relative)
 		elif kind == "cargo":
 			information = toml_parse(workspace, path_relative)
 			directory_base = os.path.dirname(path_relative)
@@ -321,9 +325,9 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 			list_binaries = information.get("bin") or []
 			for build_entry in list_binaries:
 				if build_entry.get("path"):
-					reference_add(os.path.normpath(os.path.join(directory_base, build_entry["path"])).replace(os.sep, "/"), depth, "cargo bin", build_entry.get("name"), path_relative)
+					reference_add(os.path.normpath(os.path.join(directory_base, build_entry["path"])).replace(os.sep, "/"), depth, DETAIL_REFERENCE_CARGO, build_entry.get("name"), path_relative)
 			if os.path.isfile(os.path.join(workspace.root, directory_base, "src", "main.rs")):
-				reference_add(os.path.normpath(os.path.join(directory_base, "src", "main.rs")).replace(os.sep, "/"), depth, "cargo bin", entry["package"], path_relative)
+				reference_add(os.path.normpath(os.path.join(directory_base, "src", "main.rs")).replace(os.sep, "/"), depth, DETAIL_REFERENCE_CARGO, entry["package"], path_relative)
 		elif kind == "python":
 			if name == "pyproject.toml":
 				information = toml_parse(workspace, path_relative)
@@ -335,7 +339,7 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 			entry.update(package=information.get("name"), main=information.get("main"), scripts=sorted((information.get("scripts") or {}))[:8])
 			directory_base = os.path.dirname(path_relative)
 			if isinstance(information.get("main"), str):
-				reference_add(os.path.normpath(os.path.join(directory_base, information["main"])).replace(os.sep, "/"), depth, "package.json main", information.get("name"), path_relative)
+				reference_add(os.path.normpath(os.path.join(directory_base, information["main"])).replace(os.sep, "/"), depth, DETAIL_REFERENCE_NODE, information.get("name"), path_relative)
 			if "test" in (information.get("scripts") or {}):
 				entry["tests"] = True
 		elif kind == "go":
@@ -390,20 +394,20 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 			depth, kind, name, path_manifest = min(references, key=lambda reference: reference[0])
 			if depth == 0:
 				score += 45
-				reasons.append(f"listed in root {os.path.basename(path_manifest)} ({kind}" + (f" '{name}'" if name else "") + ")")
+				reasons.append(DETAIL_EVIDENCE_ROOT.format(os.path.basename(path_manifest), kind, DETAIL_EVIDENCE_NAME.format(name) if name else ""))
 			else:
 				score += 22
-				reasons.append(f"listed in {path_manifest} ({kind}" + (f" '{name}'" if name else "") + ")")
+				reasons.append(DETAIL_EVIDENCE_LISTED.format(path_manifest, kind, DETAIL_EVIDENCE_NAME.format(name) if name else ""))
 			if name and name_repository and (re.sub(r"[^a-z0-9]", "", name.lower()) in name_repository or name_repository in re.sub(r"[^a-z0-9]", "", name.lower())):
 				score += 15
-				reasons.append("target name matches repository name")
+				reasons.append(DETAIL_EVIDENCE_MATCH)
 		if language == primary or (primary == "C++" and language == "C") or (primary == "C" and language == "C++"):
 			score += 15
-			reasons.append(f"primary language {primary}")
+			reasons.append(DETAIL_EVIDENCE_LANGUAGE.format(primary))
 		role = role_by_path.get(path_relative, "source")
 		if role in ROLE_PENALTY:
 			score -= ROLE_PENALTY[role]
-			reasons.append(f"role: {role}")
+			reasons.append(DETAIL_EVIDENCE_ROLE.format(role))
 		name_file = os.path.basename(path_relative).lower()
 		if "main" in name_file:
 			score += 5
@@ -417,7 +421,7 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 		for path_relative in files:
 			if os.path.basename(path_relative) == "index.html" and path_relative.count("/") <= 1:
 				ranked.append({"path": path_relative, "language": "HTML", "score": 0, "role": role_by_path.get(path_relative, "source"),
-							   "evidence": ["no code entry point found; static page"]})
+							   "evidence": [DETAIL_EVIDENCE_STATIC]})
 				break
 	confidence = "none"
 	if ranked:
@@ -462,24 +466,24 @@ def summary_render(information: dict) -> str:
 
 	# use to describe the project
 
-	text_kind = "a git repository" if information["git"] else "a folder, not a git repository"
-	lines = [f"root: {information['root']} ({text_kind}), files count_scanned: {information['files_scanned']}" + (" (truncated)" if information.get("truncated") else "")]
+	text_kind = LABEL_PROJECT_GIT if information["git"] else LABEL_PROJECT_FOLDER
+	lines = [LABEL_PROJECT_ROOT.format(information["root"], text_kind, information["files_scanned"], DETAIL_PROJECT_TRUNCATED if information.get("truncated") else "")]
 	repositories = information.get("repositories") or []
 	if repositories:
-		text_more = f" and {len(repositories) - REPOSITORIES_LISTED} more" if len(repositories) > REPOSITORIES_LISTED else ""
-		lines.append(f"separate repositories inside ({len(repositories)}): " + ", ".join(repositories[:REPOSITORIES_LISTED]) + text_more)
-	lines.append("languages: " + ", ".join(f"{language_name} {candidate_entry}" for language_name, candidate_entry in information["languages"]) if information["languages"] else "languages: none detected")
+		text_more = LABEL_PROJECT_MORE.format(len(repositories) - REPOSITORIES_LISTED) if len(repositories) > REPOSITORIES_LISTED else ""
+		lines.append(LABEL_PROJECT_REPOSITORIES.format(len(repositories), ", ".join(repositories[:REPOSITORIES_LISTED]), text_more))
+	lines.append(LABEL_PROJECT_LANGUAGES.format(", ".join(f"{language_name} {candidate_entry}" for language_name, candidate_entry in information["languages"])) if information["languages"] else LABEL_PROJECT_LANGUAGES_NONE)
 	for build in information["builds"]:
 		parts_build = [f"{field_name}={field_value}" for field_name, field_value in build.items() if field_name not in ("manifest", "system", "role") and field_value not in (None, [], "")]
-		lines.append(f"build: {build['manifest']} [{build['system']}, {build['role']}] " + " ".join(parts_build)[:160])
-	lines.append(f"entry points (confidence {information['confidence']}):")
+		lines.append(LABEL_PROJECT_BUILD.format(build["manifest"], build["system"], build["role"], " ".join(parts_build)[:160]))
+	lines.append(LABEL_PROJECT_ENTRY.format(information["confidence"]))
 	for rank, candidate in enumerate(information["entry_points"], 1):
-		lines.append(f" {rank}. {candidate['path']} score={candidate['score']} [{'; '.join(candidate['evidence'])}]")
+		lines.append(LABEL_PROJECT_ENTRY_LINE.format(rank, candidate["path"], candidate["score"], "; ".join(candidate["evidence"])))
 	if information["tests"]:
-		lines.append("test manifests: " + ", ".join(information["tests"]))
+		lines.append(LABEL_PROJECT_TESTS.format(", ".join(information["tests"])))
 
 	# configured checks are marked
 
 	configured = information.get("verify_configured") or []
-	lines.append("verify names: " + ", ".join(name + (" (configured)" if name in configured else "") for name in information["verify"]))
+	lines.append(LABEL_PROJECT_VERIFY.format(", ".join(name + (DETAIL_PROJECT_CONFIGURED if name in configured else "") for name in information["verify"])))
 	return "\n".join(lines)

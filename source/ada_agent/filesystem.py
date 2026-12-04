@@ -9,6 +9,7 @@ import re
 import subprocess
 import time
 from typing import Iterator
+from .messages import ERROR_PATH_CHANGED, ERROR_PATH_ESCAPES, ERROR_PATH_INVALID, ERROR_PATH_NOT_DIRECTORY, ERROR_PATH_NOT_FOUND, ERROR_PATH_PROTECTED, ERROR_PATH_SUGGEST, ERROR_PATH_UNTRUSTED
 
 DEFAULT_EXCLUDES = [".git/", "build/", "dist/", "node_modules/", "__pycache__/", ".venv/", "venv/", ".cache/"]
 
@@ -37,7 +38,7 @@ class OutsideRootsError(PathError):
 
 		# use to keep the refused directory
 
-		super().__init__(f"Directory not trusted: {path}. Start ADA there and answer yes, or add it to 'roots' in configuration.json.")
+		super().__init__(ERROR_PATH_UNTRUSTED.format(path))
 		self.path = path
 
 def protected_check(path_relative: str) -> bool:
@@ -267,7 +268,7 @@ class Workspace:
 
 		path_real = os.path.realpath(os.path.expanduser(root))
 		if not os.path.isdir(path_real):
-			raise PathError(f"Not a directory: {root}.")
+			raise PathError(ERROR_PATH_NOT_DIRECTORY.format(root))
 		if not any(self.inside_check(path_real, root_allowed) for root_allowed in allowed_roots):
 			raise OutsideRootsError(path_real)
 		self.root = path_real
@@ -347,7 +348,7 @@ class Workspace:
 		# use to resolve a path inside the workspace
 
 		if not isinstance(path, str) or not path or "\x00" in path:
-			raise PathError("invalid path")
+			raise PathError(ERROR_PATH_INVALID)
 		candidate = path if os.path.isabs(path) else os.path.join(self.root, path)
 		candidate = os.path.normpath(candidate)
 		if os.path.lexists(candidate):
@@ -358,16 +359,16 @@ class Workspace:
 			parent = os.path.realpath(os.path.dirname(candidate))
 			path_real = os.path.join(parent, os.path.basename(candidate))
 		if not self.inside_check(path_real, self.root):
-			raise PathError(f"path escapes workspace: {path}")
+			raise PathError(ERROR_PATH_ESCAPES.format(path))
 		path_relative = self.path_relativize(path_real)
 		if not allow_protected and protected_check(path_relative):
-			raise PathError(f"protected path: {path_relative}")
+			raise PathError(ERROR_PATH_PROTECTED.format(path_relative))
 
 		# refuse links to protected files
 
 		lexical = self.path_relativize(candidate) if self.inside_check(candidate, self.root) else path_relative
 		if not allow_protected and protected_check(lexical):
-			raise PathError(f"protected path: {lexical}")
+			raise PathError(ERROR_PATH_PROTECTED.format(lexical))
 		return path_real
 
 	def missing_text(self, path: str) -> str:
@@ -376,8 +377,8 @@ class Workspace:
 
 		suggestions = self.paths_suggest(path)
 		if not suggestions:
-			return f"not found: {path}"
-		return f"not found: {path}; did you mean {' or '.join(suggestions)}? Paths are relative to the workspace folder"
+			return ERROR_PATH_NOT_FOUND.format(path)
+		return ERROR_PATH_SUGGEST.format(path, " or ".join(suggestions))
 
 	def path_correct(self, path: str) -> str | None:
 
@@ -454,7 +455,7 @@ class Workspace:
 
 					# report the refusal
 
-					return f"protected path: {path_item}"
+					return ERROR_PATH_PROTECTED.format(path_item)
 
 		# allow unprotected paths
 
@@ -584,7 +585,7 @@ def directory_open(root: str, path_directory: str) -> int:
 
 		# refuse paths outside root
 
-		raise PathError(f"path escapes workspace: {path_directory}")
+		raise PathError(ERROR_PATH_ESCAPES.format(path_directory))
 	else:
 
 		# split into directory names
@@ -619,7 +620,7 @@ def directory_open(root: str, path_directory: str) -> int:
 
 		# refuse a changed path
 
-		raise PathError(f"path changed during the call: {path_directory}") from error
+		raise PathError(ERROR_PATH_CHANGED.format(path_directory)) from error
 
 	# return the held directory
 
@@ -645,7 +646,7 @@ def file_open(root: str, path: str, flags: int = os.O_RDONLY, mode: int = 0o644)
 
 			# refuse a changed path
 
-			raise PathError(f"path changed during the call: {path}") from error
+			raise PathError(ERROR_PATH_CHANGED.format(path)) from error
 
 		# pass other errors on
 

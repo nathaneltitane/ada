@@ -12,7 +12,7 @@ import tempfile
 import time
 
 from .context import messages_repair
-from .messages import detail_format
+from .messages import ERROR_SESSION_FOREIGN, ERROR_SESSION_NAME, ERROR_SESSION_NOT_FOUND, ERROR_SESSION_UNREADABLE, detail_format
 
 PATTERN_ID_SAFE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
@@ -92,7 +92,7 @@ class SessionStore:
 		# use to build a session file path
 
 		if not PATTERN_ID_SAFE.match(id_session or "") or id_session == NAME_INDEX:
-			raise SessionError(f"Session name invalid: {id_session}.")
+			raise SessionError(ERROR_SESSION_NAME.format(id_session))
 		return os.path.join(self.directory, id_session + ".json")
 
 	def session_save(self, session: dict) -> None:
@@ -216,11 +216,11 @@ class SessionStore:
 			with open(self.path_build(id_session), encoding="utf-8") as handle:
 				session = json.load(handle)
 		except FileNotFoundError:
-			raise SessionError(f"Session not found: {id_session}.")
+			raise SessionError(ERROR_SESSION_NOT_FOUND.format(id_session))
 		except (OSError, ValueError) as error:
-			raise SessionError(f"Session unreadable: {id_session}, {detail_format(error)}.")
+			raise SessionError(ERROR_SESSION_UNREADABLE.format(id_session, detail_format(error)))
 		if session.get("workspace") != workspace:
-			raise SessionError(f"Session belongs elsewhere: {session.get('workspace')}.")
+			raise SessionError(ERROR_SESSION_FOREIGN.format(session.get("workspace")))
 		session.setdefault("messages", [])
 		session["repairs"] = messages_repair(session["messages"])
 		return session

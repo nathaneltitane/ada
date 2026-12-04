@@ -33,8 +33,8 @@ class PermissionTests(unittest.TestCase):
 			environment.policy.approval_save("one")
 			environment.policy.approval_save("two")
 			text = file_read(environment.policy.path_approvals)
-			self.assertTrue(text.startswith(module_permissions.APPROVALS_HEADER))
-			self.assertEqual(text.count(module_permissions.APPROVALS_HEADER), 1)
+			self.assertTrue(text.startswith(module_permissions.MESSAGE_APPROVALS_HEADER))
+			self.assertEqual(text.count(module_permissions.MESSAGE_APPROVALS_HEADER), 1)
 			self.assertEqual(environment.policy.approvals_load(), {"one", "two"})
 
 	def test_removal_denied_trash_asks(self):

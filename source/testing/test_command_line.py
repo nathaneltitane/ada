@@ -143,6 +143,14 @@ class TrustTests(unittest.TestCase):
 		self.assertIs(handlers[signal.SIGWINCH], signal.SIG_DFL)
 
 class CommandLineTests(unittest.TestCase):
+	def test_elapsed_time_keeps_a_fixed_width(self):
+
+		# use to check the elapsed time pads the number and the unit
+
+		from ada_agent.command_line import elapsed_build
+		for seconds, text in ((0, " 0 seconds"), (1, " 1 second "), (9, " 9 seconds"), (10, "10 seconds"), (42, "42 seconds")):
+			self.assertEqual(elapsed_build(seconds), text)
+
 	def test_summary_wraps_with_an_indent(self):
 
 		# use to keep wrapped summary lines aligned
@@ -297,7 +305,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertIn("Shared preload · ", text_output)
 			self.assertIn(STATUS_PRELOAD_PENDING + SEPARATOR_VALUES, text_output)
 			self.assertIn(STATUS_PRELOAD_REQUESTED + SEPARATOR_VALUES + DETAIL_WORKSPACE_READY, text_output)
-			self.assertRegex(text_output, re.escape(STATUS_PRELOAD_PROGRESS + SEPARATOR_VALUES) + r"[0-9]+ seconds? [" + "".join(TICKER_ELAPSED) + "]")
+			self.assertRegex(text_output, re.escape(STATUS_PRELOAD_PROGRESS + SEPARATOR_VALUES) + r"[ 0-9][0-9] (second |seconds) [" + "".join(TICKER_ELAPSED) + "]")
 			self.assertRegex(text_output, r"Ready\.\r?\n\r?\n {8}Preload · [\d.]+ seconds · model setup 0\.1 seconds · prompt evaluation 0\.4 seconds")
 			self.assertNotIn("any moment now", text_output)
 			self.assertNotIn("30 seconds", text_output)
