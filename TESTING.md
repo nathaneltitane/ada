@@ -174,3 +174,15 @@ python3 -m unittest discover -s source/testing
 ```
 
 The benchmark utility provides `offline`, `smoke --model qwen3.5:4b` and `live --model ada` scenarios. Historical offline and live reports retain their original inputs and measurements, including scenarios outside this prompt comparison. [Benchmark utility](benchmarks/benchmark.py) · [Archived benchmark reports](benchmarks/results/)
+
+### Ending live probes
+
+A live trial ends every process it starts, on success, failure and timeout alike. Start each probe in its own process group and end the group from a trap, so a pseudo-terminal or `bash -ic` probe never outlives its trial. A December 2 terminal probe kept polling the server every 10.5 seconds for 20½ hours after its trial was reported finished.
+
+```bash
+setsid bash -ic "ada -c probe" < /dev/null > "$directory_test/probe.log" 2>&1 &
+pid_probe=$!
+trap 'kill -- -"$pid_probe" 2> /dev/null' EXIT INT TERM
+```
+
+Before reporting a run as finished, confirm that no probe process remains: `pgrep -af 'ada -c probe'` prints nothing.
