@@ -126,6 +126,18 @@ class FailClosedTests(unittest.TestCase):
 			self.assertIn(ERROR_SANDBOX_MISSING, " ".join(stream.getvalue().split()))
 			self.assertFalse(os.path.exists(environment.path_join("pwned")))
 
+	def test_prompt_interrupted_exits_130(self):
+
+		# use to check Ctrl+C during a one-off request exits 130, not as a failure
+
+		from ada_agent import command_line as module_command_line
+		from ada_agent import agent as module_agent
+		stream = io.StringIO()
+		with Environment({"file": "content"}) as environment:
+			with mock.patch.dict(module_sandbox._sandbox_state, {"result": (True, "")}), mock.patch.object(module_agent.Agent, "turn_run", side_effect=KeyboardInterrupt), contextlib.redirect_stderr(stream), contextlib.redirect_stdout(io.StringIO()):
+				code = module_command_line.main(["-p", "count", "-w", environment.directory_workspace, "--root", environment.directory_workspace, "--no-session"])
+			self.assertEqual(code, module_command_line.CODE_INTERRUPTED)
+
 	def test_no_bubblewrap_means_no_execution(self):
 
 		# use to check a sandbox lost after start still runs nothing

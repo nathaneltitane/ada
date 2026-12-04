@@ -56,6 +56,10 @@ SECONDS_OLLAMA_RETRY = 5
 
 SECONDS_WAITING_SHOWN = 1.0
 
+# exit code of a request stopped by Ctrl+C, as shells report it
+
+CODE_INTERRUPTED = 130
+
 HELP = """/help            show this help
 /cd [directory]  switch directory and start a new session, a plain 'cd directory' works too
 /statistics      statistics for the last request and the session, also /stats or /info
@@ -1343,6 +1347,8 @@ def main(argv: list[str] | None = None) -> int:
 			index_ticker += 1
 			header_print(session_key_find(), session["id"], interface.color, f"{state_phase['text']}{SEPARATOR_VALUES}{text_elapsed} {text_ticker}", False)
 
+	state_request = {"is_interrupted": False}
+
 	def request_run(text: str) -> dict | None:
 
 		# use to run one request, keys typed meanwhile wait unechoed for the next prompt
@@ -1365,6 +1371,7 @@ def main(argv: list[str] | None = None) -> int:
 			interface.stream_end()
 			interface.message_show("warning", WARNING_INTERRUPTED)
 			session_persist()
+			state_request["is_interrupted"] = True
 			return None
 		except Exception as error:
 			interface.stream_end()
@@ -1419,6 +1426,11 @@ def main(argv: list[str] | None = None) -> int:
 
 	if arguments.prompt is not None:
 		result = request_run(arguments.prompt)
+
+		# a stop by Ctrl+C tells callers it was not a failure
+
+		if state_request["is_interrupted"]:
+			return CODE_INTERRUPTED
 		if arguments.json_statistics and result:
 			module_output.machine_print(json.dumps({"stop": result["stop"], "checked": result["checked"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
 							  "session_statistics": agent.session_statistics.dictionary_create()}))

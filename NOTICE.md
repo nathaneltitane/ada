@@ -5,6 +5,7 @@
 
   - Without Bubblewrap, ADA now refuses to start and says how to install it, instead of starting and then refusing every command
   - The manual says ADA will not start without Bubblewrap
+  - A one-request run (-p) stopped with Ctrl+C exits with code 130, so scripts and the Terminal wrapper's ada -o can tell a stop from a failure
 
   </details>
 
