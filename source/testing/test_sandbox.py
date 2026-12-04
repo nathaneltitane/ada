@@ -1,4 +1,5 @@
-import os, subprocess, sys, time, unittest
+import contextlib, io, os, subprocess, sys, time, unittest
+from unittest import mock
 from helpers import *  # noqa
 from ada_agent import sandbox as module_sandbox
 
@@ -111,13 +112,27 @@ class BubblewrapArgvTests(unittest.TestCase):
 				self.assertIn("too large", result["error"])
 
 class FailClosedTests(unittest.TestCase):
-	@unittest.skipIf(BUBBLEWRAP_AVAILABLE, "bwrap present")
+	def test_no_bubblewrap_means_no_start(self):
+
+		# use to check ADA refuses to start without its sandbox
+
+		from ada_agent import command_line as module_command_line
+		from ada_agent.messages import ERROR_SANDBOX_MISSING
+		stream = io.StringIO()
+		with Environment({"file": "content"}) as environment:
+			with mock.patch.dict(module_sandbox._sandbox_state, {"result": (False, ERROR_SANDBOX_MISSING)}), contextlib.redirect_stderr(stream):
+				code = module_command_line.main(["-p", "touch pwned", "-w", environment.directory_workspace])
+			self.assertEqual(code, 2)
+			self.assertIn(ERROR_SANDBOX_MISSING, " ".join(stream.getvalue().split()))
+			self.assertFalse(os.path.exists(environment.path_join("pwned")))
+
 	def test_no_bubblewrap_means_no_execution(self):
 
-		# use to check missing bubblewrap
+		# use to check a sandbox lost after start still runs nothing
 
 		with Environment({"file": "content"}) as environment:
-			output = environment.tools.tool_run("shell", {"argv": ["touch", "pwned"]})
+			with mock.patch.dict(module_sandbox._sandbox_state, {"result": (False, "lost")}):
+				output = environment.tools.tool_run("shell", {"argv": ["touch", "pwned"]})
 			self.assertIn("refusing to run unsandboxed", output)
 			self.assertFalse(os.path.exists(environment.path_join("pwned")))
 

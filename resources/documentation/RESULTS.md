@@ -5,7 +5,7 @@ Radeon RX Vega M, Debian with Python 3.11, Bubblewrap 0.8.0 and Ollama. The mode
 Raw files stay on the machine that ran them (`benchmarks/results/` is not in the repository): `live-20261129-233526.json` and `offline-20261129-233555.json`.
 
 ## Automated tests (`python3 -W ignore -m unittest discover -s source/testing`)
-193 tests: all pass, 1 skipped (the test for a machine without Bubblewrap). The real-Bubblewrap tests run here: start-up and read-only
+193 tests: all pass, 1 skipped (the test for a machine without Bubblewrap; since 2026-12-04 Bubblewrap is required and that test runs everywhere). The real-Bubblewrap tests run here: start-up and read-only
 workspace, network isolation, hidden secrets, home and environment, `git` working with its configuration masked, `.git` read-only even with
 write access, timeouts and output caps, and the memory and process caps in a systemd scope.
 

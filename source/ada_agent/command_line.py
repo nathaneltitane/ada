@@ -21,7 +21,7 @@ from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_INSTALLED_NONE, DETAIL_INSTRUCTIONS_CHAT, DETAIL_PLACE_CHAT,
 	DETAIL_PLACE_DIRECTORY, DETAIL_PREVIEW_MORE, DETAIL_SETTINGS_READY, DETAIL_TOPIC_DESCRIPTION, DETAIL_WORKSPACE_READY, ERROR_COMMAND_UNKNOWN,
-	ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_MODEL_MISSING, ERROR_MODEL_UNLOAD, ERROR_REFUSED, ERROR_ROOT_REFUSED, ERROR_SAVE_EMPTY,
+	ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_MODEL_MISSING, ERROR_MODEL_UNLOAD, ERROR_REFUSED, ERROR_ROOT_REFUSED, ERROR_SANDBOX_START, ERROR_SAVE_EMPTY,
 	ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TOPIC_EDITOR, ERROR_TOPIC_OPEN, ERROR_TURN_KEPT, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
 	ERROR_UNEXPECTED, FORMAT_SESSION_STORED, FORMAT_SESSION_TIME, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_IGNORE,
 	HELP_OPTION_JSON_STATISTICS, HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
@@ -42,6 +42,7 @@ from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_INSTALLED_
 	WARNING_PRELOAD_FAILED, WARNING_STOPPED, count_build, detail_format, items_join)
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
+from .sandbox import sandbox_check
 from .session import SessionError, SessionStore
 from .statistics import Statistics
 from .tools import Tools
@@ -1060,6 +1061,12 @@ def main(argv: list[str] | None = None) -> int:
 		return error_report(ERROR_ROOT_REFUSED)
 	if arguments.save and not overrides and not lists:
 		return error_report(ERROR_SAVE_EMPTY)
+
+	# commands only run sandboxed, so no start without it
+
+	is_available, text_reason = sandbox_check()
+	if not is_available:
+		return error_report(ERROR_SANDBOX_START.format(text_reason))
 
 	store = SessionStore(module_configuration.data_locate())
 	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
