@@ -88,7 +88,7 @@ ADA's own changes on that computer. Each previous figure was taken just before i
 | Login to first answer | `ada -c` | {-122.4} s at 8 threads | {+72.5} s at 4 threads | One thread per core: the processor also feeds the graphics card, so 8 threads **compete for its 4 cores** |
 | Change folder | `cd` | {-55.1} s | {+0.4} s | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused** |
 | Short chat | "test" · "What can you do?" | {-6.0} to {-79.8} s · stray tool calls | {+0.13} s or less · no tool calls | Short chats are answered **without calling the model** |
-| Chat prompts in a row | 14 prompts | {-84} tool calls | {+4} tool calls | Conversation comes first in the instructions · **project tools wait for real work** |
+| Consecutive chats | 14 prompts | {-84} tool calls | {+4} tool calls | Conversation comes first in the instructions · **project tools wait for real work** |
 | Find and fix a bug | run the named test | {-876.1} s · right fix · named test never run | {+91.0} s · one line fixed · named test run and passed | ADA carries the named test into the work and steers the model to it |
 | Test suite | every test | {-193} tests | {+355} tests | A test for **each fix and feature** |
 
