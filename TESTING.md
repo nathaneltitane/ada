@@ -16,6 +16,19 @@ ADA `d411f1b`, local Ollama 0.40.19, the `ada` model with `num_thread 8` and a 3
 - **Matching profiles share one request.** A workspace terminal joined the workspace login preload, and its first question reused 3,309 of 3,332 prompt tokens. A chat terminal joined a chat login preload.
 - **A chat terminal after a workspace login preload** reached Ready on its own 9-token preload, then its question waited 74 to 77 seconds behind the login preload's 3,311 tokens.
 - **A workspace terminal after a chat login preload** ran its own full preload of 3,311 tokens, about 20 seconds later to Ready than a shared one.
+### Four against eight threads
+
+The same procedure with matching profiles only, the model rebuilt with `num_thread` 4, 8, 4 and 8 in turn so that temperature drift falls on both settings. GPU placement stayed with Ollama. Times in seconds from the login preload start, two runs each.
+
+| Threads | Profile | Ready | First answer | Model setup | Preload evaluation | 21–23 new tokens | Whole answer |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | Workspace | 70.1 · 69.8 | 72.7 · 72.5 | 5.0 · 5.1 | 65.0 · 64.5 | 1.30 · 1.32 | 1.7 · 1.8 |
+| 8 | Workspace | 101.6 · 111.7 | 122.4 · 123.9 | 26.5 · 33.4 | 74.9 · 78.1 | 6.11 · 6.68 | 19.8 · 11.2 |
+| 4 | Chat | 7.8 · 5.6 | 10.3 · 8.1 | 6.9 · 4.9 | 0.7 · 0.6 | 1.16 · 1.01 | 1.6 · 1.4 |
+| 8 | Chat | 44.0 · 38.6 | 77.1 · 88.1 | 30.7 · 25.5 | 13.2 · 13.0 | 12.44 · 12.26 | 32.1 · 48.5 |
+
+Four threads, one per core of the i7-8809G, were faster in every measure: Ready 30 to 35 seconds sooner, model setup about five times shorter, the first question's new tokens five to twelve times faster, and a 4-token answer in under 2 seconds instead of 11 to 49. Eight threads put two on each core, and the processor also feeds the graphics card, so the threads compete for the same cores. This explains the slowdown in the table above, which ran at 8 threads.
+
 - **Against December 2, everything after loading is slower.** Model setup took 21.9 to 34.1 seconds, against 6.4 to 14.6. Bulk prompt evaluation ran at 42 to 45 tokens per second, against 47 to 50. A first question's 21 to 23 new tokens took 5.9 to 13.2 seconds, against 1.1 to 1.5, and writing a 4-token answer took 15 to 36 seconds in total, against under a second. The thread count changed from 4 to 8 on this 4-core processor in between. These runs do not isolate that change from temperature or other load.
 
 ### Moving a terminal window with a draft under KWin
