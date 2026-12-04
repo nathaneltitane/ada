@@ -270,7 +270,7 @@ def benchmark_live(arguments):
 		questions = [
 			("Which function calls masks_find, and in which file is masks_find defined? Do not modify files. Be concise.", ["sandbox_prepare", "sandbox.py"]),
 			("List the methods of the IgnoreRules class and the file it is in. Do not modify files. Be concise.", ["hidden_check", "filesystem.py"]),
-			("Which files call tokens_estimate? Do not modify files. Be concise.", ["context.py", "agent.py"]),
+			("Which files call tokens_estimate? Do not modify files. Be concise.", ["context.py"]),
 		]
 		steps = []
 		for prompt, texts_expected in questions:

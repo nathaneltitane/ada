@@ -35,6 +35,62 @@ Four threads, one per core of the i7-8809G, were faster in every measure: Ready 
 
 ADA `e844a51` and the terminal wrapper at `ef4166f` ran in Konsole under KWin (X11, Breeze decorations) on a private X display, with the loaded `ada` model. With `/hel` typed at the chat prompt, a pointer drag on the title bar moved the window from (344, 252) to (644, 402). The 911 × 524 client area stayed the same. Before and after captures matched: the panels, the session line with the same session ID, the Ready and Preload lines and the draft with its cursor. Typing `p` and pressing Enter showed ADA's help and returned to the prompt. This completes the window-manager check from item 47, which the December 2 run had covered under i3 at an older wrapper.
 
+### Thread trials through the Terminal wrapper
+
+`ada -o model` with wrapper `0cd0175` plus the over-limit handling, the `ada` model at 32,768 tokens, two rounds in alternating order, every trial a cold load with one short request ("Count from 1 to 40").
+
+| Threads | Setup | Reading | Writing | First answer | Whole answer |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 5.7 | 50.7 | 6.4 | 70.9 | 88.1 |
+| 8 | 33.3 | 43.9 | 0.2 | 108.5 | 536.7 |
+| 2 | 5.8 | 51.3 | 5.0 | 70.3 | 92.4 |
+
+Times in seconds, speeds in tokens per second. Four threads won again, and the installed setting stays at 4. An earlier run hit the 10-minute limit at 8 threads and stopped the whole optimization; the wrapper now marks such a setting over the limit and keeps measuring the others.
+
+### Live benchmarks A to G, twice
+
+ADA `87bf3b6`, the `ada` model, 4 threads, `benchmarks/benchmark.py live --model ada --repository /media/internal/Git/ada`. Times in seconds.
+
+| Scenario | Run 1 | Run 2 | Tools | Result |
+| --- | ---: | ---: | --- | --- |
+| A, first request | 100.5 | 1.5 | 0 · 0 | Run 1 loaded the model, run 2 found it loaded |
+| B, warm | 0.35 | 0.36 | 0 · 0 | OK |
+| C, git status | 19.9 | 14.3 | 1 · 1 | OK |
+| D, discovery | 127.1 | 103.6 | 5 · 4 | Named `source/ada_agent/command_line.py` and `main()` both times |
+| E, coding fix | 116.8 | 113.3 | 4 · 5 | The same one-line fix, independent tests passed both times |
+| F, endurance | — | — | — | History valid, every answer right |
+| G, navigation | 151.1 | 160.5 | 6 · 7 in 3 steps | 3 of 3 right both times |
+
+- **E** used 18,073 input and 443 output tokens in run 1, with 14,146 cached.
+- **G** was marked 2 of 3 by the script. Its third question expected `agent.py` among the callers of `tokens_estimate`, which only `context.py` calls since `de21621`. The expectation is corrected; both answers were right.
+- **D** compares against a StudWorx path by default. With the ADA repository, its answers were checked by hand.
+
+### Small talk
+
+Eight one-request probes, chat and folder, each a fresh run of the installed ADA.
+
+| Prompt | Chat | Folder |
+| --- | --- | --- |
+| hello | 0 tools · 7 words | 0 tools · 7 words |
+| test | 0 tools · 7 words | 0 tools · 7 words |
+| how are you? | 0 tools · 27 words | 0 tools · 16 words |
+| thanks | 0 tools · 11 words | 0 tools · 15 words |
+
+Every reply was one or two sentences, with no tool call and no reading of the folder.
+
+### Graphics card placement
+
+Cold loads at 32,768 tokens and 4 threads, one at a time, free card memory read before and after each load, stopping when less than 200 MiB stayed free. The forced counts went through `num_gpu`.
+
+| Layers | Free before | Free loaded | Processor / card | Setup | Reading | Writing | Whole |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| Automatic, 34 of 49 | 3,455 MiB | 1,105 MiB | 24% / 76% | 5.8 s | 18.3 | 6.9 | 23.1 s |
+| 20 forced | 3,456 MiB | 86 MiB | 13% / 87% | 7.4 s | 8.3 | 4.7 | 33.3 s |
+| Automatic, 34 of 49 | 3,456 MiB | 1,106 MiB | 24% / 76% | 6.0 s | 19.8 | 7.0 | 23.0 s |
+| 15 forced | 3,457 MiB | 156 MiB | 18% / 82% | 4.9 s | 9.6 | 5.2 | 28.4 s |
+
+Speeds in tokens per second. A forced count put more on the card in all, not less, and left it nearly full; reading slowed to about half and writing by a quarter. The trials stopped there, before any higher count, without a freeze. Automatic placement offloaded more layers than earlier records (25 to 28) and was the fastest, so ADA keeps it, with no placement setting.
+
 ## December 2, 2026
 
 The release follow-up used ADA `70bd0aa`, local Ollama 0.40.19 and the 4 GiB Radeon. The full suite ran 315 tests in 83.67 seconds with one skip and zero failures using temporary settings and data directories.

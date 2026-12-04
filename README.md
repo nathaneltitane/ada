@@ -267,7 +267,7 @@ Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model
 | Memory | 32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM] |
 | System | [Debian](https://www.debian.org) 12 · [Ollama](https://github.com/ollama/ollama) 0.40.19 · [Vulkan](https://www.vulkan.org) 1.3.230 [[RADV](https://docs.mesa3d.org/drivers/radv.html) · [Mesa](https://mesa3d.org) 22.3.6] |
 | Model | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context |
-| Placement | 68% on the graphics card · 32% on the processor [25 to 27 of 49 layers on the card] · 4 processor threads, one per core |
+| Placement | 76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads, one per core |
 
 ADA's own changes on that computer, each previous figure taken right before its fix.
 
