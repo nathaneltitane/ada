@@ -1,5 +1,11 @@
 # ADA test results
 
+## December 4, 2026
+
+### Moving a terminal window with a draft under KWin
+
+ADA `e844a51` and the terminal wrapper at `ef4166f` ran in Konsole under KWin (X11, Breeze decorations) on a private X display, with the loaded `ada` model. With `/hel` typed at the chat prompt, a pointer drag on the title bar moved the window from (344, 252) to (644, 402). The 911 × 524 client area stayed the same. Before and after captures matched: the panels, the session line with the same session ID, the Ready and Preload lines and the draft with its cursor. Typing `p` and pressing Enter showed ADA's help and returned to the prompt. This completes the window-manager check from item 47, which the December 2 run had covered under i3 at an older wrapper.
+
 ## December 2, 2026
 
 The release follow-up used ADA `70bd0aa`, local Ollama 0.40.19 and the 4 GiB Radeon. The full suite ran 315 tests in 83.67 seconds with one skip and zero failures using temporary settings and data directories.
