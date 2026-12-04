@@ -2883,14 +2883,14 @@
 
 				<p class="section-paragraph"><strong class="section-strong">What:</strong> the login preload loads the profile you used last. If your newest session was a chat, it preloads chat; otherwise it preloads the folder of your latest session, for code.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Why:</strong> a matching preload is shared with the terminal you open. At 4 threads that means:</p>
+				<p class="section-paragraph"><strong class="section-strong">Why:</strong> a matching preload is shared with the terminal you open. At 4 threads, a session opened after a matching preload:</p>
 
 				<div class="table">
 				<table class="table-grid">
 				<tbody class="table-body">
-					<tr class="table-row"><th class="table-heading">Opened after a matching preload</th><th class="table-heading">Parameter</th><th class="table-heading">Ready</th><th class="table-heading">First answer</th><th class="table-heading">What it shares</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Opened after a matching preload">Chat</td><td class="table-cell" data-label="Parameter"><code class="table-code">ada --chat</code></td><td class="table-cell" data-label="Ready"><span class="figure-better">6</span> to <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">8</span> to <span class="figure-better">10</span> s</td><td class="table-cell" data-label="What it shares">The login preload&#x27;s chat start · <strong class="table-strong">one request instead of two</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Opened after a matching preload">Code</td><td class="table-cell" data-label="Parameter"><code class="table-code">ada</code></td><td class="table-cell" data-label="Ready"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">73</span> s</td><td class="table-cell" data-label="What it shares">The 3,315-token start · the first question <strong class="table-strong">reuses 3,309 of 3,332 tokens</strong></td></tr>
+					<tr class="table-row"><th class="table-heading">Session</th><th class="table-heading">Parameter</th><th class="table-heading">Ready</th><th class="table-heading">First answer</th><th class="table-heading">Shared</th></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Session">Chat</td><td class="table-cell" data-label="Parameter"><code class="table-code">ada --chat</code></td><td class="table-cell" data-label="Ready"><span class="figure-better">6</span> to <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">8</span> to <span class="figure-better">10</span> s</td><td class="table-cell" data-label="Shared">Chat start · <strong class="table-strong">one request, not two</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Session">Code</td><td class="table-cell" data-label="Parameter"><code class="table-code">ada</code></td><td class="table-cell" data-label="Ready"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">73</span> s</td><td class="table-cell" data-label="Shared"><strong class="table-strong">3,309 of 3,332 tokens</strong> reused</td></tr>
 				</tbody>
 				</table>
 				</div>

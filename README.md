@@ -300,12 +300,12 @@ The model itself, on that computer with the current build.
 
 **What:** the login preload loads the profile you used last. If your newest session was a chat, it preloads chat; otherwise it preloads the folder of your latest session, for code.
 
-**Why:** a matching preload is shared with the terminal you open. At 4 threads that means:
+**Why:** a matching preload is shared with the terminal you open. At 4 threads, a session opened after a matching preload:
 
-| Opened after a matching preload | Parameter | Ready | First answer | What it shares |
+| Session | Parameter | Ready | First answer | Shared |
 |---|---|---|---|---|
-| Chat | `ada --chat` | 6 to 8 s | 8 to 10 s | The login preload's chat start · **one request instead of two** |
-| Code | `ada` | 70 s | 73 s | The 3,315-token start · the first question **reuses 3,309 of 3,332 tokens** |
+| Chat | `ada --chat` | 6 to 8 s | 8 to 10 s | Chat start · **one request, not two** |
+| Code | `ada` | 70 s | 73 s | **3,309 of 3,332 tokens** reused |
 
 A mismatch costs a lot: a chat terminal after a code preload waited behind it, 134 to 166 s to the first answer at 8 threads.
 
