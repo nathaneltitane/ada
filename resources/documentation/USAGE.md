@@ -5,6 +5,8 @@ Deterministic code does discovery, search, editing, permissions, context pruning
 statistics. The model is used only for reasoning and code generation: one inference per
 step, no background or auxiliary model calls.
 
+No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3 Coder 30B (`qwen3-coder:30b`) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.
+
 ## Use
 
 ```text

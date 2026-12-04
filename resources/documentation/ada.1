@@ -31,6 +31,7 @@ ada \- Local Autonomous Development Agent
 .SH DESCRIPTION
 ADA is a small coding assistant for the terminal that runs on a local Ollama model, so your code never leaves your machine.
 It reads, searches and edits the project in the directory you start it in, and asks before anything risky.
+No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3 Coder 30B (qwen3-coder:30b) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.
 .PP
 Commands it runs for you go through Bubblewrap, in a sandbox without network.
 A command that needs the internet, such as installing dependencies, asks you first.

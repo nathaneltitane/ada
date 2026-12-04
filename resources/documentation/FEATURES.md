@@ -1,5 +1,7 @@
 # ADA features
 
+ADA is a coding agent for the terminal that runs on a local model. No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3 Coder 30B (`qwen3-coder:30b`) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.
+
 ### Explore a project
 
 - **Talk first.** A greeting or a question gets an answer. ADA opens the project only when you ask for real work.
