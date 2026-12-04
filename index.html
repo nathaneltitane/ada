@@ -228,6 +228,7 @@
 			/* landing layout */
 
 			.landing {
+				--size-backdrop: min(95vw, 125vh);
 				position: relative;
 				min-height: 100vh;
 				min-height: 100dvh;
@@ -318,6 +319,30 @@
 					opacity: 1;
 					transform: translate(-50%, -55%) scale(1);
 				}
+			}
+
+			/* logo and backdrop hex centred in the free band when the overlay collides */
+
+			.landing.landing-band .landing-logo {
+				top: calc(var(--landing-center) + var(--size-logo) * 0.05);
+				width: var(--size-logo);
+				height: var(--size-logo);
+			}
+
+			.landing.landing-band .backdrop {
+				align-items: flex-start;
+				transform-origin: 50% var(--landing-center);
+			}
+
+			.landing.landing-band .backdrop::before {
+				flex: none;
+				margin: calc(var(--landing-center) - var(--size-backdrop) / 2) 0px 0px 0px;
+			}
+
+			/* introduction hidden when the band has no room, it repeats the meet section */
+
+			.landing.landing-compact .landing-introduction {
+				display: none;
 			}
 
 			/* landing text corner */
@@ -961,6 +986,21 @@
 				vertical-align: bottom;
 			}
 
+			/* output items stay whole, lines wrap between them */
+
+			.terminal-item {
+				white-space: pre;
+			}
+
+			/* session line ticker, one cell wide */
+
+			.terminal-ticker-elapsed {
+				display: inline-block;
+				width: 1ch;
+				overflow: visible;
+				text-align: center;
+			}
+
 			/* terminal scrollbar */
 
 			.terminal-screen::-webkit-scrollbar {
@@ -1029,7 +1069,7 @@
 
 			.terminal-glyph {
 				flex: none;
-				width: 7ch;
+				width: 8ch;
 				white-space: pre;
 			}
 
@@ -1054,6 +1094,14 @@
 
 			.terminal-window .terminal-dim {
 				color: #5c6370;
+			}
+
+			.terminal-window .terminal-output {
+				color: #5f5f87;
+			}
+
+			.terminal-window .terminal-summary {
+				color: #3a3a3a;
 			}
 
 			.terminal-window .terminal-link {
@@ -1127,7 +1175,7 @@
 					display: inline-block;
 					max-width: 100%;
 					overflow: hidden;
-					white-space: nowrap;
+					white-space: pre;
 					vertical-align: bottom;
 				}
 
@@ -1151,9 +1199,6 @@
 					font-size: 11px;
 				}
 
-				.terminal-glyph {
-					width: 6ch;
-				}
 			}
 
 			/* scrolling table wrapper */
@@ -1312,35 +1357,6 @@
 
 				.section .gallery.cube:has(> .gallery-figure ~ .gallery-figure) > .gallery-figure {
 					width: auto;
-				}
-			}
-
-			/* small screen landing */
-
-			@media (max-width: 520px), (max-height: 560px) {
-				.landing {
-					display: flex;
-					flex-direction: column;
-					gap: 25px;
-					padding: 0px 0px 90px 0px;
-				}
-
-				.landing-head,
-				.landing-logo,
-				.landing-foot {
-					position: static;
-				}
-
-				.landing-logo {
-					width: min(56vw, 40vh, 260px);
-					height: min(56vw, 40vh, 260px);
-					margin: auto auto auto auto;
-					transform: none;
-					animation-name: reveal-fade;
-				}
-
-				.landing-foot {
-					max-width: none;
 				}
 			}
 
@@ -1508,7 +1524,7 @@
 			}
 
 			.backdrop::before {
-				width: min(95vw, 125vh);
+				width: var(--size-backdrop);
 				aspect-ratio: 1;
 				background: #383c4a;
 			}
@@ -1647,6 +1663,14 @@
 						const version_terminal = terminal.dataset.version ;
 						const separator = ' · ' ;
 						const path_workspace = '/home/user/project' ;
+						const path_configuration = '/home/user/.config/ada' ;
+						const path_data = '/home/user/.local/share/ada' ;
+						const ticker_elapsed = [ '◴', '◷', '◶', '◵' ] ;
+						const seconds_preload = 3 ;
+
+						// message markers, as ADA prints them
+
+						const markers = { information: 'i', success: '✓', error: '𐄂', input: '>' } ;
 						const frames_work = [ '⣀⣤⣶', '⣤⣶⣿', '⣶⣿⣶', '⣿⣶⣤', '⣶⣤⣀', '⣤⣀⣤' ] ;
 						const frames_wait = [ '⣇⣀⣀', '⣸⣀⣀', '⣀⣇⣀', '⣀⣸⣀', '⣀⣀⣇', '⣀⣀⣸', '⣀⣀⣇', '⣀⣸⣀', '⣀⣇⣀', '⣸⣀⣀' ] ;
 						const milliseconds_frame = 250 ;
@@ -1686,10 +1710,31 @@
 							]
 						] ;
 
-						// command aliases
+						// help text, as /help prints it
 
+						const lines_help = [
+							'/help            show this help',
+							'/cd [directory]  switch directory and start a new session, a plain \'cd directory\' works too',
+							'/statistics      statistics for the last request and the session, also /stats or /info',
+							'/context         context use, measured and estimated',
+							'/history         read back the conversation in a pager, also Page Up',
+							'/reset           start a fresh session in this directory',
+							'/save            save the session now, it also saves after every step',
+							'/sessions        list the sessions of this directory',
+							'/resume [id]     resume the latest or a given session',
+							'/model [model]   show or set the model for this session',
+							'/unload          free the model\'s memory, the next request loads it again',
+							'/configuration   settings and file locations, also /config',
+							'/memory [topic]  show the memory index, or edit a topic in your editor',
+							'/exit            end the session'
+						] ;
+
+						// command names, aliases and the ones left to an installed ADA
+
+						const commands_known = lines_help.map ( ( line ) => line.split ( ' ' ) [ 0 ] ).concat ( [ '/quit' ] ) ;
 						const aliases_command = { '/stats': '/statistics', '/info': '/statistics', '/config': '/configuration' } ;
-						const commands_install = [ '/cd', '/exit', '/history', '/memory', '/sessions', '/resume', '/configuration' ] ;
+						const commands_install = [ '/cd', '/exit', '/quit', '/history', '/resume' ] ;
+						const command_example = '/context' ;
 						const share_prune = 0.80 ;
 
 						const count_ticks_view = 40 ;
@@ -1717,21 +1762,16 @@
 						] ;
 
 						const lines_reply = [
-							[ [ 'Hello! I\'m ADA, an assistant in your terminal. I can help you with tasks in your workspace using various tools.' ] ],
-							[ ],
-							[ [ 'I can:' ] ],
-							[ [ '• ', 'terminal-mark' ], [ 'Explore files and folders' ] ],
-							[ [ '• ', 'terminal-mark' ], [ 'Search code and text' ] ],
-							[ [ '• ', 'terminal-mark' ], [ 'Edit files' ] ],
-							[ [ '• ', 'terminal-mark' ], [ 'Run checks and tests' ] ],
-							[ [ '• ', 'terminal-mark' ], [ 'Execute shell commands' ] ],
-							[ [ '• ', 'terminal-mark' ], [ 'Manage files and directories' ] ],
-							[ ],
-							[ [ 'What would you like me to help you with today?' ] ]
+							[ [ 'Hello! What would you like to work on?' ] ]
 						] ;
 
+						// answered without the model
+
+						const pattern_capabilities = /^what can you do[?! .]*$/ ;
+						const text_capabilities = 'I can answer questions, explain code, edit files, and run project checks.' ;
+
 						const lines_other = [
-							[ [ 'This page plays a short demonstration, so here I can only answer a hello and the commands in ' ], [ '/help', 'terminal-mark' ], [ '.' ] ],
+							[ [ 'This page plays a short demonstration, so here I can only answer a hello, ' ], [ 'what can you do', 'terminal-path' ], [ ' and the commands in ' ], [ '/help', 'terminal-mark' ], [ '.' ] ],
 							[ ],
 							[ [ 'To work on your own code with a local model, ' ], [ 'install ADA', 'terminal-link', '#install' ], [ ' and run ' ], [ 'ada', 'terminal-path' ], [ ' in your project.' ] ]
 						] ;
@@ -1755,6 +1795,11 @@
 						let count_tokens_cache = 0 ;
 						let span_typed = null ;
 						let entry_prompt = null ;
+						let span_session_id = null ;
+						let id_session = '' ;
+						let count_messages = 0 ;
+						let request_last = null ;
+						let totals_session = null ;
 
 						function run_check ( run ) {
 
@@ -2011,7 +2056,7 @@
 							panel_fill ( panel_status, [
 								[ 'Model', 'Qwen3-Coder · 30B-A3B · Q4_K_M' ],
 								[ 'Context', '32768 tokens · 4 threads' ],
-								[ 'Memory', state_loaded ? 'loaded · 19.9 GB · 90% CPU · 10% GPU' : 'loading' ],
+								[ 'Memory', state_loaded ? 'loaded · 19.9 GB · 90% CPU · 10% GPU' : 'preloading' ],
 								[ 'Processor', state_loaded ? '17% load · 66°C' : '94% load · 61°C' ],
 								[ 'System', state_loaded ? '10.3 / 31.1 GB memory' : '4.1 / 31.1 GB memory' ],
 								[ 'Server', 'ollama 0.40.19 · 127.0.0.1:11434' ],
@@ -2102,7 +2147,7 @@
 
 							if ( glyph ) {
 
-								span_glyph.append ( span_create ( '[ ' + glyph + ' ]', 'terminal-mark' ) ) ;
+								span_glyph.append ( span_create ( '[  ' + glyph + '  ]', 'terminal-mark' ) ) ;
 
 							}
 
@@ -2113,6 +2158,134 @@
 							screen_scroll ( ) ;
 
 							return span_text ;
+
+						}
+
+						function message_add ( kind, text ) {
+
+							// use to print a message with its marker
+
+							entry_add ( markers [ kind ], '' ).textContent = text ;
+
+						}
+
+						function items_append ( span_text, text ) {
+
+							// use to write a line that wraps only between items, ending with the separator
+
+							const parts = text.split ( separator ) ;
+
+							for ( const [ index_part, part ] of parts.entries ( ) ) {
+
+								const is_last = index_part === parts.length - 1 ;
+
+								span_text.append ( span_create ( is_last ? part : part + separator.trimEnd ( ), 'terminal-item' ) ) ;
+
+								if ( ! is_last ) {
+
+									span_text.append ( ' ' ) ;
+
+								}
+
+							}
+
+						}
+
+						function output_add ( lines ) {
+
+							// use to print command output, indented and dim without a marker
+
+							const span_text = entry_add ( '', 'terminal-output' ) ;
+
+							for ( const [ index_line, line ] of lines.entries ( ) ) {
+
+								if ( index_line > 0 ) {
+
+									span_text.append ( '\n' ) ;
+
+								}
+
+								items_append ( span_text, line ) ;
+
+							}
+
+						}
+
+						function summary_add ( items ) {
+
+							// use to print a closing summary, faded and indented without a marker
+
+							items_append ( entry_add ( '', 'terminal-summary' ), items.join ( separator ) ) ;
+
+						}
+
+						function count_build ( count, singular, plural ) {
+
+							// use to write a count with its unit
+
+							return count.toLocaleString ( 'en-US' ) + ' ' + ( count === 1 ? singular : plural ) ;
+
+						}
+
+						function items_join ( label, items ) {
+
+							// use to write a label with its values
+
+							return label + ( items.length ? ' ' + items.join ( separator ) : '' ) ;
+
+						}
+
+						function totals_create ( ) {
+
+							// use to start empty request totals
+
+							return { passes: 0, sent: 0, cached: 0, out: 0, context: 0, evaluation: 0, generation: 0, total: 0 } ;
+
+						}
+
+						function totals_line ( label, totals ) {
+
+							// use to describe totals as one item line
+
+							return items_join ( label, [ count_build ( totals.passes, 'pass', 'passes' ), count_build ( 0, 'tool call', 'tool calls' ), totals.sent.toLocaleString ( 'en-US' ) + ' tokens sent', totals.passes ? '≈ ' + totals.cached.toLocaleString ( 'en-US' ) + ' cached' : 'cached unavailable', 'context ' + totals.context.toLocaleString ( 'en-US' ) + ' of ' + count_tokens_context.toLocaleString ( 'en-US' ) + ' tokens' ] ) ;
+
+						}
+
+						function statistics_lines ( ) {
+
+							// use to build the /statistics lines
+
+							const totals = totals_session ;
+							const seconds = ( value ) => value.toFixed ( 2 ) + ' seconds' ;
+							const rate = ( count, time ) => time > 0 ? ( count / time ).toFixed ( 1 ) + ' tokens/s' : 'not measured' ;
+							const lines = request_last ? [ totals_line ( 'Last request:', request_last ) ] : [] ;
+
+							lines.push (
+								totals_line ( 'Session:', totals ),
+								items_join ( 'Times:', [ 'loading ' + seconds ( 0 ), 'evaluation ' + seconds ( totals.evaluation ), 'generation ' + seconds ( totals.generation ), 'inference ' + seconds ( totals.evaluation + totals.generation ), 'tools ' + seconds ( 0 ), 'approvals ' + seconds ( 0 ), 'waiting ' + seconds ( 0 ), 'total ' + seconds ( totals.total ) ] ),
+								items_join ( 'Rates:', [ 'reading ' + rate ( totals.sent - totals.cached, totals.evaluation ), 'generation ' + rate ( totals.out, totals.generation ), totals.out ? '3.1 bytes per token' : 'bytes per token not measured' ] ),
+								items_join ( 'Trimming:', [ count_build ( 0, 'truncated tool response', 'truncated tool responses' ), count_build ( 0, 'pruning event', 'pruning events' ) ] )
+							) ;
+
+							return lines ;
+
+						}
+
+						function command_expand ( command ) {
+
+							// use to expand a unique short command, /stats runs /statistics
+
+							const name = aliases_command [ command ] || command ;
+
+							if ( commands_known.includes ( name ) ) {
+
+								return name ;
+
+							}
+
+							const matches = commands_known.filter ( ( name_known ) => name_known.startsWith ( name ) ) ;
+
+							return matches.length === 1 ? matches [ 0 ] : name ;
 
 						}
 
@@ -2187,7 +2360,22 @@
 							const seconds_total = state_still ? 2 + count_tokens_out / 6 + pause_random ( - 0.4, 0.4 ) : ( Date.now ( ) - time_answer ) / 1000 ;
 							const seconds_inference = Math.max ( 0.1, seconds_total - pause_random ( 0.1, 0.3 ) ) ;
 
-							entry_add ( 'i', 'terminal-dim' ).textContent = [ 'Done', seconds_total.toFixed ( 1 ) + ' seconds', '1 pass', '0 tools', count_tokens_out + ' tokens out', 'inference ' + seconds_inference.toFixed ( 1 ) + ' seconds', 'tools 0.0 seconds', 'approvals 0.0 seconds', bytes_token + ' bytes per token' ].join ( separator ) ;
+							summary_add ( [ 'Done', seconds_total.toFixed ( 1 ) + ' seconds', '1 pass', '0 tools', count_tokens_out.toLocaleString ( 'en-US' ) + ' tokens out', 'inference ' + seconds_inference.toFixed ( 1 ) + ' seconds', 'tools 0.0 seconds', 'approvals 0.0 seconds', bytes_token + ' bytes per token' ] ) ;
+
+							// request totals for /statistics and /context
+
+							const count_sent = count_tokens_cache - count_tokens_out ;
+							const seconds_evaluation = Math.min ( seconds_inference * 0.3, 1.2 ) ;
+
+							request_last = { passes: 1, sent: count_sent, cached: Math.max ( 0, count_sent - 30 ), out: count_tokens_out, context: count_tokens_cache, evaluation: seconds_evaluation, generation: seconds_inference - seconds_evaluation, total: seconds_total } ;
+
+							for ( const key of Object.keys ( totals_session ) ) {
+
+								totals_session [ key ] = key === 'context' ? request_last.context : totals_session [ key ] + request_last [ key ] ;
+
+							}
+
+							count_messages += 2 ;
 
 						}
 
@@ -2195,7 +2383,7 @@
 
 							// use to add prompt
 
-							const span_text = entry_add ( '>', '' ) ;
+							const span_text = entry_add ( markers.input, '' ) ;
 
 							span_typed = span_create ( '', 'terminal-typed' ) ;
 
@@ -2221,53 +2409,96 @@
 
 							const text_clean = text_command.trim ( ).toLowerCase ( ) ;
 							const name_typed = text_clean.split ( ' ' ) [ 0 ] ;
-							const name_command = aliases_command [ name_typed ] || name_typed ;
+
+							const name_command = text_clean.startsWith ( '/' ) ? command_expand ( name_typed ) : name_typed ;
 
 							if ( /^(hello|hi|hey|hallo|bonjour|salut)\b/.test ( text_clean ) ) {
 
-								await answer_write ( run, lines_reply, 73 ) ;
+								await answer_write ( run, lines_reply, 11 ) ;
+
+							} else if ( pattern_capabilities.test ( text_clean ) ) {
+
+								entry_add ( '', '' ).textContent = text_capabilities ;
+
+								summary_add ( [ 'Done', '0.0 seconds', '0 passes', '0 tools', '0 tokens out', 'inference 0.0 seconds', 'tools 0.0 seconds', 'approvals 0.0 seconds' ] ) ;
+
+								count_messages += 2 ;
 
 							} else if ( name_command === '/help' ) {
 
-								entry_add ( 'i', '' ).textContent = [ ...new Map ( views_help.flat ( ) ) ].map ( ( [ label, value ] ) => label.padEnd ( 16 ) + value ).join ( '\n' ) ;
+								output_add ( lines_help ) ;
 
 							} else if ( name_command === '/model' ) {
 
-								entry_add ( 'i', '' ).textContent = 'Model: ada' + separator + 'Qwen3-Coder' + separator + '30B-A3B' + separator + 'Q4_K_M' ;
+								output_add ( [ items_join ( 'Model:', [ 'ada' ] ), items_join ( 'Installed:', [ 'ada:latest', 'qwen3-coder:30b' ] ) ] ) ;
 
 							} else if ( name_command === '/unload' ) {
 
-								entry_add ( 'i', '' ).textContent = 'Model unloaded: ada. The next request loads it again.' ;
+								message_add ( 'success', 'Model unloaded: ada. The next request loads it again.' ) ;
 
 								count_tokens_cache = 0 ;
 								bar_draw ( ) ;
 
 							} else if ( name_command === '/statistics' ) {
 
-								entry_add ( 'i', '' ).textContent = [ 'Session', clock_format ( ).split ( separator ) [ 2 ], '32768 tokens of context', '3.1 bytes per token' ].join ( separator ) ;
+								output_add ( statistics_lines ( ) ) ;
 
 							} else if ( name_command === '/context' ) {
 
-								entry_add ( 'i', '' ).textContent = 'Context: about ' + count_tokens_cache.toLocaleString ( 'en-US' ) + ' of ' + count_tokens_context.toLocaleString ( 'en-US' ) + ' tokens used, ' + Math.round ( 100 * count_tokens_cache / count_tokens_context ) + '%.\nOlder messages are trimmed at ' + Math.round ( 100 * share_prune ) + '%.' ;
+								const count_estimate = count_tokens_instructions + Math.max ( 0, totals_session.context - count_tokens_instructions ) ;
+								const items = [ '≈ ' + count_estimate.toLocaleString ( 'en-US' ) + ' of ' + count_tokens_context.toLocaleString ( 'en-US' ) + ' tokens', Math.round ( 100 * count_estimate / count_tokens_context ) + '% used', 'trimmed at ' + Math.round ( 100 * share_prune ) + '%', count_build ( count_messages, 'message', 'messages' ) ] ;
+
+								if ( request_last ) {
+
+									items.push ( request_last.context.toLocaleString ( 'en-US' ) + ' measured at the last request' ) ;
+
+								}
+
+								output_add ( [ items_join ( 'Context:', items ) ] ) ;
 
 							} else if ( name_command === '/save' ) {
 
-								entry_add ( 'i', '' ).textContent = 'Saved: ' + screen.querySelectorAll ( '.terminal-rule' ) [ screen.querySelectorAll ( '.terminal-rule' ).length - 1 ].querySelector ( '.terminal-end' ).children [ 1 ].textContent + '.' ;
+								message_add ( 'success', 'Session saved: ' + path_data + '/sessions/' + id_session + '.json.' ) ;
+
+							} else if ( name_command === '/sessions' ) {
+
+								const now = new Date ( ) ;
+								const text_time = now.getFullYear ( ) + '-' + String ( now.getMonth ( ) + 1 ).padStart ( 2, '0' ) + '-' + String ( now.getDate ( ) ).padStart ( 2, '0' ) + ' ' + String ( now.getHours ( ) ).padStart ( 2, '0' ) + ':' + String ( now.getMinutes ( ) ).padStart ( 2, '0' ) ;
+
+								output_add ( count_messages ? [ items_join ( 'Sessions:', [ '1 in this directory' ] ), items_join ( id_session + ':', [ count_build ( count_messages, 'message', 'messages' ), text_time, 'hello' ] ) ] : [ items_join ( 'Sessions:', [ 'none in this directory' ] ) ] ) ;
+
+							} else if ( name_command === '/memory' ) {
+
+								output_add ( [ items_join ( 'Memory:', [ 'on', path_configuration + '/memory' ] ), items_join ( 'Topics:', [ 'none', 'ADA saves topics as you correct it, or type /memory <topic>' ] ) ] ) ;
+
+							} else if ( name_command === '/configuration' ) {
+
+								output_add ( [
+									items_join ( 'Settings folder:', [ path_configuration ] ),
+									items_join ( 'Data folder:', [ path_data ] ),
+									items_join ( 'Instructions:', [ 'built-in' ] ),
+									items_join ( 'Settings:', [ 'model ada', 'host http://127.0.0.1:11434', 'context 32768', 'output 4096', 'temperature 0.1', 'think none', 'keep_alive -1', 'threads 4', 'preload_seconds 1', 'request_timeout 600', 'sessions_keep 100', 'roots none' ] )
+								] ) ;
 
 							} else if ( name_command === '/reset' ) {
 
-								rule_add ( 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace, session_identify ( ) ) ;
+								id_session = session_identify ( ) ;
+								span_session_id.textContent = id_session ;
+								span_session_id.parentElement.title = id_session ;
 
-								entry_add ( 'i', '' ).textContent = 'Fresh session.' ;
+								message_add ( 'success', 'Session started: ' + id_session + '.' ) ;
 
 								count_tokens_cache = count_tokens_instructions ;
+								count_messages = 0 ;
+								request_last = null ;
+								totals_session = totals_create ( ) ;
 								bar_draw ( ) ;
 
 							} else if ( commands_install.includes ( name_command ) ) {
 
-								const span_text = entry_add ( 'i', '' ) ;
+								const span_text = entry_add ( markers.information, '' ) ;
 
-								if ( name_command === '/cd' || name_command === '/exit' ) {
+								if ( name_command === '/cd' || name_command === '/exit' || name_command === '/quit' ) {
 
 									span_text.append ( 'The demonstration stays in ', span_create ( path_workspace, 'terminal-path' ), '. ' ) ;
 
@@ -2275,11 +2506,37 @@
 
 								span_text.append ( span_create ( 'Install ADA', 'terminal-link', '#install' ), ' to use ' + name_command + ' on your own machine.' ) ;
 
+							} else if ( name_command.startsWith ( '/' ) ) {
+
+								message_add ( 'error', 'Not a command: ' + name_command + '. Type \'/help\' to see them all.' ) ;
+
 							} else if ( text_clean ) {
 
 								await answer_write ( run, lines_other, 51 ) ;
 
 							}
+
+						}
+
+						async function prompt_type ( run, text ) {
+
+							// use to type into the prompt like a visitor
+
+							const span_prompt = prompt_add ( ) ;
+
+							await pause_wait ( run, 1400 ) ;
+
+							for ( const letter of text ) {
+
+								span_prompt.textContent += letter ;
+
+								await pause_wait ( run, pause_random ( 140, 280 ) ) ;
+
+							}
+
+							await pause_wait ( run, 600 ) ;
+
+							prompt_close ( ) ;
 
 						}
 
@@ -2295,6 +2552,9 @@
 							state_loaded = false ;
 							count_tokens_cache = 0 ;
 							count_session = 0 ;
+							count_messages = 0 ;
+							request_last = null ;
+							totals_session = totals_create ( ) ;
 							time_start = Date.now ( ) ;
 
 							field_input.value = '' ;
@@ -2311,18 +2571,31 @@
 
 							working_set ( true ) ;
 
-							const id_session = session_identify ( ) ;
-							const span_session = rule_add ( '', id_session ) ;
+							// session line while the model preloads
 
-							for ( let seconds = 3 ; seconds > 0 ; seconds -= 1 ) {
+							const text_version = 'ADA ' + version_terminal + separator ;
 
-								span_session.textContent = 'ADA ' + version_terminal + separator + 'ada' + separator + 'loading and reading instructions' + separator + seconds + ( seconds === 1 ? ' second' : ' seconds' ) ;
+							id_session = session_identify ( ) ;
 
-								await pause_wait ( run, 1000 ) ;
+							const span_session = rule_add ( text_version + 'Preload requested' + separator + 'workspace ready', id_session ) ;
+
+							span_session_id = span_session.closest ( '.terminal-rule' ).querySelector ( '.terminal-rule-value' ) ;
+
+							await pause_wait ( run, 500 ) ;
+
+							for ( let quarter = 0 ; quarter < seconds_preload * 4 ; quarter += 1 ) {
+
+								const seconds = Math.floor ( quarter / 4 ) ;
+
+								// fixed width like ADA: the count padded to two, "second " as wide as "seconds", the ticker in one cell
+
+								span_session.replaceChildren ( text_version + 'Preload in progress' + separator + String ( seconds ).padStart ( 2, ' ' ) + ( seconds === 1 ? ' second  ' : ' seconds ' ), span_create ( ticker_elapsed [ quarter % ticker_elapsed.length ], 'terminal-ticker-elapsed' ) ) ;
+
+								await pause_wait ( run, 250 ) ;
 
 							}
 
-							span_session.textContent = 'ADA ' + version_terminal + separator + 'ada' + separator + path_workspace ;
+							span_session.textContent = text_version + path_workspace ;
 
 							state_loaded = true ;
 							count_tokens_cache = count_tokens_instructions ;
@@ -2333,29 +2606,23 @@
 
 							working_set ( false ) ;
 
-							entry_add ( 'i', '' ).textContent = 'Ready: 2.4 seconds.' ;
+							message_add ( 'information', 'Ready.' ) ;
 
-							// visitor hello
+							summary_add ( [ 'Preload', '2.4 seconds', 'model setup 1.1 seconds', 'prompt evaluation 1.3 seconds' ] ) ;
+
+							// visitor hello, then a command
 
 							await pause_wait ( run, 900 ) ;
 
-							const span_hello = prompt_add ( ) ;
+							await prompt_type ( run, 'hello' ) ;
 
-							await pause_wait ( run, 1400 ) ;
+							await answer_write ( run, lines_reply, 11 ) ;
 
-							for ( const letter of 'hello' ) {
+							await pause_wait ( run, 900 ) ;
 
-								span_hello.textContent += letter ;
+							await prompt_type ( run, command_example ) ;
 
-								await pause_wait ( run, pause_random ( 140, 280 ) ) ;
-
-							}
-
-							await pause_wait ( run, 600 ) ;
-
-							prompt_close ( ) ;
-
-							await answer_write ( run, lines_reply, 73 ) ;
+							await command_run ( run, command_example ) ;
 
 							// hand over prompt
 
@@ -2903,6 +3170,83 @@ bash ada/install</code></pre>
 
 			}
 
+			// landing fit
+
+			const element_logo = element_landing.querySelector ( '.landing-logo' ) ;
+			const element_head = element_landing.querySelector ( '.landing-head' ) ;
+			const element_foot = element_landing.querySelector ( '.landing-foot' ) ;
+			const gap_landing = 10 ;
+			const share_logo_rise = 0.55 ;
+			const share_logo_band_width = 0.55 ;
+			const size_logo_band_maximum = 380 ;
+			const size_logo_compact = 120 ;
+
+			function rectangle_locate ( element, bounds_landing ) {
+
+				// use to place an element in landing coordinates
+
+				const bounds = element.getBoundingClientRect ( ) ;
+
+				return { left: bounds.left - bounds_landing.left, right: bounds.right - bounds_landing.left, top: bounds.top - bounds_landing.top, bottom: bounds.bottom - bounds_landing.top, width: bounds.width } ;
+
+			}
+
+			function band_measure ( ) {
+
+				// use to find the free band between the title and the foot
+
+				const bounds_landing = element_landing.getBoundingClientRect ( ) ;
+				const top = rectangle_locate ( element_head, bounds_landing ).bottom + gap_landing ;
+				const parts = [ ...element_foot.children ].map ( ( element ) => rectangle_locate ( element, bounds_landing ) ).filter ( ( rectangle ) => rectangle.width > 0 ) ;
+				const bottom = ( parts.length ? Math.min ( ...parts.map ( ( rectangle ) => rectangle.top ) ) : bounds_landing.height ) - gap_landing ;
+				const size = Math.max ( 0, Math.min ( bottom - top, bounds_landing.width * share_logo_band_width, size_logo_band_maximum ) ) ;
+
+				return { center: ( top + bottom ) / 2, size } ;
+
+			}
+
+			function landing_fit ( ) {
+
+				// use to keep the overlay when it fits, else centre the logo and hex in the free band
+
+				element_landing.classList.remove ( 'landing-band', 'landing-compact' ) ;
+				element_landing.style.removeProperty ( '--landing-center' ) ;
+				element_landing.style.removeProperty ( '--size-logo' ) ;
+
+				// overlay logo box, measured without its reveal transform
+
+				const bounds_landing = element_landing.getBoundingClientRect ( ) ;
+				const size = element_logo.offsetWidth ;
+				const logo = { left: ( bounds_landing.width - size ) / 2, right: ( bounds_landing.width + size ) / 2, top: bounds_landing.height / 2 - size * share_logo_rise, bottom: bounds_landing.height / 2 + size * ( 1 - share_logo_rise ) } ;
+				const parts = [ element_head, ...element_foot.children ].map ( ( element ) => rectangle_locate ( element, bounds_landing ) ) ;
+				const collides = parts.some ( ( part ) => part.width > 0 && part.left < logo.right + gap_landing && part.right > logo.left - gap_landing && part.top < logo.bottom + gap_landing && part.bottom > logo.top - gap_landing ) ;
+
+				if ( collides ) {
+
+					element_landing.classList.add ( 'landing-band' ) ;
+
+					let band = band_measure ( ) ;
+
+					// no room left, drop the repeated introduction
+
+					if ( band.size < size_logo_compact ) {
+
+						element_landing.classList.add ( 'landing-compact' ) ;
+						band = band_measure ( ) ;
+
+					}
+
+					element_landing.style.setProperty ( '--landing-center', band.center + 'px' ) ;
+					element_landing.style.setProperty ( '--size-logo', band.size + 'px' ) ;
+
+				}
+
+				// the cloud follows the same centre
+
+				element_landing.dispatchEvent ( new Event ( 'landingfit' ) ) ;
+
+			}
+
 			// wheel scrolls footer sideways
 
 			element_navigation.addEventListener ( 'wheel', ( event ) => {
@@ -2950,8 +3294,11 @@ bash ada/install</code></pre>
 			window.addEventListener ( 'resize', section_mark ) ;
 			window.addEventListener ( 'scroll', backdrop_mark, { passive: true } ) ;
 			window.addEventListener ( 'resize', backdrop_mark ) ;
+			window.addEventListener ( 'resize', landing_fit ) ;
+			document.fonts.ready.then ( landing_fit ) ;
 			element_backdrop.addEventListener ( 'animationend', backdrop_mark ) ;
 
+			landing_fit ( ) ;
 			ends_toggle ( ) ;
 			section_mark ( ) ;
 			backdrop_mark ( ) ;
@@ -2988,9 +3335,9 @@ bash ada/install</code></pre>
 					// screen projection
 
 					distance_camera: 5.00,
-					scale_horizontal: 0.50,
-					scale_vertical_minimum: 0.50,
-					scale_vertical_maximum: 0.80,
+					ratio_logo_hex: 127.00 / 270.93333,
+					ratio_sphere_hex: 1.35,
+					padding_hex: 10.00,
 					depth_visible: 0.20,
 					depth_fade: - 0.25,
 
@@ -3030,6 +3377,9 @@ bash ada/install</code></pre>
 
 					speed_drag: 0.005,
 					speed_tilt: 0.005,
+					share_velocity_new: 0.35,
+					duration_sample_minimum: 5.00,
+					duration_release_still: 80.00,
 					angle_tilt_maximum: 0.45,
 					damping_spin: 3.00,
 					damping_tilt: 1.60,
@@ -3069,7 +3419,7 @@ bash ada/install</code></pre>
 
 					ratio_pixel_maximum: 2.00,
 					ratio_pixel_small: 1.50,
-					interval_frame: 15.00,
+					interval_frame: 10.00,
 					step_maximum: 0.05,
 
 					// theme colors
@@ -3982,15 +4332,27 @@ bash ada/install</code></pre>
 				let height_view = 0 ;
 				let ratio_pixel = 1 ;
 
-				function scales_compute ( ) {
+				let radius_sphere = 1 ;
+				let radius_hex = 0 ;
+				let center_x = 0 ;
+				let center_y = 0 ;
 
-					// use to compute ring scales
+				function radius_measure ( ) {
 
-					const configuration = configuration_cloud ;
-					const scale_horizontal = width_view * configuration.scale_horizontal ;
-					const scale_vertical = Math.max ( height_view * configuration.scale_vertical_minimum, Math.min ( scale_horizontal, height_view * configuration.scale_vertical_maximum ) ) ;
+					// use to size the sphere on the backdrop hex, centred on the landing like it
 
-					return { scale_horizontal, scale_vertical } ;
+					// the hex outer radius is a share of the logo square
+
+					const width_logo = parseFloat ( getComputedStyle ( element_landing.querySelector ( '.backdrop' ), '::before' ).width ) || Math.min ( width_view, height_view ) ;
+
+					// hex centre: the landing centre, or the free band the page script set
+
+					const value_center = parseFloat ( getComputedStyle ( element_landing ).getPropertyValue ( '--landing-center' ) ) ;
+
+					center_x = width_view / 2 ;
+					center_y = Number.isFinite ( value_center ) ? value_center : height_view / 2 ;
+					radius_hex = width_logo * configuration_cloud.ratio_logo_hex ;
+					radius_sphere = Math.max ( 1, radius_hex * configuration_cloud.ratio_sphere_hex ) ;
 
 				}
 
@@ -4007,10 +4369,31 @@ bash ada/install</code></pre>
 					width_view = bounds_landing.width ;
 					height_view = bounds_landing.height ;
 					ratio_pixel = Math.min ( window.devicePixelRatio || 1, width_view < configuration_cloud.width_small ? configuration_cloud.ratio_pixel_small : configuration_cloud.ratio_pixel_maximum ) ;
-					canvas_cloud.width = Math.max ( 1, Math.round ( width_view * ratio_pixel ) ) ;
-					canvas_cloud.height = Math.max ( 1, Math.round ( height_view * ratio_pixel ) ) ;
 
-					// exclusion rectangles
+					const width_canvas = Math.max ( 1, Math.round ( width_view * ratio_pixel ) ) ;
+					const height_canvas = Math.max ( 1, Math.round ( height_view * ratio_pixel ) ) ;
+
+					// a size change clears the picture, so set only new sizes
+
+					if ( canvas_cloud.width !== width_canvas || canvas_cloud.height !== height_canvas ) {
+						canvas_cloud.width = width_canvas ;
+						canvas_cloud.height = height_canvas ;
+					}
+
+					radius_measure ( ) ;
+					exclusion_update ( ) ;
+
+					// redraw frame
+
+					frame_request ( true ) ;
+
+				}
+
+				function exclusion_update ( ) {
+
+					// use to measure keep-clear areas, fixed ones move with scrolling
+
+					const bounds_landing = element_landing.getBoundingClientRect ( ) ;
 
 					rectangles_exclusion.length = 0 ;
 
@@ -4034,9 +4417,44 @@ bash ada/install</code></pre>
 
 					} ) ;
 
-					// redraw frame
+				}
 
-					frame_request ( true ) ;
+				function scroll_handle ( ) {
+
+					// use to follow fixed keep-clear areas while the landing shows
+
+					if ( state_visible ) {
+						exclusion_update ( ) ;
+						frame_request ( ) ;
+					}
+
+				}
+
+				function hex_check ( x, y, half_width, half_height ) {
+
+					// use to keep cards right outside the backdrop hex, pointy top, centred on the landing
+
+					const radius = radius_hex + configuration_cloud.padding_hex ;
+					const half_across = radius * Math.sqrt ( 3 ) / 2 ;
+
+					// every card corner stays outside the hex
+
+					for ( const sign_x of [ - 1, 1 ] ) {
+						for ( const sign_y of [ - 1, 1 ] ) {
+
+							const offset_x = Math.abs ( x + sign_x * half_width - center_x ) ;
+							const offset_y = Math.abs ( y + sign_y * half_height - center_y ) ;
+
+							if ( offset_x <= half_across && offset_x / 2 + offset_y * Math.sqrt ( 3 ) / 2 <= half_across ) {
+								return false ;
+							}
+
+						}
+					}
+
+					// outside the hex
+
+					return true ;
 
 				}
 
@@ -4073,20 +4491,16 @@ bash ada/install</code></pre>
 
 					const configuration = configuration_cloud ;
 					const matrix = matrix_multiply ( matrix_turn ( yaw, pitch ), matrix_rotate ( time ) ) ;
-					const { scale_horizontal, scale_vertical } = scales_compute ( ) ;
-					const scale_fit = Math.min ( scale_vertical, scale_horizontal ) ;
-					const center_x = width_view / 2 ;
-					const center_y = height_view / 2 ;
 
 					// size and density
 
 					const small = 1 - step_smooth ( configuration.width_narrow, configuration.width_small, width_view ) ;
-					const size_base = Math.min ( configuration.size_tile, scale_fit * configuration.share_ring_tile ) ;
+					const size_base = Math.min ( configuration.size_tile, radius_sphere * configuration.share_ring_tile ) ;
 					const curve = configuration.curve_desktop + ( configuration.curve_small - configuration.curve_desktop ) * small ;
 
 					// same card spacing on every screen
 
-					const density = Math.min ( 1, configuration.ratio_cover * scale_horizontal * scale_vertical / ( size_base * size_base * configuration.count_cards ) ) ;
+					const density = Math.min ( 1, configuration.ratio_cover * radius_sphere * radius_sphere / ( size_base * size_base * configuration.count_cards ) ) ;
 
 					// skew and fade
 
@@ -4114,10 +4528,10 @@ bash ada/install</code></pre>
 						// screen position
 
 						const perspective = configuration.distance_camera / ( configuration.distance_camera - turned_z ) ;
-						const x = center_x + turned_x * scale_horizontal * perspective ;
-						const y = center_y - turned_y * scale_vertical * perspective ;
-						const offset_x = ( x - center_x ) / scale_horizontal ;
-						const offset_y = ( y - center_y ) / scale_vertical ;
+						const x = center_x + turned_x * radius_sphere * perspective ;
+						const y = center_y - turned_y * radius_sphere * perspective ;
+						const offset_x = ( x - center_x ) / radius_sphere ;
+						const offset_y = ( y - center_y ) / radius_sphere ;
 						const radius = Math.hypot ( offset_x, offset_y ) ;
 						const radius_capped = Math.min ( 1, radius ) ;
 
@@ -4143,7 +4557,7 @@ bash ada/install</code></pre>
 						const on_screen = x + width / 2 > 0 && x - width / 2 < width_view && y + height / 2 > 0 && y - height / 2 < height_view ;
 						const kept = values_keep [ index ] <= density * ( configuration.share_keep_center + ( configuration.share_keep_rim - configuration.share_keep_center ) * step_smooth ( configuration.ratio_rim_start, configuration.ratio_rim_end, radius ) ) ;
 						const above = y + height / 2 < height_view - configuration.margin_bottom ;
-						const shown = on_screen && above && kept && turned_z < configuration.depth_visible && exclusion_check ( x, y, width / 2, height / 2 ) ;
+						const shown = on_screen && above && kept && turned_z < configuration.depth_visible && hex_check ( x, y, width / 2, height / 2 ) && exclusion_check ( x, y, width / 2, height / 2 ) ;
 						const arrived = elapsed >= values_appear [ index ] * configuration.spread_appear ;
 
 						// opacity ramps down toward the closest viewpoint
@@ -4569,14 +4983,9 @@ bash ada/install</code></pre>
 
 					// use to check point on orbit
 
-					// orbit ellipse
+					// orbit circle
 
-					const configuration = configuration_cloud ;
-					const { scale_horizontal, scale_vertical } = scales_compute ( ) ;
-					const offset_x = ( point.x - width_view / 2 ) / scale_horizontal ;
-					const offset_y = ( point.y - height_view / 2 ) / scale_vertical ;
-
-					return Math.hypot ( offset_x, offset_y ) <= 1 ;
+					return Math.hypot ( point.x - center_x, point.y - center_y ) <= radius_sphere ;
 
 				}
 
@@ -4596,9 +5005,9 @@ bash ada/install</code></pre>
 
 					// use to start drag
 
-					// ignore other presses
+					// ignore other presses and extra pointers
 
-					if ( ! pointer_release ( event ) || event.button !== 0 ) {
+					if ( drag || ! pointer_release ( event ) || event.button !== 0 ) {
 						return ;
 					}
 
@@ -4612,7 +5021,7 @@ bash ada/install</code></pre>
 
 					// begin drag
 
-					drag = point ;
+					drag = { ...point, identifier: event.pointerId } ;
 					velocity_yaw = 0 ;
 					element_landing.style.cursor = 'grabbing' ;
 					element_landing.setPointerCapture ( event.pointerId ) ;
@@ -4628,6 +5037,12 @@ bash ada/install</code></pre>
 
 					const point = pointer_locate ( event ) ;
 
+					// other pointer during a drag
+
+					if ( drag && event.pointerId !== drag.identifier ) {
+						return ;
+					}
+
 					pointer = point ;
 
 					// drag active
@@ -4636,14 +5051,18 @@ bash ada/install</code></pre>
 
 						// turn sphere
 
+						const configuration = configuration_cloud ;
 						const distance_x = point.x - drag.x ;
 						const distance_y = point.y - drag.y ;
-						const seconds = Math.max ( 0.001, ( point.time - drag.time ) / 1000 ) ;
+						const seconds = Math.max ( configuration.duration_sample_minimum, point.time - drag.time ) / 1000 ;
 
-						yaw += distance_x * configuration_cloud.speed_drag ;
-						pitch = Math.max ( - configuration_cloud.angle_tilt_maximum, Math.min ( configuration_cloud.angle_tilt_maximum, pitch + distance_y * configuration_cloud.speed_tilt ) ) ;
-						velocity_yaw = distance_x * configuration_cloud.speed_drag / seconds ;
-						drag = point ;
+						yaw += distance_x * configuration.speed_drag ;
+						pitch = Math.max ( - configuration.angle_tilt_maximum, Math.min ( configuration.angle_tilt_maximum, pitch + distance_y * configuration.speed_tilt ) ) ;
+
+						// smoothed release speed
+
+						velocity_yaw += ( distance_x * configuration.speed_drag / seconds - velocity_yaw ) * configuration.share_velocity_new ;
+						drag = { ...point, identifier: drag.identifier } ;
 						card_hovered = - 1 ;
 
 					} else {
@@ -4662,15 +5081,15 @@ bash ada/install</code></pre>
 
 					// use to end drag
 
-					// not dragging
+					// not dragging, or another pointer
 
-					if ( ! drag ) {
+					if ( ! drag || event.pointerId !== drag.identifier ) {
 						return ;
 					}
 
 					// slow release
 
-					if ( event.timeStamp - drag.time > 80 ) {
+					if ( event.timeStamp - drag.time > configuration_cloud.duration_release_still ) {
 						velocity_yaw = 0 ;
 					}
 
@@ -4740,6 +5159,7 @@ bash ada/install</code></pre>
 				let speed_time = 1 ;
 				let time_last = 0 ;
 				let identifier_frame = 0 ;
+				let identifier_still = 0 ;
 				let state_visible = true ;
 				let state_released = false ;
 
@@ -4855,11 +5275,16 @@ bash ada/install</code></pre>
 							identifier_frame = requestAnimationFrame ( frame_step ) ;
 						}
 
-					} else if ( state_layout || ! identifier_frame ) {
+					} else if ( ( state_layout || ! identifier_frame ) && ! identifier_still ) {
 
-						// still frame
+						// one still frame per screen refresh
 
-						frame_still ( ) ;
+						identifier_still = requestAnimationFrame ( ( ) => {
+
+							identifier_still = 0 ;
+							frame_still ( ) ;
+
+						} ) ;
 
 					}
 
@@ -4889,7 +5314,9 @@ bash ada/install</code></pre>
 
 					state_released = true ;
 					cancelAnimationFrame ( identifier_frame ) ;
+					cancelAnimationFrame ( identifier_still ) ;
 					identifier_frame = 0 ;
+					identifier_still = 0 ;
 
 					// remove watchers
 
@@ -4902,7 +5329,9 @@ bash ada/install</code></pre>
 					element_landing.removeEventListener ( 'pointerleave', pointer_leave ) ;
 					element_landing.removeEventListener ( 'touchmove', touch_move ) ;
 					element_landing.removeEventListener ( 'animationend', layout_update ) ;
+					element_landing.removeEventListener ( 'landingfit', layout_update ) ;
 					document.removeEventListener ( 'visibilitychange', handler_frame ) ;
+					window.removeEventListener ( 'scroll', scroll_handle ) ;
 					preference_motion.removeEventListener ( 'change', handler_frame ) ;
 					element_landing.style.cursor = '' ;
 
@@ -4954,7 +5383,9 @@ bash ada/install</code></pre>
 				// settled content
 
 				element_landing.addEventListener ( 'animationend', layout_update ) ;
+				element_landing.addEventListener ( 'landingfit', layout_update ) ;
 				document.addEventListener ( 'visibilitychange', handler_frame ) ;
+				window.addEventListener ( 'scroll', scroll_handle, { passive: true } ) ;
 				preference_motion.addEventListener ( 'change', handler_frame ) ;
 
 				// page hide
