@@ -186,7 +186,7 @@ Keys: `model context output roots step_limit tool_characters system threads thin
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
 settings still come from the model file, so plain `ollama run` can answer differently.
-`threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model).
+`threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model). One thread per physical core is usually fastest: on the 4-core test computer, 8 threads made the first answer after login take 122 seconds instead of 73 (TESTING.md, December 4, 2026).
 `think` is `true`, `false` or `null` (the model decides).
 
 `permissions.json`: `defaults` per category, plus `rules` of `{"action": "allow|ask|deny", "tool": "shell", "argv": ["git","status"]}`
