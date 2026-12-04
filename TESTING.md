@@ -2,6 +2,22 @@
 
 ## December 4, 2026
 
+### First launch after login, both login profiles
+
+ADA `d411f1b`, local Ollama 0.40.19, the `ada` model with `num_thread 8` and a 32,768-token context. Every trial began with all models unloaded. The login preload ran as the service runs it (`ada --preload`), with either the workspace profile (`--workspace`, as for the latest session's folder) or the chat profile (`--chat`). One second later a pseudo-terminal started the arguments the shell wrapper passes for bare `ada` (chat) or `ada -c` (workspace), and asked "What is 17 times 23?" at Ready. Every answer was 391. Two runs per pair in alternating order, times in seconds from the login preload start, excluding OS login and the wrapper panels.
+
+| Login profile | Terminal | Ready | First answer |
+| --- | --- | ---: | ---: |
+| Workspace | Chat | 47.8 · 47.0 | 165.8 · 133.9 |
+| Workspace | Workspace | 96.1 · 100.5 | 112.6 · 131.0 |
+| Chat | Chat | 11.3 · 31.0 | 25.8 · 48.9 |
+| Chat | Workspace | 114.6 · 123.5 | 144.8 · 160.8 |
+
+- **Matching profiles share one request.** A workspace terminal joined the workspace login preload, and its first question reused 3,309 of 3,332 prompt tokens. A chat terminal joined a chat login preload.
+- **A chat terminal after a workspace login preload** reached Ready on its own 9-token preload, then its question waited 74 to 77 seconds behind the login preload's 3,311 tokens.
+- **A workspace terminal after a chat login preload** ran its own full preload of 3,311 tokens, about 20 seconds later to Ready than a shared one.
+- **Against December 2, everything after loading is slower.** Model setup took 21.9 to 34.1 seconds, against 6.4 to 14.6. Bulk prompt evaluation ran at 42 to 45 tokens per second, against 47 to 50. A first question's 21 to 23 new tokens took 5.9 to 13.2 seconds, against 1.1 to 1.5, and writing a 4-token answer took 15 to 36 seconds in total, against under a second. The thread count changed from 4 to 8 on this 4-core processor in between. These runs do not isolate that change from temperature or other load.
+
 ### Moving a terminal window with a draft under KWin
 
 ADA `e844a51` and the terminal wrapper at `ef4166f` ran in Konsole under KWin (X11, Breeze decorations) on a private X display, with the loaded `ada` model. With `/hel` typed at the chat prompt, a pointer drag on the title bar moved the window from (344, 252) to (644, 402). The 911 × 524 client area stayed the same. Before and after captures matched: the panels, the session line with the same session ID, the Ready and Preload lines and the draft with its cursor. Typing `p` and pressing Enter showed ADA's help and returned to the prompt. This completes the window-manager check from item 47, which the December 2 run had covered under i3 at an older wrapper.
