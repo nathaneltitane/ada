@@ -143,6 +143,14 @@ Try asking “Where does this project read its settings?” or “Update the hel
 ada --chat
 ```
 
+To start the same way every time, put the options in an alias in your `.bashrc`:
+
+```
+alias ada='ada --think'
+```
+
+With the `ada` function from [Terminal](https://github.com/nathaneltitane/terminal), `ada` chats and `ada -c` codes, so `alias ada='ada -c'` opens the coding agent directly.
+
 Type `/help` in ADA, open the manual with `man ada`, or read the [usage guide](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md).
 
 ## Features

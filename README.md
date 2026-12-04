@@ -53,6 +53,22 @@ Start it inside the project directory you want to work on:
 ada
 ```
 
+Options shape a run, such as a chat without project tools, thinking first, or one request for a script:
+
+```
+ada --chat
+ada --think
+ada -p "Where does this project read its settings?"
+```
+
+To start the same way every time, put the options in an alias in your `.bashrc`:
+
+```
+alias ada='ada --think'
+```
+
+With the `ada` function from [Terminal](https://github.com/nathaneltitane/terminal), `ada` chats and `ada -c` codes, so `alias ada='ada -c'` opens the coding agent directly.
+
 **Learn ↴**
 
 Type `/help` once it runs, open the manual with `man ada`, or read the [usage reference](resources/documentation/USAGE.md).
