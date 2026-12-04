@@ -41,14 +41,14 @@ ADA preloads the model on interactive startup and after a directory change that 
 `preload_seconds` is a legacy setting name. A positive value enables interactive preload and `0` disables it.
 The session line shows when ADA requests preload and how long it has been waiting for Ollama. That wait can include time in the queue, model setup, and prompt evaluation. When the model is ready, the line returns to showing the path and ADA reports the elapsed time and any available Ollama timings.
 
-If a matching login or terminal preload is already running, the session line shows `Waiting for existing preload`. The elapsed time on the `Shared preload` summary is your wait. Model setup and prompt evaluation are timings from the shared Ollama request.
+If a matching login or terminal preload is already running, the session line shows `Preload pending`. The elapsed time on the `Shared preload` summary is your wait. Model setup and prompt evaluation are timings from the shared Ollama request.
 
 For example, the session line changes in place and the Ready message appears below it.
 
 ```text
-[ ADA · ada · Workspace and startup instructions ready · requesting Ollama preload ]
-[ ADA · ada · Preload in progress · 42 seconds elapsed ]
-[ ADA · ada · /path/to/workspace ]
+[ ADA <version> · Preload requested · workspace ready ]
+[ ADA <version> · Preload in progress · 42 seconds ◷ ]
+[ ADA <version> · /path/to/workspace ]
 [  i  ] Ready.
 
         Preload · 68.7 seconds · model setup 7.8 seconds · prompt evaluation 60.2 seconds

@@ -19,7 +19,8 @@ from . import __version__, configuration as module_configuration, memory as modu
 from . import screen as module_screen, symbols as module_symbols
 from .agent import Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
-from .messages import COLOR_FADED, COLOR_LABEL, COLOR_MARKER, INDENT, LABEL_TOOL, SEPARATOR_VALUES, STYLE_BOLD, detail_format, marker_build
+from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_SETTINGS_READY, DETAIL_WORKSPACE_READY, INDENT, LABEL_TOOL, SEPARATOR_VALUES,
+					   STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED, STYLE_BOLD, SECONDS_TICKER, TICKER_ELAPSED, detail_format, marker_build)
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .session import SessionError, SessionStore
@@ -1224,17 +1225,20 @@ def main(argv: list[str] | None = None) -> int:
 				result_preload["error"] = error
 			event_finished.set()
 
-		text_ready = "Settings ready" if arguments.chat else "Workspace and startup instructions ready"
+		text_ready = DETAIL_SETTINGS_READY if arguments.chat else DETAIL_WORKSPACE_READY
 		settings_terminal = echo_set(False)
 		try:
-			header_show(f"{text_ready}{SEPARATOR_VALUES}requesting Ollama preload", False)
+			header_show(f"{STATUS_PRELOAD_REQUESTED}{SEPARATOR_VALUES}{text_ready}", False)
 			time_started = time.monotonic()
 			threading.Thread(target=preload_run, daemon=True).start()
-			while not event_finished.wait(1):
+			index_ticker = 0
+			while not event_finished.wait(SECONDS_TICKER):
 				seconds_elapsed = int(time.monotonic() - time_started)
 				text_elapsed = count_build(seconds_elapsed, "second", "seconds")
-				text_wait = "Waiting for existing preload" if event_shared.is_set() else "Preload in progress"
-				header_show(f"{text_wait}{SEPARATOR_VALUES}{text_elapsed} elapsed", False)
+				text_wait = STATUS_PRELOAD_PENDING if event_shared.is_set() else STATUS_PRELOAD_PROGRESS
+				text_ticker = TICKER_ELAPSED[index_ticker % len(TICKER_ELAPSED)]
+				index_ticker += 1
+				header_show(f"{text_wait}{SEPARATOR_VALUES}{text_elapsed} {text_ticker}", False)
 		except KeyboardInterrupt:
 			header_show()
 			interface.information_show("Preload continues in the background: the first answer may wait for it.")

@@ -45,6 +45,19 @@ LABEL_TOOL = "Tool"
 
 SEPARATOR_VALUES = " · "
 
+# session line status while the model preloads
+
+STATUS_PRELOAD_REQUESTED = "Preload requested"
+STATUS_PRELOAD_PROGRESS = "Preload in progress"
+STATUS_PRELOAD_PENDING = "Preload pending"
+DETAIL_SETTINGS_READY = "settings ready"
+DETAIL_WORKSPACE_READY = "workspace ready"
+
+# ticker beside the elapsed time, a quarter turning clockwise
+
+TICKER_ELAPSED = ("◴", "◷", "◶", "◵")
+SECONDS_TICKER = 0.25
+
 # errno prefix of an error text
 
 PATTERN_ERRNO = re.compile(r"^\[Errno -?\d+\]\s*")

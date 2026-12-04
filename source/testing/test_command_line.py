@@ -1,6 +1,7 @@
-import json, os, subprocess, sys, time, unittest
+import json, os, re, subprocess, sys, time, unittest
 from helpers import *  # noqa
 from ada_agent import jsonc
+from ada_agent.messages import DETAIL_WORKSPACE_READY, TICKER_ELAPSED, SEPARATOR_VALUES, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED
 
 ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ada")
 
@@ -280,7 +281,7 @@ class CommandLineTests(unittest.TestCase):
 			while "Ready." not in text_output and time.monotonic() < time_end:
 				if select.select([descriptor_primary], [], [], 0.5)[0]:
 					text_output += os.read(descriptor_primary, 65536).decode(errors="replace")
-				if "Waiting for existing preload" in text_output:
+				if STATUS_PRELOAD_PENDING in text_output:
 					joined.set()
 			login.communicate(timeout=10)
 			self.assertEqual(login.returncode, 0)
@@ -294,9 +295,9 @@ class CommandLineTests(unittest.TestCase):
 			os.close(descriptor_primary)
 			server_mock.close()
 			self.assertIn("Shared preload · ", text_output)
-			self.assertIn("Waiting for existing preload · ", text_output)
-			self.assertIn("Workspace and startup instructions ready · requesting Ollama preload", text_output)
-			self.assertRegex(text_output, r"Preload in progress · [1-9][0-9]* seconds? elapsed")
+			self.assertIn(STATUS_PRELOAD_PENDING + SEPARATOR_VALUES, text_output)
+			self.assertIn(STATUS_PRELOAD_REQUESTED + SEPARATOR_VALUES + DETAIL_WORKSPACE_READY, text_output)
+			self.assertRegex(text_output, re.escape(STATUS_PRELOAD_PROGRESS + SEPARATOR_VALUES) + r"[0-9]+ seconds? [" + "".join(TICKER_ELAPSED) + "]")
 			self.assertRegex(text_output, r"Ready\.\r?\n\r?\n {8}Preload · [\d.]+ seconds · model setup 0\.1 seconds · prompt evaluation 0\.4 seconds")
 			self.assertNotIn("any moment now", text_output)
 			self.assertNotIn("30 seconds", text_output)
@@ -306,7 +307,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(server_mock.requests[-1]["options"]["num_ctx"], 4096)
 			self.assertTrue(server_mock.requests[-1]["messages"][-1]["content"].endswith("/other"))
 			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready."))
-			self.assertGreater(index_final, text_output.index("requesting Ollama preload"))
+			self.assertGreater(index_final, text_output.index(STATUS_PRELOAD_REQUESTED))
 			self.assertNotIn("[  i  ] Loading", text_output)
 
 	def test_mapping_progress_shown_as_it_happens(self):
@@ -577,7 +578,7 @@ class CommandLineTests(unittest.TestCase):
 								except OSError:
 									return
 
-					output_until("Waiting for existing preload" if is_shared else "Preload in progress")
+					output_until(STATUS_PRELOAD_PENDING if is_shared else STATUS_PRELOAD_PROGRESS)
 					process.send_signal(signal.SIGINT)
 					output_until("Preload continues in the background")
 					os.write(descriptor_primary, b"ping\n")
@@ -623,13 +624,13 @@ class CommandLineTests(unittest.TestCase):
 		import io
 		from unittest.mock import patch
 		from ada_agent.command_line import header_print
-		status = "Waiting for existing preload · 42 seconds elapsed"
+		status = f"{STATUS_PRELOAD_PENDING}{SEPARATOR_VALUES}42 seconds {TICKER_ELAPSED[0]}"
 		for width in (28, 80):
 			with patch("shutil.get_terminal_size", return_value=os.terminal_size((width, 24))), patch("sys.stdout", new_callable=io.StringIO) as output:
 				header_print("/workspace", "20261201-150028-terminal-5072f4", False, status, False)
 				line = output.getvalue()
 				self.assertLessEqual(len(line), width)
-				self.assertIn(status if width == 80 else "Waiting for existing", line)
+				self.assertIn(status if width == 80 else STATUS_PRELOAD_PENDING, line)
 
 	def test_answer_lines_are_indented(self):
 
