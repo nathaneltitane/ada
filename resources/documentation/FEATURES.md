@@ -18,7 +18,7 @@
 
 ### Set workspace boundaries
 
-- **Choose what needs approval.** Set rules for allowed, denied and approval-required actions. A command that requests network access asks each time.
+- **Choose what needs approval.** Set rules for allowed, denied and approval-required actions. A command that requests network access asks first; always keeps it for good after a second yes.
 - **Run project commands in a sandbox.** Bubblewrap limits what commands can see and change. The workspace is read-only unless a writable run is approved.
 - **Move files to the Trash.** Use the Trash action to remove a file with approval and recover it later if needed.
 - **Protect your settings.** ADA’s own settings, shell startup files and other tools’ settings can be read but never changed.

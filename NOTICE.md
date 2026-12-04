@@ -19,6 +19,8 @@
   - Keys typed while an answer streams stay out of the conversation and show up at the next prompt
   - The panel's memory figure holds steady under load instead of falling back to Ollama's smaller one
   - Panel drawing can no longer be split by an answer streaming at the same time
+  - Every approval offers yes, no and always, and always keeps it for good: starting in a new directory asks yes for this session, no or always
+  - Always for a command that deletes, writes or reaches the internet warns and asks a second yes before keeping it; no runs it this once
 
   </details>
 

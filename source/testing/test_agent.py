@@ -726,32 +726,49 @@ class ClipTests(unittest.TestCase):
 		self.assertEqual(text_clip("short", 1000), ("short", False))
 
 class ApprovalFlowTests(unittest.TestCase):
-	def test_destructive_shell_asks_and_never_saved(self):
+	def test_destructive_always_confirms_then_keeps(self):
 
-		# use to check destructive shell asks
+		# use to check always on a destructive call asks twice and keeps it for good
 
 		with Environment({"original.txt": "text"}, git=True) as environment:
 
 			# keep approvals in the configuration directory
 
 			environment.policy.path_approvals = os.path.join(environment.directory_configuration, "approvals.json")
-
-			# script a hard reset
-
-			script = [chunks_call(("shell", {"argv": ["git", "reset", "--hard"]})), chunks_text("done")]
-			agent, server_mock, interface = agent_make(environment, script, StubInterface(["always"]))
+			call_reset = ("shell", {"argv": ["git", "reset", "--hard"]})
+			agent, server_mock, interface = agent_make(environment, [chunks_call(call_reset), chunks_text("done")], StubInterface(["always", "yes"]))
 			agent.turn_run("reset")
 			server_mock.close()
 
-			# the interface was asked with the reason
+			# the reason, then the second question
 
-			self.assertEqual(len(interface.asked), 1)
 			self.assertEqual(interface.asked[0][1], "it discards uncommitted changes")
+			self.assertEqual(interface.asked[1][0], "confirm")
+			self.assertEqual(interface.asked[1][2], "deletes or discards")
+			self.assertEqual(len(agent.approvals_always), 1)
+			self.assertTrue(os.path.exists(environment.policy.path_approvals))
 
-			# always is not kept
+			# a later session runs it without asking
 
+			agent, server_mock, interface = agent_make(environment, [chunks_call(call_reset), chunks_text("done")], StubInterface([]))
+			agent.turn_run("reset")
+			server_mock.close()
+			self.assertEqual(interface.asked, [])
+
+	def test_destructive_always_declined_runs_once(self):
+
+		# use to check no to the second question allows the call once
+
+		with Environment({"original.txt": "text"}, git=True) as environment:
+			environment.policy.path_approvals = os.path.join(environment.directory_configuration, "approvals.json")
+			script = [chunks_call(("shell", {"argv": ["git", "reset", "--hard"]})), chunks_text("done")]
+			agent, server_mock, interface = agent_make(environment, script, StubInterface(["always", "no"]))
+			agent.turn_run("reset")
+			server_mock.close()
+			self.assertEqual(len(interface.asked), 2)
 			self.assertEqual(agent.approvals_always, set())
 			self.assertFalse(os.path.exists(environment.policy.path_approvals))
+			self.assertIn(("start", interface.asked[0][0]), interface.events)
 
 	def test_hard_linked_read_asks(self):
 
@@ -901,18 +918,31 @@ class ApprovalFlowTests(unittest.TestCase):
 			self.assertEqual(module_ollama.context_resolve(configuration), 8192)
 			server_mock.close()
 
-	def test_network_always_never_saved(self):
+	def test_network_always_confirms(self):
 
-		# use to check an always answer for network asks again
+		# use to check always for network asks a second time, then keeps it
 
 		with Environment({"notes.txt": "text"}) as environment:
 			call_network = ("shell", {"argv": ["true"], "network": True})
 			script = [chunks_call(call_network), chunks_call(call_network), chunks_text("reply")]
-			agent, server_mock, interface = agent_make(environment, script, StubInterface(["always", "no"]))
+			agent, server_mock, interface = agent_make(environment, script, StubInterface(["always", "yes"]))
 			agent.turn_run("go")
 			server_mock.close()
 			self.assertEqual(len(interface.asked), 2)
 			self.assertIn("shell[network]", str(interface.asked[0]))
+			self.assertEqual(interface.asked[1][2], "reaches the network")
+
+	def test_network_always_declined_asks_again(self):
+
+		# use to check no to the second question keeps asking
+
+		with Environment({"notes.txt": "text"}) as environment:
+			call_network = ("shell", {"argv": ["true"], "network": True})
+			script = [chunks_call(call_network), chunks_call(call_network), chunks_text("reply")]
+			agent, server_mock, interface = agent_make(environment, script, StubInterface(["always", "no", "no"]))
+			agent.turn_run("go")
+			server_mock.close()
+			self.assertEqual(len(interface.asked), 3)
 
 	def test_permission_question_becomes_the_call(self):
 

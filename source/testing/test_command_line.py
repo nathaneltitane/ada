@@ -41,14 +41,32 @@ def roots_read(environment):
 	return jsonc.text_parse(file_read(os.path.join(environment.directory_configuration, "configuration.json")))["roots"]
 
 class TrustTests(unittest.TestCase):
-	def test_yes_trusts_the_folder_for_good(self):
+	def test_yes_trusts_the_folder_for_this_session(self):
 
-		# use to check yes adds the root
+		# use to check yes trusts without saving
 
 		with Environment() as environment:
 			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
 			os.makedirs(directory_outside)
 			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "y\n/exit\n")
+			self.assertEqual(code_exit, 0, text_error)
+			self.assertIn("[y]es for this session / [n]o / [a]lways", text_output + text_error)
+			self.assertEqual(roots_read(environment), [environment.directory_root])
+
+			# the next session asks again
+
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "n\n", is_configuration_written=False)
+			self.assertEqual(code_exit, 2)
+			self.assertIn("trusted directories list", text_error)
+
+	def test_always_trusts_the_folder_for_good(self):
+
+		# use to check always adds the root
+
+		with Environment() as environment:
+			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
+			os.makedirs(directory_outside)
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "a\n/exit\n")
 			self.assertEqual(code_exit, 0, text_error)
 			self.assertIn("trusted directories list", text_error)
 			self.assertEqual(roots_read(environment), [environment.directory_root, directory_outside])
@@ -60,7 +78,7 @@ class TrustTests(unittest.TestCase):
 			os.makedirs(os.path.join(directory_outside, "inner"))
 			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", os.path.join(directory_outside, "inner")], "/exit\n", is_configuration_written=False)
 			self.assertEqual(code_exit, 0, text_error)
-			self.assertNotIn("trust?", text_error)
+			self.assertNotIn("trusted directories list", text_error)
 
 	def test_no_keeps_the_error(self):
 
@@ -117,7 +135,7 @@ class TrustTests(unittest.TestCase):
 		output = io.StringIO()
 		with module_mock.patch.object(sys.stdin, "isatty", return_value=True), module_mock.patch.dict(sys.modules, {"readline": None}), module_mock.patch.object(signal, "signal", side_effect=handler_set), module_mock.patch("builtins.input", side_effect=answer_give), module_mock.patch.object(sys, "stderr", output):
 			del sys.modules["readline"]
-			self.assertTrue(command_line.trust_ask("/outside"))
+			self.assertEqual(command_line.trust_ask("/outside"), "yes")
 		text = output.getvalue()
 		self.assertEqual(text.count("trusted directories list"), 2)
 		self.assertIn("\x1b[3A\x1b[J", text)
@@ -472,6 +490,21 @@ class CommandLineTests(unittest.TestCase):
 		# the mocked input writes no prompt line, so the blank lines around it meet
 
 		self.assertEqual(output.getvalue(), "[  ?  ] shell pwd\n        Arbitrary command.\n\n\n[  ▷  ] Tool · shell · pwd\n\nthe answer\n\n[  i  ] Done.\n")
+
+	def test_always_confirmation_warns_and_asks(self):
+
+		# use to check the second question for a risky always
+
+		import io
+		from unittest import mock as module_mock
+		from ada_agent.command_line import Terminal
+		terminal = Terminal({"color": "never", "verbosity": 1}, interactive=True)
+		output = io.StringIO()
+		for text_answer, is_kept in (("y", True), ("yes", True), ("n", False), ("", False)):
+			with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", return_value=text_answer) as input_mock:
+				self.assertEqual(terminal.approval_confirm("shell git reset --hard", "deletes or discards"), is_kept)
+			self.assertIn("Keep it for good? [y]es / [n]o", input_mock.call_args[0][0])
+		self.assertIn("Always keeps this for good: shell git reset --hard deletes or discards", output.getvalue())
 
 	def test_results_and_questions_sit_apart(self):
 

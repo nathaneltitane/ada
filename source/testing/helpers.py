@@ -256,3 +256,10 @@ class StubInterface:
 
 		self.asked.append((summary, reason))
 		return self.answers.pop(0) if self.answers else "no"
+
+	def approval_confirm(self, summary, kind_risk):
+
+		# use to confirm always for a risky call
+
+		self.asked.append(("confirm", summary, kind_risk))
+		return (self.answers.pop(0) if self.answers else "no") == "yes"

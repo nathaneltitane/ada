@@ -790,15 +790,21 @@ class Agent:
 				self.tools.content_edited_set(arguments, details["content_edited"])
 				answer = "yes"
 
-			# keep only safe approvals
+			# always is for good, risky calls confirm it first
 
-			if answer == "always" and not is_destructive and not (preflight["policy_args"] or {}).get("write") and not (preflight["policy_args"] or {}).get("network"):
-				self.approvals_always.add(key_approval)
-				try:
-					self.policy.approval_save(key_approval)
-				except OSError as error:
-					self.interface.message_show("warning", f"Approval kept for this session only: {detail_format(error)}.")
-			elif answer not in ("yes", "always"):
+			if answer == "always":
+				arguments_policy = preflight["policy_args"] or {}
+				kind_risk = "deletes or discards" if is_destructive else "reaches the network" if arguments_policy.get("network") else "writes" if arguments_policy.get("write") else ""
+				confirm = getattr(self.interface, "approval_confirm", None)
+				if kind_risk and not (callable(confirm) and confirm(preflight["summary"], kind_risk)):
+					self.interface.information_show("Allowed this once, not kept as always.")
+				else:
+					self.approvals_always.add(key_approval)
+					try:
+						self.policy.approval_save(key_approval)
+					except OSError as error:
+						self.interface.message_show("warning", f"Approval kept for this session only: {detail_format(error)}.")
+			elif answer != "yes":
 				self.interface.denial_show(preflight["summary"], "you declined it")
 
 				# say why when no one can approve

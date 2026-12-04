@@ -103,7 +103,7 @@ Commands run in a sandbox that only sees your project, with limits on memory and
 
 **Internet only when you say so ↴**
 
-Commands have no internet. When one needs it, for example to install a package, ADA asks you first, every single time.
+Commands have no internet. When one needs it, for example to install a package, ADA asks you first. Answering always keeps that exact command for good, after a second yes.
 
 **Knows its way around your code ↴**
 

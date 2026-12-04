@@ -704,6 +704,18 @@ class Terminal:
 				return "edited"
 			return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
 
+	def approval_confirm(self, summary: str, kind_risk: str) -> bool:
+
+		# use to confirm always for a risky call
+
+		self.message_show("warning", f"Always keeps this for good: {summary} {kind_risk}, and it will run without asking in later sessions too.")
+		self.block_space()
+		try:
+			answer = input_read(f"{INDENT}Keep it for good? [y]es / [n]o: ").strip().lower()
+		except (EOFError, KeyboardInterrupt):
+			return False
+		return answer in ("y", "yes")
+
 	def content_edit(self, text: str, path: str) -> str | None:
 
 		# use to let the user change a proposed file
@@ -788,7 +800,7 @@ def question_ask(lines: list[str], prompt: str) -> str:
 		if is_redrawn:
 			signal.signal(signal.SIGWINCH, handler_previous if handler_previous is not None else signal.SIG_DFL)
 
-def trust_ask(path: str) -> bool:
+def trust_ask(path: str) -> str:
 
 	# use to ask before trusting a directory
 
@@ -798,15 +810,15 @@ def trust_ask(path: str) -> bool:
 		"",
 	]
 	try:
-		answer = question_ask(lines_question, f"{INDENT}Add directory? [y]es / [n]o: ").strip().lower()
+		answer = question_ask(lines_question, f"{INDENT}Add directory? [y]es for this session / [n]o / [a]lways: ").strip().lower()
 	except (EOFError, KeyboardInterrupt):
-		return False
+		return "no"
 	finally:
 
 		# blank line after the question
 
 		print(file=sys.stderr)
-	return answer in ("y", "yes")
+	return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
 
 def parser_build() -> argparse.ArgumentParser:
 
@@ -1075,10 +1087,18 @@ def main(argv: list[str] | None = None) -> int:
 
 			# the whole system is never trusted
 
-			if not is_interactive or error.path == os.sep or not trust_ask(error.path):
+			if not is_interactive or error.path == os.sep:
 				raise
-			module_configuration.root_add(error.path)
+			answer_trust = trust_ask(error.path)
+			if answer_trust == "no":
+				raise
+
+			# always keeps it for good, yes for this session
+
+			if answer_trust == "always":
+				module_configuration.root_add(error.path)
 			configuration["roots"].append(error.path)
+			lists.setdefault("roots", []).append(error.path)
 
 			# retry with the new root
 

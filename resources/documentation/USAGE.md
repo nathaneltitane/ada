@@ -61,7 +61,8 @@ The built-in `verify` checks only run after an edit, write or shell change in th
 `-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_characters`), 3 full tool results.
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
-never for writable or destructive operations). Remove a line there to be asked again.
+for a call that deletes or discards, writes or reaches the network, always first warns `Always keeps this for good` and asks
+`Keep it for good? [y]es / [n]o`: yes keeps it, no runs the call this once without keeping it). Remove a line there to be asked again.
 Conversation comes first in both modes: greetings, general questions and questions about ADA get a plain answer, and an answer that
 ends in a question back to you ends the request, dropping any tool call beside it. Mode (`"mode"` in `configuration.json`, `--mode` for one run): `strict` (the default)
 takes paths only as given (a near miss is named, not read) and maps only projects; `lenient` reads
@@ -92,7 +93,7 @@ piped answers stay plain markdown for scripts.
 | write | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile | allow (replacing asks) |
 | trash | moves files or folders to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused | ask |
 | git | status, diff (`ref` against a commit or range), log (`patch` with changes, `path` narrows), show, blame (`start`, `lines`), branch, commit with named paths; hooks, pagers and external diff disabled | allow / commit asks / push denied |
-| shell | `argv`, or `command` as one bash line with pipes and `&&`, in Bubblewrap without network unless `network` (always asks, never saved as always); workspace read-only unless `write`; `directory` and `environment` are kept for later calls; standard error comes in its own section; `background` returns a job number | ask (command lines always ask) |
+| shell | `argv`, or `command` as one bash line with pipes and `&&`, in Bubblewrap without network unless `network` (asks unless kept as always, which asks a second time); workspace read-only unless `write`; `directory` and `environment` are kept for later calls; standard error comes in its own section; `background` returns a job number | ask (command lines always ask) |
 | job | new output of a background command, its exit code, or stops it; no number lists them | allow |
 | verify | named validations; `py_syntax` and `git_diff` built in; a check with `"network": true` reaches the internet; PASS only on exit code 0 | built-ins allow, others ask, network always asks |
 | memory | list, read, save or forget a memory topic; a save shows its diff, forget moves the file to the trash | list / read allow, save / forget ask |
@@ -168,13 +169,13 @@ in the same `PATH`. Commands also get an `/etc/passwd` and `/etc/group` holding 
 tools find your name without warnings.
 
 Network: a shell call with `network` true, or a verify check with `"network": true`, shares the machine's network and reads its
-name lookup and certificate files. It always asks, even with an `always` rule, is never saved as always, and is refused in runs
+name lookup and certificate files. It asks even over an allow rule in `permissions.json`, unless you answered always and confirmed it, and is refused in runs
 that cannot ask. `"network": "deny"` in `permissions.json` turns it off. The command can reach the internet and services on this
 machine, Ollama included. Refused programs such as `curl`, `wget` and `ssh` stay refused.
 
 Trusted directories: `roots` lists the directories ADA may work in. Starting ADA in a directory outside them asks
-`Add directory? [y]es / [n]o`; yes adds the directory to `roots` in your own `configuration.json` and never asks again
-for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
+`Add directory? [y]es for this session / [n]o / [a]lways`; yes trusts it until ADA exits, always adds it to `roots` in your own
+`configuration.json` and never asks again for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
 Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.

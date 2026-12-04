@@ -33,7 +33,7 @@ ADA is a small coding assistant for the terminal that runs on a local Ollama mod
 It reads, searches and edits the project in the directory you start it in, and asks before anything risky.
 .PP
 Commands it runs for you go through Bubblewrap, in a sandbox without network.
-A command that needs the internet, such as installing dependencies, asks you every time.
+A command that needs the internet, such as installing dependencies, asks you first.
 ADA needs Bubblewrap, and the installer adds it when it is missing. If it is gone, ADA refuses to run commands.
 ADA never deletes anything: files it removes go to the Trash.
 .PP
@@ -319,12 +319,22 @@ opens the proposed file in your editor
 or
 .BR EDITOR );
 what you save is written instead, and ADA is told to read the file again.
-Commands that write, delete or use the network ask every time, even after always.
+For commands that write, delete or use the network, always warns that it keeps the action for good and asks a second time:
+.B y
+keeps it,
+.B n
+runs it this once.
 To be asked again, remove its line from
 .IR approvals.json .
 .SH TRUSTED DIRECTORIES
 ADA only works in the directories you trust.
-Starting it somewhere new asks to add that directory, and a yes keeps it trusted for good.
+Starting it somewhere new asks to add that directory:
+.B y
+trusts it until ADA exits,
+.B a
+for always keeps it trusted for good, and
+.B n
+refuses.
 .SH PROTECTED PATHS
 ADA never changes its own settings and data folders, or the files and directories in
 .B protected_paths
