@@ -17,7 +17,7 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     └──> statistics.py     (cumulative statistics)
 ```
 About 9,000 lines of source (plus about 5,000 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
-Startup measured at about 0.12 s (`ada --version`).
+Startup measured at about 0.12 seconds (`ada --version`).
 
 ## Request flow
 1. `turn_run` appends the user message. Each step: prune if the count (last measured prompt plus an estimate of what was added) exceeds `prune_at`; one streaming `/api/chat` call;

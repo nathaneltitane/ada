@@ -85,7 +85,7 @@ Each trial prefixed the system text with a fresh identifier to force prompt eval
 | Revised | 79.37 | 3222 | 3 | 79.188 | 3.37 |
 | Original | 88.58 | 3579 | 3 | 88.472 | 5.31 |
 
-Earlier exploratory fresh-prefix trials took 64.31 and 63.55 s with the original, 57.37 and 57.25 s with the first compact version, and 91.44 and 95.70 s with the revision. The latter trials overlapped separate model work. Use the alternating trials above to compare prompts. The matching preloads immediately before the final coding pair took 2.07 and 2.63 s respectively with the prefix already cached.
+Earlier exploratory fresh-prefix trials took 64.31 and 63.55 seconds with the original, 57.37 and 57.25 seconds with the first compact version, and 91.44 and 95.70 seconds with the revision. The latter trials overlapped separate model work. Use the alternating trials above to compare prompts. The matching preloads immediately before the final coding pair took 2.07 and 2.63 seconds respectively with the prefix already cached.
 
 ### Coding benchmark E
 
@@ -99,7 +99,7 @@ The fixture’s `average([2, 4, 6])` test failed before each run. ADA had to cor
 | Original after matching preload | 187.27 | 6 | 5 | 24077 | 19710 | 437 | 42.14 | 144.56 | 0.2 |
 | Revised after matching preload | 195.31 | 6 | 5 | 21927 | 17912 | 457 | 40.63 | 154.13 | 0.23 |
 
-¹ Input and cached counts are summed across passes. All five runs finished normally with zero truncations and zero pruning events. In the final pair the revised prompt saved 2,150 input tokens (8.9%) and 1.51 s of prompt evaluation. It generated 20 more tokens and spent 9.57 s longer generating output.
+¹ Input and cached counts are summed across passes. All five runs finished normally with zero truncations and zero pruning events. In the final pair the revised prompt saved 2,150 input tokens (8.9%) and 1.51 seconds of prompt evaluation. It generated 20 more tokens and spent 9.57 seconds longer generating output.
 
 ### Conversation and tool routing
 
@@ -135,9 +135,9 @@ The regression starts a login preload, opens a separate interactive process whil
 
 The initial integration test failed because a deliberately blocked, single-threaded mock server also serialized the second process’s automatic context lookup. Setting a fixed context in this fixture isolated the contention under test. Both focused tests then passed. The terminal test checks elapsed status, the blank line, eight-space indentation and the dot-separated timing fields beneath Ready.
 
-The installed 80-column terminal exposed a separate display failure. The processes shared the preload, but the header shortened the status to the tail of “seconds elapsed”. That run displayed a 97.0 s wait and 72.7 s of prompt evaluation. Giving the active step priority over the session ID fixed it. Regression checks cover 28 and 80 columns.
+The installed 80-column terminal exposed a separate display failure. The processes shared the preload, but the header shortened the status to the tail of “seconds elapsed”. That run displayed a 97.0 seconds wait and 72.7 seconds of prompt evaluation. Giving the active step priority over the session ID fixed it. Regression checks cover 28 and 80 columns.
 
-In the repeated installed probe, two workspaces with matching profiles used one live preload. The login process took 78.5 s. The terminal showed “Waiting for existing preload”, elapsed seconds, then the output below. The probe verified the faded color (ANSI 256-color index 237), the shared result, cleanup of the coordination file and clean process exit.
+In the repeated installed probe, two workspaces with matching profiles used one live preload. The login process took 78.5 seconds. The terminal showed “Waiting for existing preload”, elapsed seconds, then the output below. The probe verified the faded color (ANSI 256-color index 237), the shared result, cleanup of the coordination file and clean process exit.
 
 ```text
 [  i  ] Ready.
@@ -178,7 +178,7 @@ The small model repeatedly guessed the content without a tool call. The replacem
 | `cfb11dd` shared preload and Ready layout | 311 tests, one skip, zero failures, 76.83 s | [GitHub Tests run 46727736606](https://github.com/nathaneltitane/ada/actions/runs/46727736606) passed |
 | `6783ea4` revised prompt and migration | 311 tests, one skip, zero failures, 74.82 s | Bundled and built-in text matched. Upgrade preserved a custom prompt. |
 
-The final suite including the narrow-terminal regression ran 312 tests in 75.95 s with one skip and zero failures.
+The final suite including the narrow-terminal regression ran 312 tests in 75.95 seconds with one skip and zero failures.
 
 The Tests workflow passed on `d7a7cfb`, which contains `6783ea4` plus a website update. [GitHub Tests run 46732598627](https://github.com/nathaneltitane/ada/actions/runs/46732598627)
 

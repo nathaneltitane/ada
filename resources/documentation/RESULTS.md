@@ -39,7 +39,7 @@ An earlier run the same day, before these fixes, failed C and E:
 - **F:** the benchmark looked for its session in the wrong folder, so `history_valid` was never reported. It is now, and the history is valid.
 
 ## Measured without the model (`benchmarks/benchmark.py offline`, 20,000-file synthetic Git repository)
-Start-up 0.12 s. `project` cold 1.13 s, cached 0.001 s. `list` 0.006 s. `glob **/*.cpp` 0.15 s. `grep` over every file 1.6 s.
+Start-up 0.12 seconds. `project` cold 1.13 seconds, cached 0.001 seconds. `list` 0.006 seconds. `glob **/*.cpp` 0.15 seconds. `grep` over every file 1.6 seconds.
 
 ## Live regression on 2026-12-01
 
