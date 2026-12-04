@@ -420,7 +420,8 @@ class CommandLineTests(unittest.TestCase):
 			# a plain cd is only words in a chat
 
 			self.assertEqual(server_mock.requests[1]["messages"][-1]["content"], "cd ..")
-			self.assertIn("· chat ] ─", result.stdout)
+			self.assertIn("[ ADA 2026-12-03 ] ─", result.stdout)
+			self.assertNotIn("· chat", result.stdout)
 			self.assertNotIn("/cd", result.stdout)
 			self.assertIn("-chat-", result.stdout)
 			self.assertNotIn("Tool calls", result.stdout)
@@ -604,6 +605,18 @@ class CommandLineTests(unittest.TestCase):
 					self.assertEqual(len(server_mock.requests), 2)
 					self.assertEqual(server_mock.requests[0]["options"]["num_predict"], 1)
 					self.assertEqual(server_mock.requests[1]["messages"][-1]["content"], "ping")
+
+	def test_chat_session_line_names_no_folder(self):
+
+		# use to check a chat shows no folder in the session line
+
+		import io
+		from unittest.mock import patch
+		from ada_agent.command_line import header_print
+		with patch("shutil.get_terminal_size", return_value=os.terminal_size((80, 24))), patch("sys.stdout", new_callable=io.StringIO) as output:
+			header_print("chat", "20261201-150028-chat-5072f4", False)
+		self.assertIn("[ ADA ", output.getvalue())
+		self.assertNotIn("chat", output.getvalue().split("20261201")[0])
 
 	def test_narrow_terminal_keeps_preload_status(self):
 

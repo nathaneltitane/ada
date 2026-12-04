@@ -148,8 +148,11 @@ def header_line(root: str, id_session: str, is_color: bool, text_status: str, wi
 
 	# use to build the session line
 
-	text_information = f"ADA {__version__}{SEPARATOR_VALUES}"
-	text_line = header_build(text_information, text_status or root, id_session, width, is_color)
+	# a chat has no folder, its session key is only the name in the record
+
+	text_place = "" if root == WORKSPACE_CHAT else root
+	text_information = f"ADA {__version__}" + (SEPARATOR_VALUES if text_place or text_status else "")
+	text_line = header_build(text_information, text_status or text_place, id_session, width, is_color)
 	if text_status and text_status not in text_line:
 
 		# keep the current step visible ahead of the session id
