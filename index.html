@@ -1994,7 +1994,7 @@
 							const text_hour = String ( now.getHours ( ) ).padStart ( 2, '0' ) + ':' + String ( now.getMinutes ( ) ).padStart ( 2, '0' ) ;
 							const text_length = [ Math.floor ( seconds / 3600 ), Math.floor ( seconds / 60 ) % 60, seconds % 60 ].map ( ( number ) => String ( number ).padStart ( 2, '0' ) ).join ( ':' ) ;
 
-							return 'kept forever' + separator + text_hour + separator + text_length ;
+							return 'permanent' + separator + text_hour + separator + text_length ;
 
 						}
 
@@ -2724,11 +2724,11 @@ bash ada/install</code></pre>
 				<details class="notice" open>
 					<summary class="notice-date">2026-12-03</summary>
 					<ul class="notice-list">
+						<li class="notice-item">Command outputs such as /context, /model, /sessions, /statistics and /configuration follow one layout: indented under the prompt, in their own color, as Label: value · value lines that wrap at the window width</li>
+						<li class="notice-item">/sessions shows how many messages each session holds</li>
+						<li class="notice-item">The Session panel line reads permanent instead of kept forever for a model kept loaded</li>
 						<li class="notice-item">Resizing, maximizing, restoring or tiling the window draws the conversation again for the new size, with the line you were typing and the cursor where you left it</li>
 						<li class="notice-item">Session lines and Done lines fit the new width instead of breaking across rows</li>
-						<li class="notice-item">The session line no longer covers a line of the conversation after a resize</li>
-						<li class="notice-item">Panel pieces no longer pile up in the terminal history after a resize</li>
-						<li class="notice-item">Answers streaming during a resize carry on at the new width</li>
 					</ul>
 				</details>
 
