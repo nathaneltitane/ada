@@ -101,13 +101,13 @@ The model itself, on that computer with the current build.
 
 **Login preload follows your last session.**
 
-**What:**
+**What?**
 
 Last used chat? Chat is preloaded.
 
 Code? Your folder is.
 
-**Why:**
+**Why?**
 
 A matching preload is shared with the terminal you open.
 
@@ -122,7 +122,7 @@ A mismatch waits behind the wrong preload.
 
 Up to {-166} s at 8 threads.
 
-**How:**
+**How?**
 
 The login service runs `ada --preload`.
 
