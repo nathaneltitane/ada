@@ -1233,7 +1233,7 @@ def main(argv: list[str] | None = None) -> int:
 			while not event_finished.wait(1):
 				seconds_elapsed = int(time.monotonic() - time_started)
 				text_elapsed = count_build(seconds_elapsed, "second", "seconds")
-				text_wait = "Waiting for existing preload" if event_shared.is_set() else "Waiting for Ollama preload"
+				text_wait = "Waiting for existing preload" if event_shared.is_set() else "Preload in progress"
 				header_show(f"{text_wait}{SEPARATOR_VALUES}{text_elapsed} elapsed", False)
 		except KeyboardInterrupt:
 			header_show()

@@ -47,7 +47,7 @@ For example, the session line changes in place and the Ready message appears bel
 
 ```text
 [ ADA · ada · Workspace and startup instructions ready · requesting Ollama preload ]
-[ ADA · ada · Waiting for Ollama preload · 42 seconds elapsed ]
+[ ADA · ada · Preload in progress · 42 seconds elapsed ]
 [ ADA · ada · /path/to/workspace ]
 [  i  ] Ready.
 

@@ -296,7 +296,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertIn("Shared preload · ", text_output)
 			self.assertIn("Waiting for existing preload · ", text_output)
 			self.assertIn("Workspace and startup instructions ready · requesting Ollama preload", text_output)
-			self.assertRegex(text_output, r"Waiting for Ollama preload · [1-9][0-9]* seconds? elapsed")
+			self.assertRegex(text_output, r"Preload in progress · [1-9][0-9]* seconds? elapsed")
 			self.assertRegex(text_output, r"Ready\.\r?\n\r?\n {8}Preload · [\d.]+ seconds · model setup 0\.1 seconds · prompt evaluation 0\.4 seconds")
 			self.assertNotIn("any moment now", text_output)
 			self.assertNotIn("30 seconds", text_output)
@@ -577,7 +577,7 @@ class CommandLineTests(unittest.TestCase):
 								except OSError:
 									return
 
-					output_until("Waiting for existing preload" if is_shared else "Waiting for Ollama preload")
+					output_until("Waiting for existing preload" if is_shared else "Preload in progress")
 					process.send_signal(signal.SIGINT)
 					output_until("Preload continues in the background")
 					os.write(descriptor_primary, b"ping\n")
