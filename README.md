@@ -304,7 +304,7 @@ The model itself, on that computer with the current build.
 
 | Session | Parameter | Ready | First answer | Shared |
 |---|---|---|---|---|
-| Chat | `ada --chat` | 6 to 8 s | 8 to 10 s | Chat start · **one request, not two** |
+| Chat | `ada --chat` | 6 to 8 s | 8 to 10 s | Chat start · **one request only** |
 | Code | `ada` | 70 s | 73 s | **3,309 of 3,332 tokens** reused |
 
 A mismatch costs a lot: a chat terminal after a code preload waited behind it, 134 to 166 s to the first answer at 8 threads.
