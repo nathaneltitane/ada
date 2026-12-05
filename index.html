@@ -225,6 +225,64 @@
 				color: #f5f6f7;
 			}
 
+			/* scrollbars clear of corners */
+
+			::-webkit-scrollbar {
+				width: 5px;
+				height: 5px;
+			}
+
+			/* scrollbar track */
+
+			::-webkit-scrollbar-track {
+				background: transparent;
+			}
+
+			/* code block scrollbar inset */
+
+			:where(
+				.terminal,
+				.terminal-screen,
+				.table
+			)::-webkit-scrollbar-track:vertical {
+				margin: 20px 0px 20px 0px;
+			}
+
+			/* code block scrollbar inset, sideways */
+
+			:where(
+				.terminal,
+				.terminal-screen,
+				.table
+			)::-webkit-scrollbar-track:horizontal {
+				margin: 0px 20px 0px 20px;
+			}
+
+			/* scrollbar handle */
+
+			::-webkit-scrollbar-thumb {
+				background: #4b5162;
+				border-radius: 5px 5px 5px 5px;
+			}
+
+			/* scrollbar handle hover */
+
+			::-webkit-scrollbar-thumb:hover {
+				background: #7c818c;
+			}
+
+			/* browsers without scrollbar styling */
+
+			@supports not selector(::-webkit-scrollbar) {
+
+				/* thin scrollbars elsewhere */
+
+				* {
+					scrollbar-width: thin;
+					scrollbar-color: #4b5162 transparent;
+				}
+			}
+
 			/* landing layout */
 
 			.landing {
@@ -1273,12 +1331,18 @@
 				}
 
 				.table-cell:not(:first-child)::before {
-					content: attr(data-label) " // ";
+					content: attr(data-label) " ";
 					font-weight: bold;
 				}
 
 				.table-cell:nth-child(2):last-child::before {
 					content: none;
+				}
+
+				/* empty cells, no bare label */
+
+				.table-cell:empty {
+					display: none;
 				}
 
 				.table-row + .table-row .table-cell {
@@ -2833,13 +2897,13 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Component</th><th class="table-heading">Specification</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component">Computer</td><td class="table-cell" data-label="Specification">Intel NUC 8 [NUC8i7HVK · 2018]</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component">Processor</td><td class="table-cell" data-label="Specification">Intel Core i7-8809G · 4 cores · 8 threads · 3.1 GHz</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component">Graphics</td><td class="table-cell" data-label="Specification">AMD Radeon RX Vega M GH · 4 GB</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component">Memory</td><td class="table-cell" data-label="Specification">32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM]</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component">System</td><td class="table-cell" data-label="Specification"><a class="table-link" href="https://www.debian.org">Debian</a> 12 · <a class="table-link" href="https://github.com/ollama/ollama">Ollama</a> 0.40.19 · <a class="table-link" href="https://www.vulkan.org">Vulkan</a> 1.3.230 [<a class="table-link" href="https://docs.mesa3d.org/drivers/radv.html">RADV</a> · <a class="table-link" href="https://mesa3d.org">Mesa</a> 22.3.6]</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component">Model</td><td class="table-cell" data-label="Specification"><a class="table-link" href="https://ollama.com/library/qwen3-coder">Qwen3 Coder 30B</a> [<code class="table-code">qwen3-coder:30b</code> · Q4_K_M] · 32768 token context</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component">Placement</td><td class="table-cell" data-label="Specification">76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads, one per core</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">Computer</td><td class="table-cell" data-label="Specification:">Intel NUC 8 [NUC8i7HVK · 2018]</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">Processor</td><td class="table-cell" data-label="Specification:">Intel Core i7-8809G · 4 cores · 8 threads · 3.1 GHz</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">Graphics</td><td class="table-cell" data-label="Specification:">AMD Radeon RX Vega M GH · 4 GB</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">Memory</td><td class="table-cell" data-label="Specification:">32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM]</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">System</td><td class="table-cell" data-label="Specification:"><a class="table-link" href="https://www.debian.org">Debian</a> 12 · <a class="table-link" href="https://github.com/ollama/ollama">Ollama</a> 0.40.19 · <a class="table-link" href="https://www.vulkan.org">Vulkan</a> 1.3.230 [<a class="table-link" href="https://docs.mesa3d.org/drivers/radv.html">RADV</a> · <a class="table-link" href="https://mesa3d.org">Mesa</a> 22.3.6]</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">Model</td><td class="table-cell" data-label="Specification:"><a class="table-link" href="https://ollama.com/library/qwen3-coder">Qwen3 Coder 30B</a> [<code class="table-code">qwen3-coder:30b</code> · Q4_K_M] · 32768 token context</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">Placement</td><td class="table-cell" data-label="Specification:">76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads, one per core</td></tr>
 				</tbody>
 				</table>
 				</div>
@@ -2850,9 +2914,9 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Threads</th><th class="table-heading">Model setup</th><th class="table-heading">Writing</th><th class="table-heading">Whole answer</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Threads">4 · one per core</td><td class="table-cell" data-label="Model setup"><span class="figure-better">5.7</span> s</td><td class="table-cell" data-label="Writing"><span class="figure-better">6.4</span> tok/s</td><td class="table-cell" data-label="Whole answer"><span class="figure-better">88.1</span> s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Threads">2</td><td class="table-cell" data-label="Model setup">5.8 s</td><td class="table-cell" data-label="Writing">5.0 tok/s</td><td class="table-cell" data-label="Whole answer">92.4 s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Threads">8</td><td class="table-cell" data-label="Model setup"><span class="figure-worse">33.3</span> s</td><td class="table-cell" data-label="Writing"><span class="figure-worse">0.2</span> tok/s</td><td class="table-cell" data-label="Whole answer"><span class="figure-worse">536.7</span> s</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Threads:">4 · one per core</td><td class="table-cell" data-label="Model setup:"><span class="figure-better">5.7</span> s</td><td class="table-cell" data-label="Writing:"><span class="figure-better">6.4</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">88.1</span> s</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Threads:">2</td><td class="table-cell" data-label="Model setup:">5.8 s</td><td class="table-cell" data-label="Writing:">5.0 tok/s</td><td class="table-cell" data-label="Whole answer:">92.4 s</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Threads:">8</td><td class="table-cell" data-label="Model setup:"><span class="figure-worse">33.3</span> s</td><td class="table-cell" data-label="Writing:"><span class="figure-worse">0.2</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-worse">536.7</span> s</td></tr>
 				</tbody>
 				</table>
 				</div>
@@ -2863,9 +2927,9 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Layers on the card</th><th class="table-heading">Free card memory</th><th class="table-heading">Reading</th><th class="table-heading">Whole answer</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Layers on the card">Ollama&#x27;s choice · 34 of 49</td><td class="table-cell" data-label="Free card memory"><span class="figure-better">1,105</span> MB</td><td class="table-cell" data-label="Reading"><span class="figure-better">18</span> to <span class="figure-better">20</span> tok/s</td><td class="table-cell" data-label="Whole answer"><span class="figure-better">23</span> s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Layers on the card">Forced 20</td><td class="table-cell" data-label="Free card memory"><span class="figure-worse">86</span> MB</td><td class="table-cell" data-label="Reading"><span class="figure-worse">8.3</span> tok/s</td><td class="table-cell" data-label="Whole answer"><span class="figure-worse">33</span> s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Layers on the card">Forced 15</td><td class="table-cell" data-label="Free card memory"><span class="figure-worse">156</span> MB</td><td class="table-cell" data-label="Reading"><span class="figure-worse">9.6</span> tok/s</td><td class="table-cell" data-label="Whole answer">28 s</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Ollama&#x27;s choice · 34 of 49</td><td class="table-cell" data-label="Free card memory:"><span class="figure-better">1,105</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-better">18</span> to <span class="figure-better">20</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">23</span> s</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 20</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">86</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">8.3</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-worse">33</span> s</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 15</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">156</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">9.6</span> tok/s</td><td class="table-cell" data-label="Whole answer:">28 s</td></tr>
 				</tbody>
 				</table>
 				</div>
@@ -2880,10 +2944,10 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Task</th><th class="table-heading">Run 1</th><th class="table-heading">Run 2</th><th class="table-heading">Result</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Task">Find and fix a bug</td><td class="table-cell" data-label="Run 1">116.8 s</td><td class="table-cell" data-label="Run 2">113.3 s</td><td class="table-cell" data-label="Result">Same one-line fix · independent tests passed</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Task">Find the entry point</td><td class="table-cell" data-label="Run 1">127.1 s</td><td class="table-cell" data-label="Run 2">103.6 s</td><td class="table-cell" data-label="Result">Right file and function</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Task">Code navigation</td><td class="table-cell" data-label="Run 1">151.1 s</td><td class="table-cell" data-label="Run 2">160.5 s</td><td class="table-cell" data-label="Result"><span class="figure-better">3</span> of 3 right</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Task">Small talk</td><td class="table-cell" data-label="Run 1">8 prompts</td><td class="table-cell" data-label="Run 2"></td><td class="table-cell" data-label="Result">One or two sentences · <span class="figure-better">no</span> tool calls</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Task:">Find and fix a bug</td><td class="table-cell" data-label="Run 1:">116.8 s</td><td class="table-cell" data-label="Run 2:">113.3 s</td><td class="table-cell" data-label="Result:">Same one-line fix · independent tests passed</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Task:">Find the entry point</td><td class="table-cell" data-label="Run 1:">127.1 s</td><td class="table-cell" data-label="Run 2:">103.6 s</td><td class="table-cell" data-label="Result:">Right file and function</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Task:">Code navigation</td><td class="table-cell" data-label="Run 1:">151.1 s</td><td class="table-cell" data-label="Run 2:">160.5 s</td><td class="table-cell" data-label="Result:"><span class="figure-better">3</span> of 3 right</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Task:">Small talk</td><td class="table-cell" data-label="Run 1:">8 prompts</td><td class="table-cell" data-label="Run 2:"></td><td class="table-cell" data-label="Result:">One or two sentences · <span class="figure-better">no</span> tool calls</td></tr>
 				</tbody>
 				</table>
 				</div>
@@ -2896,13 +2960,13 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Measurement</th><th class="table-heading">Parameter</th><th class="table-heading">Previous build</th><th class="table-heading">Current build</th><th class="table-heading">What changed?</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Start</td><td class="table-cell" data-label="Parameter">no preload</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">342.5</span> s</td><td class="table-cell" data-label="Current build"><span class="figure-better">68.7</span> s to ready</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card · <strong class="table-strong">ADA loads it in the background at login</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Login to first answer</td><td class="table-cell" data-label="Parameter"><code class="table-code">ada -c</code></td><td class="table-cell" data-label="Previous build"><span class="figure-worse">122.4</span> s at 8 threads</td><td class="table-cell" data-label="Current build"><span class="figure-better">72.5</span> s at 4 threads</td><td class="table-cell" data-label="What changed?">One thread per core: the processor also feeds the graphics card, so 8 threads <strong class="table-strong">compete for its 4 cores</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Change folder</td><td class="table-cell" data-label="Parameter"><code class="table-code">cd</code></td><td class="table-cell" data-label="Previous build"><span class="figure-worse">55.1</span> s</td><td class="table-cell" data-label="Current build"><span class="figure-better">0.4</span> s</td><td class="table-cell" data-label="What changed?">ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong class="table-strong">reused</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Short chat</td><td class="table-cell" data-label="Parameter">&quot;test&quot; · &quot;What can you do?&quot;</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">6.0</span> to <span class="figure-worse">79.8</span> s · stray tool calls</td><td class="table-cell" data-label="Current build"><span class="figure-better">0.13</span> s or less · no tool calls</td><td class="table-cell" data-label="What changed?">Short chats are answered <strong class="table-strong">without calling the model</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Consecutive chats</td><td class="table-cell" data-label="Parameter">14 prompts</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">84</span> tool calls</td><td class="table-cell" data-label="Current build"><span class="figure-better">4</span> tool calls</td><td class="table-cell" data-label="What changed?">Conversation comes first in the instructions · <strong class="table-strong">project tools wait for real work</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Find and fix a bug</td><td class="table-cell" data-label="Parameter">run the named test</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">876.1</span> s · right fix · named test never run</td><td class="table-cell" data-label="Current build"><span class="figure-better">91.0</span> s · one line fixed · named test run and passed</td><td class="table-cell" data-label="What changed?">ADA carries the named test into the work and steers the model to it</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Test suite</td><td class="table-cell" data-label="Parameter">every test</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">193</span> tests</td><td class="table-cell" data-label="Current build"><span class="figure-better">356</span> tests</td><td class="table-cell" data-label="What changed?">A test for <strong class="table-strong">each fix and feature</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Start</td><td class="table-cell" data-label="Parameter:">no preload</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">342.5</span> s</td><td class="table-cell" data-label="Current build:"><span class="figure-better">68.7</span> s to ready</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card · <strong class="table-strong">ADA loads it in the background at login</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Login to first answer</td><td class="table-cell" data-label="Parameter:"><code class="table-code">ada -c</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">122.4</span> s at 8 threads</td><td class="table-cell" data-label="Current build:"><span class="figure-better">72.5</span> s at 4 threads</td><td class="table-cell" data-label="What changed?">One thread per core: the processor also feeds the graphics card, so 8 threads <strong class="table-strong">compete for its 4 cores</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Change folder</td><td class="table-cell" data-label="Parameter:"><code class="table-code">cd</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">55.1</span> s</td><td class="table-cell" data-label="Current build:"><span class="figure-better">0.4</span> s</td><td class="table-cell" data-label="What changed?">ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong class="table-strong">reused</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Short chat</td><td class="table-cell" data-label="Parameter:">&quot;test&quot; · &quot;What can you do?&quot;</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">6.0</span> to <span class="figure-worse">79.8</span> s · stray tool calls</td><td class="table-cell" data-label="Current build:"><span class="figure-better">0.13</span> s or less · no tool calls</td><td class="table-cell" data-label="What changed?">Short chats are answered <strong class="table-strong">without calling the model</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Consecutive chats</td><td class="table-cell" data-label="Parameter:">14 prompts</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">84</span> tool calls</td><td class="table-cell" data-label="Current build:"><span class="figure-better">4</span> tool calls</td><td class="table-cell" data-label="What changed?">Conversation comes first in the instructions · <strong class="table-strong">project tools wait for real work</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Find and fix a bug</td><td class="table-cell" data-label="Parameter:">run the named test</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">876.1</span> s · right fix · named test never run</td><td class="table-cell" data-label="Current build:"><span class="figure-better">91.0</span> s · one line fixed · named test run and passed</td><td class="table-cell" data-label="What changed?">ADA carries the named test into the work and steers the model to it</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Test suite</td><td class="table-cell" data-label="Parameter:">every test</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">193</span> tests</td><td class="table-cell" data-label="Current build:"><span class="figure-better">356</span> tests</td><td class="table-cell" data-label="What changed?">A test for <strong class="table-strong">each fix and feature</strong></td></tr>
 				</tbody>
 				</table>
 				</div>
@@ -2913,10 +2977,10 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Measurement</th><th class="table-heading">Parameter</th><th class="table-heading">Previous build</th><th class="table-heading">Current build</th><th class="table-heading">What changed?</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Start</td><td class="table-cell" data-label="Parameter">preload</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">68.7</span> s without it</td><td class="table-cell" data-label="Current build"><span class="figure-better">1.1</span> s average to ready</td><td class="table-cell" data-label="What changed?">The login preload has the model ready <strong class="table-strong">before you open ADA</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Reading speed</td><td class="table-cell" data-label="Parameter">prompt</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">5</span> tok/s</td><td class="table-cell" data-label="Current build">about <span class="figure-better">51</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Writing speed</td><td class="table-cell" data-label="Parameter">answer</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">1.4</span> tok/s</td><td class="table-cell" data-label="Current build">about <span class="figure-better">6.5</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong> · 4 threads, one per core</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement">Start</td><td class="table-cell" data-label="Parameter">no preload</td><td class="table-cell" data-label="Previous build"><span class="figure-worse">7.8</span> s to start the model · 64.9 s to ready [3,299 prompt tokens]</td><td class="table-cell" data-label="Current build"><span class="figure-better">5.0</span> s to start the model · 70 s to ready [3,315 prompt tokens] · first answer <span class="figure-better">2.7</span> s later</td><td class="table-cell" data-label="What changed?">4 processor threads, one per core · the instructions grew by 16 tokens</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Start</td><td class="table-cell" data-label="Parameter:">preload</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">68.7</span> s without it</td><td class="table-cell" data-label="Current build:"><span class="figure-better">1.1</span> s average to ready</td><td class="table-cell" data-label="What changed?">The login preload has the model ready <strong class="table-strong">before you open ADA</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Reading speed</td><td class="table-cell" data-label="Parameter:">prompt</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">5</span> tok/s</td><td class="table-cell" data-label="Current build:">about <span class="figure-better">51</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Writing speed</td><td class="table-cell" data-label="Parameter:">answer</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">1.4</span> tok/s</td><td class="table-cell" data-label="Current build:">about <span class="figure-better">6.5</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong> · 4 threads, one per core</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Start</td><td class="table-cell" data-label="Parameter:">no preload</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">7.8</span> s to start the model · 64.9 s to ready [3,299 prompt tokens]</td><td class="table-cell" data-label="Current build:"><span class="figure-better">5.0</span> s to start the model · 70 s to ready [3,315 prompt tokens] · first answer <span class="figure-better">2.7</span> s later</td><td class="table-cell" data-label="What changed?">4 processor threads, one per core · the instructions grew by 16 tokens</td></tr>
 				</tbody>
 				</table>
 				</div>
@@ -2927,8 +2991,8 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Last session</th><th class="table-heading">Preloaded</th><th class="table-heading">Ready</th><th class="table-heading">First answer</th><th class="table-heading">Shared</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Last session">Chat</td><td class="table-cell" data-label="Preloaded"><code class="table-code">ada --chat</code></td><td class="table-cell" data-label="Ready"><span class="figure-better">6</span> to <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">8</span> to <span class="figure-better">10</span> s</td><td class="table-cell" data-label="Shared">One request only</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Last session">Code</td><td class="table-cell" data-label="Preloaded"><code class="table-code">ada</code> in that folder</td><td class="table-cell" data-label="Ready"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer"><span class="figure-better">73</span> s</td><td class="table-cell" data-label="Shared"><span class="figure-better">3,309</span> of 3,332 tokens reused</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Last session:">Chat</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada --chat</code></td><td class="table-cell" data-label="Ready:"><span class="figure-better">6</span> to <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">8</span> to <span class="figure-better">10</span> s</td><td class="table-cell" data-label="Shared:">One request only</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Last session:">Code</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada</code> in that folder</td><td class="table-cell" data-label="Ready:"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">73</span> s</td><td class="table-cell" data-label="Shared:"><span class="figure-better">3,309</span> of 3,332 tokens reused</td></tr>
 				</tbody>
 				</table>
 				</div>
