@@ -105,7 +105,7 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | Code navigation      | 3 questions    | 151.1 s | 160.5 s | **3 of 3 right** · symbol tool first                |
 | Small talk           | 8 prompts      |         |         | One or two sentences · **no tool calls**            |
 
-**Each fix measured right before and after.**
+**Each fix measured before, during and after.**
 
 Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each previous figure was taken right before its fix.
 
