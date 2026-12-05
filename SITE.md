@@ -128,7 +128,7 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Writing speed | answer     | {-1.4} tok/s                                                        | about {+6.5} tok/s                                                                              | Part of the model moved to the graphics card **through Vulkan** · 4 threads, one per core |
 | Start         | no preload | {-7.8} s to start the model · 64.9 s to ready [3,299 prompt tokens] | {+5.0} s to start the model · 70 s to ready [3,315 prompt tokens] · first answer {+2.7} s later | 4 processor threads, one per core · **the instructions grew by 16 tokens**                |
 
-**Ready at login, for your last session.**
+**Preloaded at login to match your last session.**
 
 | Last session | Preloaded            | Ready          | First answer    | Shared                          |
 | ------------ | -------------------- | -------------- | --------------- | ------------------------------- |
