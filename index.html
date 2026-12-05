@@ -1035,7 +1035,25 @@
 			.terminal-rule .terminal-rule-text {
 				min-width: 0;
 				overflow: hidden;
-				text-overflow: ellipsis;
+			}
+
+			/* marker after a cut label */
+
+			.terminal-rule-more {
+				display: none;
+				color: #ffffff;
+			}
+
+			.terminal-rule-more-shown {
+				display: inline;
+			}
+
+			/* font measure, off screen */
+
+			.terminal-probe {
+				position: absolute;
+				visibility: hidden;
+				white-space: pre;
 			}
 
 			/* sides keep their width */
@@ -1699,7 +1717,7 @@
 						<button class="terminal-replay" type="button" aria-label="Replay the demonstration" title="Replay">↻</button>
 					</div>
 
-					<div class="terminal-screen" role="log" aria-label="ADA demonstration session" aria-live="off"><div class="terminal-rule terminal-rule-initial"><span class="terminal-start"><span class="terminal-mark">[ </span><span class="terminal-mark terminal-ticker">⣇⣀⣀</span><span class="terminal-mark"> ] </span><span class="terminal-rule-text">Loading model</span></span><span class="terminal-fill"></span><span class="terminal-name"><span class="terminal-mark">[ </span>ada<span class="terminal-mark"> ]</span></span></div></div>
+					<div class="terminal-screen" role="log" aria-label="ADA demonstration session" aria-live="off"><div class="terminal-rule terminal-rule-initial"><span class="terminal-start"><span class="terminal-mark">[ </span><span class="terminal-mark terminal-ticker">⣇⣀⣀</span><span class="terminal-mark"> ] </span><span class="terminal-rule-text">Loading model</span><span class="terminal-rule-more">...</span></span><span class="terminal-fill"></span><span class="terminal-name"><span class="terminal-mark">[ </span>ada<span class="terminal-mark"> ]</span></span></div></div>
 
 					<input class="terminal-input" type="text" aria-label="Type a message for the ADA demonstration" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
 				</div>
@@ -1800,6 +1818,8 @@
 						// memory bar sizes
 
 						const columns_bar = 22 ;
+						const marker_ellipsis = '...' ;
+						const count_probe = 10 ;
 						const rows_bar = 7 ;
 						const size_total = 31.1 + 8.0 ;
 						const size_model = 19.9 ;
@@ -1889,6 +1909,93 @@
 
 						}
 
+						function width_character ( ) {
+
+							// use to measure one cell of the screen font
+
+							const span_probe = span_create ( '0'.repeat ( count_probe ), 'terminal-probe' ) ;
+
+							screen.append ( span_probe ) ;
+
+							const width = span_probe.getBoundingClientRect ( ).width / count_probe ;
+
+							span_probe.remove ( ) ;
+
+							return width ;
+
+						}
+
+						function rule_fit ( span_text ) {
+
+							// use to cut a label to whole cells, marker after, like ADA's own lines
+
+							const span_more = span_text.nextElementSibling ;
+
+							span_text.style.maxWidth = '' ;
+							span_more.classList.remove ( 'terminal-rule-more-shown' ) ;
+
+							if ( span_text.scrollWidth <= span_text.clientWidth ) {
+
+								return ;
+
+							}
+
+							const width = width_character ( ) ;
+							const count_cells = Math.max ( 0, Math.floor ( span_text.clientWidth / width ) - marker_ellipsis.length ) ;
+
+							span_text.style.maxWidth = ( count_cells * width ) + 'px' ;
+							span_more.classList.add ( 'terminal-rule-more-shown' ) ;
+
+						}
+
+						function rules_fit ( ) {
+
+							// use to fit every rule line to the screen
+
+							screen.querySelectorAll ( '.terminal-rule-text' ).forEach ( rule_fit ) ;
+
+						}
+
+						function rules_watch ( ) {
+
+							// use to refit rule lines on resize and on label changes, once per frame
+
+							let state_queued = false ;
+
+							const fit_queue = ( ) => {
+
+								if ( state_queued ) {
+
+									return ;
+
+								}
+
+								state_queued = true ;
+
+								requestAnimationFrame ( ( ) => {
+
+									state_queued = false ;
+
+									rules_fit ( ) ;
+
+								} ) ;
+
+							} ;
+
+							new ResizeObserver ( fit_queue ).observe ( screen ) ;
+
+							new MutationObserver ( ( list_changes ) => {
+
+								if ( list_changes.some ( ( change ) => change.target.closest && change.target.closest ( '.terminal-rule-text' ) || change.target.parentElement && change.target.parentElement.closest ( '.terminal-rule-text' ) ) ) {
+
+									fit_queue ( ) ;
+
+								}
+
+							} ).observe ( screen, { childList: true, characterData: true, subtree: true } ) ;
+
+						}
+
 						function span_create ( text, name_class, address ) {
 
 							// use to create coloured text
@@ -1925,6 +2032,7 @@
 							const rule = document.createElement ( 'div' ) ;
 							const span_start = span_create ( '', 'terminal-start' ) ;
 							const span_text = span_create ( text_start, 'terminal-rule-text' ) ;
+							const span_more = span_create ( marker_ellipsis, 'terminal-rule-more' ) ;
 							const span_name = span_glyph ? span_create ( '', 'terminal-name' ) : null ;
 
 							rule.className = 'terminal-rule' ;
@@ -1932,11 +2040,11 @@
 							if ( span_glyph ) {
 
 								span_name.append ( span_create ( '[ ', 'terminal-mark' ), 'ada', span_create ( ' ]', 'terminal-mark' ) ) ;
-								span_start.append ( span_create ( '[ ', 'terminal-mark' ), span_glyph, span_create ( ' ] ', 'terminal-mark' ), span_text ) ;
+								span_start.append ( span_create ( '[ ', 'terminal-mark' ), span_glyph, span_create ( ' ] ', 'terminal-mark' ), span_text, span_more ) ;
 
 							} else {
 
-								span_start.append ( span_create ( '[ ', 'terminal-mark' ), span_text, span_create ( ' ]', 'terminal-mark' ) ) ;
+								span_start.append ( span_create ( '[ ', 'terminal-mark' ), span_text, span_more, span_create ( ' ]', 'terminal-mark' ) ) ;
 
 							}
 
@@ -1953,13 +2061,15 @@
 								const span_end = span_create ( '', 'terminal-end' ) ;
 
 								span_end.title = text_end ;
-								span_end.append ( span_create ( '[ ', 'terminal-mark' ), span_create ( text_end, 'terminal-rule-value' ), span_create ( '…', 'terminal-ellipsis' ), span_create ( ' ]', 'terminal-mark' ) ) ;
+								span_end.append ( span_create ( '[ ', 'terminal-mark' ), span_create ( text_end, 'terminal-rule-value' ), span_create ( marker_ellipsis, 'terminal-ellipsis' ), span_create ( ' ]', 'terminal-mark' ) ) ;
 
 								rule.append ( span_end ) ;
 
 							}
 
 							screen.append ( rule ) ;
+
+							rules_fit ( ) ;
 
 							screen_scroll ( ) ;
 
@@ -2794,6 +2904,10 @@
 							setInterval ( ticker_step, milliseconds_frame ) ;
 
 						}
+
+						// rule lines fit the screen
+
+						rules_watch ( ) ;
 
 						// view observer
 
