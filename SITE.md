@@ -78,19 +78,19 @@ Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model
 
 **Settings measured on this computer, not guessed.**
 
-| Threads          | Model setup | Writing                  | Whole answer |
-| ---------------- | ----------- | ------------------------ | ------------ |
-| 4 · one per core | {+5.7} s    | {+6.4} tokens per second | {+88.1} s    |
-| 2                | 5.8 s       | 5.0 tokens per second    | 92.4 s       |
-| 8                | {-33.3} s   | {-0.2} tokens per second | {-536.7} s   |
+| Threads          | Model setup | Writing      | Whole answer |
+| ---------------- | ----------- | ------------ | ------------ |
+| 4 · one per core | {+5.7} s    | {+6.4} tok/s | {+88.1} s    |
+| 2                | 5.8 s       | 5.0 tok/s    | 92.4 s       |
+| 8                | {-33.3} s   | {-0.2} tok/s | {-536.7} s   |
 
 The processor also feeds the card: 8 threads crowd its 4 cores, 2 leave cores idle.
 
-| Layers on the card         | Free card memory | Reading                          | Whole answer |
-| -------------------------- | ---------------- | -------------------------------- | ------------ |
-| Ollama's choice · 34 of 49 | {+1,105} MB      | {+18} to {+20} tokens per second | {+23} s      |
-| Forced 20                  | {-86} MB         | {-8.3} tokens per second         | {-33} s      |
-| Forced 15                  | {-156} MB        | {-9.6} tokens per second         | 28 s         |
+| Layers on the card         | Free card memory | Reading              | Whole answer |
+| -------------------------- | ---------------- | -------------------- | ------------ |
+| Ollama's choice · 34 of 49 | {+1,105} MB      | {+18} to {+20} tok/s | {+23} s      |
+| Forced 20                  | {-86} MB         | {-8.3} tok/s         | {-33} s      |
+| Forced 15                  | {-156} MB        | {-9.6} tok/s         | 28 s         |
 
 Ollama leaves room on the card for the context: forcing layers fills it and halves reading speed. ADA keeps Ollama's choice.
 
@@ -124,8 +124,8 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Measurement   | Parameter  | Previous build                                                      | Current build                                                                                   | What changed?                                                                             |
 | ------------- | ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Start         | preload    | {-68.7} s without it                                                | {+1.1} s average to ready                                                                       | The login preload has the model ready **before you open ADA**                             |
-| Reading speed | prompt     | {-5} tokens per second                                              | about {+51} tokens per second                                                                   | Part of the model moved to the graphics card **through Vulkan**                           |
-| Writing speed | answer     | {-1.4} tokens per second                                            | about {+6.5} tokens per second                                                                  | Part of the model moved to the graphics card **through Vulkan** · 4 threads, one per core |
+| Reading speed | prompt     | {-5} tok/s                                                          | about {+51} tok/s                                                                               | Part of the model moved to the graphics card **through Vulkan**                           |
+| Writing speed | answer     | {-1.4} tok/s                                                        | about {+6.5} tok/s                                                                              | Part of the model moved to the graphics card **through Vulkan** · 4 threads, one per core |
 | Start         | no preload | {-7.8} s to start the model · 64.9 s to ready [3,299 prompt tokens] | {+5.0} s to start the model · 70 s to ready [3,315 prompt tokens] · first answer {+2.7} s later | 4 processor threads, one per core · the instructions grew by 16 tokens                    |
 
 **Ready at login, for your last session.**
