@@ -74,7 +74,7 @@ Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model
 | Memory | 32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM] |
 | System | [Debian](https://www.debian.org) 12 · [Ollama](https://github.com/ollama/ollama) 0.40.19 · [Vulkan](https://www.vulkan.org) 1.3.230 [[RADV](https://docs.mesa3d.org/drivers/radv.html) · [Mesa](https://mesa3d.org) 22.3.6] |
 | Model | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context |
-| Placement | 68% on the graphics card · 32% on the processor [25 to 27 of 49 layers on the card] · 4 processor threads, one per core |
+| Placement | 76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads, one per core |
 
 ADA's own changes on that computer, each previous figure taken right before its fix.
 
@@ -96,8 +96,51 @@ The model itself, on that computer with the current build.
 |---|---|---|---|---|
 | Start | preload | {-68.7} s without it | {+1.1} s average to ready | The login preload has the model ready **before you open ADA** |
 | Reading speed | prompt | {-5} tokens per second | about {+51} tokens per second | Part of the model moved to the graphics card **through Vulkan** |
-| Writing speed | answer | {-1.4} tokens per second | about {+3.7} tokens per second | Part of the model moved to the graphics card **through Vulkan** |
+| Writing speed | answer | {-1.4} tokens per second | about {+6.5} tokens per second | Part of the model moved to the graphics card **through Vulkan** · 4 threads, one per core |
 | Start | no preload | {-7.8} s to start the model · 64.9 s to ready [3,299 prompt tokens] | {+5.0} s to start the model · 70 s to ready [3,315 prompt tokens] · first answer {+2.7} s later | 4 processor threads, one per core · the instructions grew by 16 tokens |
+
+**Why this computer runs ADA the way it does.**
+
+The model is far bigger than the 4 GB card, so every answer is shared work: the card reads the prompt, the processor and its memory carry the rest. Each setting below was measured on this computer, not guessed.
+
+**Threads: 4, one per core.**
+
+The i7-8809G has 4 cores with 2 threads each. The processor also feeds the graphics card, so 8 threads put two workers on each core and they wait on each other. Measured with `ada -o`, the Terminal wrapper's thread trials, two rounds each:
+
+| Threads | Model setup | Reading | Writing | First answer | Whole answer |
+|---|---|---|---|---|---|
+| 4 | {+5.7} s | 50.7 tokens per second | {+6.4} tokens per second | 70.9 s | {+88.1} s |
+| 2 | 5.8 s | 51.3 tokens per second | 5.0 tokens per second | 70.3 s | 92.4 s |
+| 8 | {-33.3} s | 43.9 tokens per second | {-0.2} tokens per second | {-108.5} s | {-536.7} s |
+
+Reading happens mostly on the card, so it barely moves. Writing runs through the processor part, one token at a time: 2 threads leave cores idle, 8 crowd them.
+
+**Placement: Ollama decides.**
+
+Ollama sizes the layers on the card to leave room for the context and its working buffers. Here it puts 34 of 49 layers on the card and keeps about 1.1 GB free. Forcing a layer count skips that sizing:
+
+| Layers on the card | Free card memory | Reading | Writing | Whole answer |
+|---|---|---|---|---|
+| Automatic · 34 of 49 | {+1,105} MB | {+18} to {+20} tokens per second | {+7.0} tokens per second | {+23} s |
+| Forced 20 | {-86} MB | {-8.3} tokens per second | 4.7 tokens per second | {-33} s |
+| Forced 15 | {-156} MB | {-9.6} tokens per second | 5.2 tokens per second | 28 s |
+
+A forced count filled the card almost to the last megabyte and halved reading speed, even with fewer layers. ADA sends no layer count and has no setting for one: on a small card, Ollama's own choice is the fast one.
+
+**Memory: dual channel.**
+
+The layers left on the processor are read from system memory for every written token. Two 16 GB modules in dual channel double that bandwidth, and writing speed follows it.
+
+**Results with all of it in place.**
+
+| Check | Run 1 | Run 2 | Result |
+|---|---|---|---|
+| Find and fix a bug | 116.8 s · 4 tools | 113.3 s · 5 tools | The same one-line fix · independent tests passed |
+| Find the entry point | 127.1 s | 103.6 s | Right file and function |
+| Code navigation · 3 questions | 151.1 s | 160.5 s | {+3} of 3 right |
+| Small talk · 8 prompts | — | — | One or two sentences · {+no} tool calls |
+
+Another computer will differ: run `ada -o` from the Terminal wrapper to measure your own.
 
 **Login preload follows your last session.**
 

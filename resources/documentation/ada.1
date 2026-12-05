@@ -104,7 +104,8 @@ Sampling temperature, 0 keeps answers steady.
 .TP
 .BI \-\-threads " number"
 Processor threads, 0 keeps the model's own.
-One thread per physical core is usually fastest.
+One thread per physical core is usually fastest: with part of the model on the graphics card, the processor also feeds the card, and more threads than cores wait on each other.
+ADA sends no graphics card layer count; Ollama's own placement leaves room for the context and was fastest on the 4 GB test card.
 .TP
 .BI \-\-keep\-alive " duration"
 How long Ollama keeps the model loaded: seconds, a duration such as 10m or 1h30m, or \-1 for always.

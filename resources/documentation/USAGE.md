@@ -187,7 +187,8 @@ Keys: `model context output roots step_limit tool_characters system threads thin
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
 settings still come from the model file, so plain `ollama run` can answer differently.
-`threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model). One thread per physical core is usually fastest: on the 4-core test computer, 8 threads made the first answer after login take 122 seconds instead of 73 (TESTING.md, December 4, 2026).
+`threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model). One thread per physical core is usually fastest. When part of the model is on the graphics card, the processor also feeds the card, so threads beyond the core count share cores and wait on each other. On the 4-core test computer, 8 threads made the first answer after login take 122 seconds instead of 73, and writing fell from 6.4 to 0.2 tokens per second; 2 threads wrote at 5.0, leaving cores idle (TESTING.md, December 4, 2026). The Terminal wrapper's `ada -o` measures this on your own computer.
+ADA sends no graphics card layer count (`num_gpu`): Ollama sizes the layers on the card to leave room for the context and its working buffers. On the 4 GB test card it put 34 of 49 layers there with 1.1 GB free; forcing 15 or 20 layers left under 160 MB free and halved reading speed.
 `think` is `true`, `false` or `null` (the model decides).
 
 `permissions.json`: `defaults` per category, plus `rules` of `{"action": "allow|ask|deny", "tool": "shell", "argv": ["git","status"]}`
