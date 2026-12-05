@@ -96,7 +96,7 @@ Ollama leaves room on the card for the context: forcing layers fills it and halv
 
 Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper measures yours.
 
-**Real work, twice in a row.**
+**Real coding work, run twice in a row with the same results.**
 
 | Task                 | Parameter      | Run 1   | Run 2   | Result                                              |
 | -------------------- | -------------- | ------- | ------- | --------------------------------------------------- |
