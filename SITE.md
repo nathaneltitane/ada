@@ -96,7 +96,7 @@ Ollama leaves room on the card for the context: forcing layers fills it and halv
 
 Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper measures yours.
 
-**Real coding work, run twice in a row with the same results.**
+**Real coding work, run twice, same results.**
 
 | Task                 | Parameter      | Run 1   | Run 2   | Result                                              |
 | -------------------- | -------------- | ------- | ------- | --------------------------------------------------- |
@@ -105,7 +105,7 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | Code navigation      | 3 questions    | 151.1 s | 160.5 s | **3 of 3 right** · symbol tool first                |
 | Small talk           | 8 prompts      |         |         | One or two sentences · **no tool calls**            |
 
-**Before and after each fix.**
+**Each fix measured right before and after.**
 
 Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each previous figure was taken right before its fix.
 
