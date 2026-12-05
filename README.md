@@ -308,7 +308,7 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | Find and fix a bug   | coding fixture | 116.8 s | 113.3 s | **Same one-line fix** · independent tests **passed** |
 | Find the entry point | ADA's own code | 127.1 s | 103.6 s | **Right file and function**                          |
 | Code navigation      | 3 questions    | 151.1 s | 160.5 s | **3 of 3 right** · **symbol tool first**             |
-| Small talk           | 8 prompts      |         |         | **One or two sentences** · **no** tool calls         |
+| Small talk           | 8 prompts      |         |         | One or two sentences · **no tool calls**             |
 
 **Before and after each fix.**
 
