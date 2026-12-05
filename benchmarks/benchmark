@@ -6,9 +6,9 @@ import argparse, json, os, secrets, shutil, subprocess, sys, tempfile, time
 
 text_description = """ADA benchmark utility.
 
-  benchmark.py offline                      deterministic measurements, no model needed
-  benchmark.py live [--repository PATH] [--cold]  benchmarks A-G against the local Ollama instance
-  benchmark.py smoke --model MODEL          one real tool call through Ollama, for continuous integration
+  benchmark offline                            deterministic measurements, no model needed
+  benchmark live [--repository PATH] [--cold]  benchmarks A-G against the local Ollama instance
+  benchmark smoke --model MODEL                one real tool call through Ollama, for continuous integration
 
 Live runs drive the real `ada` executable with `-p ... --json-statistics`, so they measure
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,

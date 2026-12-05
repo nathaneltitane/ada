@@ -49,7 +49,7 @@ Times in seconds, speeds in tokens per second. Four threads won again, and the i
 
 ### Live benchmarks A to G, twice
 
-ADA `87bf3b6`, the `ada` model, 4 threads, `benchmarks/benchmark.py live --model ada --repository /media/internal/Git/ada`. Times in seconds.
+ADA `87bf3b6`, the `ada` model, 4 threads, `benchmarks/benchmark live --model ada --repository /media/internal/Git/ada`. Times in seconds.
 
 | Scenario         | Run 1 | Run 2 | Tools            | Result                                                           |
 | ---------------- | ----: | ----: | ---------------- | ---------------------------------------------------------------- |
@@ -264,7 +264,7 @@ PYTHONPATH=source PYTHONDONTWRITEBYTECODE=1 \
 python3 -m unittest discover -s source/testing
 ```
 
-The benchmark utility provides `offline`, `smoke --model qwen3.5:4b` and `live --model ada` scenarios. Historical offline and live reports retain their original inputs and measurements, including scenarios outside this prompt comparison. [Benchmark utility](benchmarks/benchmark.py) · [Archived benchmark reports](benchmarks/results/)
+The benchmark utility provides `offline`, `smoke --model qwen3.5:4b` and `live --model ada` scenarios. Historical offline and live reports retain their original inputs and measurements, including scenarios outside this prompt comparison. [Benchmark utility](benchmarks/benchmark) · [Archived benchmark reports](benchmarks/results/)
 
 ### Ending live probes
 

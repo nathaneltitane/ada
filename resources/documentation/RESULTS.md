@@ -9,7 +9,7 @@ Raw files stay on the machine that ran them (`benchmarks/results/` is not in the
 workspace, network isolation, hidden secrets, home and environment, `git` working with its configuration masked, `.git` read-only even with
 write access, timeouts and output caps, and the memory and process caps in a systemd scope.
 
-## Live benchmarks (`benchmarks/benchmark.py live --model ada --repository /media/internal/Git/studworx`)
+## Live benchmarks (`benchmarks/benchmark live --model ada --repository /media/internal/Git/studworx`)
 Every request is a real `ada -p … --json-statistics` run. Seconds are wall clock for the complete request.
 
 | Benchmark                                            | Result                                                 | Seconds                     | Passes / tool calls | Prompt tokens          |
@@ -38,7 +38,7 @@ An earlier run the same day, before these fixes, failed C and E:
   with no one to approve now says so and points to the `verify` tool; in the second run the model made the fix.
 - **F:** the benchmark looked for its session in the wrong folder, so `history_valid` was never reported. It is now, and the history is valid.
 
-## Measured without the model (`benchmarks/benchmark.py offline`, 20,000-file synthetic Git repository)
+## Measured without the model (`benchmarks/benchmark offline`, 20,000-file synthetic Git repository)
 Start-up 0.12 seconds. `project` cold 1.13 seconds, cached 0.001 seconds. `list` 0.006 seconds. `glob **/*.cpp` 0.15 seconds. `grep` over every file 1.6 seconds.
 
 ## Live regression on 2026-12-01

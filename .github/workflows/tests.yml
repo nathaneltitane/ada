@@ -30,7 +30,7 @@ jobs:
       run: python -B -W ignore -m unittest discover -s source/testing
 
     - name: Run offline benchmark
-      run: python -B benchmarks/benchmark.py offline --files 2000
+      run: python -B benchmarks/benchmark offline --files 2000
 
   smoke:
     runs-on: ubuntu-latest
@@ -72,7 +72,7 @@ jobs:
       run: ollama pull "${NAME_MODEL}"
 
     - name: Run smoke check
-      run: python -B benchmarks/benchmark.py smoke --model "${NAME_MODEL}"
+      run: python -B benchmarks/benchmark smoke --model "${NAME_MODEL}"
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

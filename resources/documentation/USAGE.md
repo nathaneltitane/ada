@@ -232,8 +232,8 @@ the count: saving a new session past it sends the oldest to the Trash through gi
 
 ```bash
 python3 -W ignore -m unittest discover -s source/testing          # 354 tests; Bubblewrap required
-python3 benchmarks/benchmark.py offline                      # deterministic tools, no model
-python3 benchmarks/benchmark.py live --repository /path/to/repository --cold   # A-G against your Ollama
+python3 benchmarks/benchmark offline                      # deterministic tools, no model
+python3 benchmarks/benchmark live --repository /path/to/repository --cold   # A-G against your Ollama
 ```
 
 `live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.
