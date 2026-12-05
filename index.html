@@ -1941,7 +1941,18 @@
 							}
 
 							const width = width_character ( ) ;
-							const count_cells = Math.max ( 0, Math.floor ( span_text.clientWidth / width ) - marker_ellipsis.length ) ;
+
+							let count_cells = Math.max ( 0, Math.floor ( span_text.clientWidth / width ) - marker_ellipsis.length ) ;
+
+							// a cut right after a separator backs up past it, so the marker keeps a space before it
+
+							const text_kept = span_text.textContent.slice ( 0, count_cells ) ;
+
+							if ( text_kept.endsWith ( separator.trim ( ) ) ) {
+
+								count_cells -= separator.trim ( ).length ;
+
+							}
 
 							span_text.style.maxWidth = ( count_cells * width ) + 'px' ;
 							span_more.classList.add ( 'terminal-rule-more-shown' ) ;
