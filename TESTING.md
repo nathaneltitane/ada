@@ -6,12 +6,12 @@
 
 ADA `d411f1b`, local Ollama 0.40.19, the `ada` model with `num_thread 8` and a 32,768-token context. Every trial began with all models unloaded. The login preload ran as the service runs it (`ada --preload`), with either the workspace profile (`--workspace`, as for the latest session's folder) or the chat profile (`--chat`). One second later a pseudo-terminal started the arguments the shell wrapper passes for bare `ada` (chat) or `ada -c` (workspace), and asked "What is 17 times 23?" at Ready. Every answer was 391. Two runs per pair in alternating order, times in seconds from the login preload start, excluding OS login and the wrapper panels.
 
-| Login profile | Terminal | Ready | First answer |
-| --- | --- | ---: | ---: |
-| Workspace | Chat | 47.8 · 47.0 | 165.8 · 133.9 |
-| Workspace | Workspace | 96.1 · 100.5 | 112.6 · 131.0 |
-| Chat | Chat | 11.3 · 31.0 | 25.8 · 48.9 |
-| Chat | Workspace | 114.6 · 123.5 | 144.8 · 160.8 |
+| Login profile | Terminal  |         Ready |  First answer |
+| ------------- | --------- | ------------: | ------------: |
+| Workspace     | Chat      |   47.8 · 47.0 | 165.8 · 133.9 |
+| Workspace     | Workspace |  96.1 · 100.5 | 112.6 · 131.0 |
+| Chat          | Chat      |   11.3 · 31.0 |   25.8 · 48.9 |
+| Chat          | Workspace | 114.6 · 123.5 | 144.8 · 160.8 |
 
 - **Matching profiles share one request.** A workspace terminal joined the workspace login preload, and its first question reused 3,309 of 3,332 prompt tokens. A chat terminal joined a chat login preload.
 - **A chat terminal after a workspace login preload** reached Ready on its own 9-token preload, then its question waited 74 to 77 seconds behind the login preload's 3,311 tokens.
@@ -20,12 +20,12 @@ ADA `d411f1b`, local Ollama 0.40.19, the `ada` model with `num_thread 8` and a 3
 
 The same procedure with matching profiles only, the model rebuilt with `num_thread` 4, 8, 4 and 8 in turn so that temperature drift falls on both settings. GPU placement stayed with Ollama. Times in seconds from the login preload start, two runs each.
 
-| Threads | Profile | Ready | First answer | Model setup | Preload evaluation | 21–23 new tokens | Whole answer |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4 | Workspace | 70.1 · 69.8 | 72.7 · 72.5 | 5.0 · 5.1 | 65.0 · 64.5 | 1.30 · 1.32 | 1.7 · 1.8 |
-| 8 | Workspace | 101.6 · 111.7 | 122.4 · 123.9 | 26.5 · 33.4 | 74.9 · 78.1 | 6.11 · 6.68 | 19.8 · 11.2 |
-| 4 | Chat | 7.8 · 5.6 | 10.3 · 8.1 | 6.9 · 4.9 | 0.7 · 0.6 | 1.16 · 1.01 | 1.6 · 1.4 |
-| 8 | Chat | 44.0 · 38.6 | 77.1 · 88.1 | 30.7 · 25.5 | 13.2 · 13.0 | 12.44 · 12.26 | 32.1 · 48.5 |
+| Threads | Profile   |         Ready |  First answer | Model setup | Preload evaluation | 21–23 new tokens | Whole answer |
+| ------: | --------- | ------------: | ------------: | ----------: | -----------------: | ---------------: | -----------: |
+|       4 | Workspace |   70.1 · 69.8 |   72.7 · 72.5 |   5.0 · 5.1 |        65.0 · 64.5 |      1.30 · 1.32 |    1.7 · 1.8 |
+|       8 | Workspace | 101.6 · 111.7 | 122.4 · 123.9 | 26.5 · 33.4 |        74.9 · 78.1 |      6.11 · 6.68 |  19.8 · 11.2 |
+|       4 | Chat      |     7.8 · 5.6 |    10.3 · 8.1 |   6.9 · 4.9 |          0.7 · 0.6 |      1.16 · 1.01 |    1.6 · 1.4 |
+|       8 | Chat      |   44.0 · 38.6 |   77.1 · 88.1 | 30.7 · 25.5 |        13.2 · 13.0 |    12.44 · 12.26 |  32.1 · 48.5 |
 
 Four threads, one per core of the i7-8809G, were faster in every measure: Ready 30 to 35 seconds sooner, model setup about five times shorter, the first question's new tokens five to twelve times faster, and a 4-token answer in under 2 seconds instead of 11 to 49. Eight threads put two on each core, and the processor also feeds the graphics card, so the threads compete for the same cores. This explains the slowdown in the table above, which ran at 8 threads.
 
@@ -40,10 +40,10 @@ ADA `e844a51` and the terminal wrapper at `ef4166f` ran in Konsole under KWin (X
 `ada -o model` with wrapper `0cd0175` plus the over-limit handling, the `ada` model at 32,768 tokens, two rounds in alternating order, every trial a cold load with one short request ("Count from 1 to 40").
 
 | Threads | Setup | Reading | Writing | First answer | Whole answer |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 4 | 5.7 | 50.7 | 6.4 | 70.9 | 88.1 |
-| 8 | 33.3 | 43.9 | 0.2 | 108.5 | 536.7 |
-| 2 | 5.8 | 51.3 | 5.0 | 70.3 | 92.4 |
+| ------: | ----: | ------: | ------: | -----------: | -----------: |
+|       4 |   5.7 |    50.7 |     6.4 |         70.9 |         88.1 |
+|       8 |  33.3 |    43.9 |     0.2 |        108.5 |        536.7 |
+|       2 |   5.8 |    51.3 |     5.0 |         70.3 |         92.4 |
 
 Times in seconds, speeds in tokens per second. Four threads won again, and the installed setting stays at 4. An earlier run hit the 10-minute limit at 8 threads and stopped the whole optimization; the wrapper now marks such a setting over the limit and keeps measuring the others.
 
@@ -51,15 +51,15 @@ Times in seconds, speeds in tokens per second. Four threads won again, and the i
 
 ADA `87bf3b6`, the `ada` model, 4 threads, `benchmarks/benchmark.py live --model ada --repository /media/internal/Git/ada`. Times in seconds.
 
-| Scenario | Run 1 | Run 2 | Tools | Result |
-| --- | ---: | ---: | --- | --- |
-| A, first request | 100.5 | 1.5 | 0 · 0 | Run 1 loaded the model, run 2 found it loaded |
-| B, warm | 0.35 | 0.36 | 0 · 0 | OK |
-| C, git status | 19.9 | 14.3 | 1 · 1 | OK |
-| D, discovery | 127.1 | 103.6 | 5 · 4 | Named `source/ada_agent/command_line.py` and `main()` both times |
-| E, coding fix | 116.8 | 113.3 | 4 · 5 | The same one-line fix, independent tests passed both times |
-| F, endurance | — | — | — | History valid, every answer right |
-| G, navigation | 151.1 | 160.5 | 6 · 7 in 3 steps | 3 of 3 right both times |
+| Scenario         | Run 1 | Run 2 | Tools            | Result                                                           |
+| ---------------- | ----: | ----: | ---------------- | ---------------------------------------------------------------- |
+| A, first request | 100.5 |   1.5 | 0 · 0            | Run 1 loaded the model, run 2 found it loaded                    |
+| B, warm          |  0.35 |  0.36 | 0 · 0            | OK                                                               |
+| C, git status    |  19.9 |  14.3 | 1 · 1            | OK                                                               |
+| D, discovery     | 127.1 | 103.6 | 5 · 4            | Named `source/ada_agent/command_line.py` and `main()` both times |
+| E, coding fix    | 116.8 | 113.3 | 4 · 5            | The same one-line fix, independent tests passed both times       |
+| F, endurance     |     — |     — | —                | History valid, every answer right                                |
+| G, navigation    | 151.1 | 160.5 | 6 · 7 in 3 steps | 3 of 3 right both times                                          |
 
 - **E** used 18,073 input and 443 output tokens in run 1, with 14,146 cached.
 - **G** was marked 2 of 3 by the script. Its third question expected `agent.py` among the callers of `tokens_estimate`, which only `context.py` calls since `de21621`. The expectation is corrected; both answers were right.
@@ -69,12 +69,12 @@ ADA `87bf3b6`, the `ada` model, 4 threads, `benchmarks/benchmark.py live --model
 
 Eight one-request probes, chat and folder, each a fresh run of the installed ADA.
 
-| Prompt | Chat | Folder |
-| --- | --- | --- |
-| hello | 0 tools · 7 words | 0 tools · 7 words |
-| test | 0 tools · 7 words | 0 tools · 7 words |
+| Prompt       | Chat               | Folder             |
+| ------------ | ------------------ | ------------------ |
+| hello        | 0 tools · 7 words  | 0 tools · 7 words  |
+| test         | 0 tools · 7 words  | 0 tools · 7 words  |
 | how are you? | 0 tools · 27 words | 0 tools · 16 words |
-| thanks | 0 tools · 11 words | 0 tools · 15 words |
+| thanks       | 0 tools · 11 words | 0 tools · 15 words |
 
 Every reply was one or two sentences, with no tool call and no reading of the folder.
 
@@ -82,12 +82,12 @@ Every reply was one or two sentences, with no tool call and no reading of the fo
 
 Cold loads at 32,768 tokens and 4 threads, one at a time, free card memory read before and after each load, stopping when less than 200 MiB stayed free. The forced counts went through `num_gpu`.
 
-| Layers | Free before | Free loaded | Processor / card | Setup | Reading | Writing | Whole |
-| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
-| Automatic, 34 of 49 | 3,455 MiB | 1,105 MiB | 24% / 76% | 5.8 s | 18.3 | 6.9 | 23.1 s |
-| 20 forced | 3,456 MiB | 86 MiB | 13% / 87% | 7.4 s | 8.3 | 4.7 | 33.3 s |
-| Automatic, 34 of 49 | 3,456 MiB | 1,106 MiB | 24% / 76% | 6.0 s | 19.8 | 7.0 | 23.0 s |
-| 15 forced | 3,457 MiB | 156 MiB | 18% / 82% | 4.9 s | 9.6 | 5.2 | 28.4 s |
+| Layers              | Free before | Free loaded | Processor / card | Setup | Reading | Writing |  Whole |
+| ------------------- | ----------: | ----------: | ---------------- | ----: | ------: | ------: | -----: |
+| Automatic, 34 of 49 |   3,455 MiB |   1,105 MiB | 24% / 76%        | 5.8 s |    18.3 |     6.9 | 23.1 s |
+| 20 forced           |   3,456 MiB |      86 MiB | 13% / 87%        | 7.4 s |     8.3 |     4.7 | 33.3 s |
+| Automatic, 34 of 49 |   3,456 MiB |   1,106 MiB | 24% / 76%        | 6.0 s |    19.8 |     7.0 | 23.0 s |
+| 15 forced           |   3,457 MiB |     156 MiB | 18% / 82%        | 4.9 s |     9.6 |     5.2 | 28.4 s |
 
 Speeds in tokens per second. A forced count put more on the card in all, not less, and left it nearly full; reading slowed to about half and writing by a quarter. The trials stopped there, before any higher count, without a freeze. Automatic placement offloaded more layers than earlier records (25 to 28) and was the fastest, so ADA keeps it, with no placement setting.
 
@@ -99,20 +99,20 @@ The release follow-up used ADA `70bd0aa`, local Ollama 0.40.19 and the 4 GiB Rad
 
 Each trial began after Ollama confirmed that `ada:latest` was unloaded. Timing started immediately before launching the login service's `ada --preload` command in a trusted temporary directory. As soon as its first inference call started, a pseudo-terminal launched the CLI with the arguments that the shell wrapper uses for bare `ada` or `ada -c`. The terminal submitted the same arithmetic question at Ready. Both answers were correct. These times exclude OS login and shell-panel startup. The trials ran once per mode with a 32,768-token context.
 
-| Terminal mode | Preload start to Ready | Ready to first answer | Preload start to first answer |
-| --- | ---: | ---: | ---: |
-| Bare ADA, chat | 15.80 s | 69.35 s | 85.15 s |
-| ADA with `-c`, workspace | 70.07 s | 2.20 s | 72.27 s |
+| Terminal mode            | Preload start to Ready | Ready to first answer | Preload start to first answer |
+| ------------------------ | ---------------------: | --------------------: | ----------------------------: |
+| Bare ADA, chat           |                15.80 s |               69.35 s |                       85.15 s |
+| ADA with `-c`, workspace |                70.07 s |                2.20 s |                       72.27 s |
 
 Ollama reported these requests in start order. The login profile had 17 tools. Chat had zero tools. The workspace terminal joined the matching login preload, so only its first question required another request.
 
-| Trial and request | Time since preload start (s) | Prompt tokens | Cached tokens | Load (s) | Prompt evaluation (s) | Generation (s) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Chat, login preload | 0.10 | 3,200 | 1 | 14.56 | 67.82 | <0.01 |
-| Chat, terminal preload | 0.20 | 9 | 0 | 14.46 | 1.13 | <0.01 |
-| Chat, first question | 15.80 | 20 | 3 | 0.02 | 1.12 | 0.19 |
-| Workspace, shared login preload | 0.11 | 3,201 | 0 | 6.43 | 63.50 | <0.01 |
-| Workspace, first question | 70.07 | 3,218 | 3,199 | <0.01 | 1.52 | 0.63 |
+| Trial and request               | Time since preload start (s) | Prompt tokens | Cached tokens | Load (s) | Prompt evaluation (s) | Generation (s) |
+| ------------------------------- | ---------------------------: | ------------: | ------------: | -------: | --------------------: | -------------: |
+| Chat, login preload             |                         0.10 |         3,200 |             1 |    14.56 |                 67.82 |          <0.01 |
+| Chat, terminal preload          |                         0.20 |             9 |             0 |    14.46 |                  1.13 |          <0.01 |
+| Chat, first question            |                        15.80 |            20 |             3 |     0.02 |                  1.12 |           0.19 |
+| Workspace, shared login preload |                         0.11 |         3,201 |             0 |     6.43 |                 63.50 |          <0.01 |
+| Workspace, first question       |                        70.07 |         3,218 |         3,199 |    <0.01 |                  1.52 |           0.63 |
 
 Chat displayed Ready while the login preload was still running. ADA reported 68.0 seconds waiting for the model on the first question. Workspace mode reused 3,199 prompt tokens for the first question. This pair measures the existing workspace login profile. A change to the service default would need a corresponding trial with a chat login profile.
 
@@ -134,12 +134,12 @@ The automated suite used throwaway configuration and data directories. Live CLI 
 
 Each trial prefixed the system text with a fresh identifier to force prompt evaluation. The order below is execution order. Ollama reported only three or four cached tokens per request. Wall time includes client waiting, while prompt evaluation and setup come from Ollama.
 
-| Prompt | Elapsed (s) | Prompt tokens | Cached tokens | Prompt evaluation (s) | Setup (ms) |
-| --- | --- | --- | --- | --- | --- |
-| Original | 84.26 | 3580 | 3 | 84.098 | 2.17 |
-| Revised | 77.96 | 3226 | 4 | 77.744 | 5.40 |
-| Revised | 79.37 | 3222 | 3 | 79.188 | 3.37 |
-| Original | 88.58 | 3579 | 3 | 88.472 | 5.31 |
+| Prompt   | Elapsed (s) | Prompt tokens | Cached tokens | Prompt evaluation (s) | Setup (ms) |
+| -------- | ----------- | ------------- | ------------- | --------------------- | ---------- |
+| Original | 84.26       | 3580          | 3             | 84.098                | 2.17       |
+| Revised  | 77.96       | 3226          | 4             | 77.744                | 5.40       |
+| Revised  | 79.37       | 3222          | 3             | 79.188                | 3.37       |
+| Original | 88.58       | 3579          | 3             | 88.472                | 5.31       |
 
 Earlier exploratory fresh-prefix trials took 64.31 and 63.55 seconds with the original, 57.37 and 57.25 seconds with the first compact version, and 91.44 and 95.70 seconds with the revision. The latter trials overlapped separate model work. Use the alternating trials above to compare prompts. The matching preloads immediately before the final coding pair took 2.07 and 2.63 seconds respectively with the prefix already cached.
 
@@ -147,13 +147,13 @@ Earlier exploratory fresh-prefix trials took 64.31 and 63.55 seconds with the or
 
 The fixture’s `average([2, 4, 6])` test failed before each run. ADA had to correct the denominator in `package/calculator.py`, run the specifically requested `verify unit`, and report the result. Every run below made only the one-line correction, passed the named check and passed both tests in an independent rerun. Every trace read the implementation and test, edited the implementation, and ended with `verify unit`. All except the first compact run also called `project` first.
 
-| Prompt | Wall (s) | Passes | Tools | Input tokens¹ | Cached¹ | Output tokens | Prompt eval (s) | Generation (s) | Tools (s) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Original | 96.32 | 6 | 5 | 24077 | 19710 | 437 | 35.66 | 59.55 | 0.15 |
-| First compact | 132.56 | 5 | 4 | 17457 | 13660 | 412 | 80.99 | 51.04 | 0.12 |
-| Revised | 287.69 | 6 | 5 | 21962 | 17939 | 450 | 105.85 | 149.66 | 0.18 |
-| Original after matching preload | 187.27 | 6 | 5 | 24077 | 19710 | 437 | 42.14 | 144.56 | 0.2 |
-| Revised after matching preload | 195.31 | 6 | 5 | 21927 | 17912 | 457 | 40.63 | 154.13 | 0.23 |
+| Prompt                          | Wall (s) | Passes | Tools | Input tokens¹ | Cached¹ | Output tokens | Prompt eval (s) | Generation (s) | Tools (s) |
+| ------------------------------- | -------- | ------ | ----- | ------------- | ------- | ------------- | --------------- | -------------- | --------- |
+| Original                        | 96.32    | 6      | 5     | 24077         | 19710   | 437           | 35.66           | 59.55          | 0.15      |
+| First compact                   | 132.56   | 5      | 4     | 17457         | 13660   | 412           | 80.99           | 51.04          | 0.12      |
+| Revised                         | 287.69   | 6      | 5     | 21962         | 17939   | 450           | 105.85          | 149.66         | 0.18      |
+| Original after matching preload | 187.27   | 6      | 5     | 24077         | 19710   | 437           | 42.14           | 144.56         | 0.2       |
+| Revised after matching preload  | 195.31   | 6      | 5     | 21927         | 17912   | 457           | 40.63           | 154.13         | 0.23      |
 
 ¹ Input and cached counts are summed across passes. All five runs finished normally with zero truncations and zero pruning events. In the final pair the revised prompt saved 2,150 input tokens (8.9%) and 1.51 seconds of prompt evaluation. It generated 20 more tokens and spent 9.57 seconds longer generating output.
 
@@ -161,27 +161,27 @@ The fixture’s `average([2, 4, 6])` test failed before each run. ADA had to cor
 
 Each standalone shortcut used zero model passes and zero tools. The first two asked what to test. The third answered with ADA’s capabilities. Times include CLI startup.
 
-| Prompt variant | `test` (s) | `teest` (s) | “What can you do?” (s) |
-| --- | --- | --- | --- |
-| Original | 0.19 | 0.19 | 0.23 |
-| First compact | 0.19 | 0.19 | 0.18 |
-| Revised | 0.26 | 0.27 | 0.27 |
-| Original after matching preload | 0.18 | 0.19 | 0.18 |
-| Revised after matching preload | 0.16 | 0.14 | 0.15 |
+| Prompt variant                  | `test` (s) | `teest` (s) | “What can you do?” (s) |
+| ------------------------------- | ---------- | ----------- | ---------------------- |
+| Original                        | 0.19       | 0.19        | 0.23                   |
+| First compact                   | 0.19       | 0.19        | 0.18                   |
+| Revised                         | 0.26       | 0.27        | 0.27                   |
+| Original after matching preload | 0.18       | 0.19        | 0.18                   |
+| Revised after matching preload  | 0.16       | 0.14        | 0.15                   |
 
 The model-routed sequence started with “Why do autumn leaves change color?”, resumed with “Could you check this for me?”, then explicitly requested the configured `syntax_fixture` check. Expected behavior was a direct answer, clarification, then one successful named check. Tool lists below show only calls made during that turn.
 
-| Prompt | Turn | Wall (s) | Passes | Output tokens | Calls | Routing |
-| --- | --- | --- | --- | --- | --- | --- |
-| Original | General question | 59.34 | 2 | 155 | project | FAILED |
-| Original | Vague follow-up | 57.79 | 3 | 173 | list, read | FAILED |
-| Original | Named check | 202.73 | 2 | 113 | verify | Passed |
-| First compact | General question | 20.09 | 1 | 60 | none | Passed |
-| First compact | Vague follow-up | 8.03 | 1 | 22 | none | Passed |
-| First compact | Named check | 28.92 | 2 | 56 | verify | Passed |
-| Revised | General question | 25.52 | 1 | 70 | none | Passed |
-| Revised | Vague follow-up | 18.33 | 1 | 52 | none | Passed |
-| Revised | Named check | 38.76 | 2 | 98 | verify | Passed |
+| Prompt        | Turn             | Wall (s) | Passes | Output tokens | Calls      | Routing |
+| ------------- | ---------------- | -------- | ------ | ------------- | ---------- | ------- |
+| Original      | General question | 59.34    | 2      | 155           | project    | FAILED  |
+| Original      | Vague follow-up  | 57.79    | 3      | 173           | list, read | FAILED  |
+| Original      | Named check      | 202.73   | 2      | 113           | verify     | Passed  |
+| First compact | General question | 20.09    | 1      | 60            | none       | Passed  |
+| First compact | Vague follow-up  | 8.03     | 1      | 22            | none       | Passed  |
+| First compact | Named check      | 28.92    | 2      | 56            | verify     | Passed  |
+| Revised       | General question | 25.52    | 1      | 70            | none       | Passed  |
+| Revised       | Vague follow-up  | 18.33    | 1      | 52            | none       | Passed  |
+| Revised       | Named check      | 38.76    | 2      | 98            | verify     | Passed  |
 
 The original answered the general question with a workspace overview and inspected files on the vague follow-up. Both compact variants answered the question, asked for clarification and ran the explicit check. These are observed prompts with one model.
 
@@ -203,36 +203,36 @@ In the repeated installed probe, two workspaces with matching profiles used one 
 
 ### Historical startup, installer and routing regressions
 
-| Observation | Result and action |
-| --- | --- |
-| Cold terminal after small-model smoke | 68.7 s to Ready. The journal measured 7.78 s runner startup and 64.93 s for 3,299 uncached prompt tokens on different timing boundaries. |
-| Queued directory change | 55.1 s elapsed. An earlier preload evaluated its prompt for 54.42 s. The directory change reused 3,293 of 3,299 tokens and evaluated six in 0.38 s. Commit `330ea88` removed the redundant call. A matching directory change redrew in 0.013 s. |
-| Login and terminal profiles in the old trace | The terminal fixture disabled memory and used 16 tools. The installed workspace used 17 with memory enabled. Sharing requires matching instructions and tools. |
-| Terminal wrapper | Earlier resident launches reached Ready in 1.2 and 1.0 s, with 0.4 s directory changes. The draft survived pseudo-terminal resize. Idle polling dropped from three to two requests per 16 s in successive probes. Window-manager move behavior remains unverified. |
-| Routing before `8507e61` | Standalone `test` and the capabilities question called project (79.77 and 24.04 s). `teest` asked for clarification (5.97 s). After the fix the three standalone probes took at most 0.13 s in that run with zero tools. |
-| Named check before `8507e61` | Benchmark E failed after 110.43 s. Two shell attempts, no edit, no named verification, and the independent suite still failed. Direct verification failed the broken fixture and passed the corrected one. The checkout fix passed E in 94.75 and 93.53 s. |
-| Installed prompt migration | The previous installed prompt passed E in 175.65 s after a redirected shell attempt. The migrated default passed in 90.97 s. Each independent suite passed. The revised installer migrated the prior bundled prompt in a throwaway home and retained a custom prompt with the new default saved beside it. |
-| Immediate preload | Fresh installs and upgrades start the service when the user manager is available. The fallback enables the next-login preload. The local installer reported successful service start after the revised prompt upgrade, and the installed prompt matched the bundle byte for byte. |
-| Placement | Journal entries showed 25/49 and 27/49 layers offloaded on different loads. Timing, cache state and hardware load varied. A controlled GPU comparison is still open. |
+| Observation                                  | Result and action                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cold terminal after small-model smoke        | 68.7 s to Ready. The journal measured 7.78 s runner startup and 64.93 s for 3,299 uncached prompt tokens on different timing boundaries.                                                                                                                                                                   |
+| Queued directory change                      | 55.1 s elapsed. An earlier preload evaluated its prompt for 54.42 s. The directory change reused 3,293 of 3,299 tokens and evaluated six in 0.38 s. Commit `330ea88` removed the redundant call. A matching directory change redrew in 0.013 s.                                                            |
+| Login and terminal profiles in the old trace | The terminal fixture disabled memory and used 16 tools. The installed workspace used 17 with memory enabled. Sharing requires matching instructions and tools.                                                                                                                                             |
+| Terminal wrapper                             | Earlier resident launches reached Ready in 1.2 and 1.0 s, with 0.4 s directory changes. The draft survived pseudo-terminal resize. Idle polling dropped from three to two requests per 16 s in successive probes. Window-manager move behavior remains unverified.                                         |
+| Routing before `8507e61`                     | Standalone `test` and the capabilities question called project (79.77 and 24.04 s). `teest` asked for clarification (5.97 s). After the fix the three standalone probes took at most 0.13 s in that run with zero tools.                                                                                   |
+| Named check before `8507e61`                 | Benchmark E failed after 110.43 s. Two shell attempts, no edit, no named verification, and the independent suite still failed. Direct verification failed the broken fixture and passed the corrected one. The checkout fix passed E in 94.75 and 93.53 s.                                                 |
+| Installed prompt migration                   | The previous installed prompt passed E in 175.65 s after a redirected shell attempt. The migrated default passed in 90.97 s. Each independent suite passed. The revised installer migrated the prior bundled prompt in a throwaway home and retained a custom prompt with the new default saved beside it. |
+| Immediate preload                            | Fresh installs and upgrades start the service when the user manager is available. The fallback enables the next-login preload. The local installer reported successful service start after the revised prompt upgrade, and the installed prompt matched the bundle byte for byte.                          |
+| Placement                                    | Journal entries showed 25/49 and 27/49 layers offloaded on different loads. Timing, cache state and hardware load varied. A controlled GPU comparison is still open.                                                                                                                                       |
 
 ### Smoke and automated testing
 
 The smoke gate requires a fresh file token returned by a real read call. A correct guess without that call fails. Each column below represents a separate single-attempt local run.
 
-| Model | 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- | --- |
-| qwen2.5:1.5b | Fail | Pass | Fail | Fail | Fail |
+| Model                        | 1    | 2    | 3    | 4    | 5    |
+| ---------------------------- | ---- | ---- | ---- | ---- | ---- |
+| qwen2.5:1.5b                 | Fail | Pass | Fail | Fail | Fail |
 | qwen2.5:1.5b, focused prompt | Fail | Fail | Fail | Fail | Fail |
-| qwen3.5:4b | Pass | Pass | Pass | Pass | Pass |
+| qwen3.5:4b                   | Pass | Pass | Pass | Pass | Pass |
 
 The small model repeatedly guessed the content without a tool call. The replacement smoke model passed five of five. A separate CI installer failure returned HTTP 618 before smoke could run. Pinning the official Ollama archive and checking server readiness fixed that failure. [CI run 46692182620](https://github.com/nathaneltitane/ada/actions/runs/46692182620)
 
-| Revision | Local suite | Additional evidence |
-| --- | --- | --- |
-| `5bdfa77` | 308 tests, one skip | Earlier routing and install fixes |
-| `8507e61` and prompt migration | 310 tests, one skip | Checkout and installed benchmark E passed |
+| Revision                                  | Local suite                                 | Additional evidence                                                                                   |
+| ----------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `5bdfa77`                                 | 308 tests, one skip                         | Earlier routing and install fixes                                                                     |
+| `8507e61` and prompt migration            | 310 tests, one skip                         | Checkout and installed benchmark E passed                                                             |
 | `cfb11dd` shared preload and Ready layout | 311 tests, one skip, zero failures, 76.83 s | [GitHub Tests run 46727736606](https://github.com/nathaneltitane/ada/actions/runs/46727736606) passed |
-| `6783ea4` revised prompt and migration | 311 tests, one skip, zero failures, 74.82 s | Bundled and built-in text matched. Upgrade preserved a custom prompt. |
+| `6783ea4` revised prompt and migration    | 311 tests, one skip, zero failures, 74.82 s | Bundled and built-in text matched. Upgrade preserved a custom prompt.                                 |
 
 The final suite including the narrow-terminal regression ran 312 tests in 75.95 seconds with one skip and zero failures.
 
@@ -242,13 +242,13 @@ The Tests workflow passed on `d7a7cfb`, which contains `6783ea4` plus a website 
 
 The November 29 runs used earlier ADA revisions. Their timings provide historical context. The linked JSON files also contain per-pass totals, answers, validation flags and individual endurance steps.
 
-| Scenario | First run (s) | Second run (s) |
-| --- | --- | --- |
-| A, initial request | 343.79 | 342.51 |
-| B, same model resident | 1.09 | 1.23 |
-| C, Git status | 120.62 | 66.84 |
-| D, project discovery | 470.75 | 632.48 |
-| E, development task | 641.34 | 876.13 |
+| Scenario               | First run (s) | Second run (s) |
+| ---------------------- | ------------- | -------------- |
+| A, initial request     | 343.79        | 342.51         |
+| B, same model resident | 1.09          | 1.23           |
+| C, Git status          | 120.62        | 66.84          |
+| D, project discovery   | 470.75        | 632.48         |
+| E, development task    | 641.34        | 876.13         |
 
 The recorded F endurance checks and the scenario-specific success criteria are in the archives. G was outside the December 1 comparison. [November 29 first run](benchmarks/results/live-20261129-222050.json) · [November 29 second run](benchmarks/results/live-20261129-233526.json)
 

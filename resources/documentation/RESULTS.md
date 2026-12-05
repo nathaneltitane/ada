@@ -12,14 +12,14 @@ write access, timeouts and output caps, and the memory and process caps in a sys
 ## Live benchmarks (`benchmarks/benchmark.py live --model ada --repository /media/internal/Git/studworx`)
 Every request is a real `ada -p … --json-statistics` run. Seconds are wall clock for the complete request.
 
-| Benchmark | Result | Seconds | Passes / tool calls | Prompt tokens |
-|---|---|---|---|---|
-| A: first request, model in memory, prompt not cached | "OK" | 342.5 | 1 / 0 | 2,188 |
-| B: same request again | "OK" | 1.2 | 1 / 0 | 2,188 |
-| C: `git status --short` through the shell tool | correct, clean repository | 66.8 | 2 / 1 | 4,445 |
-| D: StudWorx entry point, no hints, read only | `source/application/sw_main.cpp`, repository unchanged | 632.5 | 2 / 1 | 6,369 |
-| E: fix a bug in `average()`, run the `unit` check | fix correct, check not run | 876.1 | 9 / 9 | 23,891 |
-| F: 8 resumed requests in one session | 8 of 8 correct, history valid, no pruning | 250 to 290 each (first 553) | 2 / 1 each | context grew to 10,865 |
+| Benchmark                                            | Result                                                 | Seconds                     | Passes / tool calls | Prompt tokens          |
+| ---------------------------------------------------- | ------------------------------------------------------ | --------------------------- | ------------------- | ---------------------- |
+| A: first request, model in memory, prompt not cached | "OK"                                                   | 342.5                       | 1 / 0               | 2,188                  |
+| B: same request again                                | "OK"                                                   | 1.2                         | 1 / 0               | 2,188                  |
+| C: `git status --short` through the shell tool       | correct, clean repository                              | 66.8                        | 2 / 1               | 4,445                  |
+| D: StudWorx entry point, no hints, read only         | `source/application/sw_main.cpp`, repository unchanged | 632.5                       | 2 / 1               | 6,369                  |
+| E: fix a bug in `average()`, run the `unit` check    | fix correct, check not run                             | 876.1                       | 9 / 9               | 23,891                 |
+| F: 8 resumed requests in one session                 | 8 of 8 correct, history valid, no pruning              | 250 to 290 each (first 553) | 2 / 1 each          | context grew to 10,865 |
 
 - **Prompt overhead:** 2,188 real tokens for the system prompt, instructions and 12 tool schemas, against 1,643 estimated at 3.5 characters per token.
   The estimate is calibrated on the first answer, so pruning works from the real figure.
