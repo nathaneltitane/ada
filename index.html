@@ -3009,25 +3009,25 @@
 				<div class="table">
 				<table class="table-grid">
 				<tbody class="table-body">
-					<tr class="table-row"><th class="table-heading">Threads</th><th class="table-heading">Model setup</th><th class="table-heading">Writing</th><th class="table-heading">Whole answer</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Threads:">4 [one per core]</td><td class="table-cell" data-label="Model setup:"><span class="figure-better">5.7</span> s</td><td class="table-cell" data-label="Writing:"><span class="figure-better">6.4</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">88.1</span> s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Threads:">2</td><td class="table-cell" data-label="Model setup:">5.8 s</td><td class="table-cell" data-label="Writing:">5.0 tok/s</td><td class="table-cell" data-label="Whole answer:">92.4 s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Threads:">8</td><td class="table-cell" data-label="Model setup:"><span class="figure-worse">33.3</span> s</td><td class="table-cell" data-label="Writing:"><span class="figure-worse">0.2</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-worse">536.7</span> s</td></tr>
+					<tr class="table-row"><th class="table-heading">Threads</th><th class="table-heading">Model setup</th><th class="table-heading">Writing</th><th class="table-heading">Whole answer</th><th class="table-heading">Result</th></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Threads:">4 [one per core]</td><td class="table-cell" data-label="Model setup:"><span class="figure-better">5.7</span> s</td><td class="table-cell" data-label="Writing:"><span class="figure-better">6.4</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">88.1</span> s</td><td class="table-cell" data-label="Result:"><strong class="table-strong">Fastest</strong> · ADA&#x27;s setting</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Threads:">2</td><td class="table-cell" data-label="Model setup:">5.8 s</td><td class="table-cell" data-label="Writing:">5.0 tok/s</td><td class="table-cell" data-label="Whole answer:">92.4 s</td><td class="table-cell" data-label="Result:">Cores left idle</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Threads:">8</td><td class="table-cell" data-label="Model setup:"><span class="figure-worse">33.3</span> s</td><td class="table-cell" data-label="Writing:"><span class="figure-worse">0.2</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-worse">536.7</span> s</td><td class="table-cell" data-label="Result:">Threads crowd the 4 cores</td></tr>
 				</tbody>
 				</table>
 				</div>
 
-				<p class="section-paragraph">The processor also feeds the card: 8 threads crowd its 4 cores, 2 leave cores idle.</p>
+				<p class="section-paragraph">The processor also feeds the card.</p>
 
-				<p class="section-paragraph">Ollama leaves room on the card for the context: forcing layers fills it and halves reading speed. ADA keeps Ollama&#x27;s choice.</p>
+				<p class="section-paragraph">Ollama leaves room on the card for the context.</p>
 
 				<div class="table">
 				<table class="table-grid">
 				<tbody class="table-body">
-					<tr class="table-row"><th class="table-heading">Layers on the card</th><th class="table-heading">Free card memory</th><th class="table-heading">Reading</th><th class="table-heading">Whole answer</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Ollama&#x27;s choice · 34 of 49</td><td class="table-cell" data-label="Free card memory:"><span class="figure-better">1,105</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-better">18</span> to <span class="figure-better">20</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">23</span> s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 20</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">86</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">8.3</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-worse">33</span> s</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 15</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">156</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">9.6</span> tok/s</td><td class="table-cell" data-label="Whole answer:">28 s</td></tr>
+					<tr class="table-row"><th class="table-heading">Layers on the card</th><th class="table-heading">Free card memory</th><th class="table-heading">Reading</th><th class="table-heading">Whole answer</th><th class="table-heading">Result</th></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Ollama&#x27;s choice · 34 of 49</td><td class="table-cell" data-label="Free card memory:"><span class="figure-better">1,105</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-better">18</span> to <span class="figure-better">20</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">23</span> s</td><td class="table-cell" data-label="Result:">Room left for the context · <strong class="table-strong">ADA keeps it</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 20</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">86</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">8.3</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-worse">33</span> s</td><td class="table-cell" data-label="Result:">Card full · reading speed halved</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 15</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">156</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">9.6</span> tok/s</td><td class="table-cell" data-label="Whole answer:">28 s</td><td class="table-cell" data-label="Result:">Card full · reading speed halved</td></tr>
 				</tbody>
 				</table>
 				</div>

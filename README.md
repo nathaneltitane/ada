@@ -287,21 +287,21 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 
 2, 4 and 8 processor threads, compared on this computer: one thread per core came out ahead.
 
-| Threads          | Model setup | Writing   | Whole answer |
-| ---------------- | ----------- | --------- | ------------ |
-| 4 [one per core] | 5.7 s       | 6.4 tok/s | 88.1 s       |
-| 2                | 5.8 s       | 5.0 tok/s | 92.4 s       |
-| 8                | 33.3 s      | 0.2 tok/s | 536.7 s      |
+| Threads          | Model setup | Writing   | Whole answer | Result                      |
+| ---------------- | ----------- | --------- | ------------ | --------------------------- |
+| 4 [one per core] | 5.7 s       | 6.4 tok/s | 88.1 s       | **Fastest** · ADA's setting |
+| 2                | 5.8 s       | 5.0 tok/s | 92.4 s       | Cores left idle             |
+| 8                | 33.3 s      | 0.2 tok/s | 536.7 s      | Threads crowd the 4 cores   |
 
-The processor also feeds the card: 8 threads crowd its 4 cores, 2 leave cores idle.
+The processor also feeds the card.
 
-Ollama leaves room on the card for the context: forcing layers fills it and halves reading speed. ADA keeps Ollama's choice.
+Ollama leaves room on the card for the context.
 
-| Layers on the card         | Free card memory | Reading        | Whole answer |
-| -------------------------- | ---------------- | -------------- | ------------ |
-| Ollama's choice · 34 of 49 | 1,105 MB         | 18 to 20 tok/s | 23 s         |
-| Forced 20                  | 86 MB            | 8.3 tok/s      | 33 s         |
-| Forced 15                  | 156 MB           | 9.6 tok/s      | 28 s         |
+| Layers on the card         | Free card memory | Reading        | Whole answer | Result                                       |
+| -------------------------- | ---------------- | -------------- | ------------ | -------------------------------------------- |
+| Ollama's choice · 34 of 49 | 1,105 MB         | 18 to 20 tok/s | 23 s         | Room left for the context · **ADA keeps it** |
+| Forced 20                  | 86 MB            | 8.3 tok/s      | 33 s         | Card full · reading speed halved             |
+| Forced 15                  | 156 MB           | 9.6 tok/s      | 28 s         | Card full · reading speed halved             |
 
 Real coding work, run twice, same results.
 
