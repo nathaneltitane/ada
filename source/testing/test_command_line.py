@@ -438,8 +438,8 @@ class CommandLineTests(unittest.TestCase):
 			self.assertNotIn("/cd", result.stdout)
 			self.assertIn("-chat-", result.stdout)
 			self.assertNotIn("Tool calls", result.stdout)
-			self.assertIn("\n" + INDENT + "Done [0] · ", result.stderr)
-			self.assertIn("Done: the request finished.", result.stderr)
+			self.assertIn(INDENT + "Done: the request finished.\n" + INDENT + "Done [0] · ", result.stderr)
+			self.assertNotIn("[  i  ] Done", result.stderr)
 			self.assertNotIn("tools", result.stderr)
 
 	def test_think_flag(self):
@@ -818,8 +818,8 @@ class StatusLineTests(unittest.TestCase):
 			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "say hello"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn("Done: the request finished.", result.stderr)
-			self.assertIn("\n" + INDENT + "Done [0] · ", result.stderr)
+			self.assertIn(INDENT + "Done: the request finished.\n" + INDENT + "Done [0] · ", result.stderr)
+			self.assertNotIn("[  i  ]", result.stderr)
 
 	def test_quiet_request_shows_no_line(self):
 
@@ -832,6 +832,18 @@ class StatusLineTests(unittest.TestCase):
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertNotIn("Done", result.stderr)
 
+	def test_quiet_stop_still_names_its_reason(self):
+
+		# use to check verbosity 0 keeps the reason of a stop, without figures
+
+		from ada_agent.messages import INDENT
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_call(("list", {})), chunks_text("summary")])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-v", "0", "--step-limit", "1", "-p", "look around"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 1, result.stderr)
+			self.assertIn(INDENT + "Stopped, step limit: the request took 1 steps, the most allowed. Send a follow-up to continue.\n" + INDENT + "Stopped, step limit [1]\n", result.stderr)
+
 	def test_step_limit_shows_its_reason_and_code(self):
 
 		# use to check a stop names its reason on both lines and exits with 1
@@ -842,8 +854,8 @@ class StatusLineTests(unittest.TestCase):
 			result = ada_run(environment, ["-w", environment.directory_workspace, "--step-limit", "1", "-p", "look around"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 1, result.stderr)
-			self.assertIn("Stopped, step limit: the request took 1 steps", result.stderr)
-			self.assertIn("\n" + INDENT + "Stopped, step limit [1] · ", result.stderr)
+			self.assertIn(INDENT + "Stopped, step limit: the request took 1 steps, the most allowed. Send a follow-up to continue.\n" + INDENT + "Stopped, step limit [1] · ", result.stderr)
+			self.assertNotIn("[  !  ]", result.stderr)
 
 	def test_failed_request_shows_its_reason_and_code(self):
 
@@ -855,9 +867,8 @@ class StatusLineTests(unittest.TestCase):
 			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "say hello"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 1, result.stderr)
-			self.assertIn("Failed: ", result.stderr)
-			self.assertIn("The conversation is kept, so you can try again.", result.stderr)
-			self.assertIn("\n" + INDENT + "Failed [1] · ", result.stderr)
+			self.assertIn(INDENT + "Failed: ", result.stderr)
+			self.assertIn("The conversation is kept, so you can try again.\n" + INDENT + "Failed [1] · ", result.stderr)
 			self.assertNotIn("Traceback", result.stderr)
 
 class ProfileTests(unittest.TestCase):

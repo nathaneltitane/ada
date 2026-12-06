@@ -199,14 +199,15 @@ def output_print(lines: list[str], stream=None, is_color: bool | None = None, is
 	block_space()
 	block_print(stream, lambda width: detail_build(lines, width, is_color, COLOR_KIND_OUTPUT, is_wrapped))
 
-def summary_print(text: str, stream=None, is_color: bool | None = None) -> None:
+def summary_print(text: str | list[str], stream=None, is_color: bool | None = None) -> None:
 
-	# use to print the closing summary and timings of a request
+	# use to print the closing summary and timings of a request, several lines together without a blank line between them
 
 	stream = stream or sys.stderr
 	is_color = color_check(stream) if is_color is None else is_color
+	lines = [text] if isinstance(text, str) else list(text)
 	block_space()
-	block_print(stream, lambda width: detail_build([text], width, is_color, COLOR_KIND_SUMMARY))
+	block_print(stream, lambda width: detail_build(lines, width, is_color, COLOR_KIND_SUMMARY))
 
 def detail_print(lines: list[str], stream=None, is_color: bool | None = None, code: str = "", is_wrapped: bool = True) -> None:
 

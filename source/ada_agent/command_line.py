@@ -653,7 +653,7 @@ class Terminal:
 		self.stream_end()
 		module_output.message_print(kind, text, stream, self.color)
 
-	def summary_show(self, text: str) -> None:
+	def summary_show(self, text: str | list[str]) -> None:
 
 		# use to print the closing summary of a request, faded and indented without a marker
 
@@ -1420,11 +1420,13 @@ def main(argv: list[str] | None = None) -> int:
 		interface.stream_end()
 		state_request["code"] = code
 
-		# how it ended, then the summary with its code; a finished request says so only when the summary shows
+		# the summary says how it ended, then its code and figures on the next line; quiet runs keep only stops and failures, without figures
 
-		if kind_message != "information" or configuration["verbosity"] >= 1:
-			interface.message_show(kind_message, FORMAT_STATUS_MESSAGE.format(status, detail))
+		text_message = FORMAT_STATUS_MESSAGE.format(status, detail)
+		text_status = FORMAT_STATUS_CODE.format(status, code)
 		session_persist()
+		if configuration["verbosity"] < 1 and kind_message != "information":
+			interface.summary_show([text_message, text_status])
 		if configuration["verbosity"] >= 1:
 			list_items = [UNIT_SECONDS_DECIMAL.format(time.monotonic() - time_request)]
 			if result is not None:
@@ -1446,7 +1448,7 @@ def main(argv: list[str] | None = None) -> int:
 				rate_bytes = statistics.bytes_compute()
 				if rate_bytes is not None:
 					list_items.append(LABEL_ITEM_BYTES.format(rate_bytes))
-			interface.summary_show(FORMAT_STATUS_CODE.format(status, code) + "".join(SEPARATOR_VALUES + text_item for text_item in list_items))
+			interface.summary_show([text_message, text_status + "".join(SEPARATOR_VALUES + text_item for text_item in list_items)])
 		return result
 
 	if arguments.prompt is not None:
