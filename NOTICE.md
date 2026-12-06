@@ -1,6 +1,18 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-06</summary>
+
+  - After each request ADA says how it ended, such as Done, Stopped, Interrupted or Failed, and the summary line shows the exit code in brackets, like Done [0]
+  - The summary line no longer says Done when a request was stopped, interrupted or failed, and Interrupted and Failed requests show how long they took
+  - Each early stop says what to do next: /reset when the context is full, raise output when the length limit is hit, a follow-up after the step limit, permissions.json when approval is needed
+  - Changes left unchecked show as Done, not checked, and still exit with code 0
+  - At verbosity 0 a finished request prints nothing, but stops and failures still say why
+  - The manual's exit status section and the usage guide list every status with its code
+
+  </details>
+
+  <details>
   <summary>2026-12-04</summary>
 
   - Without Bubblewrap, ADA now refuses to start and says how to install it, instead of starting and then refusing every command
