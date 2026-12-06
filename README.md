@@ -281,7 +281,7 @@ Every change is tested on Python 3.10 to 3.14 and against a real model before re
 | Model     | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context                                                                                                                |
 | Placement | 76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads [one per core]                                                                                        |
 
-**Settings measured on this computer, not guessed.**
+**No guesswork: we measured everything.**
 
 | Threads          | Model setup | Writing   | Whole answer |
 | ---------------- | ----------- | --------- | ------------ |
