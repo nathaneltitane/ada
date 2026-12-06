@@ -301,7 +301,7 @@ The processor also feeds the card: 8 threads crowd its 4 cores, 2 leave cores id
 
 Ollama leaves room on the card for the context: forcing layers fills it and halves reading speed. ADA keeps Ollama's choice.
 
-Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper measures yours.
+Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper finds the fastest thread count, and with `-o context` the fastest context window, for your own computer.
 
 Real coding work, run twice, same results.
 
