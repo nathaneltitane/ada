@@ -269,7 +269,7 @@ No NVIDIA card · no cloud · no subscription · runs on what you have.
 
 No guesswork: we measured everything.
 
-Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it with the processor, and ADA still gets real work done.
+We build and test ADA every day on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it between the card and the processor, and ADA still gets real work done.
 Through [Vulkan](https://www.vulkan.org), [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics: [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, not a must.
 Every change is tested on Python 3.10 to 3.14 and against a real model before release.
 

@@ -66,7 +66,7 @@ Full list: the [security model](https://github.com/nathaneltitane/ada/blob/main/
 
 No guesswork: we measured everything.
 
-Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it with the processor, and ADA still gets real work done.
+We build and test ADA every day on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it between the card and the processor, and ADA still gets real work done.
 
 | Component | Specification                                                                                                                                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
