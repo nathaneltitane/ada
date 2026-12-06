@@ -13,6 +13,8 @@
   - When the workspace is your home folder, the model is told so, and `~` in a path names your home folder
   - A path outside the workspace is refused with the workspace named, so the model corrects it in one step
   - The tool line shows the full folder when a tool works on the workspace itself, instead of `.`
+  - Simple requests get a short answer: no narration between tool calls and no closing offer of more help
+  - A tool call tag the model writes into its answer no longer shows on screen while the answer streams
 
   </details>
 

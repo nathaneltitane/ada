@@ -1,6 +1,6 @@
 import json, os, time, unittest
 from helpers import *  # noqa
-from ada_agent.agent import Agent, text_clip, question_asks, MESSAGE_PRELOAD
+from ada_agent.agent import Agent, StreamFilter, text_clip, question_asks, MESSAGE_PRELOAD
 from ada_agent.statistics import Statistics
 from ada_agent.messages import (ITEM_STATISTIC_CACHED, ITEM_STATISTIC_CACHED_NONE, ITEM_STATISTIC_CONTEXT, ITEM_STATISTIC_CONTEXT_ESTIMATED, ITEM_STATISTIC_SENT, ITEM_STATISTIC_TIME,
 	LABEL_ITEM_BYTES, LABEL_STATISTICS_SESSION, LABEL_TIME_WAITING, UNIT_SECONDS_PRECISE)
@@ -446,6 +446,38 @@ class AgentLoopTests(unittest.TestCase):
 			server_mock.close()
 			self.assertEqual(len(server_mock.requests), 1)
 			self.assertEqual(result["text"], "Is there something you would like me to look at?")
+
+	def test_trailing_tag_stays_off_the_screen(self):
+
+		# use to check a call tag split across chunks is never streamed
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("The folder holds notes.", "<tool", "_call>"), chunks_text("unused")])
+			agent.turn_run("hello")
+			server_mock.close()
+			self.assertEqual("".join(interface.streamed), "The folder holds notes.")
+
+	def test_stream_filter_shows_plain_angle_text(self):
+
+		# use to check text that opens no tag is shown whole
+
+		streamed = []
+		stream = StreamFilter(streamed.append)
+		for chunk in ("a < b and <t", "able> stays", " <fun"):
+			stream(chunk)
+		stream.flush()
+		self.assertEqual("".join(streamed), "a < b and <table> stays <fun")
+
+	def test_stream_filter_drops_function_call(self):
+
+		# use to check a function tag and what follows it are never shown
+
+		streamed = []
+		stream = StreamFilter(streamed.append)
+		for chunk in ("Reading it.\n<funct", "ion=read>\n<parameter=path>a</parameter>"):
+			stream(chunk)
+		stream.flush()
+		self.assertEqual("".join(streamed), "Reading it.\n")
 
 	def test_late_preload_keeps_newer_measurements(self):
 
