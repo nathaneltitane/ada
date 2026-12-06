@@ -1463,9 +1463,11 @@
 
 			.chips {
 				display: grid;
-				grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+				grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 				grid-auto-rows: 30px;
 				gap: 10px;
+				max-height: calc(4 * 30px + 3 * 10px);
+				overflow-y: auto;
 				margin: 10px 0px 0px 0px;
 			}
 
@@ -1503,7 +1505,7 @@
 			/* reference cards, one per group */
 
 			.command-list {
-				margin: 15px 0px 0px 0px;
+				margin: 0px 0px 0px 0px;
 			}
 
 			/* reference card */
