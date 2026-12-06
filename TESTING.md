@@ -277,3 +277,5 @@ trap 'kill -- -"$pid_probe" 2> /dev/null' EXIT INT TERM
 ```
 
 Before reporting a run as finished, confirm that no probe process remains: `pgrep -af 'ada -c probe'` prints nothing.
+
+A trial that loads the model with its own runner settings, such as a forced layer count (`num_gpu`), unloads that model when it ends (`keep_alive` 0, or `/unload`). With `keep_alive` -1 the trial runner otherwise stays loaded until the next ordinary request replaces it, and the replacement measures free card memory before the old runner has released its share. On December 4 a forced 15-layer runner from 16:20 was replaced at 19:35: the new runner saw 2,280 MiB free instead of about 3,457, fit 10 of 49 layers instead of 34, and stayed at 10 for two days.
