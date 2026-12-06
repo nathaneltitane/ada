@@ -305,6 +305,8 @@ Ollama leaves room on the card for the context: forcing layers fills it and halv
 
 Real coding work, run twice, same results.
 
+The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
+
 | Task                 | Parameter      | Run 1   | Run 2   | Result                                               |
 | -------------------- | -------------- | ------- | ------- | ---------------------------------------------------- |
 | Find and fix a bug   | coding fixture | 116.8 s | 113.3 s | **Same one-line fix** · independent tests **passed** |
