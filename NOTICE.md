@@ -9,6 +9,10 @@
   - Changes left unchecked show as Done, not checked, and still exit with code 0
   - At verbosity 0 a finished request prints nothing, but stops and failures still say why
   - The manual's exit status section and the usage guide list every status with its code
+  - The reason and the figures sit together as two faded summary lines, without a marker or a blank line between them
+  - When the workspace is your home folder, the model is told so, and `~` in a path names your home folder
+  - A path outside the workspace is refused with the workspace named, so the model corrects it in one step
+  - The tool line shows the full folder when a tool works on the workspace itself, instead of `.`
 
   </details>
 
