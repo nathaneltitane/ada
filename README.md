@@ -265,7 +265,9 @@ Any setting as an option, `--save` keeps it. `/configuration` shows them all.
 
 ### Tested Hardware:
 
-**No NVIDIA card · no cloud · no subscription · runs on what you have.**
+No NVIDIA card · no cloud · no subscription · runs on what you have.
+
+No guesswork: we measured everything.
 
 Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it with the processor, and ADA still gets real work done.
 Through [Vulkan](https://www.vulkan.org), [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics: [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, not a must.
@@ -280,8 +282,6 @@ Every change is tested on Python 3.10 to 3.14 and against a real model before re
 | System    | [Debian](https://www.debian.org) 12 · [Ollama](https://github.com/ollama/ollama) 0.40.19 · [Vulkan](https://www.vulkan.org) 1.3.230 [[RADV](https://docs.mesa3d.org/drivers/radv.html) · [Mesa](https://mesa3d.org) 22.3.6] |
 | Model     | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context                                                                                                                |
 | Placement | 76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads [one per core]                                                                                        |
-
-**No guesswork: we measured everything.**
 
 | Threads          | Model setup | Writing   | Whole answer |
 | ---------------- | ----------- | --------- | ------------ |
@@ -301,7 +301,7 @@ Ollama leaves room on the card for the context: forcing layers fills it and halv
 
 Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper measures yours.
 
-**Real coding work, run twice, same results.**
+Real coding work, run twice, same results.
 
 | Task                 | Parameter      | Run 1   | Run 2   | Result                                               |
 | -------------------- | -------------- | ------- | ------- | ---------------------------------------------------- |
@@ -310,7 +310,7 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | Code navigation      | 3 questions    | 151.1 s | 160.5 s | **3 of 3 right** · symbol tool first                 |
 | Small talk           | 8 prompts      |         |         | One or two sentences · **no tool calls**             |
 
-**Each fix measured before, during and after.**
+Each fix measured before, during and after.
 
 Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each previous figure was taken right before its fix.
 
@@ -324,7 +324,7 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Find and fix a bug    | run the named test          | 876.1 s · right fix · named test never run | 91.0 s · one line fixed · named test run and passed | **ADA carries the named test into the work and steers the model to it**                                   |
 | Test suite            | every test                  | 193 tests                                  | 356 tests                                           | A test for **each fix and feature**                                                                       |
 
-**The model itself, with the current build.**
+The model itself, with the current build.
 
 | Measurement   | Parameter  | Previous build                                                   | Current build                                                                             | What changed?                                                                              |
 | ------------- | ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -333,7 +333,7 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Writing speed | answer     | 1.4 tok/s                                                        | about 6.5 tok/s                                                                           | Part of the model moved to the graphics card **through Vulkan** · 4 threads [one per core] |
 | Start         | no preload | 7.8 s to start the model · 64.9 s to ready [3,299 prompt tokens] | 5.0 s to start the model · 70 s to ready [3,315 prompt tokens] · first answer 2.7 s later | 4 processor threads [one per core] · **the instructions grew by 16 tokens**                |
 
-**Preloaded at login to match your last session.**
+Preloaded at login to match your last session.
 
 | Last session | Preloaded            | Ready    | First answer | Shared                       |
 | ------------ | -------------------- | -------- | ------------ | ---------------------------- |

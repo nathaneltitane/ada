@@ -149,7 +149,6 @@
 				.section-subtitle,
 				.landing-strong,
 				.section-strong,
-				.statement-strong,
 				.point-strong,
 				.notice-strong,
 				.table-strong,
@@ -181,7 +180,6 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
-				.statement-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -201,7 +199,6 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
-				.statement-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -215,7 +212,6 @@
 			:where(
 				.landing-code,
 				.section-code,
-				.statement-code,
 				.point-code,
 				.notice-code,
 				.table-code,
@@ -594,29 +590,6 @@
 			.reveal.shown {
 				opacity: 1;
 				transform: none;
-			}
-
-			/* statement spans the section width */
-
-			.section {
-				container-type: inline-size;
-			}
-
-			.section .statement {
-				font-size: clamp(15px, calc(97cqi / (var(--characters) * 0.602 - var(--spaces) * 0.1)), 40px);
-				word-spacing: -0.1em;
-				text-align: center;
-			}
-
-			/* wide statement edges */
-
-			@container (min-width: 860px) {
-
-				.section .statement {
-					text-align: justify;
-					text-align-last: justify;
-				}
-
 			}
 
 			/* icon sizes */
@@ -1544,7 +1517,6 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
-				.statement-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -1563,7 +1535,6 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
-				.statement-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -2967,7 +2938,7 @@
 
 				<p class="lead">No NVIDIA, no problem: ADA runs through <a class="section-link" href="https://www.vulkan.org">Vulkan</a> on a 2018 AMD chip with 4 GB of graphics memory. <a class="section-link" href="https://developer.nvidia.com/cuda-toolkit">CUDA</a> cores are great, not a must. Through Vulkan, <a class="section-link" href="https://github.com/ollama/ollama">Ollama</a> runs on AMD, Intel or NVIDIA graphics.</p>
 
-				<p class="statement" style="--characters: 68; --spaces: 14;"><strong class="statement-strong">No NVIDIA card · no cloud · no subscription · runs on what you have.</strong></p>
+				<p class="section-paragraph">No NVIDIA card · no cloud · no subscription · runs on what you have.</p>
 			</section>
 
 			<section class="section reveal" id="privacy">
@@ -3012,7 +2983,9 @@
 					<h2 class="section-title">Tested</h2>
 				</header>
 
-				<p class="lead">Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model doesn&#x27;t fit on the card, so Ollama splits it with the processor, and ADA still gets real work done.</p>
+				<p class="lead">No guesswork: we measured everything.</p>
+
+				<p class="section-paragraph">Built and tested daily on a 2018 mini PC with 4 GB of graphics memory. The model doesn&#x27;t fit on the card, so Ollama splits it with the processor, and ADA still gets real work done.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3028,8 +3001,6 @@
 				</tbody>
 				</table>
 				</div>
-
-				<p class="statement" style="--characters: 37; --spaces: 4;"><strong class="statement-strong">No guesswork: we measured everything.</strong></p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3059,7 +3030,7 @@
 
 				<p class="section-paragraph">Another computer will differ: <code class="section-code">ada -o</code> in the <a class="section-link" href="https://github.com/nathaneltitane/terminal">Terminal</a> wrapper measures yours.</p>
 
-				<p class="statement" style="--characters: 42; --spaces: 6;"><strong class="statement-strong">Real coding work, run twice, same results.</strong></p>
+				<p class="section-paragraph">Real coding work, run twice, same results.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3073,7 +3044,7 @@
 				</table>
 				</div>
 
-				<p class="statement" style="--characters: 43; --spaces: 6;"><strong class="statement-strong">Each fix measured before, during and after.</strong></p>
+				<p class="section-paragraph">Each fix measured before, during and after.</p>
 
 				<p class="section-paragraph">Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each previous figure was taken right before its fix.</p>
 
@@ -3092,7 +3063,7 @@
 				</table>
 				</div>
 
-				<p class="statement" style="--characters: 41; --spaces: 6;"><strong class="statement-strong">The model itself, with the current build.</strong></p>
+				<p class="section-paragraph">The model itself, with the current build.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3106,7 +3077,7 @@
 				</table>
 				</div>
 
-				<p class="statement" style="--characters: 46; --spaces: 7;"><strong class="statement-strong">Preloaded at login to match your last session.</strong></p>
+				<p class="section-paragraph">Preloaded at login to match your last session.</p>
 
 				<div class="table">
 				<table class="table-grid">
