@@ -1082,3 +1082,28 @@ class RoutingTests(unittest.TestCase):
 			self.assertEqual(counts["builds"], 0)
 			self.assertFalse(os.path.exists(environment.path_join("new.txt")))
 
+
+class WorkspaceLineTests(unittest.TestCase):
+
+	def test_home_workspace_is_named_on_the_workspace_line(self):
+
+		# use to check the workspace line says when the workspace is the user's home folder
+
+		with Environment() as environment:
+			home_before = os.environ.get("HOME")
+			os.environ["HOME"] = environment.directory_workspace
+			try:
+				agent, server_mock, interface = agent_make(environment, [chunks_text("ok")])
+				server_mock.close()
+				self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root} (the user's home folder, ~)")
+			finally:
+				os.environ["HOME"] = home_before
+
+	def test_other_workspace_has_no_home_note(self):
+
+		# use to check other workspaces keep the plain workspace line
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("ok")])
+			server_mock.close()
+			self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root}")

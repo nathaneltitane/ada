@@ -286,7 +286,13 @@ class Tools:
 		result_preflight = {"policy_tool": name, "policy_args": arguments, "destructive": False, "summary": name, "diff": ""}
 		try:
 			if name in ("read", "list", "glob", "grep"):
-				result_preflight["summary"] = f"{name} {arguments.get('path') or arguments.get('pattern') or '.'}"
+				path_argument = arguments.get("path")
+
+				# the workspace itself shows as its full folder
+
+				if path_argument in (".", "./") or (not path_argument and (name == "list" or not arguments.get("pattern"))):
+					path_argument = self.workspace.root
+				result_preflight["summary"] = f"{name} {path_argument or arguments.get('pattern')}"
 
 				# hard links ask first
 

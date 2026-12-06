@@ -21,6 +21,10 @@ PROTECTED_NAMES = [
 # limits for path suggestions
 
 COUNT_SUGGESTIONS = 3
+
+# a path starting with this names the user's home folder
+
+PREFIX_HOME = "~"
 COUNT_ENTRIES_SCANNED = 20000
 
 PROTECTED_DIRECTORIES = {".git", ".ssh", ".gnupg", ".aws", ".kube", ".ada"}
@@ -349,6 +353,11 @@ class Workspace:
 
 		if not isinstance(path, str) or not path or "\x00" in path:
 			raise PathError(ERROR_PATH_INVALID)
+
+		# a home folder path names the user's home, as in a shell
+
+		if path.startswith(PREFIX_HOME):
+			path = os.path.expanduser(path)
 		candidate = path if os.path.isabs(path) else os.path.join(self.root, path)
 		candidate = os.path.normpath(candidate)
 		if os.path.lexists(candidate):
@@ -359,7 +368,7 @@ class Workspace:
 			parent = os.path.realpath(os.path.dirname(candidate))
 			path_real = os.path.join(parent, os.path.basename(candidate))
 		if not self.inside_check(path_real, self.root):
-			raise PathError(ERROR_PATH_ESCAPES.format(path))
+			raise PathError(ERROR_PATH_ESCAPES.format(self.root, path))
 		path_relative = self.path_relativize(path_real)
 		if not allow_protected and protected_check(path_relative):
 			raise PathError(ERROR_PATH_PROTECTED.format(path_relative))
@@ -585,7 +594,7 @@ def directory_open(root: str, path_directory: str) -> int:
 
 		# refuse paths outside root
 
-		raise PathError(ERROR_PATH_ESCAPES.format(path_directory))
+		raise PathError(ERROR_PATH_ESCAPES.format(root, path_directory))
 	else:
 
 		# split into directory names

@@ -106,6 +106,10 @@ piped answers stay plain markdown for scripts.
 | fetch       | a public web page as text, 20,000 characters per call, offered with `"web": true`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | always asks                                      |
 | search      | titles, links and snippets from `search_url` (DuckDuckGo's HTML page by default), offered with `"web": true`                                                                                                                                                                                                                                                                                                                                                                                                                                                           | always asks                                      |
 
+Paths are relative to the workspace; `~` names your home folder, as in a shell. A path outside the workspace is refused with the
+workspace named, such as `path escapes workspace /home/user: /home`, and the tool line shows the full folder for the workspace itself. When
+the workspace is your home folder, the workspace line tells the model so.
+
 Background commands run in their own sandbox, each with its own namespace (no network unless `network`), so a server started in the background cannot be
 reached by a later command: start a server and its tests in one `command`, such as `python3 -m http.server 8000 & sleep 1; python3 test_client.py`. At most 4 jobs run at once, each stops after its `timeout` (default 1800 seconds, at most 3600),
 and all of them stop when ADA exits.

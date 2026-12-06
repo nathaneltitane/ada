@@ -639,3 +639,37 @@ class MissingPathTests(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+class HomeFolderTests(unittest.TestCase):
+
+	def test_escape_error_names_the_workspace(self):
+
+		# use to check a path outside names the workspace, so the model corrects in one step
+
+		with Environment({"a.txt": "x\n"}) as environment:
+			output = environment.tools.tool_run("list", {"path": environment.directory_root})
+			self.assertIn(f"path escapes workspace {environment.workspace.root}: {environment.directory_root}", output)
+
+	def test_home_path_is_expanded(self):
+
+		# use to check a path starting with ~ names the home folder
+
+		with Environment({"a.txt": "home file\n"}) as environment:
+			home_before = os.environ.get("HOME")
+			os.environ["HOME"] = environment.directory_workspace
+			try:
+				self.assertIn("a.txt", environment.tools.tool_run("list", {"path": "~"}))
+				self.assertIn("1→home file", environment.tools.tool_run("read", {"path": "~/a.txt"}))
+			finally:
+				os.environ["HOME"] = home_before
+
+	def test_tool_line_shows_the_workspace_folder(self):
+
+		# use to check an empty or dot path shows the full folder on the tool line
+
+		with Environment({"a.txt": "x\n"}) as environment:
+			root = environment.workspace.root
+			self.assertEqual(environment.tools.call_preflight("list", {})["summary"], f"list {root}")
+			self.assertEqual(environment.tools.call_preflight("list", {"path": "."})["summary"], f"list {root}")
+			self.assertEqual(environment.tools.call_preflight("list", {"path": "a.txt"})["summary"], "list a.txt")
+			self.assertEqual(environment.tools.call_preflight("glob", {"pattern": "*.txt"})["summary"], "glob *.txt")

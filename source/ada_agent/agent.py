@@ -105,6 +105,10 @@ MESSAGE_PRELOAD = {"role": "user", "content": "."}
 
 TEMPLATE_WORKSPACE = "Workspace: {root}"
 
+# added when the workspace is the user's home folder, so "home directory" means the workspace
+
+TEMPLATE_WORKSPACE_HOME = " (the user's home folder, ~)"
+
 # tools whose path may hold nested instructions
 
 TOOLS_PATH = {"list", "glob", "grep", "symbol", "read", "edit", "write", "diagnostics"}
@@ -260,6 +264,8 @@ class Agent:
 		self.workspace_context = workspace_context
 		self.workspace_context_built: tuple[str, list[str]] | None = None
 		self.workspace_line = TEMPLATE_WORKSPACE.format(root=tools.workspace.root) if tools and tools.workspace and tools.workspace.root else ""
+		if self.workspace_line and os.path.realpath(tools.workspace.root) == os.path.realpath(os.path.expanduser("~")):
+			self.workspace_line += TEMPLATE_WORKSPACE_HOME
 		self.definitions = tools.definitions_available() if tools else []
 
 		# conversation without the system message
