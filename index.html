@@ -149,6 +149,7 @@
 				.section-subtitle,
 				.landing-strong,
 				.section-strong,
+				.reference-strong,
 				.point-strong,
 				.notice-strong,
 				.table-strong,
@@ -180,6 +181,7 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
+				.reference-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -199,6 +201,7 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
+				.reference-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -212,6 +215,7 @@
 			:where(
 				.landing-code,
 				.section-code,
+				.reference-code,
 				.point-code,
 				.notice-code,
 				.table-code,
@@ -1358,6 +1362,281 @@
 				font-weight: bold;
 			}
 
+			/* search field and group chips stay on top while scrolling */
+
+			.search-tools {
+				position: sticky;
+				top: 0px;
+				z-index: 5;
+				background: #303030;
+				padding: 10px 0px 10px 0px;
+				margin: 25px 0px 0px 0px;
+			}
+
+			/* search field */
+
+			#search {
+				width: 100%;
+				height: 40px;
+				padding: 10px 45px 10px 20px;
+				background: #383c4a;
+				border: 0px;
+				border-radius: 20px 20px 20px 20px;
+				color: #f5f6f7;
+				font-family: inherit;
+				font-size: 15px;
+				outline: none;
+				box-sizing: border-box;
+			}
+
+			/* search field focused */
+
+			#search:focus {
+				background: #404552;
+			}
+
+			/* field holder for the clear marker */
+
+			.search-box {
+				position: relative;
+			}
+
+			/* native clear marker replaced by a text one */
+
+			.search-tools .search-input::-webkit-search-cancel-button {
+				display: none;
+
+				-webkit-appearance: none;
+				appearance: none;
+			}
+
+			/* text clear marker inside the field - fixed circle so the glyph never stretches it */
+
+			.search-clear {
+				color: #af87ff;
+				border-radius: 50% 50% 50% 50%;
+
+				font-size: 15px;
+
+				display: flex;
+				align-items: center;
+				justify-content: center;
+
+				position: absolute;
+				top: 5px;
+				right: 5px;
+
+				width: 30px;
+				height: 30px;
+				line-height: 30px;
+				overflow: hidden;
+
+				cursor: pointer;
+
+				user-select: none;
+
+				transition: background-color 0.4s ease, color 0.4s ease, font-size 0.4s ease;
+			}
+
+			/* clear marker hidden with no text and no group picked */
+
+			.search-clear[hidden] {
+				display: none;
+			}
+
+			/* clear marker hovered - accent circle, dark cross, glyph zoom */
+
+			.search-clear:hover {
+				background-color: #af87ff;
+				color: #201830;
+
+				font-size: 20px;
+			}
+
+			/* group chips grid */
+
+			.chips {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+				grid-auto-rows: 30px;
+				gap: 10px;
+				margin: 10px 0px 0px 0px;
+			}
+
+			/* group chip */
+
+			.chip {
+				text-align: center;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				background: #383c4a;
+				color: #a7b0b7;
+				border: 0px;
+				border-radius: 20px 20px 20px 20px;
+				padding: 5px 10px 5px 10px;
+				font-family: inherit;
+				font-size: 15px;
+				cursor: pointer;
+			}
+
+			/* group chip hover */
+
+			.chip:hover {
+				font-weight: bold;
+			}
+
+			/* selected group chip */
+
+			.chip.active {
+				background: #af87ff;
+				color: #201830;
+				font-weight: bold;
+			}
+
+			/* reference cards, one per group */
+
+			.command-list {
+				margin: 15px 0px 0px 0px;
+			}
+
+			/* reference card */
+
+			.command {
+				background: #383c4a;
+				border-radius: 15px 15px 15px 15px;
+				padding: 15px 15px 15px 15px;
+				margin: 0px 0px 20px 0px;
+			}
+
+			/* card heading */
+
+			.command-head {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 0px 10px;
+			}
+
+			/* group name */
+
+			.command-title {
+				margin: 0px 0px 0px 0px;
+				color: #f5f6f7;
+				font-size: 15px;
+			}
+
+			/* entry count */
+
+			.command-meta {
+				font-size: 10px;
+				color: #7c818c;
+			}
+
+			/* group description */
+
+			.command-paragraph {
+				margin: 5px 0px 0px 0px;
+			}
+
+			/* group usage */
+
+			.command-example {
+				margin: 10px 0px 0px 0px;
+				padding: 10px 15px 10px 15px;
+				border-radius: 10px 10px 10px 10px;
+				background: #303030;
+				font-size: 10px;
+				white-space: pre-wrap;
+			}
+
+			/* entries in columns */
+
+			.options {
+				columns: 2 400px;
+				column-gap: 25px;
+				margin: 5px 0px 0px 0px;
+			}
+
+			/* one entry */
+
+			.option {
+				break-inside: avoid;
+				border-top: 1px solid #404552;
+				padding: 10px 0px 0px 0px;
+				margin: 10px 0px 0px 0px;
+			}
+
+			/* entry name */
+
+			.option-code {
+				color: #f5f6f7;
+				font-weight: bold;
+				overflow-wrap: anywhere;
+			}
+
+			/* entry argument */
+
+			.option .argument {
+				color: #7c818c;
+				font-weight: normal;
+			}
+
+			/* entry description */
+
+			.option-paragraph {
+				margin: 5px 0px 0px 0px;
+			}
+
+			/* highlighted option letter */
+
+			.marker {
+				color: #af87ff;
+				font-weight: bold;
+				text-decoration: underline;
+			}
+
+			/* entry values */
+
+			.values {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 10px;
+				margin: 10px 0px 0px 0px;
+			}
+
+			/* one entry value */
+
+			.value {
+				background: #303030;
+				border-radius: 20px 20px 20px 20px;
+				padding: 5px 10px 5px 10px;
+				font-size: 10px;
+				line-height: 15px;
+				color: #f5f6f7;
+			}
+
+			/* value note */
+
+			.value-note {
+				color: #7c818c;
+				font-style: normal;
+			}
+
+			/* no matching entry */
+
+			.command-empty {
+				padding: 20px 0px 20px 0px;
+			}
+
+			/* filtered out by search */
+
+			.command.hidden,
+			.option.hidden {
+				display: none;
+			}
+
 			/* tablet layout */
 
 			@media (max-width: 800px) {
@@ -1517,6 +1796,7 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
+				.reference-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -1535,6 +1815,7 @@
 				.terminal-link,
 				.landing-link,
 				.section-link,
+				.reference-link,
 				.point-link,
 				.notice-link,
 				.table-link,
@@ -3074,8 +3355,8 @@
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Measurement</th><th class="table-heading">Parameter</th><th class="table-heading">Previous build</th><th class="table-heading">Current build</th><th class="table-heading">What changed?</th></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Start</td><td class="table-cell" data-label="Parameter:">preload on</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">68.7</span> s with preload off</td><td class="table-cell" data-label="Current build:"><span class="figure-better">1.1</span> s average to ready</td><td class="table-cell" data-label="What changed?">The login preload has the model ready <strong class="table-strong">before you open ADA</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Reading speed</td><td class="table-cell" data-label="Parameter:">prompt</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">5</span> tok/s</td><td class="table-cell" data-label="Current build:">about <span class="figure-better">51</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Writing speed</td><td class="table-cell" data-label="Parameter:">answer</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">1.4</span> tok/s</td><td class="table-cell" data-label="Current build:">about <span class="figure-better">6.5</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong> · 4 threads [one per core]</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Reading speed</td><td class="table-cell" data-label="Parameter:">prompt</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">5</span> tok/s</td><td class="table-cell" data-label="Current build:">≈ <span class="figure-better">51</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Writing speed</td><td class="table-cell" data-label="Parameter:">answer</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">1.4</span> tok/s</td><td class="table-cell" data-label="Current build:">≈ <span class="figure-better">6.5</span> tok/s</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card <strong class="table-strong">through Vulkan</strong> · 4 threads [one per core]</td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Start</td><td class="table-cell" data-label="Parameter:">preload off</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">7.8</span> s to start the model · 64.9 s to ready [3,299 prompt tokens]</td><td class="table-cell" data-label="Current build:"><span class="figure-better">5.0</span> s to start the model · 70 s to ready [3,315 prompt tokens] · first answer <span class="figure-better">2.7</span> s later</td><td class="table-cell" data-label="What changed?">4 processor threads [one per core] · <strong class="table-strong">the instructions grew by 16 tokens</strong></td></tr>
 				</tbody>
 				</table>
@@ -5675,6 +5956,176 @@ bash ada/install</code></pre>
 				}
 
 			} ) ( ) ;
+		</script>
+
+		<!-- reference search -->
+
+		<script class="script-reference">
+			// command reference with search and group chips
+
+			const search_command = document.getElementById ( 'search' ) ;
+			const chips_command = document.getElementById ( 'command-groups' ) ;
+			const empty_command = document.getElementById ( 'command-empty' ) ;
+			const cards_command = [ ...document.querySelectorAll ( '.command' ) ] ;
+			const groups_command = [ ...new Set ( cards_command.map ( ( card ) => card.dataset.group ) ) ] ;
+
+			let group_command = '' ;
+
+			// group filter chip
+
+			function chip_add ( name, label ) {
+
+				const chip = document.createElement ( 'button' ) ;
+
+				chip.className = 'chip' + ( name === group_command ? ' active' : '' ) ;
+
+				chip.textContent = label ;
+
+				// chip picks its group
+
+				chip.addEventListener ( 'click', ( ) => {
+
+					group_command = name ;
+
+					chips_command.querySelectorAll ( '.chip' ).forEach ( ( other ) => other.classList.toggle ( 'active', other === chip ) ) ;
+
+					command_render ( ) ;
+
+				} ) ;
+
+				chips_command.appendChild ( chip ) ;
+
+			}
+
+			// command list filtered
+
+			function command_render ( ) {
+
+				const words = search_command.value.toLowerCase ( ).split ( /\s+/ ).filter ( Boolean ) ;
+
+				let count = 0 ;
+
+				cards_command.forEach ( ( card ) => {
+
+					const head = card.querySelector ( '.command-body' ).textContent.toLowerCase ( ) ;
+					const options = [ ...card.querySelectorAll ( '.option' ) ] ;
+
+					let shown = ! group_command || card.dataset.group === group_command ;
+
+					if ( shown && words.length ) {
+
+						const match_head = words.every ( ( word ) => head.includes ( word ) ) ;
+
+						let count_options = 0 ;
+
+						options.forEach ( ( option ) => {
+
+							const match = match_head || words.every ( ( word ) => ( head + ' ' + option.textContent.toLowerCase ( ) ).includes ( word ) ) ;
+
+							option.classList.toggle ( 'hidden', ! match ) ;
+
+							if ( match ) {
+
+								count_options ++ ;
+
+							}
+
+						} ) ;
+
+						shown = match_head || count_options > 0 ;
+
+					}
+
+					else {
+
+						options.forEach ( ( option ) => option.classList.remove ( 'hidden' ) ) ;
+
+					}
+
+					card.classList.toggle ( 'hidden', ! shown ) ;
+
+					if ( shown ) {
+
+						count ++ ;
+
+					}
+
+				} ) ;
+
+				empty_command.hidden = count > 0 ;
+
+			}
+
+			chip_add ( '', 'All' ) ;
+
+			groups_command.forEach ( ( group ) => chip_add ( group, group ) ) ;
+
+			// list filters while typing
+
+			search_command.addEventListener ( 'input', command_render ) ;
+
+			command_render ( ) ;
+
+			// clear marker for each search field
+
+			document.querySelectorAll ( '.search-tools .search-input' ).forEach ( ( field ) => {
+
+				const box = document.createElement ( 'div' ) ;
+				const clear = document.createElement ( 'span' ) ;
+				const chips = field.parentNode.querySelector ( '.chips' ) ;
+
+				box.className = 'search-box' ;
+				clear.className = 'search-clear' ;
+				clear.textContent = '✕' ;
+				clear.setAttribute ( 'role', 'button' ) ;
+				clear.setAttribute ( 'aria-label', 'Clear search' ) ;
+
+				field.replaceWith ( box ) ;
+				box.append ( field, clear ) ;
+
+				// shown with text or a group picked
+
+				const clear_update = ( ) => {
+
+					clear.hidden = ! field.value && ! chips?.querySelector ( '.chip.active:not(:first-child)' ) ;
+
+				} ;
+
+				field.addEventListener ( 'input', clear_update ) ;
+
+				// a picked group overrides the typed search
+
+				chips?.addEventListener ( 'click', ( ) => {
+
+					if ( field.value ) {
+
+						field.value = '' ;
+
+						field.dispatchEvent ( new Event ( 'input' ) ) ;
+
+					}
+
+					clear_update ( ) ;
+
+				} ) ;
+
+				// empties the field and picks all again
+
+				clear.addEventListener ( 'click', ( ) => {
+
+					field.value = '' ;
+
+					chips?.firstElementChild.click ( ) ;
+
+					field.dispatchEvent ( new Event ( 'input' ) ) ;
+
+					field.focus ( ) ;
+
+				} ) ;
+
+				clear_update ( ) ;
+
+			} ) ;
 		</script>
 
 		<!-- critter idle animations -->
