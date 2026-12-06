@@ -295,13 +295,13 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 
 The processor also feeds the card: 8 threads crowd its 4 cores, 2 leave cores idle.
 
+Ollama leaves room on the card for the context: forcing layers fills it and halves reading speed. ADA keeps Ollama's choice.
+
 | Layers on the card         | Free card memory | Reading        | Whole answer |
 | -------------------------- | ---------------- | -------------- | ------------ |
 | Ollama's choice · 34 of 49 | 1,105 MB         | 18 to 20 tok/s | 23 s         |
 | Forced 20                  | 86 MB            | 8.3 tok/s      | 33 s         |
 | Forced 15                  | 156 MB           | 9.6 tok/s      | 28 s         |
-
-Ollama leaves room on the card for the context: forcing layers fills it and halves reading speed. ADA keeps Ollama's choice.
 
 Real coding work, run twice, same results.
 
