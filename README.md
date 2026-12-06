@@ -164,7 +164,7 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 
 | Measurement           | Parameter                   | Previous build                             | Current build                                       | What changed?                                                                                             |
 | --------------------- | --------------------------- | ------------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Start                 | no preload                  | 342.5 s                                    | 68.7 s to ready                                     | Part of the model moved to the graphics card · **ADA loads it in the background at login**                |
+| Start                 | preload off                 | 342.5 s                                    | 68.7 s to ready                                     | Part of the model moved to the graphics card · **ADA loads it in the background at login**                |
 | Login to first answer | `ada -c`                    | 122.4 s at 8 threads                       | 72.5 s at 4 threads                                 | One thread per core: the processor also feeds the graphics card, so 8 threads **compete for its 4 cores** |
 | Change folder         | `cd`                        | 55.1 s                                     | 0.4 s                                               | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused**  |
 | Short chat            | `test` · `What can you do?` | 6.0 to 79.8 s · stray tool calls           | 0.13 s or less · no tool calls                      | Short chats are answered **without calling the model**                                                    |
@@ -174,12 +174,12 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 
 The model itself, with the current build.
 
-| Measurement   | Parameter  | Previous build                                                   | Current build                                                                             | What changed?                                                                              |
-| ------------- | ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Start         | preload    | 68.7 s without it                                                | 1.1 s average to ready                                                                    | The login preload has the model ready **before you open ADA**                              |
-| Reading speed | prompt     | 5 tok/s                                                          | about 51 tok/s                                                                            | Part of the model moved to the graphics card **through Vulkan**                            |
-| Writing speed | answer     | 1.4 tok/s                                                        | about 6.5 tok/s                                                                           | Part of the model moved to the graphics card **through Vulkan** · 4 threads [one per core] |
-| Start         | no preload | 7.8 s to start the model · 64.9 s to ready [3,299 prompt tokens] | 5.0 s to start the model · 70 s to ready [3,315 prompt tokens] · first answer 2.7 s later | 4 processor threads [one per core] · **the instructions grew by 16 tokens**                |
+| Measurement   | Parameter   | Previous build                                                   | Current build                                                                             | What changed?                                                                              |
+| ------------- | ----------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Start         | preload on  | 68.7 s with preload off                                          | 1.1 s average to ready                                                                    | The login preload has the model ready **before you open ADA**                              |
+| Reading speed | prompt      | 5 tok/s                                                          | about 51 tok/s                                                                            | Part of the model moved to the graphics card **through Vulkan**                            |
+| Writing speed | answer      | 1.4 tok/s                                                        | about 6.5 tok/s                                                                           | Part of the model moved to the graphics card **through Vulkan** · 4 threads [one per core] |
+| Start         | preload off | 7.8 s to start the model · 64.9 s to ready [3,299 prompt tokens] | 5.0 s to start the model · 70 s to ready [3,315 prompt tokens] · first answer 2.7 s later | 4 processor threads [one per core] · **the instructions grew by 16 tokens**                |
 
 Preloaded at login to match your last session.
 
