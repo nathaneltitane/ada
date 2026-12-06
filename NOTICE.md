@@ -15,6 +15,7 @@
   - The tool line shows the full folder when a tool works on the workspace itself, instead of `.`
   - Simple requests get a short answer: no narration between tool calls and no closing offer of more help
   - A tool call tag the model writes into its answer no longer shows on screen while the answer streams
+  - With Terminal's `ada` function, the panels show the layers on the graphics card and the card memory in use, other programs' share of the card is its own part of the memory bar, and an orange `/unload` hint appears when other programs crowded the card as the model loaded
 
   </details>
 
