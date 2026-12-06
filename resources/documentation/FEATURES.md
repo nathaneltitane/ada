@@ -33,7 +33,7 @@ ADA is a coding agent for the terminal that runs on a local model. No subscripti
 - **Resume a session.** Old results trimmed to fit, summaries kept.
 - **Move between folders.** `cd` starts a fresh session there.
 - **Read back the conversation.** Page Up or /history. Resizes redraw it.
-- **See what happened.** One line per tool call, a Done line per answer.
+- **See what happened.** One line per tool call, and after each answer how it ended with its exit code.
 - **Watch the status.** With Terminal's `ada` function: model, memory split, processor, server and session, live.
 - **Complete with Tab.** Commands inside ADA. Options, models and folders in the shell.
 - **Stop any time.** Ctrl+C stops the answer and keeps the conversation.

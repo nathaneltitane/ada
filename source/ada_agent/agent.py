@@ -73,6 +73,14 @@ PATTERN_SWITCH_QUESTION = re.compile(r"\b(?:enable|allow|turn on|grant|use)\s+(?
 
 REFUSALS_UNATTENDED = 2
 
+# how a request ended, beside its reason
+
+KIND_DONE = "done"
+KIND_CONTEXT_FULL = "context_full"
+KIND_LENGTH = "length"
+KIND_APPROVAL = "approval"
+KIND_STEP_LIMIT = "step_limit"
+
 # failures allowed per target
 
 FAILURES_TARGET = 3
@@ -409,7 +417,9 @@ class Agent:
 		turn = Statistics()
 		self.last_turn_live = turn
 		time_started = time.monotonic()
-		reason_stop = "done"
+		reason_stop = KIND_DONE
+		kind_stop = KIND_DONE
+		value_stop = ""
 		text = ""
 		counts_seen: dict[str, int] = {}
 		self.is_changed = False
@@ -447,7 +457,7 @@ class Agent:
 			if answer_direct:
 				self.messages.append({"role": "assistant", "content": answer_direct})
 				self.interface.stream(answer_direct)
-				return {"text": answer_direct, "stop": "done", "statistics": turn, "checked": True}
+				return {"text": answer_direct, "stop": KIND_DONE, "kind": KIND_DONE, "value": "", "statistics": turn, "checked": True}
 			for index_step in range(self.configuration["step_limit"]):
 				messages_full = self._messages_full()
 				is_pruned, is_exhausted = self.context.messages_prune(messages_full)
@@ -458,6 +468,7 @@ class Agent:
 					self.interface.information_show(MESSAGE_CONTEXT_TRIMMED)
 				if is_exhausted:
 					reason_stop = RESULT_STOP_CONTEXT_FULL
+					kind_stop = KIND_CONTEXT_FULL
 					break
 				message, chunk_final = self._pass_run(messages_full, turn, self.definitions)
 				text = message.get("content", "")
@@ -498,6 +509,7 @@ class Agent:
 							continue
 				if chunk_final.get("done_reason") == "length" and not calls:
 					reason_stop = RESULT_STOP_LENGTH
+					kind_stop = KIND_LENGTH
 					break
 				if not calls:
 
@@ -554,10 +566,14 @@ class Agent:
 				if is_unattended and len(list_refusals) >= REFUSALS_UNATTENDED:
 					text_refused = ", ".join(dict.fromkeys(list_refusals))
 					reason_stop = RESULT_STOP_APPROVAL.format(text_refused)
+					kind_stop = KIND_APPROVAL
+					value_stop = text_refused
 					text = self._summary_run(turn, MESSAGE_SUMMARY_REFUSED.format(text_refused)) or text
 					break
 			else:
 				reason_stop = RESULT_STOP_STEP_LIMIT.format(self.configuration["step_limit"])
+				kind_stop = KIND_STEP_LIMIT
+				value_stop = self.configuration["step_limit"]
 				text = self._summary_run(turn) or text
 		except KeyboardInterrupt:
 			messages_repair(self.messages)
@@ -567,7 +583,7 @@ class Agent:
 			turn.elapsed_seconds = time.monotonic() - time_started
 			self.last_turn = turn
 			self.session_statistics.statistics_merge(turn)
-		return {"text": text, "stop": reason_stop, "statistics": turn, "checked": self.is_checked or not self.is_changed}
+		return {"text": text, "stop": reason_stop, "kind": kind_stop, "value": value_stop, "statistics": turn, "checked": self.is_checked or not self.is_changed}
 
 	def _pass_run(self, messages_full: list[dict], turn: Statistics, definitions: list[dict]) -> tuple[dict, dict]:
 
@@ -747,7 +763,7 @@ class Agent:
 		turn.statistics_merge(result["statistics"])
 		self.prompt_previous = 0
 		text = (result["text"] or "").strip() or RESULT_HELPER_EMPTY
-		if result["stop"] != "done":
+		if result["kind"] != KIND_DONE:
 			text += "\n" + RESULT_HELPER_STOPPED.format(result["stop"])
 		return RESULT_HELPER_REPORT.format(text)
 

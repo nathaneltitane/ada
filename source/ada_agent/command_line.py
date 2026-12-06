@@ -17,12 +17,12 @@ from typing import Callable
 
 from . import __version__, configuration as module_configuration, memory as module_memory, ollama as module_ollama, permissions as module_permissions
 from . import output as module_output, screen as module_screen, symbols as module_symbols
-from .agent import Agent
+from .agent import KIND_APPROVAL, KIND_CONTEXT_FULL, KIND_DONE, KIND_LENGTH, KIND_STEP_LIMIT, Agent
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_INSTALLED_NONE, DETAIL_INSTRUCTIONS_CHAT, DETAIL_PLACE_CHAT,
 	DETAIL_PLACE_DIRECTORY, DETAIL_PREVIEW_MORE, DETAIL_SETTINGS_READY, DETAIL_TOPIC_DESCRIPTION, DETAIL_WORKSPACE_READY, ERROR_COMMAND_UNKNOWN,
 	ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_MODEL_MISSING, ERROR_MODEL_UNLOAD, ERROR_REFUSED, ERROR_ROOT_REFUSED, ERROR_SANDBOX_START, ERROR_SAVE_EMPTY,
-	ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TOPIC_EDITOR, ERROR_TOPIC_OPEN, ERROR_TURN_KEPT, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
+	ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TOPIC_EDITOR, ERROR_TOPIC_OPEN, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
 	ERROR_UNEXPECTED, FORMAT_SESSION_STORED, FORMAT_SESSION_TIME, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_IGNORE,
 	HELP_OPTION_JSON_STATISTICS, HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
 	HELP_OPTION_ROOT, HELP_OPTION_SAVE, HELP_OPTION_THINK, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, INDENT, ITEM_CONTEXT_MEASURED,
@@ -35,11 +35,14 @@ from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_INSTALLED_
 	MESSAGE_SESSION_STARTED, MESSAGE_SETTINGS_SAVED, MESSAGE_STEPS_REPAIRED, MESSAGE_TOPIC_CREATED, MESSAGE_TOPIC_SAVED, MESSAGE_TOPIC_UNCHANGED,
 	MESSAGE_TRUST_EFFECT, PROMPT_ALLOW, PROMPT_ANSWER, PROMPT_ANSWER_OPTIONS, PROMPT_KEEP, PROMPT_TRUST, QUESTION_CHOICES, QUESTION_CHOICE_DIFF,
 	QUESTION_CHOICE_EDIT, QUESTION_TRUST, SECONDS_TICKER, SEPARATOR_LISTED, SEPARATOR_VALUES, STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING,
-	STATUS_DONE, STATUS_LOAD_PROGRESS, STATUS_MAP_DONE, STATUS_MAP_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
+	STATUS_DONE, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_STOPPED, STATUS_UNCHECKED, STATUS_LOAD_PROGRESS, STATUS_MAP_DONE, STATUS_MAP_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
 	STATUS_QUESTION_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS, STATUS_UNLOAD_PROGRESS, STYLE_BOLD,
 	TICKER_ELAPSED, UNIT_FILES, UNIT_MESSAGE, UNIT_PASS, UNIT_SECOND, UNIT_SECONDS, UNIT_SECONDS_DECIMAL, UNIT_TOOL, VALUE_SETTING_NONE,
-	WARNING_ALWAYS_RISK, WARNING_DECLINED_UNATTENDED, WARNING_INSTRUCTIONS_KEPT, WARNING_INTERRUPTED, WARNING_MODEL_UNCHECKED, WARNING_NOT_CHECKED,
-	WARNING_PRELOAD_FAILED, WARNING_STOPPED, count_build, detail_format, items_join)
+	WARNING_ALWAYS_RISK, WARNING_DECLINED_UNATTENDED, WARNING_INSTRUCTIONS_KEPT, WARNING_MODEL_UNCHECKED,
+	WARNING_PRELOAD_FAILED, count_build, detail_format, items_join)
+from .messages import (DETAIL_DONE, DETAIL_FAILED, DETAIL_INTERRUPTED, DETAIL_STOP_APPROVAL, DETAIL_STOP_CONTEXT_FULL, DETAIL_STOP_LENGTH,
+	DETAIL_STOP_STEP_LIMIT, DETAIL_UNCHECKED, FORMAT_STATUS_CODE, FORMAT_STATUS_MESSAGE, LABEL_STOP_APPROVAL, LABEL_STOP_CONTEXT_FULL, LABEL_STOP_LENGTH,
+	LABEL_STOP_STEP_LIMIT)
 from .ollama import OllamaError, OllamaUnreachableError
 from .render import MarkdownRender
 from .sandbox import sandbox_check
@@ -56,9 +59,33 @@ SECONDS_OLLAMA_RETRY = 5
 
 SECONDS_WAITING_SHOWN = 1.0
 
-# exit code of a request stopped by Ctrl+C, as shells report it
+# exit codes of a request: done, stopped or failed, and stopped by Ctrl+C as shells report it
 
+CODE_DONE = 0
+CODE_STOPPED = 1
+CODE_FAILED = 1
 CODE_INTERRUPTED = 130
+
+# label and reason of each early stop
+
+STOPS_SHOWN = {
+	KIND_CONTEXT_FULL: (LABEL_STOP_CONTEXT_FULL, DETAIL_STOP_CONTEXT_FULL),
+	KIND_LENGTH: (LABEL_STOP_LENGTH, DETAIL_STOP_LENGTH),
+	KIND_APPROVAL: (LABEL_STOP_APPROVAL, DETAIL_STOP_APPROVAL),
+	KIND_STEP_LIMIT: (LABEL_STOP_STEP_LIMIT, DETAIL_STOP_STEP_LIMIT),
+}
+
+
+def outcome_build(result: dict) -> tuple[str, str, str, int]:
+
+	# use to find the status, message kind, message line and exit code of a finished request
+
+	if result["kind"] == KIND_DONE and result["checked"]:
+		return STATUS_DONE, "information", DETAIL_DONE, CODE_DONE
+	if result["kind"] == KIND_DONE:
+		return STATUS_UNCHECKED, "warning", DETAIL_UNCHECKED, CODE_DONE
+	label_stop, detail_stop = STOPS_SHOWN[result["kind"]]
+	return STATUS_STOPPED.format(label_stop), "warning", detail_stop.format(result["value"]), CODE_STOPPED
 
 HELP = """/help            show this help
 /cd [directory]  switch directory and start a new session, a plain 'cd directory' works too
@@ -1347,7 +1374,7 @@ def main(argv: list[str] | None = None) -> int:
 			index_ticker += 1
 			header_print(session_key_find(), session["id"], interface.color, f"{state_phase['text']}{SEPARATOR_VALUES}{text_elapsed} {text_ticker}", False)
 
-	state_request = {"is_interrupted": False}
+	state_request = {"is_interrupted": False, "code": CODE_DONE}
 
 	def request_run(text: str) -> dict | None:
 
@@ -1365,24 +1392,21 @@ def main(argv: list[str] | None = None) -> int:
 			thread_status = threading.Thread(target=status_follow, args=(event_stop, state_phase), daemon=True)
 			thread_status.start()
 		state_model["is_unloaded"] = False
+		time_request = time.monotonic()
+		result = None
 		try:
 			result = agent.turn_run(text)
+			status, kind_message, detail, code = outcome_build(result)
 		except KeyboardInterrupt:
-			interface.stream_end()
-			interface.message_show("warning", WARNING_INTERRUPTED)
-			session_persist()
 			state_request["is_interrupted"] = True
-			return None
+			status, kind_message, detail, code = STATUS_INTERRUPTED, "warning", DETAIL_INTERRUPTED, CODE_INTERRUPTED
 		except Exception as error:
-			interface.stream_end()
 
 			# keep history for retry
 
 			agent.messages = list(agent.messages)
 			text_error = str(error) if isinstance(error, OllamaError) else ERROR_UNEXPECTED.format(type(error).__name__, detail_format(error))
-			interface.message_show("error", ERROR_TURN_KEPT.format(text_error))
-			session_persist()
-			return None
+			status, kind_message, detail, code = STATUS_FAILED, "error", DETAIL_FAILED.format(text_error), CODE_FAILED
 		finally:
 			echo_restore(settings_terminal)
 
@@ -1394,34 +1418,35 @@ def main(argv: list[str] | None = None) -> int:
 				interface.on_phase = None
 				header_print(session_key_find(), session["id"], interface.color)
 		interface.stream_end()
-		if result["stop"] != "done":
-			interface.message_show("warning", WARNING_STOPPED.format(result["stop"]))
+		state_request["code"] = code
 
-		# say when a change went unchecked
+		# how it ended, then the summary with its code; a finished request says so only when the summary shows
 
-		if not result.get("checked", True):
-			interface.message_show("warning", WARNING_NOT_CHECKED)
+		if kind_message != "information" or configuration["verbosity"] >= 1:
+			interface.message_show(kind_message, FORMAT_STATUS_MESSAGE.format(status, detail))
 		session_persist()
 		if configuration["verbosity"] >= 1:
-			statistics = result["statistics"]
-			seconds_inference = statistics.load_seconds + statistics.prompt_evaluation_seconds + statistics.generation_seconds
-			list_items = [UNIT_SECONDS_DECIMAL.format(statistics.elapsed_seconds)]
-			if not arguments.chat:
-				text_names = f" ({', '.join(statistics.tool_names)})" if statistics.tool_names else ""
-				list_items += [count_build(statistics.passes, *UNIT_PASS), count_build(statistics.tool_calls, *UNIT_TOOL) + text_names]
-			list_items += [LABEL_ITEM_GENERATED.format(statistics.generated_tokens), LABEL_ITEM_INFERENCE.format(seconds_inference)]
-			if not arguments.chat:
-				list_items += [LABEL_ITEM_TOOLS.format(statistics.tool_seconds), LABEL_ITEM_APPROVALS.format(statistics.approval_seconds)]
+			list_items = [UNIT_SECONDS_DECIMAL.format(time.monotonic() - time_request)]
+			if result is not None:
+				statistics = result["statistics"]
+				seconds_inference = statistics.load_seconds + statistics.prompt_evaluation_seconds + statistics.generation_seconds
+				list_items = [UNIT_SECONDS_DECIMAL.format(statistics.elapsed_seconds)]
+				if not arguments.chat:
+					text_names = f" ({', '.join(statistics.tool_names)})" if statistics.tool_names else ""
+					list_items += [count_build(statistics.passes, *UNIT_PASS), count_build(statistics.tool_calls, *UNIT_TOOL) + text_names]
+				list_items += [LABEL_ITEM_GENERATED.format(statistics.generated_tokens), LABEL_ITEM_INFERENCE.format(seconds_inference)]
+				if not arguments.chat:
+					list_items += [LABEL_ITEM_TOOLS.format(statistics.tool_seconds), LABEL_ITEM_APPROVALS.format(statistics.approval_seconds)]
 
-			# a busy model shows its wait
+				# a busy model shows its wait
 
-			seconds_waiting = statistics.waiting_compute()
-			if seconds_waiting >= SECONDS_WAITING_SHOWN:
-				list_items.append(LABEL_ITEM_WAITING.format(seconds_waiting))
-			rate_bytes = statistics.bytes_compute()
-			if rate_bytes is not None:
-				list_items.append(LABEL_ITEM_BYTES.format(rate_bytes))
-			interface.summary_show(STATUS_DONE + "".join(SEPARATOR_VALUES + text_item for text_item in list_items))
+				seconds_waiting = statistics.waiting_compute()
+				if seconds_waiting >= SECONDS_WAITING_SHOWN:
+					list_items.append(LABEL_ITEM_WAITING.format(seconds_waiting))
+				rate_bytes = statistics.bytes_compute()
+				if rate_bytes is not None:
+					list_items.append(LABEL_ITEM_BYTES.format(rate_bytes))
+			interface.summary_show(FORMAT_STATUS_CODE.format(status, code) + "".join(SEPARATOR_VALUES + text_item for text_item in list_items))
 		return result
 
 	if arguments.prompt is not None:
@@ -1434,7 +1459,7 @@ def main(argv: list[str] | None = None) -> int:
 		if arguments.json_statistics and result:
 			module_output.machine_print(json.dumps({"stop": result["stop"], "checked": result["checked"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
 							  "session_statistics": agent.session_statistics.dictionary_create()}))
-		return 0 if result and result["stop"] == "done" else 1
+		return state_request["code"]
 
 	try:
 		# line editing and history

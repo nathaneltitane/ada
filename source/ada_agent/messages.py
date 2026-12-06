@@ -270,15 +270,32 @@ LABEL_PRELOAD_SHARED = "Shared preload"
 
 # outcome of a request
 
-WARNING_INTERRUPTED = "Stopped: you pressed Ctrl+C. The conversation so far is kept."
 ERROR_UNEXPECTED = "Unexpected error: {}, {}."
-ERROR_TURN_KEPT = "{} The conversation is kept, so you can try again."
-WARNING_STOPPED = "Stopped: {}"
-WARNING_NOT_CHECKED = "Not checked: files changed and no check ran after the last change. Ask for a check before trusting the change."
 
-# done line after a request
+# status of a request, its message line and the code beside the summary
 
 STATUS_DONE = "Done"
+STATUS_UNCHECKED = "Done, not checked"
+STATUS_STOPPED = "Stopped, {}"
+STATUS_INTERRUPTED = "Interrupted"
+STATUS_FAILED = "Failed"
+FORMAT_STATUS_MESSAGE = "{}: {}"
+FORMAT_STATUS_CODE = "{} [{}]"
+LABEL_STOP_CONTEXT_FULL = "context full"
+LABEL_STOP_LENGTH = "length limit"
+LABEL_STOP_APPROVAL = "needs approval"
+LABEL_STOP_STEP_LIMIT = "step limit"
+DETAIL_DONE = "the request finished."
+DETAIL_UNCHECKED = "files changed and no check ran after the last change. Ask for a check before trusting the change."
+DETAIL_STOP_CONTEXT_FULL = "the task no longer fits in the context. Narrow it down, or start fresh with '/reset'."
+DETAIL_STOP_LENGTH = "the answer hit the length limit. Raise 'output' in the settings to allow longer answers."
+DETAIL_STOP_APPROVAL = "{}. Run the request interactively, or allow these in permissions.json."
+DETAIL_STOP_STEP_LIMIT = "the request took {} steps, the most allowed. Send a follow-up to continue."
+DETAIL_INTERRUPTED = "you pressed Ctrl+C. The conversation so far is kept."
+DETAIL_FAILED = "{} The conversation is kept, so you can try again."
+
+# summary items after a request
+
 LABEL_ITEM_INFERENCE = "inference {:.1f} seconds"
 LABEL_ITEM_TOOLS = "tools {:.1f} seconds"
 LABEL_ITEM_APPROVALS = "approvals {:.1f} seconds"

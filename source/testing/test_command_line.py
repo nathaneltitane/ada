@@ -438,8 +438,8 @@ class CommandLineTests(unittest.TestCase):
 			self.assertNotIn("/cd", result.stdout)
 			self.assertIn("-chat-", result.stdout)
 			self.assertNotIn("Tool calls", result.stdout)
-			self.assertIn("\n" + INDENT + "Done · ", result.stderr)
-			self.assertNotIn("[  i  ] Done", result.stderr)
+			self.assertIn("\n" + INDENT + "Done [0] · ", result.stderr)
+			self.assertIn("Done: the request finished.", result.stderr)
 			self.assertNotIn("tools", result.stderr)
 
 	def test_think_flag(self):
@@ -787,6 +787,78 @@ class CommandLineTests(unittest.TestCase):
 			result = ada_run(environment, ["--preload", "-w", environment.directory_workspace], server_mock=MockOllama([]))
 			self.assertEqual(result.returncode, 1)
 			self.assertIn("Server error: 500", result.stderr)
+
+class StatusLineTests(unittest.TestCase):
+	def test_outcome_names_status_message_and_code(self):
+
+		# use to check every way a request ends maps to its status, message kind and code
+
+		from ada_agent.command_line import outcome_build
+		cases = [
+			({"kind": "done", "value": "", "checked": True}, ("Done", "information", "the request finished.", 0)),
+			({"kind": "done", "value": "", "checked": False}, ("Done, not checked", "warning", None, 0)),
+			({"kind": "step_limit", "value": 50, "checked": True}, ("Stopped, step limit", "warning", "the request took 50 steps, the most allowed. Send a follow-up to continue.", 1)),
+			({"kind": "context_full", "value": "", "checked": True}, ("Stopped, context full", "warning", None, 1)),
+			({"kind": "length", "value": "", "checked": True}, ("Stopped, length limit", "warning", None, 1)),
+			({"kind": "approval", "value": "shell ls", "checked": True}, ("Stopped, needs approval", "warning", "shell ls. Run the request interactively, or allow these in permissions.json.", 1)),
+		]
+		for result, (status, kind_message, detail, code) in cases:
+			outcome = outcome_build(result)
+			self.assertEqual((outcome[0], outcome[1], outcome[3]), (status, kind_message, code), result)
+			if detail is not None:
+				self.assertEqual(outcome[2], detail)
+
+	def test_finished_request_shows_its_line_and_code(self):
+
+		# use to check a finished request says so above its summary
+
+		from ada_agent.messages import INDENT
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_text("hello")])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "say hello"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn("Done: the request finished.", result.stderr)
+			self.assertIn("\n" + INDENT + "Done [0] · ", result.stderr)
+
+	def test_quiet_request_shows_no_line(self):
+
+		# use to check verbosity 0 keeps a finished request silent
+
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_text("hello")])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-v", "0", "-p", "say hello"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertNotIn("Done", result.stderr)
+
+	def test_step_limit_shows_its_reason_and_code(self):
+
+		# use to check a stop names its reason on both lines and exits with 1
+
+		from ada_agent.messages import INDENT
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_call(("list", {})), chunks_text("summary")])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "--step-limit", "1", "-p", "look around"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 1, result.stderr)
+			self.assertIn("Stopped, step limit: the request took 1 steps", result.stderr)
+			self.assertIn("\n" + INDENT + "Stopped, step limit [1] · ", result.stderr)
+
+	def test_failed_request_shows_its_reason_and_code(self):
+
+		# use to check a model error fails the request with both lines and exits with 1
+
+		from ada_agent.messages import INDENT
+		with Environment() as environment:
+			server_mock = MockOllama([(500, {"error": "model crashed"})])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "say hello"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 1, result.stderr)
+			self.assertIn("Failed: ", result.stderr)
+			self.assertIn("The conversation is kept, so you can try again.", result.stderr)
+			self.assertIn("\n" + INDENT + "Failed [1] · ", result.stderr)
+			self.assertNotIn("Traceback", result.stderr)
 
 class ProfileTests(unittest.TestCase):
 	def test_profile_options_reach_ollama(self):

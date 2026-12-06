@@ -210,8 +210,14 @@ generated tokens, load / prompt-eval / generation / tool / approval-wait / model
 bytes per token, truncated results, pruning events. The session block is left out while it matches the last request. Waiting for the
 model is the time outside inference, tools and approvals, mostly a request queued behind another one (Ollama runs one at a time).
 
-After each request the Done line gives the same figures in short, dot separated, indented without a marker and faded when color is on:
-`Done · 47.2 seconds · 2 passes · 3 tools (shell, read, project) · 10 tokens out · inference 1.3 seconds · waiting for the model 45.9 seconds · 3.1 bytes per token`.
+After each request two lines say how it ended. The first carries a marker and the reason, the second gives the same figures in short,
+dot separated, indented without a marker and faded when color is on, with the exit code in brackets after the status:
+`Done: the request finished.` then
+`Done [0] · 47.2 seconds · 2 passes · 3 tools (shell, read, project) · 10 tokens out · inference 1.3 seconds · waiting for the model 45.9 seconds · 3.1 bytes per token`.
+The status is one of `Done [0]`, `Done, not checked [0]` (files changed and no check ran after the last change), `Stopped, step limit [1]`,
+`Stopped, context full [1]`, `Stopped, length limit [1]`, `Stopped, needs approval [1]` (unattended runs), `Interrupted [130]` (Ctrl+C)
+and `Failed [1]` (a model or program error); the last two give only the time. The code is the one a one-request run exits with.
+At verbosity 0 a finished request prints neither line; stops and failures still print their reason.
 The tool count names each tool called once, in calling order. The wait shows from 1 second on.
 
 Each tool call shows as `[  ▷  ] Tool · shell · pwd`: the label in tan, the tool name in bold, then its argument (a command, path or

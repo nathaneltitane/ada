@@ -409,18 +409,32 @@ Use another settings directory.
 .B ADA_DATA_DIRECTORY
 Use another directory for sessions, logs and cache.
 .SH EXIT STATUS
+After each request ADA prints how it ended, then its summary with this code in brackets after the status, such as
+.BR "Done [0]" .
+A one-request run exits with the same code.
 .TP
 .B 0
-Done.
+.B Done
+or
+.BR "Done, not checked" :
+the request finished; files changed and no check ran after the last change in the second case.
 .TP
 .B 1
-A one-request run did not finish, or something failed.
+.BR "Stopped, step limit" ,
+.BR "Stopped, context full" ,
+.B "Stopped, length limit"
+or
+.BR "Stopped, needs approval" :
+the request ended early.
+.B Failed:
+a model or program error.
 .TP
 .B 2
 An option or setting was refused.
 .TP
 .B 130
-A one-request run was stopped with Ctrl+C.
+.BR Interrupted :
+the request was stopped with Ctrl+C.
 .SH SEE ALSO
 .BR ollama (1),
 .BR bwrap (1),
