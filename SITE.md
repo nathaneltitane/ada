@@ -68,6 +68,8 @@ No guesswork: we measured everything.
 
 ADA was built and tested on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it between the card and the processor, and ADA still gets real work done.
 
+Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper finds the fastest thread count, and with `-o context` the fastest context window, for your own computer.
+
 | Component | Specification                                                                                                                                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Computer  | Intel NUC 8 [NUC8i7HVK · 2018]                                                                                                                                                                                              |
@@ -95,8 +97,6 @@ The processor also feeds the card: 8 threads crowd its 4 cores, 2 leave cores id
 | Forced 15                  | {-156} MB        | {-9.6} tok/s         | 28 s         |
 
 Ollama leaves room on the card for the context: forcing layers fills it and halves reading speed. ADA keeps Ollama's choice.
-
-Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper finds the fastest thread count, and with `-o context` the fastest context window, for your own computer.
 
 Real coding work, run twice, same results.
 
