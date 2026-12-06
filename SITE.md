@@ -78,6 +78,8 @@ ADA was built and tested on a 2018 mini PC with 4 GB of graphics memory. The mod
 | Model     | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [`qwen3-coder:30b` · Q4_K_M] · 32768 token context                                                                                                                |
 | Placement | 76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads [one per core]                                                                                        |
 
+2, 4 and 8 processor threads, compared on this computer: one thread per core came out ahead.
+
 | Threads          | Model setup | Writing      | Whole answer |
 | ---------------- | ----------- | ------------ | ------------ |
 | 4 [one per core] | {+5.7} s    | {+6.4} tok/s | {+88.1} s    |
