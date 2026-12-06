@@ -41,7 +41,7 @@ ADA is a coding agent for the terminal that runs on a local model. No subscripti
 ### Work with a local model
 
 - **Start in a second.** Loads at login for your last session, chat or code. /unload frees memory.
-- **Run on modest hardware.** Tested daily with Qwen3 Coder 30B on 4 GB of graphics memory.
+- **Run on modest hardware.** Tested with Qwen3 Coder 30B on 4 GB of graphics memory.
 - **Choose a model you have.** Installed models only, or chat mode without project tools.
 - **Read answers in the terminal.** Headings, lists and highlighted code as it streams.
 - **Run one request in a script.** `-p` answers once, with optional statistics.

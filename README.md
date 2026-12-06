@@ -85,181 +85,25 @@ bash ada/install --uninstall
 
 #### Works for you
 
-**Works on its own, step by step ↴**
-
-Ask for a change: ADA plans, edits, runs your checks and reports back.
-
-**Thinks it through ↴**
-
-Reasoning models keep their thinking for the whole request.
-
-**Checks its own work ↴**
-
-Tests run before "done", or it tells you they didn't.
-
-**Edits that land ↴**
-
-Tabs or spaces, it fits. Several changes go in together or not at all.
-
-**Knows when to stop ↴**
-
-50 steps at most, three tries per failing call, then a report.
-
-**It asks when it should ↴**
-
-Numbered choices when only you can decide.
-
-**Long jobs in the background ↴**
-
-Builds and servers keep running while ADA works.
-
-**Helpers for big searches ↴**
-
-A helper searches on its own and reports back short.
+Ask for a change: ADA plans, edits, runs your checks and reports back, and asks you when only you can decide.
 
 #### Safe by design
 
-**Asks before anything risky ↴**
-
-You see the exact change, and that exact change gets written.
-
-**Yes, no or always ↴**
-
-Every permission prompt. Always means for good.
-
-**Nothing gets deleted ↴**
-
-Removed files go to the Trash, after asking.
-
-**Keeps its hands off its own rules ↴**
-
-Its settings, your shell files and other tools' settings stay read-only.
-
-**Runs commands in a box ↴**
-
-A sandbox that sees only your project, with memory and process limits.
-
-**Internet only when you say so ↴**
-
-Commands stay offline unless you approve.
+You approve every risky change before it's written. Removed files go to the Trash, and commands run in a sandbox that only sees your project, offline unless you allow otherwise.
 
 #### Knows your code
 
-**Knows its way around your code ↴**
-
-Definitions, references and a map of the files that matter. `.gitignore` respected.
-
-**Strict or lenient ↴**
-
-Exact paths by default. `--mode lenient` fixes near misses.
-
-**Sharper search ↴**
-
-Context lines, file lists and counts. Faster with ripgrep.
-
-**More from Git ↴**
-
-Past commits, blame, branch diffs and file history.
-
-**Command lines that make sense ↴**
-
-Pipes in one go, folder and variables kept, errors apart.
-
-**Finds mistakes without running code ↴**
-
-Language server errors and warnings before it reports.
-
-**Follows your project's notes ↴**
-
-`AGENTS.md` or `CLAUDE.md`, in every folder it enters.
-
-**It remembers your rules ↴**
-
-Say it once, kept for good. `/memory` lists them.
+Definitions, references, Git history and language server errors, and it follows your project's `AGENTS.md` or `CLAUDE.md`.
 
 #### Made for local models
 
-**Fits your model ↴**
-
-Context size read from Ollama. Runs on low to mid tier hardware: tested daily with [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) on 4 GB of graphics memory.
-
-**Ready when you are ↴**
-
-Loads at login for your last session, chat or code. `cd` keeps the cache, `/unload` frees memory.
-
-**A long memory on a small budget ↴**
-
-Context measured exactly. Old results shrink to one-line notes.
-
-**Steady with slow local models ↴**
-
-Retries, catches tool calls written as text, fixes near paths, stops repeats.
-
-**Reads pictures ↴**
-
-Point it at a vision model for screenshots and diagrams.
-
-**Reads the web, when you allow it ↴**
-
-Turn on `web`. Each request asks first.
+Sized to your model's context, loaded at login for your last session, and steady with slow local models on low to mid tier hardware.
 
 #### Easy to live with
 
-**Talks first, works when asked ↴**
+`ada --chat` for plain questions, `ada -p "..."` for scripts, sessions saved every step with `--resume`.
 
-Say hello and it says hello. Your project opens only for real work.
-
-**Chat or code ↴**
-
-`ada --chat` for plain questions, no project tools.
-
-**Easy to read answers ↴**
-
-Headings, lists and highlighted code as it streams.
-
-**See what it did ↴**
-
-One line per tool call. The Done line gives time, tools and tokens.
-
-**Keeps your place ↴**
-
-Resize and the conversation redraws. Page Up or `/history` reads back.
-
-**Status at a glance ↴**
-
-With [Terminal](https://github.com/nathaneltitane/terminal)'s `ada` function: model, memory split, processor, server and session, live.
-
-**Completes as you type ↴**
-
-Tab completes commands. In the shell: options, models and folders.
-
-**Stop any time ↴**
-
-Ctrl+C stops the answer and keeps the conversation.
-
-**Moves with you ↴**
-
-`cd` to another folder starts a fresh session there.
-
-**Picks only models you have ↴**
-
-`/model` lists installed models and refuses typos.
-
-**Pick up where you left off ↴**
-
-Saved every step. `--resume` or `/resume`.
-
-**Sessions that stay tidy ↴**
-
-Last 100 kept, older ones to the Trash.
-
-**Works in scripts too ↴**
-
-`ada -p "..."` answers once. `--json-statistics` adds the numbers.
-
-**Your settings, per run ↴**
-
-Any setting as an option, `--save` keeps it. `/configuration` shows them all.
+Every feature, in detail: [ada-cli.run](https://ada-cli.run/#features).
 
 ---
 
