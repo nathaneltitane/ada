@@ -3306,7 +3306,7 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Layers on the card</th><th class="table-heading">Free card memory</th><th class="table-heading">Reading</th><th class="table-heading">Whole answer</th><th class="table-heading">Result</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Ollama&#x27;s choice · 34 of 49</td><td class="table-cell" data-label="Free card memory:"><span class="figure-better">1,105</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-better">18</span> to <span class="figure-better">20</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">23</span> s</td><td class="table-cell" data-label="Result:">Room left for the context · <strong class="table-strong">ADA keeps it</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Ollama&#x27;s choice · 34 of 49</td><td class="table-cell" data-label="Free card memory:"><span class="figure-better">1,105</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-better">18</span> → <span class="figure-better">20</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-better">23</span> s</td><td class="table-cell" data-label="Result:">Room left for the context · <strong class="table-strong">ADA keeps it</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 20</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">86</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">8.3</span> tok/s</td><td class="table-cell" data-label="Whole answer:"><span class="figure-worse">33</span> s</td><td class="table-cell" data-label="Result:">Card full · reading speed halved</td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Layers on the card:">Forced 15</td><td class="table-cell" data-label="Free card memory:"><span class="figure-worse">156</span> MB</td><td class="table-cell" data-label="Reading:"><span class="figure-worse">9.6</span> tok/s</td><td class="table-cell" data-label="Whole answer:">28 s</td><td class="table-cell" data-label="Result:">Card full · reading speed halved</td></tr>
 				</tbody>
@@ -3340,7 +3340,7 @@
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Start</td><td class="table-cell" data-label="Parameter:">preload off</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">342.5</span> s</td><td class="table-cell" data-label="Current build:"><span class="figure-better">68.7</span> s to ready</td><td class="table-cell" data-label="What changed?">Part of the model moved to the graphics card · <strong class="table-strong">ADA loads it in the background at login</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Login to first answer</td><td class="table-cell" data-label="Parameter:"><code class="table-code">ada -c</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">122.4</span> s at 8 threads</td><td class="table-cell" data-label="Current build:"><span class="figure-better">72.5</span> s at 4 threads</td><td class="table-cell" data-label="What changed?">One thread per core: the processor also feeds the graphics card, so 8 threads <strong class="table-strong">compete for its 4 cores</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Change folder</td><td class="table-cell" data-label="Parameter:"><code class="table-code">cd</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">55.1</span> s</td><td class="table-cell" data-label="Current build:"><span class="figure-better">0.4</span> s</td><td class="table-cell" data-label="What changed?">ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong class="table-strong">reused</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Short chat</td><td class="table-cell" data-label="Parameter:"><code class="table-code">test</code> · <code class="table-code">What can you do?</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">6.0</span> to <span class="figure-worse">79.8</span> s · stray tool calls</td><td class="table-cell" data-label="Current build:"><span class="figure-better">0.13</span> s or less · no tool calls</td><td class="table-cell" data-label="What changed?">Short chats are answered <strong class="table-strong">without calling the model</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Short chat</td><td class="table-cell" data-label="Parameter:"><code class="table-code">test</code> · <code class="table-code">What can you do?</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">6.0</span> → <span class="figure-worse">79.8</span> s · stray tool calls</td><td class="table-cell" data-label="Current build:"><span class="figure-better">0.13</span> s or less · no tool calls</td><td class="table-cell" data-label="What changed?">Short chats are answered <strong class="table-strong">without calling the model</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Consecutive chats</td><td class="table-cell" data-label="Parameter:">14 prompts</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">84</span> tool calls</td><td class="table-cell" data-label="Current build:"><span class="figure-better">4</span> tool calls</td><td class="table-cell" data-label="What changed?">Conversation comes first in the instructions · <strong class="table-strong">project tools wait for real work</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Find and fix a bug</td><td class="table-cell" data-label="Parameter:">run the named test</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">876.1</span> s · right fix · named test never run</td><td class="table-cell" data-label="Current build:"><span class="figure-better">91.0</span> s · one line fixed · named test run and passed</td><td class="table-cell" data-label="What changed?"><strong class="table-strong">ADA carries the named test into the work and steers the model to it</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Measurement:">Test suite</td><td class="table-cell" data-label="Parameter:">every test</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">193</span> tests</td><td class="table-cell" data-label="Current build:"><span class="figure-better">356</span> tests</td><td class="table-cell" data-label="What changed?">A test for <strong class="table-strong">each fix and feature</strong></td></tr>
@@ -3368,7 +3368,7 @@
 				<table class="table-grid">
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Last session</th><th class="table-heading">Preloaded</th><th class="table-heading">Ready</th><th class="table-heading">First answer</th><th class="table-heading">Shared</th></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Last session:">Chat</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada --chat</code></td><td class="table-cell" data-label="Ready:"><span class="figure-better">6</span> to <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">8</span> to <span class="figure-better">10</span> s</td><td class="table-cell" data-label="Shared:">One request only</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Last session:">Chat</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada --chat</code></td><td class="table-cell" data-label="Ready:"><span class="figure-better">6</span> → <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">8</span> → <span class="figure-better">10</span> s</td><td class="table-cell" data-label="Shared:">One request only</td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Last session:">Code</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada</code> in that folder</td><td class="table-cell" data-label="Ready:"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">73</span> s</td><td class="table-cell" data-label="Shared:"><span class="figure-better">3,309</span> of 3,332 tokens reused</td></tr>
 				</tbody>
 				</table>
@@ -3424,6 +3424,472 @@ bash ada/install</code></pre>
 				<p class="section-paragraph">With <a class="section-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>&#x27;s <code class="section-code">ada</code> function, <code class="section-code">ada</code> chats and <code class="section-code">ada -c</code> codes: <code class="section-code">alias ada=&#x27;ada -c&#x27;</code> opens code directly.</p>
 
 				<p class="section-paragraph"><code class="section-code">/help</code> in ADA, <code class="section-code">man ada</code>, or the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md">usage guide</a>.</p>
+			</section>
+
+			<section class="section reveal" id="reference">
+				<header class="section-head">
+					<svg class="icon big" style="color: #87d7af" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg>
+					<h2 class="section-title">Reference</h2>
+				</header>
+
+				<p class="lead">Every command, option, setting and tool, in one search.</p>
+
+				<div class="search-tools">
+					<input id="search" class="search-input" type="search" placeholder="Search commands, options, settings and tools" aria-label="Search commands, options, settings and tools">
+					<div id="command-groups" class="chips"></div>
+				</div>
+				<div id="command-list" class="command-list">
+					<article class="command" id="command-commands" data-group="Commands">
+						<div class="command-body">
+							<div class="command-head"><h3 class="command-title">Commands</h3><span class="command-meta">14 entries</span></div>
+							<p class="command-paragraph">Inside ADA, these commands start with a slash. Tab completes them, and / then Tab lists them all.</p>
+							<pre class="command-example"><code class="command-example-code">/command [argument]</code></pre>
+						</div>
+						<div class="options">
+							<div class="option">
+								<code class="option-code">/help</code>
+								<p class="option-paragraph">Show the commands.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/cd <span class="argument">[directory]</span></code>
+								<p class="option-paragraph">Switch directory and start a new session. A plain cd line does the same.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/statistics</code>
+								<p class="option-paragraph">Show statistics for the last request and the session, including the time spent waiting for the model and the prompt bytes per token. /stats and /info do the same.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/context</code>
+								<p class="option-paragraph">Show how much of the context is used.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/history</code>
+								<p class="option-paragraph">Read back the last 2,000 lines of the conversation in a pager, starting at the end. Page Up at the prompt does the same and keeps the line being typed. Under the ada shell function the panels stay at the top, so the terminal&#x27;s own history does not hold the conversation. q goes back.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/reset</code>
+								<p class="option-paragraph">Start a fresh session in this directory.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/save</code>
+								<p class="option-paragraph">Save the session now; it also saves after every step.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/sessions</code>
+								<p class="option-paragraph">List the sessions of this directory.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/resume <span class="argument">[id]</span></code>
+								<p class="option-paragraph">Resume the latest or a given session.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/model <span class="argument">[model]</span></code>
+								<p class="option-paragraph">Show the model and the installed ones, or set the model for this session. A model that is not installed is refused, and so is one given with --model.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/unload</code>
+								<p class="option-paragraph">Free the memory the model takes in Ollama, on the processor and the card. The next request loads it again, so its first answer takes longer.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/configuration</code>
+								<p class="option-paragraph">Show the settings, file locations and the instructions read. /config does the same. Any unique start of a command runs it.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/memory <span class="argument">[topic]</span></code>
+								<p class="option-paragraph">Show the memory index, or open a topic in your editor (VISUAL or EDITOR); a new name starts a new topic. Changes count from the next session or /reset.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">/exit</code>
+								<p class="option-paragraph">End the session.</p>
+							</div>
+						</div>
+					</article>
+					<article class="command" id="command-options" data-group="Options">
+						<div class="command-body">
+							<div class="command-head"><h3 class="command-title">Options</h3><span class="command-meta">12 entries</span></div>
+							<p class="command-paragraph">Given to ada when it starts.</p>
+							<pre class="command-example"><code class="command-example-code">ada [-w directory] [-m model] [-c] [-t [true|false]] [-r [id]] [-p request] [-v 0..3] [-j] [-n] [-l] [-V] [-h] [--setting value ...] [--root directory] [--ignore pattern] [-s]</code></pre>
+						</div>
+						<div class="options">
+							<div class="option">
+								<code class="option-code">-w, --workspace <span class="argument">directory</span></code>
+								<p class="option-paragraph">Work in this directory instead of the current one.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-m, --model <span class="argument">model</span></code>
+								<p class="option-paragraph">Use this Ollama model.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-c, --chat</code>
+								<p class="option-paragraph">Chat with the model in the same interface, without tools, a workspace or instructions. Chats keep their own sessions, apart from your projects.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-t, --think <span class="argument">[true|false]</span></code>
+								<p class="option-paragraph">Let a thinking model think before it answers, shown dimmed above the answer and never saved. --think false turns thinking off. Without it, the model decides.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-r, --resume <span class="argument">[id]</span></code>
+								<p class="option-paragraph">Resume the latest session for this directory, or the given one.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-p, --prompt <span class="argument">request</span></code>
+								<p class="option-paragraph">Run one request without the interactive prompt, then exit.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-v, --verbosity <span class="argument">0..3</span></code>
+								<p class="option-paragraph">How much of each tool step to show: 0 nothing, 1 one line (default), 2 a preview, 3 everything.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-j, --json-statistics</code>
+								<p class="option-paragraph">With --prompt, print the request statistics as JSON on exit.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-n, --no-session</code>
+								<p class="option-paragraph">Do not save this run.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-l, --preload</code>
+								<p class="option-paragraph">Load the model for your latest session, then exit: the chat profile when it was a chat, otherwise its directory. The login service uses it so the first request is fast; install also starts it right after installing.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-V, --version</code>
+								<p class="option-paragraph">Show the version.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-h, --help</code>
+								<p class="option-paragraph">Show help and usage information.</p>
+							</div>
+						</div>
+					</article>
+					<article class="command" id="command-settings" data-group="Settings">
+						<div class="command-body">
+							<div class="command-head"><h3 class="command-title">Settings</h3><span class="command-meta">38 entries</span></div>
+							<p class="command-paragraph">Any setting from configuration.json can be given as an option for one run, on top of your files. Values are checked like the files, and a bad one exits with code 2.</p>
+							<pre class="command-example"><code class="command-example-code">ada --setting value [--save]</code></pre>
+						</div>
+						<div class="options">
+							<div class="option">
+								<code class="option-code">--context <span class="argument">number</span></code>
+								<p class="option-paragraph">Context window in tokens, 0 reads the model&#x27;s own.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--output <span class="argument">number</span></code>
+								<p class="option-paragraph">Longest answer in tokens.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--temperature <span class="argument">decimal</span></code>
+								<p class="option-paragraph">Sampling temperature, 0 keeps answers steady.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--threads <span class="argument">number</span></code>
+								<p class="option-paragraph">Processor threads, 0 keeps the model&#x27;s own. One thread per physical core is usually fastest: with part of the model on the graphics card, the processor also feeds the card, and more threads than cores wait on each other. ADA sends no graphics card layer count; Ollama&#x27;s own placement leaves room for the context and was fastest on the 4 GB test card.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--keep-alive <span class="argument">duration</span></code>
+								<p class="option-paragraph">How long Ollama keeps the model loaded: seconds, a duration such as 10m or 1h30m, or -1 for always.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--step-limit <span class="argument">number</span></code>
+								<p class="option-paragraph">Most tool steps for one request.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--tool-characters <span class="argument">number</span></code>
+								<p class="option-paragraph">Characters of each tool result the model reads.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--preview-characters <span class="argument">number</span></code>
+								<p class="option-paragraph">Characters of each tool result shown at verbosity 2.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--preload-seconds <span class="argument">number</span></code>
+								<p class="option-paragraph">A positive value enables interactive preload, and 0 turns it off. The session line shows elapsed waiting time and returns to the path when the model is ready. Ctrl+C skips the wait: the model keeps loading in the background, and the first request may wait for it.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--host <span class="argument">address</span></code>
+								<p class="option-paragraph">Ollama address, with its scheme, such as http://127.0.0.1:11434; one without is refused.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--color <span class="argument">auto|always|never</span></code>
+								<p class="option-paragraph">Colored output.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--approvals <span class="argument">general|directory</span></code>
+								<p class="option-paragraph">Where always answers count: in every directory, or only in the one they were given in.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--mode <span class="argument">strict|lenient</span></code>
+								<p class="option-paragraph">How tightly ADA keeps to its rules. strict (the default) answers a greeting or thanks briefly without tools (a message that is only small talk ends with the answer, even if the model calls a tool), takes paths only as given and maps only project folders, those with git or a manifest. lenient leaves tools to the model, reads the one match of a path off by its leading folders or a dropped dot, and maps any folder, the home folder too. Mapping that takes a second or more is shown as it happens: the folder, the files walked and the seconds.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--system <span class="argument">text</span></code>
+								<p class="option-paragraph">System prompt text.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--system-file <span class="argument">file</span></code>
+								<p class="option-paragraph">System prompt file.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--memory <span class="argument">true|false</span></code>
+								<p class="option-paragraph">Memory on or off: the memory index read at start and the memory tool.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--memory-index-characters <span class="argument">number</span></code>
+								<p class="option-paragraph">Most characters of the memory index read at start, 0 for no limit.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--project-file <span class="argument">name</span></code>
+								<p class="option-paragraph">Project instructions file read from the top of the workspace, empty turns it off.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--project-file-characters <span class="argument">number</span></code>
+								<p class="option-paragraph">Most characters of the project instructions file read, 0 for no limit.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--repository-map-characters <span class="argument">number</span></code>
+								<p class="option-paragraph">Most characters of the repository map read at start, 0 turns it off. The map is built for projects, and for other folders of at most 5000 files.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--prune-at <span class="argument">decimal</span></code>
+								<p class="option-paragraph">Share of the context that starts shrinking older messages.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--prune-to <span class="argument">decimal</span></code>
+								<p class="option-paragraph">Share of the context that shrinking aims for.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--shell-timeout <span class="argument">number</span></code>
+								<p class="option-paragraph">Time limit for a command in seconds.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--shell-output-bytes <span class="argument">number</span></code>
+								<p class="option-paragraph">Command output kept, in bytes.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--search-timeout <span class="argument">number</span></code>
+								<p class="option-paragraph">Time limit for a search in seconds.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--sandbox-mask-limit <span class="argument">number</span></code>
+								<p class="option-paragraph">Most protected paths the sandbox hides.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--sandbox-memory-megabytes <span class="argument">number</span></code>
+								<p class="option-paragraph">Memory cap in megabytes for each sandboxed command, 0 turns it off.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--sandbox-processes <span class="argument">number</span></code>
+								<p class="option-paragraph">Process cap for each sandboxed command, 0 turns it off.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--request-timeout <span class="argument">number</span></code>
+								<p class="option-paragraph">Time limit for a model request in seconds.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--sessions-keep <span class="argument">number</span></code>
+								<p class="option-paragraph">Most saved sessions kept; past it the oldest go to the Trash, 0 keeps all.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--web <span class="argument">true|false</span></code>
+								<p class="option-paragraph">Web fetch and search tools; every call asks first.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--search-url <span class="argument">address</span></code>
+								<p class="option-paragraph">Search page address with {query} where the words go.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--vision-model <span class="argument">name</span></code>
+								<p class="option-paragraph">Ollama model that reads images for the image tool, empty turns it off.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--diagnostics-timeout <span class="argument">number</span></code>
+								<p class="option-paragraph">Time limit for a language server in seconds.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--helper-steps <span class="argument">number</span></code>
+								<p class="option-paragraph">Most tool steps for a helper started by the task tool.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--root <span class="argument">directory</span></code>
+								<p class="option-paragraph">Trust one more directory for this run, repeatable.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--ignore <span class="argument">pattern</span></code>
+								<p class="option-paragraph">Ignore one more pattern for this run, repeatable.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-s, --save</code>
+								<p class="option-paragraph">Keep the model, thinking, verbosity and profile options given in your configuration.json.</p>
+							</div>
+						</div>
+					</article>
+					<article class="command" id="command-tools" data-group="Tools">
+						<div class="command-body">
+							<div class="command-head"><h3 class="command-title">Tools</h3><span class="command-meta">20 entries</span></div>
+							<p class="command-paragraph">What the model can call while it works. ADA runs each call itself and asks before anything risky.</p>
+						</div>
+						<div class="options">
+							<div class="option">
+								<code class="option-code">project</code>
+								<p class="option-paragraph">Languages, build manifests, ranked entry points with evidence, verify names (cached).</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">plan</code>
+								<p class="option-paragraph">The model&#x27;s task list for work of three or more steps: pending, active, done; the latest list is kept whole when the context is trimmed.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">ask</code>
+								<p class="option-paragraph">A question to you at the prompt, with numbered suggested answers; in a run with no one to answer the model is told to choose and say what it assumed; a question asking leave for network or write is not asked, the model makes the call and its approval asks.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">task</code>
+								<p class="option-paragraph">A helper with its own context and read-only tools (<code class="reference-code">project</code>, <code class="reference-code">list</code>, <code class="reference-code">glob</code>, <code class="reference-code">grep</code>, <code class="reference-code">read</code>, <code class="reference-code">git</code>, <code class="reference-code">diagnostics</code>) runs up to <code class="reference-code">helper_steps</code> steps and returns a short report; it cannot start helpers or ask anything.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">list / glob</code>
+								<p class="option-paragraph">Bounded discovery; Git-aware, ignore rules, <code class="reference-code">all=true</code> to include ignored directories.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">grep</code>
+								<p class="option-paragraph">Regular expression search; <code class="reference-code">context</code>, <code class="reference-code">before</code>, <code class="reference-code">after</code> lines (<code class="reference-code">path-N-</code> beside <code class="reference-code">path:N:</code> matches, <code class="reference-code">--</code> between groups), <code class="reference-code">mode</code> <code class="reference-code">files</code> or <code class="reference-code">count</code>, <code class="reference-code">type</code> such as <code class="reference-code">py,c,js</code> beside <code class="reference-code">include</code> globs, scripts without an extension going by their first line&#x27;s interpreter; a pattern with regex characters that finds nothing, or is no valid regex, is searched again as plain text; at most 10 matches per file, said when more exist; <code class="reference-code">rg</code> on the path picks the files first when installed; a search for a plain name in code ends with the matching <code class="reference-code">symbol</code> call.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">symbol</code>
+								<p class="option-paragraph">Code index: <code class="reference-code">definition</code> of a name or <code class="reference-code">owner.name</code> (similar names when none), <code class="reference-code">references</code> with the definition marked and each use&#x27;s enclosing function or class, <code class="reference-code">outline</code> of a file, <code class="reference-code">map</code> of the most used files (<code class="reference-code">path</code> narrows to a folder); Python with <code class="reference-code">ast</code>, about 15 other languages by patterns; refreshed by modification time on every call.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">read</code>
+								<p class="option-paragraph">Numbered line ranges, explicit truncation with &quot;more available, continue with start=N&quot;, binary rejected; a file with more than one hard link asks first.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">edit</code>
+								<p class="option-paragraph">File read first; one exact, unique match (a leading tabs/spaces difference is applied in the file&#x27;s own indentation), <code class="reference-code">replace_all</code>, or several <code class="reference-code">edits</code> all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile.</p>
+								<div class="values"><span class="value">allow (ask if destructive)</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">write</code>
+								<p class="option-paragraph">Creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile.</p>
+								<div class="values"><span class="value">allow (replacing asks)</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">trash</code>
+								<p class="option-paragraph">Moves files or folders to the trash with <code class="reference-code">gio trash</code> (recoverable); the workspace itself, protected and outside paths refused.</p>
+								<div class="values"><span class="value">ask</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">git</code>
+								<p class="option-paragraph">Status, diff (<code class="reference-code">ref</code> against a commit or range), log (<code class="reference-code">patch</code> with changes, <code class="reference-code">path</code> narrows), show, blame (<code class="reference-code">start</code>, <code class="reference-code">lines</code>), branch, commit with named paths; hooks, pagers and external diff disabled.</p>
+								<div class="values"><span class="value">allow / commit asks / push denied</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">shell</code>
+								<p class="option-paragraph"><code class="reference-code">argv</code>, or <code class="reference-code">command</code> as one bash line with pipes and <code class="reference-code">&amp;&amp;</code>, in Bubblewrap without network unless <code class="reference-code">network</code> (asks unless kept as always, which asks a second time); workspace read-only unless <code class="reference-code">write</code>; <code class="reference-code">directory</code> and <code class="reference-code">environment</code> are kept for later calls; standard error comes in its own section; <code class="reference-code">background</code> returns a job number.</p>
+								<div class="values"><span class="value">ask (command lines always ask)</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">job</code>
+								<p class="option-paragraph">New output of a background command, its exit code, or stops it; no number lists them.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">verify</code>
+								<p class="option-paragraph">Named validations; <code class="reference-code">py_syntax</code> and <code class="reference-code">git_diff</code> built in; a check with <code class="reference-code">&quot;network&quot;: true</code> reaches the internet; PASS only on exit code 0.</p>
+								<div class="values"><span class="value">built-ins allow, others ask, network always asks</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">memory</code>
+								<p class="option-paragraph">List, read, save or forget a memory topic; a save shows its diff, forget moves the file to the trash.</p>
+								<div class="values"><span class="value">list / read allow, save / forget ask</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">diagnostics</code>
+								<p class="option-paragraph">Errors and warnings from a language server for one file, run in the read-only sandbox; offered when one is installed or set in <code class="reference-code">language_servers</code>.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">image</code>
+								<p class="option-paragraph">A vision model (<code class="reference-code">vision_model</code>) describes a png, jpeg, gif, webp or bmp file; loaded only while it answers.</p>
+								<div class="values"><span class="value">allow</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">fetch</code>
+								<p class="option-paragraph">A public web page as text, 20,000 characters per call, offered with <code class="reference-code">&quot;web&quot;: true</code>.</p>
+								<div class="values"><span class="value">always asks</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">search</code>
+								<p class="option-paragraph">Titles, links and snippets from <code class="reference-code">search_url</code> (DuckDuckGo&#x27;s HTML page by default), offered with <code class="reference-code">&quot;web&quot;: true</code>.</p>
+								<div class="values"><span class="value">always asks</span></div>
+							</div>
+						</div>
+					</article>
+					<article class="command" id="command-terminal" data-group="Terminal">
+						<div class="command-body">
+							<div class="command-head"><h3 class="command-title">Terminal</h3><span class="command-meta">12 entries</span></div>
+							<p class="command-paragraph">The ada function from <a class="reference-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>: it chats by default, codes with -c and takes every setting above.</p>
+							<pre class="command-example"><code class="command-example-code">ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]</code></pre>
+						</div>
+						<div class="options">
+							<div class="option">
+								<code class="option-code">-c, --code</code>
+								<p class="option-paragraph">Open the <span class="marker">c</span>oding agent in this folder, under the same header and with the same model.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-t, --think</code>
+								<p class="option-paragraph">Let the model <span class="marker">t</span>hink before it answers.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-s, --save</code>
+								<p class="option-paragraph">Keep and <span class="marker">s</span>ave the model, thinking and profile settings given in the agent settings file.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-p, --prompt <span class="argument">prompt</span></code>
+								<p class="option-paragraph">Run one request from the <span class="marker">p</span>rompt given, without the chat screen, and exit.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-n, --no-session</code>
+								<p class="option-paragraph">Keep <span class="marker">n</span>o session record of this run.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-j, --json-statistics</code>
+								<p class="option-paragraph">Print request statistics as <span class="marker">j</span>son on exit, with --prompt.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-l, --preload</code>
+								<p class="option-paragraph">Pre<span class="marker">l</span>oad the model and exit, as the login service does.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-u, --unload</code>
+								<p class="option-paragraph"><span class="marker">U</span>nload every model from memory, processor and card, and exit.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-o, --optimize <span class="argument">[model|context]</span></code>
+								<p class="option-paragraph">Measure and <span class="marker">o</span>ffer the fastest settings: thread counts, or thread counts then context windows.</p>
+								<div class="values"><span class="value">model <i class="value-note">// Default</i></span><span class="value">context</span></div>
+							</div>
+							<div class="option">
+								<code class="option-code">-r, --resume <span class="argument">[id]</span></code>
+								<p class="option-paragraph">Load and <span class="marker">r</span>esume the latest session here, or the session id given.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-h, --help</code>
+								<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-e, --threads <span class="argument">threads</span></code>
+								<p class="option-paragraph">Set the <span class="marker">e</span>xecution threads, 0 keeps the model&#x27;s own.</p>
+							</div>
+						</div>
+					</article>
+				</div>
+				<p id="command-empty" class="command-empty" hidden>Nothing matches your search.</p>
 			</section>
 
 			<section class="section reveal" id="features">
@@ -3549,6 +4015,7 @@ bash ada/install</code></pre>
 					<a class="navigation-button" href="#tested"><span class="navigation-glyph" aria-hidden="true">[x]</span><span class="label">Tested</span></a>
 					<a class="navigation-button" href="#install"><span class="navigation-glyph" aria-hidden="true">[v]</span><span class="label">Install</span></a>
 					<a class="navigation-button" href="#use"><span class="navigation-glyph" aria-hidden="true">$ _</span><span class="label">Use</span></a>
+					<a class="navigation-button" href="#reference"><span class="navigation-glyph" aria-hidden="true">-h</span><span class="label">Reference</span></a>
 					<a class="navigation-button" href="#features"><span class="navigation-glyph" aria-hidden="true">[+]</span><span class="label">Features</span></a>
 					<a class="navigation-button" href="#news"><span class="navigation-glyph" aria-hidden="true">)))</span><span class="label">News</span></a>
 					<a class="navigation-button" href="#credits"><span class="navigation-glyph" aria-hidden="true">(c)</span><span class="label">Credits</span></a>

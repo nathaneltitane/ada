@@ -115,7 +115,7 @@ No guesswork: we measured everything.
 
 ADA was built and tested on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it between the card and the processor, and ADA still gets real work done.
 Through [Vulkan](https://www.vulkan.org), [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics: [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, not a must.
-Every change is tested on Python 3.10 to 3.14 and against a real model before release.
+Every change is tested on Python 3.10 → 3.14 and against a real model before release.
 
 Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper finds the fastest thread count, and with `-o context` the fastest context window, for your own computer.
 
@@ -141,11 +141,11 @@ The processor also feeds the card.
 
 Ollama leaves room on the card for the context.
 
-| Layers on the card         | Free card memory | Reading        | Whole answer | Result                                       |
-| -------------------------- | ---------------- | -------------- | ------------ | -------------------------------------------- |
-| Ollama's choice · 34 of 49 | 1,105 MB         | 18 to 20 tok/s | 23 s         | Room left for the context · **ADA keeps it** |
-| Forced 20                  | 86 MB            | 8.3 tok/s      | 33 s         | Card full · reading speed halved             |
-| Forced 15                  | 156 MB           | 9.6 tok/s      | 28 s         | Card full · reading speed halved             |
+| Layers on the card         | Free card memory | Reading       | Whole answer | Result                                       |
+| -------------------------- | ---------------- | ------------- | ------------ | -------------------------------------------- |
+| Ollama's choice · 34 of 49 | 1,105 MB         | 18 → 20 tok/s | 23 s         | Room left for the context · **ADA keeps it** |
+| Forced 20                  | 86 MB            | 8.3 tok/s     | 33 s         | Card full · reading speed halved             |
+| Forced 15                  | 156 MB           | 9.6 tok/s     | 28 s         | Card full · reading speed halved             |
 
 Real coding work, run twice, same results.
 
@@ -167,7 +167,7 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Start                 | preload off                 | 342.5 s                                    | 68.7 s to ready                                     | Part of the model moved to the graphics card · **ADA loads it in the background at login**                |
 | Login to first answer | `ada -c`                    | 122.4 s at 8 threads                       | 72.5 s at 4 threads                                 | One thread per core: the processor also feeds the graphics card, so 8 threads **compete for its 4 cores** |
 | Change folder         | `cd`                        | 55.1 s                                     | 0.4 s                                               | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused**  |
-| Short chat            | `test` · `What can you do?` | 6.0 to 79.8 s · stray tool calls           | 0.13 s or less · no tool calls                      | Short chats are answered **without calling the model**                                                    |
+| Short chat            | `test` · `What can you do?` | 6.0 → 79.8 s · stray tool calls            | 0.13 s or less · no tool calls                      | Short chats are answered **without calling the model**                                                    |
 | Consecutive chats     | 14 prompts                  | 84 tool calls                              | 4 tool calls                                        | Conversation comes first in the instructions · **project tools wait for real work**                       |
 | Find and fix a bug    | run the named test          | 876.1 s · right fix · named test never run | 91.0 s · one line fixed · named test run and passed | **ADA carries the named test into the work and steers the model to it**                                   |
 | Test suite            | every test                  | 193 tests                                  | 356 tests                                           | A test for **each fix and feature**                                                                       |
@@ -183,10 +183,10 @@ The model itself, with the current build.
 
 Preloaded at login to match your last session.
 
-| Last session | Preloaded            | Ready    | First answer | Shared                       |
-| ------------ | -------------------- | -------- | ------------ | ---------------------------- |
-| Chat         | `ada --chat`         | 6 to 8 s | 8 to 10 s    | One request only             |
-| Code         | `ada` in that folder | 70 s     | 73 s         | 3,309 of 3,332 tokens reused |
+| Last session | Preloaded            | Ready   | First answer | Shared                       |
+| ------------ | -------------------- | ------- | ------------ | ---------------------------- |
+| Chat         | `ada --chat`         | 6 → 8 s | 8 → 10 s     | One request only             |
+| Code         | `ada` in that folder | 70 s    | 73 s         | 3,309 of 3,332 tokens reused |
 
 The newest saved session decides, at 4 threads. A mismatch waits behind the wrong preload: up to 166 seconds.
 
