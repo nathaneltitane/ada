@@ -179,12 +179,12 @@ class InstallTests(unittest.TestCase):
 			home_make(directory_home, ollama=False)
 			result = installer_run(directory_home)
 			self.assertEqual(result.returncode, 1, result.stdout)
-			self.assertIn("run again with --ollama", result.stdout)
+			self.assertIn("run again with --server ollama", result.stdout)
 			self.assertFalse(os.path.exists(os.path.join(directory_home, ".local/bin/ada")))
 
 			# preview of a pending install passes
 
-			result = installer_run(directory_home, "--dry-run", "--ollama", "--model")
+			result = installer_run(directory_home, "--dry-run", "--server", "ollama", "--model")
 			self.assertEqual(result.returncode, 0, result.stdout)
 			self.assertIn("Would install Ollama", result.stdout)
 			self.assertIn("Would download when missing", result.stdout)
@@ -199,8 +199,14 @@ class InstallTests(unittest.TestCase):
 			home_make(directory_home)
 			result = installer_run(directory_home, "--help")
 			self.assertEqual(result.returncode, 0, result.stdout)
-			self.assertIn(f"[ {name_model} ]", result.stdout)
-			self.assertIn("--ollama", result.stdout)
+			self.assertIn(f"[ Default - {name_model} ]", result.stdout)
+			self.assertIn("--server", result.stdout)
+			self.assertIn("[ Default - ollama ]", result.stdout)
+
+		# bootstrap help names the same default
+
+		text_bootstrap = file_read(os.path.join(ROOT, "ada-install"))
+		self.assertIn(f'name_model_default="{name_model}"', text_bootstrap)
 
 if __name__ == "__main__":
 	unittest.main()

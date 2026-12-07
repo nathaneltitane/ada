@@ -256,7 +256,7 @@ More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`,
 ```text
 curl -s -L get.ada-cli.run > ada-install && bash ada-install    # first install
 ada-install                                                      # upgrade to the latest release
-ada-install --ollama --model                                     # also install Ollama and download the default model
+ada-install --server --model                                     # also install the server and download the model
 ada-install --dry-run                                            # show every step first
 ada-install --uninstall                                          # program and installer to the Trash, settings and sessions kept
 ada-install --uninstall --purge                                  # settings, sessions, logs and backups to the Trash too
@@ -278,10 +278,12 @@ A missing `gio` is installed first.
 
 The installer runs as your user. It asks for root only to install missing requirements
 (Git, curl, Python, Bubblewrap) through the system package manager, then asks you to run it again
-as your user. `--ollama` runs the official Ollama installer from https://ollama.com/install.sh,
-which asks for root itself. `--model` downloads the default model from the configuration
-(`qwen3-coder:30b`) when Ollama does not have it yet. Without Ollama the installer stops and names
-`--ollama`; without the model it warns and names `--model`.
+as your user. `--server [name]` installs the model server, `ollama` by default and the only one for
+now: it runs the official Ollama installer from https://ollama.com/install.sh, which asks for root
+itself. `--model [name]` downloads a model when Ollama does not have it yet, by default the one from
+the configuration (`qwen3-coder:30b`); another name is downloaded and the installer names the
+`"model"` setting to change in `configuration.json`. Without Ollama the installer stops and names
+`--server ollama`; without the model it warns and names `--model`.
 
 It backs up an existing install to
 `~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada`,

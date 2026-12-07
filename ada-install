@@ -70,6 +70,10 @@ version="2026-12-07"
 
 # set before the help text
 
+name_server_default="ollama"
+name_model_default="qwen3-coder:30b"
+pattern_option='^-'
+
 list_arguments_install=()
 
 while (( $# ))
@@ -88,13 +92,26 @@ do
 			state_uninstall="true"
 		;;
 
-		-o|--ollama|-m|--model|-p|--purge)
+		-s|--server|-m|--model)
+			list_arguments_install+=("${1}")
+
+			# optional name passed on
+
+			if [ -n "${2}" ] && [[ ! "${2}" =~ ${pattern_option} ]]
+			then
+				list_arguments_install+=("${2}")
+
+				shift
+			fi
+		;;
+
+		-p|--purge)
 			list_arguments_install+=("${1}")
 		;;
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -d | -o | -m | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -104,9 +121,13 @@ do
 			echo
 			echo -e "-d, --dry-run    Show the installation steps as a [d]ry run."
 			echo
-			echo -e "-o, --ollama     Install [o]llama with its official installer when missing."
+			echo -e "-s, --server     Install the model [s]erver with its official installer when missing."
 			echo
-			echo -e "-m, --model      Download the default [m]odel when missing."
+			echo -e "                 [ Server ]    [ Default - ${name_server_default} ]"
+			echo
+			echo -e "-m, --model      Download the [m]odel when missing."
+			echo
+			echo -e "                 [ Model ]     [ Default - ${name_model_default} ]"
 			echo
 			echo -e "-u, --uninstall  Run [u]ninstallation of ADA, keeping your settings and sessions."
 			echo
@@ -130,7 +151,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -d | -o | -m | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."

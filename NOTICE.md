@@ -8,6 +8,8 @@
   - New ada-install: downloads the latest release and runs its installer, passing every option on, for a one-line install with curl
   - The one-line install from get.ada-cli.run is the default in the README and on the site, and upgrades and uninstalls run through it too
   - Release and clone installs moved to the install details in the usage guide
+  - --ollama is now --server, which takes the server's name and installs Ollama when none is given
+  - --model takes a model name too, and without one downloads the default, qwen3-coder:30b
   - ada-install moves itself to ~/.local/bin after installing and keeps itself up to date, so upgrading is just ada-install from any folder; uninstalling trashes it too
 
   </details>

@@ -150,7 +150,7 @@ Needs Git, Python 3.10 or newer, [Bubblewrap](https://github.com/containers/bubb
 Install the latest release in one line, with Ollama and the default model if you don't have them:
 
 ```
-curl -s -L get.ada-cli.run > ada-install && bash ada-install --ollama --model
+curl -s -L get.ada-cli.run > ada-install && bash ada-install --server --model
 ```
 
 Run `ada-install` again to upgrade; your settings stay. More in the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details).

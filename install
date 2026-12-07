@@ -76,6 +76,13 @@ frobulator.locate
 file_source_settings="${directory_script}/source/ada_agent/configuration.py"
 pattern_model='^[[:space:]]*"model":[[:space:]]*"([^"]+)"'
 option_install="install"
+name_server_ollama="ollama"
+name_server_default="${name_server_ollama}"
+pattern_option='^-'
+
+list_servers=(
+	"${name_server_ollama}"
+)
 option_uninstall="uninstall"
 state_true="true"
 
@@ -90,6 +97,8 @@ do
 	if [[ "${line_settings}" =~ ${pattern_model} ]]
 	then
 		name_model="${BASH_REMATCH[1]}"
+
+		name_model_default="${name_model}"
 
 		break
 	fi
@@ -106,12 +115,32 @@ do
 			state_preview="${state_true}"
 		;;
 
-		-o|--ollama)
-			state_ollama="${state_true}"
+		-s|--server)
+			state_server="${state_true}"
+
+			name_server="${name_server_default}"
+
+			# optional server name
+
+			if [ -n "${2}" ] && [[ ! "${2}" =~ ${pattern_option} ]]
+			then
+				name_server="${2}"
+
+				shift
+			fi
 		;;
 
 		-m|--model)
 			state_model="${state_true}"
+
+			# optional model name
+
+			if [ -n "${2}" ] && [[ ! "${2}" =~ ${pattern_option} ]]
+			then
+				name_model="${2}"
+
+				shift
+			fi
 		;;
 
 		-u|--uninstall)
@@ -124,7 +153,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -d | -o | -m | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -132,11 +161,13 @@ do
 			echo
 			echo -e "-d, --dry-run    Show the installation steps as a [d]ry run."
 			echo
-			echo -e "-o, --ollama     Install [o]llama with its official installer when missing."
+			echo -e "-s, --server     Install the model [s]erver with its official installer when missing."
 			echo
-			echo -e "-m, --model      Download the default [m]odel when missing."
+			echo -e "                 [ Server ]    [ Default - ${name_server_default} ]"
 			echo
-			echo -e "                 [ ${name_model} ]"
+			echo -e "-m, --model      Download the [m]odel when missing."
+			echo
+			echo -e "                 [ Model ]     [ Default - ${name_model_default} ]"
 			echo
 			echo -e "-u, --uninstall  Run [u]ninstallation of ADA, keeping your settings and sessions."
 			echo
@@ -160,7 +191,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -d | -o | -m | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -176,12 +207,26 @@ do
 
 done
 
+# known servers only
+
+if [ "${state_server}" = "${state_true}" ] && [[ " ${list_servers[*]} " != *" ${name_server} "* ]]
+then
+	echo
+	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
+	echo
+	echo -e "Unknown server: '${name_server}' - known: ${list_servers[*]}"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
 # purge only goes with uninstall
 
 if [ "${state_purge}" = "${state_true}" ] && [ "${option}" != "${option_uninstall}" ]
 then
 	echo
-	echo -e "Usage: ./${script} -d | -o | -m | -u | -p | -h"
+	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
 	echo
 	echo -e "Option '--purge' needs '--uninstall':"
 	echo -e "Type './${script} -h' for help and usage information."
@@ -462,12 +507,12 @@ ollama_check () {
 
 	# preview of a pending install
 
-	if [ "${state_preview}" = "${state_true}" ] && [ "${state_ollama}" = "${state_true}" ]
+	if [ "${state_preview}" = "${state_true}" ] && [ "${name_server}" = "${name_server_ollama}" ]
 	then
 		return 0
 	fi
 
-	frobulator.err "Ollama not found - run again with --ollama" "[ ${url_ollama} ]"
+	frobulator.err "Ollama not found - run again with --server ${name_server_ollama}" "[ ${url_ollama} ]"
 
 	return 1
 
@@ -557,6 +602,8 @@ model_check () {
 	then
 		frobulator.inf "Model present" "[ ${name_model} ]"
 
+		model_hint
+
 		return 0
 	fi
 
@@ -574,6 +621,19 @@ model_check () {
 	frobulator.fail "Unable to download the model" "[ ${name_model} ]" || return
 
 	frobulator.scs "Model installed" "[ ${name_model} ]"
+
+	model_hint
+
+}
+
+model_hint () {
+
+	# use to name the setting for another model
+
+	if [ "${name_model}" != "${name_model_default}" ]
+	then
+		frobulator.wrn "Set the model in ${directory_configuration}/configuration.json to use it" "[ \"model\": \"${name_model}\" ]"
+	fi
 
 }
 
@@ -1001,7 +1061,7 @@ python_check
 
 frobulator.complete halt
 
-if [ "${state_ollama}" = "${state_true}" ]
+if [ "${name_server}" = "${name_server_ollama}" ]
 then
 	ollama_install
 

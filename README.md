@@ -26,7 +26,7 @@ It plans, searches, edits, runs and checks your project in a sandbox, and asks b
 Needs Git, Python 3.10 or newer, [Bubblewrap](https://github.com/containers/bubblewrap) and [Ollama](https://ollama.com); the installer adds what's missing. Install the latest release, with Ollama and the model if you don't have them:
 
 ```
-curl -s -L get.ada-cli.run > ada-install && bash ada-install --ollama --model
+curl -s -L get.ada-cli.run > ada-install && bash ada-install --server --model
 ```
 
 **Code ↴**
