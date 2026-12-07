@@ -1,6 +1,14 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-07</summary>
+
+  - The installer adds missing requirements in the same order the guides list them: Git, curl, Python, then Bubblewrap
+  - The README lists Ollama among the requirements, the same as the site and the usage guide
+
+  </details>
+
+  <details>
   <summary>2026-12-06</summary>
 
   - After each request ADA says how it ended, such as Done, Stopped, Interrupted or Failed, and the summary line shows the exit code in brackets, like Done [0]
