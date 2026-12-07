@@ -254,16 +254,22 @@ More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`,
 ## Install details
 
 ```text
-bash ada-install                    # download the latest release and run its installer
-bash install                        # install or upgrade
-bash install --ollama --model       # also install Ollama and download the default model
-bash install --dry-run              # show every step first
-bash install --uninstall            # program to the Trash, settings and sessions kept
-bash install --uninstall --purge    # settings, sessions, logs and backups to the Trash too
+curl -s -L get.ada-cli.run > ada-install    # fetch the installer once
+bash ada-install                            # install or upgrade to the latest release
+bash ada-install --ollama --model           # also install Ollama and download the default model
+bash ada-install --dry-run                  # show every step first
+bash ada-install --uninstall                # program to the Trash, settings and sessions kept
+bash ada-install --uninstall --purge        # settings, sessions, logs and backups to the Trash too
 ```
 
-`ada-install` is the one-line route: `curl -s -L get.ada-cli.run > ada-install && bash ada-install` downloads the latest release into a
-temporary folder, runs its `install` with the same options, then removes the temporary folder.
+`ada-install` downloads the latest release into a temporary folder, runs its `install` with the same
+options, then removes the temporary folder. From a [release](https://github.com/nathaneltitane/ada/releases)
+folder or a clone, run `bash install` with the same options instead:
+
+```text
+tar -xzf ada-*.tar.gz && bash ada-*/install                                        # release
+git clone https://github.com/nathaneltitane/ada.git && bash ada/install            # clone
+```
 
 Uninstalling never deletes: everything goes through `gio trash` and can be restored from the Trash.
 A missing `gio` is installed first.

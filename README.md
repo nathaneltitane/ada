@@ -29,13 +29,6 @@ Needs Git, Python 3.10 or newer, [Bubblewrap](https://github.com/containers/bubb
 curl -s -L get.ada-cli.run > ada-install && bash ada-install --ollama --model
 ```
 
-Or clone the repository and run the installer:
-
-```
-git clone https://github.com/nathaneltitane/ada.git
-bash ada/install --ollama --model
-```
-
 **Code ↴**
 
 Start it in your project:
@@ -65,7 +58,7 @@ ada -p "Where does this project read its settings?"
 Run the installer again, settings stay:
 
 ```
-bash ada/install
+bash ada-install
 ```
 
 **Uninstall ↴**
@@ -73,7 +66,7 @@ bash ada/install
 Removes ADA and keeps your settings; `--purge` trashes those too:
 
 ```
-bash ada/install --uninstall
+bash ada-install --uninstall
 ```
 
 **Learn ↴**

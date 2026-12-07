@@ -147,34 +147,13 @@ The newest saved session decides, at 4 threads. A mismatch waits behind the wron
 
 Needs Git, Python 3.10 or newer, [Bubblewrap](https://github.com/containers/bubblewrap) and [Ollama](https://ollama.com) on a Linux based system. The installer adds what's missing.
 
-Install the latest release in one line:
+Install the latest release in one line, with Ollama and the default model if you don't have them:
 
 ```
-curl -s -L get.ada-cli.run > ada-install && bash ada-install
+curl -s -L get.ada-cli.run > ada-install && bash ada-install --ollama --model
 ```
 
-Or [download a release](https://github.com/nathaneltitane/ada/releases), unpack it and run the installer from its folder:
-
-```
-tar -xzf ada-*.tar.gz
-cd ada-*/
-bash install
-```
-
-Or clone it:
-
-```
-git clone https://github.com/nathaneltitane/ada.git
-bash ada/install
-```
-
-Add `--ollama` and `--model` to set up Ollama and the default model:
-
-```
-bash install --ollama --model
-```
-
-Upgrades keep your settings. More in the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details).
+Run `bash ada-install` again to upgrade; your settings stay. More in the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details).
 
 ## Use
 

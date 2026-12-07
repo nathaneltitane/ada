@@ -3401,26 +3401,11 @@
 
 				<p class="lead">Needs Git, Python 3.10 or newer, <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a> and <a class="section-link" href="https://ollama.com">Ollama</a> on a Linux based system. The installer adds what&#x27;s missing.</p>
 
-				<p class="section-paragraph">Install the latest release in one line:</p>
+				<p class="section-paragraph">Install the latest release in one line, with Ollama and the default model if you don&#x27;t have them:</p>
 
-				<pre class="terminal"><code class="terminal-code">curl -s -L get.ada-cli.run &gt; ada-install &amp;&amp; bash ada-install</code></pre>
+				<pre class="terminal"><code class="terminal-code">curl -s -L get.ada-cli.run &gt; ada-install &amp;&amp; bash ada-install --ollama --model</code></pre>
 
-				<p class="section-paragraph">Or <a class="section-link" href="https://github.com/nathaneltitane/ada/releases">download a release</a>, unpack it and run the installer from its folder:</p>
-
-				<pre class="terminal"><code class="terminal-code">tar -xzf ada-*.tar.gz
-cd ada-*/
-bash install</code></pre>
-
-				<p class="section-paragraph">Or clone it:</p>
-
-				<pre class="terminal"><code class="terminal-code">git clone https://github.com/nathaneltitane/ada.git
-bash ada/install</code></pre>
-
-				<p class="section-paragraph">Add <code class="section-code">--ollama</code> and <code class="section-code">--model</code> to set up Ollama and the default model:</p>
-
-				<pre class="terminal"><code class="terminal-code">bash install --ollama --model</code></pre>
-
-				<p class="section-paragraph">Upgrades keep your settings. More in the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details">install details</a>.</p>
+				<p class="section-paragraph">Run <code class="section-code">bash ada-install</code> again to upgrade; your settings stay. More in the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details">install details</a>.</p>
 			</section>
 
 			<section class="section reveal" id="use">
@@ -3996,7 +3981,8 @@ bash ada/install</code></pre>
 						<li class="notice-item">The installer adds missing requirements in the same order the guides list them: Git, curl, Python, then Bubblewrap</li>
 						<li class="notice-item">The README lists Ollama among the requirements, the same as the site and the usage guide</li>
 						<li class="notice-item">New ada-install: downloads the latest release and runs its installer, passing every option on, for a one-line install with curl</li>
-						<li class="notice-item">Install in one line from get.ada-cli.run, shown first in the README, on the site and in the usage guide</li>
+						<li class="notice-item">The one-line install from get.ada-cli.run is the default in the README and on the site, and upgrades and uninstalls run through it too</li>
+						<li class="notice-item">Release and clone installs moved to the install details in the usage guide</li>
 					</ul>
 				</details>
 
