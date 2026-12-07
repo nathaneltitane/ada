@@ -23,7 +23,7 @@ It plans, searches, edits, runs and checks your project in a sandbox, and asks b
 
 **Install ↴**
 
-Needs Python 3.10 or newer, Git and [Bubblewrap](https://github.com/containers/bubblewrap); the installer adds what's missing. Clone the repository:
+Needs Git, Python 3.10 or newer, [Bubblewrap](https://github.com/containers/bubblewrap) and [Ollama](https://ollama.com); the installer adds what's missing. Clone the repository:
 
 ```
 git clone https://github.com/nathaneltitane/ada.git

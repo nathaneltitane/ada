@@ -66,7 +66,7 @@
   <details>
   <summary>2026-12-02</summary>
 
-  - The installer adds missing requirements (Bubblewrap, curl, Git and Python) through the system package manager, then asks you to run it again as your user
+  - The installer adds missing requirements (Git, curl, Python and Bubblewrap) through the system package manager, then asks you to run it again as your user
   - Add --ollama to install Ollama with its official installer when it is missing
   - Add --model to download the default model when Ollama does not have it yet
   - Without Ollama the installer stops and names --ollama, and without the model it warns and names --model

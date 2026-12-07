@@ -265,7 +265,7 @@ Uninstalling never deletes: everything goes through `gio trash` and can be resto
 A missing `gio` is installed first.
 
 The installer runs as your user. It asks for root only to install missing requirements
-(Bubblewrap, curl, Git, Python) through the system package manager, then asks you to run it again
+(Git, curl, Python, Bubblewrap) through the system package manager, then asks you to run it again
 as your user. `--ollama` runs the official Ollama installer from https://ollama.com/install.sh,
 which asks for root itself. `--model` downloads the default model from the configuration
 (`qwen3-coder:30b`) when Ollama does not have it yet. Without Ollama the installer stops and names
@@ -278,4 +278,4 @@ and never overwrites existing configuration (a changed default is saved beside y
 The previous library directory is moved into that backup, so removed modules never linger. Your Bash `ada` function
 and your models are not touched, and uninstalling leaves Ollama in place.
 
-Requirements: Python 3.10+ (Debian 12 ships 3.11), Git, curl, Bubblewrap and Ollama.
+Requirements: Git, curl, Python 3.10+ (Debian 12 ships 3.11), Bubblewrap and Ollama.

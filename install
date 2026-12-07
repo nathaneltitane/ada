@@ -233,10 +233,10 @@ list_configuration=(
 )
 
 list_requirements=(
-	"${name_bubblewrap}"
-	"${name_curl}"
 	"${name_git}"
+	"${name_curl}"
 	"${name_python}"
+	"${name_bubblewrap}"
 )
 
 list_requirements_uninstall=(
