@@ -254,16 +254,18 @@ More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`,
 ## Install details
 
 ```text
-curl -s -L get.ada-cli.run > ada-install    # fetch the installer once
-bash ada-install                            # install or upgrade to the latest release
-bash ada-install --ollama --model           # also install Ollama and download the default model
-bash ada-install --dry-run                  # show every step first
-bash ada-install --uninstall                # program to the Trash, settings and sessions kept
-bash ada-install --uninstall --purge        # settings, sessions, logs and backups to the Trash too
+curl -s -L get.ada-cli.run > ada-install && bash ada-install    # first install
+ada-install                                                      # upgrade to the latest release
+ada-install --ollama --model                                     # also install Ollama and download the default model
+ada-install --dry-run                                            # show every step first
+ada-install --uninstall                                          # program and installer to the Trash, settings and sessions kept
+ada-install --uninstall --purge                                  # settings, sessions, logs and backups to the Trash too
 ```
 
 `ada-install` downloads the latest release into a temporary folder, runs its `install` with the same
-options, then removes the temporary folder. From a [release](https://github.com/nathaneltitane/ada/releases)
+options, then removes the temporary folder. After a successful install it moves itself to
+`~/.local/bin/ada-install` (copied instead when run from a clone), replaced by a newer copy from
+get.ada-cli.run when one exists, so `ada-install` works from any folder. From a [release](https://github.com/nathaneltitane/ada/releases)
 folder or a clone, run `bash install` with the same options instead:
 
 ```text

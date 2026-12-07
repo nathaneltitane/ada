@@ -58,7 +58,7 @@ ada -p "Where does this project read its settings?"
 Run the installer again, settings stay:
 
 ```
-bash ada-install
+ada-install
 ```
 
 **Uninstall ↴**
@@ -66,7 +66,7 @@ bash ada-install
 Removes ADA and keeps your settings; `--purge` trashes those too:
 
 ```
-bash ada-install --uninstall
+ada-install --uninstall
 ```
 
 **Learn ↴**

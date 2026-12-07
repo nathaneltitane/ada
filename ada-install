@@ -76,7 +76,19 @@ while (( $# ))
 do
 	case "${1}"
 	in
-		-d|--dry-run|-o|--ollama|-m|--model|-u|--uninstall|-p|--purge)
+		-d|--dry-run)
+			list_arguments_install+=("${1}")
+
+			state_preview="true"
+		;;
+
+		-u|--uninstall)
+			list_arguments_install+=("${1}")
+
+			state_uninstall="true"
+		;;
+
+		-o|--ollama|-m|--model|-p|--purge)
 			list_arguments_install+=("${1}")
 		;;
 
@@ -88,6 +100,7 @@ do
 			echo
 			echo -e "Note:            Download the latest ADA release and run its installer."
 			echo -e "                 Every option is passed on to that installer."
+			echo -e "                 Places itself in ~/.local/bin, so 'ada-install' upgrades later."
 			echo
 			echo -e "-d, --dry-run    Show the installation steps as a [d]ry run."
 			echo
@@ -135,6 +148,8 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+frobulator.locate
+
 name_installer="install"
 name_archive_extension=".tar.gz"
 command_curl="curl"
@@ -143,6 +158,16 @@ url_release_latest="https://api.github.com/repos/nathaneltitane/ada/releases/lat
 pattern_archive='"browser_download_url":[[:space:]]*"([^"]+'"${name_archive_extension//./\\.}"')"'
 pattern_tag='"tag_name":[[:space:]]*"([^"]+)"'
 seconds_request="20"
+state_true="true"
+name_self="ada-install"
+name_trash="gio"
+command_trash="trash"
+url_self="get.ada-cli.run"
+name_repository=".git"
+pattern_version='^version="([^"]+)"$'
+directory_home="${ADA_INSTALL_HOME:-${HOME}}"
+directory_binary="${directory_home}/.local/bin"
+file_placed="${directory_binary}/${name_self}"
 
 # functions ────────────────────────────────────────────────────────────────────
 
@@ -212,6 +237,98 @@ release_unpack () {
 
 }
 
+self_place () {
+
+	# use to keep the newest installer in the user's bin folder
+
+	local directory_source="${directory_script}"
+	local name_source="${script}"
+	local file_online
+	local line_online
+	local version_online
+
+	if [ "${state_preview}" = "${state_true}" ]
+	then
+		frobulator.inf "Would place the installer" "[ ${file_placed} ]"
+
+		return 0
+	fi
+
+	# newer online copy wins
+
+	file_online="${directory_temporary}/${name_self}"
+
+	"${command_curl}" --silent --location --fail --max-time "${seconds_request}" --output "${file_online}" "${url_self}" 2> "${sink}"
+
+	while IFS= read -r line_online
+	do
+		if [[ "${line_online}" =~ ${pattern_version} ]]
+		then
+			version_online="${BASH_REMATCH[1]}"
+
+			break
+		fi
+	done < "${file_online}"
+
+	if [[ "${version_online}" > "${version}" ]]
+	then
+		directory_source="${directory_temporary}"
+
+		name_source="${name_self}"
+	fi
+
+	if [ "${directory_source}/${name_source}" -ef "${file_placed}" ]
+	then
+		return 0
+	fi
+
+	# copy from a repository, move a download
+
+	if [ -d "${directory_source}/${name_repository}" ] ||
+	   [ "${directory_source}" = "${directory_temporary}" ]
+	then
+		frobulator.copy "${directory_source}" "${directory_binary}" "${name_source}"
+	else
+		frobulator.move "${directory_source}" "${directory_binary}" "${name_source}"
+	fi
+
+	frobulator.fail "Unable to place the installer" "[ ${file_placed} ]" || return
+
+	if [ "${name_source}" != "${name_self}" ]
+	then
+		mv -f "${directory_binary}/${name_source}" "${file_placed}"
+	fi
+
+	chmod +x "${file_placed}"
+
+	frobulator.scs "Installer placed" "[ ${file_placed} ]"
+
+}
+
+self_remove () {
+
+	# use to trash the placed installer
+
+	if [ ! -f "${file_placed}" ]
+	then
+		return 0
+	fi
+
+	if [ "${state_preview}" = "${state_true}" ]
+	then
+		frobulator.inf "Would trash the installer" "[ ${file_placed} ]"
+
+		return 0
+	fi
+
+	"${name_trash}" "${command_trash}" -- "${file_placed}" 2> "${sink}"
+
+	frobulator.fail "Unable to trash the installer" "[ ${file_placed} ]" || return
+
+	frobulator.scs "Installer trashed" "[ ${file_placed} ]"
+
+}
+
 # installation ─────────────────────────────────────────────────────────────────
 
 release_find
@@ -223,6 +340,15 @@ release_unpack
 frobulator.complete halt
 
 bash "${directory_release}/${name_installer}" "${list_arguments_install[@]}"
+
+frobulator.complete halt
+
+if [ "${state_uninstall}" = "${state_true}" ]
+then
+	self_remove
+else
+	self_place
+fi
 
 frobulator.complete halt
 

@@ -153,7 +153,7 @@ Install the latest release in one line, with Ollama and the default model if you
 curl -s -L get.ada-cli.run > ada-install && bash ada-install --ollama --model
 ```
 
-Run `bash ada-install` again to upgrade; your settings stay. More in the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details).
+Run `ada-install` again to upgrade; your settings stay. More in the [install details](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md#install-details).
 
 ## Use
 
