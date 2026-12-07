@@ -6,6 +6,7 @@
   - The installer adds missing requirements in the same order the guides list them: Git, curl, Python, then Bubblewrap
   - The README lists Ollama among the requirements, the same as the site and the usage guide
   - New ada-install: downloads the latest release and runs its installer, passing every option on, for a one-line install with curl
+  - Install in one line from get.ada-cli.run, shown first in the README, on the site and in the usage guide
 
   </details>
 
