@@ -1,0 +1,229 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# keep arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# use the sudo user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# fetch the latest release
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script "ADA installer from the latest release"
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-07"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+# set before the help text
+
+list_arguments_install=()
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-d|--dry-run|-o|--ollama|-m|--model|-u|--uninstall|-p|--purge)
+			list_arguments_install+=("${1}")
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -d | -o | -m | -u | -p | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:            Download the latest ADA release and run its installer."
+			echo -e "                 Every option is passed on to that installer."
+			echo
+			echo -e "-d, --dry-run    Show the installation steps as a [d]ry run."
+			echo
+			echo -e "-o, --ollama     Install [o]llama with its official installer when missing."
+			echo
+			echo -e "-m, --model      Download the default [m]odel when missing."
+			echo
+			echo -e "-u, --uninstall  Run [u]ninstallation of ADA, keeping your settings and sessions."
+			echo
+			echo -e "-p, --purge      With --uninstall, also [p]urge settings, sessions,"
+			echo -e "                 logs and backups."
+			echo
+			echo -e "-h, --help       Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'     [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -d | -o | -m | -u | -p | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+name_installer="install"
+name_archive_extension=".tar.gz"
+command_curl="curl"
+command_tar="tar"
+url_release_latest="https://api.github.com/repos/nathaneltitane/ada/releases/latest"
+pattern_archive='"browser_download_url":[[:space:]]*"([^"]+'"${name_archive_extension//./\\.}"')"'
+pattern_tag='"tag_name":[[:space:]]*"([^"]+)"'
+seconds_request="20"
+
+# functions ────────────────────────────────────────────────────────────────────
+
+release_find () {
+
+	# use to find the latest release archive
+
+	local text_release
+
+	text_release="$("${command_curl}" --silent --location --fail --max-time "${seconds_request}" "${url_release_latest}" 2> "${sink}")"
+
+	if [[ ! "${text_release}" =~ ${pattern_archive} ]]
+	then
+		frobulator.err "Unable to find the latest release" "[ ${url_release_latest} ]"
+
+		return 1
+	fi
+
+	url_archive="${BASH_REMATCH[1]}"
+
+	if [[ "${text_release}" =~ ${pattern_tag} ]]
+	then
+		tag_release="${BASH_REMATCH[1]}"
+	fi
+
+	frobulator.inf "Latest release" "[ ${tag_release} ]"
+
+}
+
+release_unpack () {
+
+	# use to download and unpack the release
+
+	local file_archive
+	local directory_item
+
+	frobulator.temporary directory_temporary
+
+	frobulator.trap "${directory_temporary}"
+
+	file_archive="${directory_temporary}/${url_archive##*/}"
+
+	frobulator.download "${url_archive}" "${directory_temporary}"
+
+	frobulator.fail "Unable to download the release" "[ ${url_archive} ]" || return
+
+	"${command_tar}" --extract --gzip --file "${file_archive}" --directory "${directory_temporary}" 2> "${sink}"
+
+	frobulator.fail "Unable to unpack the release" "[ ${file_archive} ]" || return
+
+	# release folder holds the installer
+
+	for directory_item in "${directory_temporary}"/*/
+	do
+		if [ -f "${directory_item}${name_installer}" ]
+		then
+			directory_release="${directory_item%/}"
+		fi
+	done
+
+	if [ -z "${directory_release}" ]
+	then
+		frobulator.err "Release has no installer" "[ ${file_archive} ]"
+
+		return 1
+	fi
+
+}
+
+# installation ─────────────────────────────────────────────────────────────────
+
+release_find
+
+frobulator.complete halt
+
+release_unpack
+
+frobulator.complete halt
+
+bash "${directory_release}/${name_installer}" "${list_arguments_install[@]}"
+
+frobulator.complete halt
+
+frobulator.result "${script}"
