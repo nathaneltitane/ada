@@ -479,6 +479,41 @@ class AgentLoopTests(unittest.TestCase):
 		stream.flush()
 		self.assertEqual("".join(streamed), "Reading it.\n")
 
+	def test_narration_beside_call_leaves_screen_and_record(self):
+
+		# use to check narration beside a call is never shown or kept, the answer after it is
+
+		with Environment({"notes.txt": "x\n"}) as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_call(("read", {"path": "notes.txt"}), text="I see the issue. Let's read it."), chunks_text("It holds x.")])
+			agent.turn_run("read notes.txt")
+			server_mock.close()
+			self.assertEqual("".join(interface.streamed), "It holds x.")
+			self.assertEqual([message["content"] for message in agent.messages if message["role"] == "assistant"], ["", "It holds x."])
+
+	def test_closing_offer_leaves_screen_and_record(self):
+
+		# use to check an offer of more help ending the answer is dropped, the answer stays
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("The folder holds notes. Is there anything", " specific you'd like to know?")])
+			result = agent.turn_run("what is here")
+			server_mock.close()
+			self.assertEqual("".join(interface.streamed).strip(), "The folder holds notes.")
+			self.assertEqual(agent.messages[-1]["content"], "The folder holds notes.")
+			self.assertEqual(result["text"], "The folder holds notes.")
+
+	def test_stream_filter_keeps_offer_inside_answer_and_lone_question(self):
+
+		# use to check an offer followed by more text, and a reply that is only a question, stay whole
+
+		for chunks in (("Done. Let me know", " if it fails.\n\nNote: x.",), ("How can I help?",), ("Sure, here: a, b.",)):
+			streamed = []
+			stream = StreamFilter(streamed.append)
+			for chunk in chunks:
+				stream(chunk)
+			self.assertEqual(stream.flush(), "")
+			self.assertEqual("".join(streamed), "".join(chunks))
+
 	def test_late_preload_keeps_newer_measurements(self):
 
 		# use to check a preload finishing after a request leaves its counts alone

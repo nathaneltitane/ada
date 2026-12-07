@@ -11,6 +11,8 @@
   - --ollama is now --server, which takes the server's name and installs Ollama when none is given
   - --model takes a model name too, and without one downloads the default, qwen3-coder:30b
   - ada-install moves itself to ~/.local/bin after installing and keeps itself up to date, so upgrading is just ada-install from any folder; uninstalling trashes it too
+  - Narration beside a tool call ("I see the issue. Let's…") no longer shows, and a closing offer of more help ("Is there anything else…", "Let me know if…") is dropped from the end of an answer; questions that ask for a decision stay
+  - A path outside the workspace tells the model to say so and point to /cd, instead of quietly trying another folder
 
   </details>
 

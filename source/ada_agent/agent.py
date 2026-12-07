@@ -136,6 +136,24 @@ PATTERN_TAG_TRAILING = re.compile(r"\s*<tool_call>\s*(?:</tool_call>\s*)?$")
 
 TAGS_CALL = ("<tool_call>", "<function=")
 
+# openings of a pass that narrate the next call, held until the pass ends and dropped beside calls
+
+PHRASES_NARRATION = ("let me", "let's", "lets", "i'll", "i will", "i see", "i can see", "i need to", "i'm going to", "i am going to",
+					 "now i", "now let", "now,", "first,", "next,", "okay", "ok,", "alright", "sure", "to do this")
+
+# openings of a sentence that offers more help, dropped at the end of an answer; questions that ask for a decision stay
+
+PHRASES_OFFER = ("is there anything", "let me know", "feel free", "if you'd like", "if you would like", "if you need", "if you want",
+				 "anything else", "how can i assist", "how can i help", "how may i", "happy to help", "hope this helps", "i hope this helps")
+
+# end of a sentence, or a line
+
+PATTERN_SENTENCE_END = re.compile(r"[.!?](?=\s)\s*|\n\s*")
+
+# characters before the words of a sentence, such as list marks and emphasis
+
+CHARACTERS_LEAD = " \t\n*_-#>"
+
 # standalone requests that have no workspace target
 
 PATTERN_CAPABILITIES = re.compile(r"what can you do[?! .]*", re.IGNORECASE)
@@ -217,14 +235,36 @@ SYSTEM_HELPER = ("You are a search helper for a coding agent. Find what the requ
 
 # helper output stays quiet
 
+def phrase_match(text: str, phrases: tuple[str, ...]) -> bool:
+
+	# use to tell a text that opens with one of the phrases
+
+	opening = text.lstrip(CHARACTERS_LEAD).lower().replace("\u2019", "'")
+	return any(opening.startswith(phrase) and not opening[len(phrase):len(phrase) + 1].isalnum() for phrase in phrases)
+
+def phrase_possible(text: str, phrases: tuple[str, ...]) -> bool:
+
+	# use to tell an opening still too short to rule a phrase out
+
+	opening = text.lstrip(CHARACTERS_LEAD).lower().replace("\u2019", "'")
+	return not opening or any(phrase.startswith(opening) for phrase in phrases)
+
+
 class StreamFilter:
 
-	# use to keep tool call tags written in the text off the screen
+	# use to keep call tags, narration beside calls and closing offers off the screen
 
 	def __init__(self, stream) -> None:
 		self.stream = stream
 		self.held = ""
 		self.is_closed = False
+		self.is_decided = False
+		self.is_narrating = False
+		self.pending = ""
+		self.offers = ""
+		self.is_sentence_shown = False
+		self.is_shown = False
+		self.dropped = ""
 
 	def __call__(self, chunk: str) -> None:
 		if self.is_closed or not chunk:
@@ -243,15 +283,90 @@ class StreamFilter:
 			if index_open >= 0 and any(tag.startswith(text[index_open:]) for tag in TAGS_CALL):
 				text, self.held = text[:index_open], text[index_open:]
 		if text:
+			self._feed(text)
+
+	def _show(self, text: str) -> None:
+
+		# use to print text and note that the answer has begun
+
+		if text:
 			self.stream(text)
+			self.is_shown = self.is_shown or bool(text.strip())
 
-	def flush(self) -> None:
+	def _feed(self, text: str) -> None:
 
-		# use to show held text that opened no tag
+		# use to pass text on, sentence by sentence
+
+		self.pending += text
+
+		# an opening that narrates waits for the end of the pass
+
+		if not self.is_decided:
+			if phrase_possible(self.pending, PHRASES_NARRATION) and "\n" not in self.pending.lstrip():
+				return
+			self.is_decided = True
+			self.is_narrating = phrase_match(self.pending, PHRASES_NARRATION)
+		if self.is_narrating:
+			return
+		self._sentences_pass(is_final=False)
+
+	def _sentences_pass(self, is_final: bool) -> None:
+
+		# use to show sentences, holding offers that may end the answer
+
+		while self.pending:
+			match_end = PATTERN_SENTENCE_END.search(self.pending)
+			if self.is_sentence_shown:
+				index_end = match_end.end() if match_end else len(self.pending)
+				self._show(self.pending[:index_end])
+				self.pending = self.pending[index_end:]
+				self.is_sentence_shown = not match_end
+				continue
+			if match_end:
+				sentence, self.pending = self.pending[:match_end.end()], self.pending[match_end.end():]
+				if not sentence.strip():
+					if self.offers:
+						self.offers += sentence
+					else:
+						self._show(sentence)
+				elif self.is_shown and phrase_match(sentence, PHRASES_OFFER):
+					self.offers += sentence
+				else:
+					self._show(self.offers + sentence)
+					self.offers = ""
+				continue
+
+			# an unfinished sentence shows once it cannot be an offer
+
+			if is_final or (phrase_possible(self.pending, PHRASES_OFFER) and self.is_shown) or (self.is_shown and phrase_match(self.pending, PHRASES_OFFER)):
+				return
+			self._show(self.offers + self.pending)
+			self.offers, self.pending, self.is_sentence_shown = "", "", True
+
+	def flush(self, is_narration_dropped: bool = False) -> str:
+
+		# use to end the pass: show held text, drop narration beside calls and a closing offer, return what was dropped
 
 		if self.held and not self.is_closed:
-			self.stream(self.held)
+			self.pending += self.held
 		self.held = ""
+		if not self.is_decided or self.is_narrating:
+			if is_narration_dropped and self.pending.strip():
+				self.dropped, self.pending = self.pending, ""
+				return self.dropped
+			self.is_decided, self.is_narrating = True, False
+		self._sentences_pass(is_final=True)
+
+		# what is left is an unfinished last sentence, an offer when it opens like one
+
+		if self.pending.strip() and not self.is_sentence_shown and self.is_shown and phrase_match(self.pending, PHRASES_OFFER):
+			self.offers += self.pending
+			self.pending = ""
+		self._show(self.pending)
+		self.pending = ""
+		if self.offers.strip():
+			self.dropped, self.offers = self.offers, ""
+		return self.dropped
 
 
 class HelperInterface:
@@ -641,7 +756,17 @@ class Agent:
 			self.passes_started += 1
 		stream = StreamFilter(self.interface.stream)
 		message, chunk_final = self.chat(self.configuration, messages_full, definitions, stream, getattr(self.interface, "thinking_stream", None))
-		stream.flush()
+
+		# narration beside calls and a closing offer leave the screen and the record
+
+		calls = message.get("tool_calls") or []
+		text_content = message.get("content") or ""
+		is_narration_dropped = bool(calls) and not question_asks(text_content) and any(call.get("function", {}).get("name") != "plan" for call in calls)
+		text_dropped = stream.flush(is_narration_dropped)
+		if text_dropped.strip():
+			text_kept = text_content.rstrip()
+			if text_kept.endswith(text_dropped.strip()):
+				message["content"] = text_kept[:len(text_kept) - len(text_dropped.strip())].rstrip()
 		turn.inference_add(chunk_final, bytes_count(messages_full, definitions))
 		count_measured = int(chunk_final.get("prompt_eval_count") or 0)
 
