@@ -701,10 +701,16 @@ class Terminal:
 		if level_verbosity >= 3:
 			module_output.detail_print(text_raw.splitlines(), sys.stderr, self.color, is_wrapped=False)
 		elif level_verbosity == 2:
-			text_first = text_raw.strip().replace("\n", " ⏎ ")
-			count_limit = self.configuration["preview_characters"]
-			text_more = DETAIL_PREVIEW_MORE.format(len(text_first) - count_limit) if len(text_first) > count_limit else ""
-			module_output.detail_print([f"{text_first[:count_limit]}{text_more}"], sys.stderr, self.color, module_output.COLOR_KIND_PREVIEW)
+
+			# the first lines of the result, then how many more
+
+			lines_result = text_raw.strip("\n").splitlines()
+			count_limit = self.configuration["preview_lines"]
+			lines_shown = lines_result[:count_limit]
+			if len(lines_result) > count_limit:
+				lines_shown.append(DETAIL_PREVIEW_MORE.format(len(lines_result) - count_limit))
+			if lines_shown:
+				module_output.detail_print(lines_shown, sys.stderr, self.color, module_output.COLOR_KIND_PREVIEW, is_wrapped=False)
 		if level_verbosity >= 1 and is_truncated:
 			self.message_show("information", MESSAGE_RESULT_SHORTENED.format(len(text_raw), self.configuration["tool_characters"]))
 

@@ -12,7 +12,7 @@ from typing import Callable
 from . import memory as module_memory
 from . import ollama as module_ollama
 from .context import ContextManager, head_count, messages_repair
-from .messages import (DETAIL_DECLINED, DETAIL_DESTRUCTIVE, DETAIL_RISK_DESTRUCTIVE, DETAIL_RISK_NETWORK, DETAIL_RISK_WRITE, ERROR_ARGUMENTS_JSON, ERROR_ARGUMENTS_OBJECT,
+from .messages import (PROMPT_RESULTS_HIDDEN, PROMPT_RESULTS_SHOWN, DETAIL_DECLINED, DETAIL_DESTRUCTIVE, DETAIL_RISK_DESTRUCTIVE, DETAIL_RISK_NETWORK, DETAIL_RISK_WRITE, ERROR_ARGUMENTS_JSON, ERROR_ARGUMENTS_OBJECT,
 	ERROR_CALL_FAILED, ERROR_CALL_REPEATED, ERROR_HELPER_NESTED, ERROR_PROMPT_REQUIRED, ERROR_QUESTION_REQUIRED, ERROR_QUESTION_UNATTENDED,
 	ERROR_VERIFY_REQUIRED, ERROR_VERIFY_UNCHANGED, MESSAGE_ALLOWED_ONCE, MESSAGE_ANSWER_EMPTY, MESSAGE_CAPABILITIES_PLAIN, MESSAGE_CAPABILITIES_TOOLS,
 	MESSAGE_CHECK_REMINDER, MESSAGE_CONTEXT_READ, MESSAGE_CONTEXT_TRIMMED, MESSAGE_HELPER_ANNOUNCE, MESSAGE_INSTRUCTIONS_CUT, MESSAGE_INSTRUCTIONS_NESTED,
@@ -108,6 +108,10 @@ TEMPLATE_WORKSPACE = "Workspace: {root}"
 # added when the workspace is the user's home folder, so "home directory" means the workspace
 
 TEMPLATE_WORKSPACE_HOME = " (the user's home folder, ~)"
+
+# verbosity from which tool results show on screen
+
+VERBOSITY_RESULTS = 2
 
 # tools whose path may hold nested instructions
 
@@ -437,6 +441,11 @@ class Agent:
 		self.workspace_line = TEMPLATE_WORKSPACE.format(root=tools.workspace.root) if tools and tools.workspace and tools.workspace.root else ""
 		if self.workspace_line and os.path.realpath(tools.workspace.root) == os.path.realpath(os.path.expanduser("~")):
 			self.workspace_line += TEMPLATE_WORKSPACE_HOME
+
+		# results on screen from verbosity 2, so the model repeats none of them
+
+		if self.workspace_line:
+			self.workspace_line += "\n" + (PROMPT_RESULTS_SHOWN if configuration.get("verbosity", 0) >= VERBOSITY_RESULTS else PROMPT_RESULTS_HIDDEN)
 		self.definitions = tools.definitions_available() if tools else []
 
 		# conversation without the system message

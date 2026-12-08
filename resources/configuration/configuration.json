@@ -143,14 +143,15 @@
 	// ── display ──────────────────────────────────────────────────────────────
 
 	// how much ADA shows while it works (--verbosity)
-	// range: 0 quiet, 1 actions, 2 actions with result previews, 3 full results
+	// range: 0 quiet, 1 actions, 2 actions with the first lines of each result, 3 full results
+	// from 2 on the model is told you see the results, so it does not repeat them
 
-	// "verbosity": 1,
+	// "verbosity": 2,
 
-	// characters of each tool result shown at verbosity 2 (--preview-characters)
+	// lines of each tool result shown at verbosity 2, then how many more (--preview-lines)
 	// range: 0 or more
 
-	// "preview_characters": 160,
+	// "preview_lines": 20,
 
 	// colored output (--color)
 	// range: auto colors a terminal only, always, never; the NO_COLOR variable also turns auto off

@@ -14,7 +14,9 @@
   - Narration beside a tool call ("I see the issue. Let's…") no longer shows, and a closing offer of more help ("Is there anything else…", "Let me know if…") is dropped from the end of an answer; questions that ask for a decision stay
   - A path outside the workspace tells the model to say so and point to /cd, instead of quietly trying another folder
   - Closing offers are caught when the answer streams word by word too, so "Hello! How can I assist you today?" shows as "Hello!"
-  - A simple request gets its result in one line, such as the names in a listing, instead of a description of them
+  - Tool results show on screen by default: verbosity 2 is the default and shows the first 20 lines of each result, then how many more
+  - --preview-characters is now --preview-lines (preview_lines in configuration.json), counting lines instead of characters
+  - When results are on screen the model is told so and adds only what they do not show, instead of repeating them; at verbosity 0 and 1 it gives the result itself
 
   </details>
 

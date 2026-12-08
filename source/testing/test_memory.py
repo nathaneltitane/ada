@@ -1,6 +1,7 @@
 import os, unittest
 from unittest import mock as module_mock
 from helpers import *  # noqa
+from ada_agent.messages import PROMPT_RESULTS_SHOWN
 from ada_agent import memory as module_memory
 from ada_agent.agent import Agent
 from ada_agent.tools import Tools
@@ -238,7 +239,7 @@ class MemoryToolTests(unittest.TestCase):
 			server_mock.close()
 			messages_sent = server_mock.requests[0]["messages"]
 			self.assertEqual(messages_sent[0]["content"], "SYSTEM")
-			self.assertEqual(messages_sent[1]["content"], f"Workspace: {environment.workspace.root}")
+			self.assertEqual(messages_sent[1]["content"], f"Workspace: {environment.workspace.root}\n{PROMPT_RESULTS_SHOWN}")
 			self.assertIn("Memory topics that may apply: bash", messages_sent[2]["content"])
 
 	def test_memory_off_hides_tool(self):

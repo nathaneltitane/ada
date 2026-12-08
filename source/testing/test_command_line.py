@@ -1,5 +1,6 @@
 import json, os, re, subprocess, sys, time, unittest
 from helpers import *  # noqa
+from ada_agent.messages import PROMPT_RESULTS_SHOWN
 from ada_agent import __version__, jsonc
 from ada_agent.messages import DETAIL_WORKSPACE_READY, TICKER_ELAPSED, SEPARATOR_VALUES, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED
 
@@ -158,7 +159,7 @@ class CommandLineTests(unittest.TestCase):
 		import io
 		from unittest.mock import patch
 		from ada_agent.command_line import Terminal
-		terminal = Terminal({"color": "never", "verbosity": 1, "preview_characters": 80, "tool_characters": 1000})
+		terminal = Terminal({"color": "never", "verbosity": 1, "preview_lines": 20, "tool_characters": 1000})
 		with patch("shutil.get_terminal_size", return_value=os.terminal_size((30, 24))), patch("sys.stderr", new_callable=io.StringIO) as output:
 			terminal.summary_show("Preload · 0.3 seconds · model setup 0.0 seconds · prompt evaluation 0.3 seconds")
 		lines = output.getvalue().splitlines()
@@ -211,7 +212,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(result_second.returncode, 0, result_second.stderr)
 			sent = server_mock.requests[2]["messages"]
 			self.assertEqual([message["role"] for message in sent], ["system", "user", "user", "assistant", "tool", "assistant", "user"])
-			self.assertEqual(sent[1]["content"], f"Workspace: {environment.directory_workspace}")
+			self.assertEqual(sent[1]["content"], f"Workspace: {environment.directory_workspace}\n{PROMPT_RESULTS_SHOWN}")
 			with open(os.path.join(environment.directory_data, "sessions", files[0])) as handle:
 				session_saved = json.load(handle)
 			self.assertEqual(session_saved["statistics"]["passes"], 3)
@@ -313,7 +314,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertIn(os.path.join(environment.directory_workspace, "same"), text_output)
 			self.assertEqual(len(server_mock.requests), 2)
 			self.assertEqual(server_mock.requests[-1]["options"]["num_ctx"], 4096)
-			self.assertTrue(server_mock.requests[-1]["messages"][-1]["content"].endswith("/other"))
+			self.assertTrue(server_mock.requests[-1]["messages"][-1]["content"].splitlines()[0].endswith("/other"))
 			index_final = text_output.rindex(environment.directory_workspace[-20:], 0, text_output.index("Ready."))
 			self.assertGreater(index_final, text_output.index(STATUS_PRELOAD_REQUESTED))
 			self.assertNotIn("[  i  ] Loading", text_output)
@@ -513,7 +514,7 @@ class CommandLineTests(unittest.TestCase):
 		from unittest import mock as module_mock
 		from ada_agent.command_line import Terminal
 		from ada_agent.messages import STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS
-		terminal = Terminal({"color": "never", "verbosity": 1, "preview_characters": 80, "tool_characters": 1000}, interactive=True)
+		terminal = Terminal({"color": "never", "verbosity": 1, "preview_lines": 20, "tool_characters": 1000}, interactive=True)
 		phases = []
 		terminal.on_phase = phases.append
 		output = io.StringIO()
@@ -548,7 +549,7 @@ class CommandLineTests(unittest.TestCase):
 		from unittest import mock as module_mock
 		from ada_agent.command_line import Terminal
 		from ada_agent.messages import INDENT
-		terminal = Terminal({"color": "never", "verbosity": 2, "preview_characters": 80, "tool_characters": 1000}, interactive=True)
+		terminal = Terminal({"color": "never", "verbosity": 2, "preview_lines": 20, "tool_characters": 1000}, interactive=True)
 		output = io.StringIO()
 		with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", return_value="1"):
 			terminal.tool_announce("shell[network] pwd")
@@ -747,7 +748,7 @@ class CommandLineTests(unittest.TestCase):
 
 			messages_preload = server_mock.requests[1]["messages"]
 			self.assertNotIn("Workspace: ", messages_preload[0]["content"])
-			self.assertEqual(messages_preload[1], {"role": "user", "content": f"Workspace: {directory_other}"})
+			self.assertEqual(messages_preload[1], {"role": "user", "content": f"Workspace: {directory_other}\n{PROMPT_RESULTS_SHOWN}"})
 
 	def test_preload_flag_follows_the_newest_session(self):
 

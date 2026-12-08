@@ -18,7 +18,7 @@ from .messages import (PROMPT_SYSTEM_BUILTIN, DETAIL_SOURCE_BUILTIN, DETAIL_SOUR
 	ERROR_SETTING_VERIFY, ERROR_SETTING_VERIFY_ARGV, ERROR_SETTING_VERIFY_FLAGS, ERROR_SETTING_VISION, ERROR_SETTING_WEB, HELP_SETTING_APPROVALS,
 	HELP_SETTING_COLOR, HELP_SETTING_CONTEXT, HELP_SETTING_DIAGNOSTICS_TIMEOUT, HELP_SETTING_HELPER_STEPS, HELP_SETTING_HOST, HELP_SETTING_KEEP_ALIVE,
 	HELP_SETTING_MEMORY, HELP_SETTING_MEMORY_INDEX_CHARACTERS, HELP_SETTING_MODE, HELP_SETTING_OUTPUT, HELP_SETTING_PRELOAD_SECONDS,
-	HELP_SETTING_PREVIEW_CHARACTERS, HELP_SETTING_PROJECT_FILE, HELP_SETTING_PROJECT_FILE_CHARACTERS, HELP_SETTING_PRUNE_AT, HELP_SETTING_PRUNE_TO,
+	HELP_SETTING_PREVIEW_LINES, HELP_SETTING_PROJECT_FILE, HELP_SETTING_PROJECT_FILE_CHARACTERS, HELP_SETTING_PRUNE_AT, HELP_SETTING_PRUNE_TO,
 	HELP_SETTING_REPOSITORY_MAP_CHARACTERS, HELP_SETTING_REQUEST_TIMEOUT, HELP_SETTING_SANDBOX_MASK_LIMIT, HELP_SETTING_SANDBOX_MEMORY_MEGABYTES,
 	HELP_SETTING_SANDBOX_PROCESSES, HELP_SETTING_SEARCH_TIMEOUT, HELP_SETTING_SEARCH_URL, HELP_SETTING_SESSIONS_KEEP, HELP_SETTING_SHELL_OUTPUT_BYTES,
 	HELP_SETTING_SHELL_TIMEOUT, HELP_SETTING_STEP_LIMIT, HELP_SETTING_SYSTEM, HELP_SETTING_SYSTEM_FILE, HELP_SETTING_TEMPERATURE, HELP_SETTING_THREADS,
@@ -55,13 +55,13 @@ DEFAULTS: dict[str, Any] = {
 
 	"tool_characters": 3000,
 
-	# preview limit per tool result
+	# lines of each tool result shown at verbosity 2
 
-	"preview_characters": 160,
+	"preview_lines": 20,
 
 	# output level from 0 to 3
 
-	"verbosity": 1,
+	"verbosity": 2,
 	"color": "auto",
 
 	# where always answers count
@@ -157,7 +157,7 @@ DEFAULTS: dict[str, Any] = {
 # keys a project may set
 
 KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature", "mode"}
-KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_characters", "verbosity", "threads",
+KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_lines", "verbosity", "threads",
 			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "preload_seconds", "sessions_keep",
 			"memory_index_characters", "project_file_characters", "repository_map_characters", "diagnostics_timeout", "helper_steps")
 
@@ -171,7 +171,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"keep_alive": ("duration", HELP_SETTING_KEEP_ALIVE),
 	"step_limit": ("number", HELP_SETTING_STEP_LIMIT),
 	"tool_characters": ("number", HELP_SETTING_TOOL_CHARACTERS),
-	"preview_characters": ("number", HELP_SETTING_PREVIEW_CHARACTERS),
+	"preview_lines": ("number", HELP_SETTING_PREVIEW_LINES),
 	"preload_seconds": ("number", HELP_SETTING_PRELOAD_SECONDS),
 	"host": ("text", HELP_SETTING_HOST),
 	"color": ("color", HELP_SETTING_COLOR),

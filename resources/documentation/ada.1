@@ -67,7 +67,7 @@ Resume the latest session for this directory, or the given one.
 Run one request without the interactive prompt, then exit.
 .TP
 .BR \-v ", " \-\-verbosity " \fI0..3\fR"
-How much of each tool step to show: 0 nothing, 1 one line (default), 2 a preview, 3 everything.
+How much of each tool step to show: 0 nothing, 1 one line, 2 the first lines of each result (default), 3 everything.
 .TP
 .BR \-j ", " \-\-json\-statistics
 With
@@ -116,8 +116,8 @@ Most tool steps for one request.
 .BI \-\-tool\-characters " number"
 Characters of each tool result the model reads.
 .TP
-.BI \-\-preview\-characters " number"
-Characters of each tool result shown at verbosity 2.
+.BI \-\-preview\-lines " number"
+Lines of each tool result shown at verbosity 2.
 .TP
 .BI \-\-preload\-seconds " number"
 A positive value enables interactive preload, and 0 turns it off.

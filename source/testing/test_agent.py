@@ -1,5 +1,6 @@
 import json, os, time, unittest
 from helpers import *  # noqa
+from ada_agent.messages import PROMPT_RESULTS_HIDDEN, PROMPT_RESULTS_SHOWN
 from ada_agent.agent import Agent, StreamFilter, text_clip, question_asks, MESSAGE_PRELOAD
 from ada_agent.statistics import Statistics
 from ada_agent.messages import (ITEM_STATISTIC_CACHED, ITEM_STATISTIC_CACHED_NONE, ITEM_STATISTIC_CONTEXT, ITEM_STATISTIC_CONTEXT_ESTIMATED, ITEM_STATISTIC_SENT, ITEM_STATISTIC_TIME,
@@ -1173,9 +1174,18 @@ class WorkspaceLineTests(unittest.TestCase):
 			try:
 				agent, server_mock, interface = agent_make(environment, [chunks_text("ok")])
 				server_mock.close()
-				self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root} (the user's home folder, ~)")
+				self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root} (the user's home folder, ~)\n{PROMPT_RESULTS_SHOWN}")
 			finally:
 				os.environ["HOME"] = home_before
+
+	def test_results_hidden_below_verbosity_two(self):
+
+		# use to check the model is told the user does not see results when they are not shown
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("ok")], verbosity=1)
+			server_mock.close()
+			self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root}\n{PROMPT_RESULTS_HIDDEN}")
 
 	def test_other_workspace_has_no_home_note(self):
 
@@ -1184,4 +1194,4 @@ class WorkspaceLineTests(unittest.TestCase):
 		with Environment() as environment:
 			agent, server_mock, interface = agent_make(environment, [chunks_text("ok")])
 			server_mock.close()
-			self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root}")
+			self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root}\n{PROMPT_RESULTS_SHOWN}")

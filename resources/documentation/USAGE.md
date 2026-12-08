@@ -20,7 +20,7 @@ question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Without it the model decides.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
---keep-alive --step-limit --tool-characters --preview-characters --preload-seconds --host --color --approvals --mode --system --system-file --memory
+--keep-alive --step-limit --tool-characters --preview-lines --preload-seconds --host --color --approvals --mode --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
 --prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout --sessions-keep
 --web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
@@ -62,7 +62,7 @@ For example, the session line changes in place and the Ready message appears bel
 
 Typing remains hidden until the prompt appears. Ctrl+C skips the startup wait: the model keeps loading in the background, and the first request may wait for it. Interactive preload is skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
-`-v`: 0 quiet, 1 one-line tool trace (default), 2 previews (`preview_characters`), 3 full tool results.
+`-v`: 0 quiet, 1 one-line tool trace, 2 the first lines of each result (`preview_lines`, default), 3 full tool results. From 2 on the model is told you see the results, so it answers with only what they do not show.
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 for a call that deletes or discards, writes or reaches the network, always first warns `Always keeps this for good` and asks
@@ -186,7 +186,7 @@ Trusted directories: `roots` lists the directories ADA may work in. Starting ADA
 `configuration.json` and never asks again for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
-Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_characters verbosity color approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
+Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_lines verbosity color approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
@@ -225,7 +225,7 @@ At verbosity 0 a finished request prints neither line; stops and failures still 
 The tool count names each tool called once, in calling order. The wait shows from 1 second on.
 
 Each tool call shows as `[  ▷  ] Tool · shell · pwd`: the label in tan, the tool name in bold, then its argument (a command, path or
-pattern). At verbosity 2 the result preview follows, indented and faded, with a blank line above and below it; approvals, diffs, options
+pattern). At verbosity 2, the default, the first lines of the result follow, indented and faded, with a blank line above and below it; approvals, diffs, options
 and answer prompts each sit apart by a blank line the same way. Shell output keeps the workspace path whole and shortens only the paths
 inside it, so `pwd` names the real folder.
 
