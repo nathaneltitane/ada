@@ -502,6 +502,17 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(agent.messages[-1]["content"], "The folder holds notes.")
 			self.assertEqual(result["text"], "The folder holds notes.")
 
+	def test_stream_filter_drops_offer_streamed_word_by_word(self):
+
+		# use to check an offer is found when the sentence end and the next word arrive in separate chunks
+
+		streamed = []
+		stream = StreamFilter(streamed.append)
+		for chunk in ("Hello", "!", " How", " can", " I", " assist", " you", " today", "?"):
+			stream(chunk)
+		self.assertEqual(stream.flush().strip(), "How can I assist you today?")
+		self.assertEqual("".join(streamed).strip(), "Hello!")
+
 	def test_stream_filter_keeps_offer_inside_answer_and_lone_question(self):
 
 		# use to check an offer followed by more text, and a reply that is only a question, stay whole

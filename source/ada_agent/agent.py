@@ -150,6 +150,10 @@ PHRASES_OFFER = ("is there anything", "let me know", "feel free", "if you'd like
 
 PATTERN_SENTENCE_END = re.compile(r"[.!?](?=\s)\s*|\n\s*")
 
+# marks that end a sentence when a space follows
+
+CHARACTERS_SENTENCE_END = ".!?"
+
 # characters before the words of a sentence, such as list marks and emphasis
 
 CHARACTERS_LEAD = " \t\n*_-#>"
@@ -264,6 +268,7 @@ class StreamFilter:
 		self.offers = ""
 		self.is_sentence_shown = False
 		self.is_shown = False
+		self.character_last = ""
 		self.dropped = ""
 
 	def __call__(self, chunk: str) -> None:
@@ -292,6 +297,7 @@ class StreamFilter:
 		if text:
 			self.stream(text)
 			self.is_shown = self.is_shown or bool(text.strip())
+			self.character_last = text[-1]
 
 	def _feed(self, text: str) -> None:
 
@@ -316,6 +322,15 @@ class StreamFilter:
 
 		while self.pending:
 			match_end = PATTERN_SENTENCE_END.search(self.pending)
+
+			# a sentence end split across chunks, the mark shown and the space arriving now
+
+			if self.is_sentence_shown and self.character_last in CHARACTERS_SENTENCE_END and self.pending[:1].isspace():
+				text_space = self.pending[:len(self.pending) - len(self.pending.lstrip())]
+				self._show(text_space)
+				self.pending = self.pending[len(text_space):]
+				self.is_sentence_shown = False
+				continue
 			if self.is_sentence_shown:
 				index_end = match_end.end() if match_end else len(self.pending)
 				self._show(self.pending[:index_end])

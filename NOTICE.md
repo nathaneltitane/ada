@@ -13,6 +13,8 @@
   - ada-install moves itself to ~/.local/bin after installing and keeps itself up to date, so upgrading is just ada-install from any folder; uninstalling trashes it too
   - Narration beside a tool call ("I see the issue. Let's…") no longer shows, and a closing offer of more help ("Is there anything else…", "Let me know if…") is dropped from the end of an answer; questions that ask for a decision stay
   - A path outside the workspace tells the model to say so and point to /cd, instead of quietly trying another folder
+  - Closing offers are caught when the answer streams word by word too, so "Hello! How can I assist you today?" shows as "Hello!"
+  - A simple request gets its result in one line, such as the names in a listing, instead of a description of them
 
   </details>
 
