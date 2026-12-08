@@ -1,5 +1,22 @@
 # ADA test results
 
+## December 8, 2026
+
+### Refactor checks, step by step
+
+A refactor must keep every behaviour. Run these after each moved piece, cheapest first, and go on only when a step passes:
+
+1. **Syntax and names.** `python3 -m pyflakes source/ada_agent/<changed files>`: no unused or undefined names.
+2. **Schemas.** The tool definitions sent to the model stay the same byte for byte, so the prompt cache holds: `python3 -B -c "import sys, json; sys.path.insert(0, 'source'); from ada_agent import tools; print(json.dumps(tools.TOOLS))"` before and after, compared with `cmp`.
+3. **Equivalence.** `python3 -B benchmarks/equivalence` runs every tool through 113 fixed calls (preflight then run, plus the user's edited proposals and turned-off tools), on the last commit and on the working tree, each in its own interpreter, and compares the 240 results. It prints `identical: 240 results match HEAD` or the lines that differ. `--base <commit>` compares with another commit.
+4. **Targeted tests.** The test files of the moved code, for tools `python3 -B -W ignore -m unittest discover -s source/testing -p "test_tool*.py"`, then `test_symbols.py`, `test_features.py`, `test_interface.py`.
+5. **Full suite and benchmark.** `python3 -B -W ignore -m unittest discover -s source/testing` and `python3 -B benchmarks/benchmark offline --files 2000`, as in continuous integration.
+6. **Installed copy.** Clean install with the user's settings restored, then `benchmarks/equivalence --source /home/<user>/.local/share/ada/library` gives the same results as the working tree.
+
+### Tool modules
+
+`tools.py` (1,842 lines) split into one `tool_<name>.py` per tool, `tools_shared.py` for helpers several tools use, and a 134-line `tools.py` holding the registry, shared state and dispatch. Every step above passed: no lint findings, schemas identical byte for byte, 240 of 240 equivalence results identical on the working tree and on the installed copy, 386 tests (375 before, 11 new in `test_tool_modules.py`) passed in 132 seconds, offline benchmark complete.
+
 ## December 4, 2026
 
 ### First launch after login, both login profiles

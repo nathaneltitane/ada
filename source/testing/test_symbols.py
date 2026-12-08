@@ -97,7 +97,7 @@ class IgnoreRuleTests(unittest.TestCase):
 			self.assertNotIn("sub/local.txt", names)
 			self.assertNotIn("sub/other.out", names)
 			self.assertTrue(environment.workspace.ignore_check("sub/local.txt"))
-			self.assertIn("[ignored]", [line for line in environment.tools.tool_list({"path": "sub"}).splitlines() if "local.txt" in line][0])
+			self.assertIn("[ignored]", [line for line in environment.tools.tool_run("list", {"path": "sub"}).splitlines() if "local.txt" in line][0])
 
 	def test_ada_patterns_win_over_gitignore(self):
 
@@ -216,24 +216,24 @@ class SymbolIndexTests(unittest.TestCase):
 		}
 		with Environment(files) as environment:
 			tools = environment.tools
-			text = tools.tool_symbol({"operation": "definition", "name": "Parser.parse"})
+			text = tools.tool_run("symbol", {"operation": "definition", "name": "Parser.parse"})
 			self.assertIn("source/parser.py:7: method def parse(self, text)", text)
-			self.assertNotIn("build/", tools.tool_symbol({"operation": "definition", "name": "Parser"}))
-			self.assertIn("similar names: PARSER, Parser, parse", tools.tool_symbol({"operation": "definition", "name": "pars"}))
-			text = tools.tool_symbol({"operation": "references", "name": "Parser"})
+			self.assertNotIn("build/", tools.tool_run("symbol", {"operation": "definition", "name": "Parser"}))
+			self.assertIn("similar names: PARSER, Parser, parse", tools.tool_run("symbol", {"operation": "definition", "name": "pars"}))
+			text = tools.tool_run("symbol", {"operation": "references", "name": "Parser"})
 			self.assertIn("source/parser.py:5: class Parser(Base):  [definition]", text)
 			self.assertIn("source/main.py:4: return Parser().parse('x')  [in main]", text)
 			self.assertIn("source/other.py:2:", text)
-			text = tools.tool_symbol({"operation": "outline", "path": "source/parser.py"})
+			text = tools.tool_run("symbol", {"operation": "outline", "path": "source/parser.py"})
 			self.assertIn("5-12 class class Parser(Base)", text)
 			self.assertIn("\t7-12 method def parse(self, text)", text)
 			self.assertIn("\t\t9-10 function def helper()", text)
-			self.assertIn("error", tools.tool_symbol({"operation": "outline", "path": "source"}))
-			self.assertIn("error: name required", tools.tool_symbol({"operation": "references"}))
+			self.assertIn("error", tools.tool_run("symbol", {"operation": "outline", "path": "source"}))
+			self.assertIn("error: name required", tools.tool_run("symbol", {"operation": "references"}))
 
 			# the most used file leads the map
 
-			lines_map = tools.tool_symbol({"operation": "map"}).splitlines()
+			lines_map = tools.tool_run("symbol", {"operation": "map"}).splitlines()
 			self.assertTrue(lines_map[0].startswith("source/parser.py: class Parser"), lines_map)
 			self.assertEqual(tools.call_preflight("symbol", {"operation": "map"})["summary"], "symbol map ")
 
@@ -243,14 +243,14 @@ class SymbolIndexTests(unittest.TestCase):
 
 		with Environment({"source/parser.py": SOURCE_PYTHON, "notes.txt": "Parser notes\n"}) as environment:
 			tools = environment.tools
-			self.assertIn("symbol references Parser gives every use", tools.tool_grep({"pattern": "\\bParser\\b"}))
-			self.assertIn("symbol definition parse gives the exact definition", tools.tool_grep({"pattern": "^\\s*def parse"}))
+			self.assertIn("symbol references Parser gives every use", tools.tool_run("grep", {"pattern": "\\bParser\\b"}))
+			self.assertIn("symbol definition parse gives the exact definition", tools.tool_run("grep", {"pattern": "^\\s*def parse"}))
 
 			# text searches and plain files get none
 
-			self.assertNotIn("symbol", tools.tool_grep({"pattern": "return|import"}))
-			self.assertNotIn("symbol", tools.tool_grep({"pattern": "Parser", "path": "notes.txt"}))
-			self.assertNotIn("symbol", tools.tool_grep({"pattern": "Parser", "mode": "files"}))
+			self.assertNotIn("symbol", tools.tool_run("grep", {"pattern": "return|import"}))
+			self.assertNotIn("symbol", tools.tool_run("grep", {"pattern": "Parser", "path": "notes.txt"}))
+			self.assertNotIn("symbol", tools.tool_run("grep", {"pattern": "Parser", "mode": "files"}))
 
 		# the instructions name the tool
 

@@ -424,7 +424,7 @@ class AgentLoopTests(unittest.TestCase):
 				chunks_call(("verify", {"name": "unit"})),
 				chunks_text("Done."),
 			])
-			environment.tools.tool_verify = lambda arguments: "PASS unit" if arguments == {"name": "unit"} else "FAIL unexpected check"
+			environment.tools.handlers["verify"] = lambda arguments: "PASS unit" if arguments == {"name": "unit"} else "FAIL unexpected check"
 			try:
 				result = agent.turn_run("Fix calculator.py, run the verify tool with name 'unit', and report.")
 				with open(environment.path_join("calculator.py")) as handle:

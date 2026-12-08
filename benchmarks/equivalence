@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+import argparse, difflib, json, os, re, subprocess, sys, tempfile
+
+# help text
+
+text_description = """ADA tool equivalence check.
+
+  equivalence                  compare the working tree's tools with the last commit's
+  equivalence --base REVISION  compare with another commit
+  equivalence --source PATH    run one source folder and print its results
+
+Every tool runs through the same fixed calls, preflight then run, on a fresh workspace,
+and the results of both versions are compared line by line. A refactor that keeps every
+result identical changed no behaviour. Times, commit hashes and the workspace path are
+masked, so two runs of one version always agree. Nothing here touches a real repository."""
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# fixed dates and identity so commits hash the same
+
+ENVIRONMENT_GIT = {"GIT_AUTHOR_DATE": "2026-01-01T00:00:00", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00", "GIT_AUTHOR_NAME": "tester", "GIT_COMMITTER_NAME": "tester",
+				   "GIT_AUTHOR_EMAIL": "tester@example.com", "GIT_COMMITTER_EMAIL": "tester@example.com"}
+
+# parts of a result that change between runs
+
+PATTERN_VARYING = re.compile(r"\d+\.\d+s\b|duration[^,\n]*|\d+(\.\d+)? ?seconds?|\b[0-9a-f]{7,40}\b|_logs/\S+")
+
+# workspace files
+
+FILES_WORKSPACE = {
+	"main.py": "import os\n\n\ndef parse(text):\n\treturn text.split()\n\n\nclass Parser:\n\tdef run(self):\n\t\treturn parse('a b')\n",
+	"notes.md": "# Notes\nneedle one\nother\nneedle two\n",
+	"source/helper.py": "def helper():\n    value = 1\n    return value\n",
+	"source/tool.js": "function target() { return 1 }\n",
+	"script": "#!/bin/bash\necho needle\n",
+	"crlf.txt": "one\r\ntwo\r\nthree\r\n",
+	"long.txt": "".join(f"line {number}\n" for number in range(1, 40)),
+	"broken.py": "def broken(:\n",
+	".env": "SECRET=1\n",
+	"trash_me.txt": "bye\n",
+}
+
+# calls run in order, preflight then run
+
+CALLS = [
+	("project", {}),
+	("plan", {}),
+	("plan", {"items": [{"text": "first  step", "status": "done"}, {"text": "second", "status": "bogus"}]}),
+	("plan", {"items": "nope"}),
+	("plan", {"items": [{"text": "x", "status": "pending"}] * 31}),
+	("ask", {"question": "which?"}),
+	("task", {"prompt": "look"}),
+	("list", {}),
+	("list", {"path": ".", "depth": 3, "limit": 4}),
+	("list", {"path": "main.py"}),
+	("glob", {"pattern": "**/*.py"}),
+	("glob", {"pattern": "*.py", "path": "source"}),
+	("glob", {"pattern": "*", "limit": 2}),
+	("glob", {}),
+	("grep", {"pattern": "needle"}),
+	("grep", {"pattern": "needle", "mode": "files"}),
+	("grep", {"pattern": "needle", "mode": "count", "type": "md"}),
+	("grep", {"pattern": "needle", "type": "sh"}),
+	("grep", {"pattern": "needle", "context": 1, "path": "notes.md"}),
+	("grep", {"pattern": "needle", "before": 1, "after": 0, "ignore_case": True}),
+	("grep", {"pattern": "(unclosed"}),
+	("grep", {"pattern": "a.b?c"}),
+	("grep", {"pattern": "\\bParser\\b"}),
+	("grep", {"pattern": "^\\s*def parse"}),
+	("grep", {"pattern": "x", "type": "cobol"}),
+	("grep", {"pattern": "x", "mode": "all"}),
+	("grep", {"pattern": "line", "include": "*.txt", "limit": 3}),
+	("grep", {"pattern": "def", "fixed": True}),
+	("symbol", {"operation": "definition", "name": "Parser"}),
+	("symbol", {"operation": "definition", "name": "pars"}),
+	("symbol", {"operation": "references", "name": "parse"}),
+	("symbol", {"operation": "references"}),
+	("symbol", {"operation": "outline", "path": "main.py"}),
+	("symbol", {"operation": "outline", "path": "source"}),
+	("symbol", {"operation": "outline", "path": "notes.md"}),
+	("symbol", {"operation": "map"}),
+	("symbol", {"operation": "map", "path": "source"}),
+	("symbol", {"operation": "bogus"}),
+	("read", {"path": "main.py"}),
+	("read", {"path": "long.txt", "start": 10, "lines": 5}),
+	("read", {"path": "long.txt", "start": 100}),
+	("read", {"path": "source"}),
+	("read", {"path": "missing.txt"}),
+	("read", {"path": ".env"}),
+	("edit", {"path": "main.py", "old": "return text.split()", "new": "return text.split(' ')"}),
+	("edit", {"path": "main.py", "old": "absent", "new": "x"}),
+	("edit", {"path": "main.py", "old": "return", "new": "yield"}),
+	("edit", {"path": "main.py", "edits": [{"old": "import os", "new": "import sys"}, {"old": "class Parser:", "new": "class Reader:"}]}),
+	("edit", {"path": "main.py", "old": "x", "new": "x"}),
+	("edit", {"path": "notes.md", "old": "other", "new": "else"}),
+	("edit", {"path": "main.py", "edits": "bad"}),
+	("read", {"path": "source/helper.py"}),
+	("edit", {"path": "source/helper.py", "old": "\tvalue = 1\n\treturn value\n", "new": "\tvalue = 2\n\treturn value\n"}),
+	("read", {"path": "crlf.txt"}),
+	("edit", {"path": "crlf.txt", "old": "two\n", "new": "deux\n"}),
+	("write", {"path": "new/created.txt", "content": "fresh\nfile\n"}),
+	("write", {"path": "main.py", "content": "replaced\n"}),
+	("write", {"path": "long.txt", "content": "short\n"}),
+	("write", {"path": "x.txt"}),
+	("write", {"path": "../escape.txt", "content": "no"}),
+	("write", {"path": ".git/config", "content": "no"}),
+	("trash", {"paths": ["trash_me.txt"]}),
+	("trash", {"paths": ["."]}),
+	("trash", {"paths": []}),
+	("trash", {"paths": [".git"]}),
+	("git", {"operation": "status"}),
+	("git", {"operation": "diff"}),
+	("git", {"operation": "diff", "staged": True}),
+	("git", {"operation": "log"}),
+	("git", {"operation": "log", "patch": True, "count": 1}),
+	("git", {"operation": "show"}),
+	("git", {"operation": "blame", "path": "notes.md", "start": 2, "lines": 2}),
+	("git", {"operation": "blame"}),
+	("git", {"operation": "branch"}),
+	("git", {"operation": "show", "ref": "--evil"}),
+	("git", {"operation": "push"}),
+	("git", {"operation": "commit", "message": "second", "paths": ["notes.md", "new/created.txt"]}),
+	("git", {"operation": "commit"}),
+	("git", {"operation": "log", "count": 2}),
+	("shell", {"argv": ["echo", "hello"]}),
+	("shell", {"command": "ls | wc -l"}),
+	("shell", {"argv": ["true"], "directory": "source", "environment": {"GREETING": "hi"}}),
+	("shell", {"command": "echo $GREETING; pwd"}),
+	("shell", {"argv": ["true"], "directory": "."}),
+	("shell", {"argv": ["touch", "made"]}),
+	("shell", {"argv": ["touch", "made"], "write": True}),
+	("shell", {"argv": ["sh", "-c", "echo out; echo err >&2; exit 3"]}),
+	("shell", {"argv": ["npm", "install"], "timeout": 1}),
+	("shell", {"argv": ["rm", "-rf", "source"]}),
+	("shell", {}),
+	("shell", {"argv": ["true"], "directory": "missing"}),
+	("shell", {"argv": ["true"], "environment": {"A=B": "1"}}),
+	("shell", {"argv": ["sleep", "0"], "background": True}),
+	("job", {}),
+	("job", {"number": 99}),
+	("verify", {}),
+	("verify", {"name": "py_syntax"}),
+	("verify", {"name": "git_diff"}),
+	("verify", {"name": "nothing"}),
+	("verify", {"name": "pytest"}),
+	("diagnostics", {"path": "main.py"}),
+	("diagnostics", {"path": "missing.py"}),
+	("image", {"path": "main.py"}),
+	("fetch", {"url": "https://example.org"}),
+	("search", {"query": "x"}),
+	("memory", {"operation": "list"}),
+	("memory", {"operation": "save", "name": "topic", "description": "a  topic", "kind": "project", "keywords": "one two", "content": "body"}),
+	("memory", {"operation": "list"}),
+	("memory", {"operation": "read", "name": "topic"}),
+	("memory", {"operation": "save", "name": "topic", "description": "changed", "kind": "project", "content": "body two"}),
+	("memory", {"operation": "forget", "name": "missing"}),
+	("memory", {"operation": "bogus"}),
+	("bogus", {}),
+]
+
+# tools called with their feature turned off
+
+CALLS_OFF = [("memory", {"operation": "list"}), ("fetch", {"url": "x"}), ("search", {"query": "x"}), ("image", {"path": "main.py"})]
+
+def workspace_build(directory_fixture: str) -> dict:
+
+	# use to lay out a fresh workspace and its folders
+
+	directories = {name: os.path.join(directory_fixture, name) for name in ("root", "configuration", "data", "memory")}
+	directories["workspace"] = os.path.join(directories["root"], "workspace")
+	for directory in directories.values():
+		os.makedirs(directory, exist_ok=True)
+	for path_relative, content in FILES_WORKSPACE.items():
+		path = os.path.join(directories["workspace"], path_relative)
+		os.makedirs(os.path.dirname(path), exist_ok=True)
+		with open(path, "w", newline="") as handle:
+			handle.write(content)
+	os.chmod(os.path.join(directories["workspace"], "script"), 0o755)
+
+	# a repository with one commit
+
+	file_gitconfig = os.path.join(directory_fixture, "gitconfig")
+	with open(file_gitconfig, "w") as handle:
+		handle.write("[user]\n\tname = tester\n\temail = tester@example.com\n")
+	os.environ.update(ENVIRONMENT_GIT)
+	os.environ["GIT_CONFIG_GLOBAL"] = file_gitconfig
+	os.environ["ADA_CONFIGURATION_DIRECTORY"], os.environ["ADA_DATA_DIRECTORY"] = directories["configuration"], directories["data"]
+	for argv in (["git", "init", "-q", "-b", "main"], ["git", "add", "-A"], ["git", "commit", "-qm", "initial commit"]):
+		subprocess.run(argv, cwd=directories["workspace"], check=True)
+	return directories
+
+def results_collect(directory_source: str, directory_scratch: str) -> list:
+
+	# use to run every call on one source folder
+
+	from unittest import mock
+	directory_fixture = tempfile.mkdtemp(prefix="fixture-", dir=directory_scratch)
+	directories = workspace_build(directory_fixture)
+	sys.path.insert(0, directory_source)
+	from ada_agent import configuration as module_configuration
+	from ada_agent import tools as module_tools
+	from ada_agent.filesystem import Workspace
+
+	def tools_build(override: dict, is_memory: bool):
+
+		# use to build tools with a configuration
+
+		configuration, _ = module_configuration.configuration_load(None, {"roots": [directories["root"]], **override})
+		workspace = Workspace(directories["workspace"], configuration["roots"], directories["configuration"], paths_protected=module_configuration.paths_protected_list(configuration))
+		return module_tools.Tools(workspace, configuration, directories["data"], directories["memory"] if is_memory else None)
+
+	def value_clean(value):
+
+		# use to mask the parts that vary
+
+		if isinstance(value, str):
+			return PATTERN_VARYING.sub("<varying>", value.replace(directory_fixture, "<fixture>"))
+		if isinstance(value, dict):
+			return {key: value_clean(item) for key, item in value.items()}
+		if isinstance(value, list):
+			return [value_clean(item) for item in value]
+		return value
+
+	results = []
+
+	def record(label: str, value) -> None:
+
+		# use to keep one result
+
+		results.append([label, value_clean(value)])
+
+	tools = tools_build({"memory": True}, True)
+	tools_off = tools_build({"memory": False, "web": False}, False)
+
+	# module level contract
+
+	record("schemas", module_tools.TOOLS)
+	record("helper", sorted(module_tools.TOOLS_HELPER))
+	record("available", [tool["function"]["name"] for tool in tools.definitions_available()])
+	record("available off", [tool["function"]["name"] for tool in tools_off.definitions_available()])
+	record("verify names", tools.verify_names())
+
+	# gio trash answers without moving anything
+
+	process_run = subprocess.run
+
+	def trash_fake(argv, **keywords):
+
+		# use to stand in for gio trash
+
+		if argv[:2] == ["gio", "trash"]:
+			return mock.Mock(returncode=0, stdout="", stderr="")
+		return process_run(argv, **keywords)
+
+	with mock.patch("subprocess.run", side_effect=trash_fake):
+		for name, arguments in CALLS:
+			label = f"{name} {json.dumps(arguments)[:80]}"
+			record(f"preflight {label}", tools.call_preflight(name, arguments))
+			record(f"run {label}", tools.tool_run(name, arguments))
+		record("run arguments not an object", tools.tool_run("read", "nope"))
+
+		# the user's own version of a proposal
+
+		tools.tool_run("read", {"path": "notes.md"})
+		arguments = {"path": "notes.md", "old": "needle two", "new": "needle 2"}
+		record("preflight edited", tools.call_preflight("edit", arguments))
+		tools.content_edited_set(arguments, "# Notes\nuser version\n")
+		record("run edited", tools.tool_run("edit", arguments))
+		arguments = {"path": "brand.txt", "content": "draft\n"}
+		tools.call_preflight("write", arguments)
+		tools.content_edited_set(arguments, "final\n")
+		record("run write edited", tools.tool_run("write", arguments))
+		for name, arguments in CALLS_OFF:
+			record(f"off {name}", tools_off.tool_run(name, arguments))
+		record("plan state", tools.plan)
+	return results
+
+def source_export(revision: str, directory_scratch: str) -> str:
+
+	# use to unpack a commit's source folder
+
+	directory_export = tempfile.mkdtemp(prefix="source-", dir=directory_scratch)
+	archive = subprocess.run(["git", "-C", ROOT, "archive", revision, "source"], capture_output=True, check=True).stdout
+	subprocess.run(["tar", "-x", "-C", directory_export], input=archive, check=True)
+	return os.path.join(directory_export, "source")
+
+def results_run(directory_source: str, directory_scratch: str) -> str:
+
+	# use to collect results in a separate interpreter, so versions never share modules
+
+	result_process = subprocess.run([sys.executable, "-B", "-W", "ignore", os.path.abspath(__file__), "--source", directory_source, "--scratch", directory_scratch],
+									capture_output=True, text=True)
+	if result_process.returncode != 0:
+		sys.exit(f"equivalence: run failed for {directory_source}\n{result_process.stderr[-2000:]}")
+	return result_process.stdout
+
+def main() -> int:
+
+	# use to compare two versions or print one
+
+	parser = argparse.ArgumentParser(description=text_description, formatter_class=argparse.RawDescriptionHelpFormatter)
+	parser.add_argument("--base", default="HEAD", help="commit to compare with (default HEAD)")
+	parser.add_argument("--source", help="run one source folder and print its results as json")
+	parser.add_argument("--scratch", help="folder for fixtures (default a new temporary folder)")
+	arguments = parser.parse_args()
+	directory_scratch = arguments.scratch or tempfile.mkdtemp(prefix="ada-equivalence-")
+	if arguments.source:
+		print(json.dumps(results_collect(arguments.source, directory_scratch), indent=1, sort_keys=True))
+		return 0
+	text_base = results_run(source_export(arguments.base, directory_scratch), directory_scratch)
+	text_current = results_run(os.path.join(ROOT, "source"), directory_scratch)
+	count_results = len(json.loads(text_current))
+	if text_base == text_current:
+		print(f"identical: {count_results} results match {arguments.base}")
+		return 0
+	sys.stdout.writelines(difflib.unified_diff(text_base.splitlines(True), text_current.splitlines(True), arguments.base, "working tree"))
+	return 1
+
+if __name__ == "__main__":
+	sys.exit(main())

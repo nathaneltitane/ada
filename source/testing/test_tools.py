@@ -1,7 +1,7 @@
 import os, stat, unittest
 from helpers import *  # noqa
 from ada_agent.filesystem import PathError, file_open, protected_check, Workspace
-from ada_agent import tools as module_tools
+from ada_agent import tool_shell
 
 def file_read(path, mode="r"):
 
@@ -46,7 +46,7 @@ class FilesystemTests(unittest.TestCase):
 				list_calls.append(argv)
 				return mock.Mock(returncode=0, stdout="", stderr="")
 
-			with mock.patch("ada_agent.tools.subprocess.run", side_effect=process_run_fake):
+			with mock.patch("ada_agent.tool_trash.subprocess.run", side_effect=process_run_fake):
 				self.assertEqual(environment.tools.tool_run("trash", {"paths": ["note.txt", "folder"]}), "trashed note.txt, folder")
 				self.assertIn("workspace itself", environment.tools.tool_run("trash", {"paths": ["."]}))
 				self.assertIn("protected", environment.tools.tool_run("trash", {"paths": [".git"]}))
@@ -365,7 +365,7 @@ class GitToolTests(unittest.TestCase):
 
 		with Environment({"first.py": "value=1\n", "second.py": "other=1\n"}, git=True) as environment:
 			identity_git = {"GIT_AUTHOR_NAME": "tester", "GIT_AUTHOR_EMAIL": "tester@example.com", "GIT_COMMITTER_NAME": "tester", "GIT_COMMITTER_EMAIL": "tester@example.com"}
-			environment.tools._identity = identity_git
+			environment.tools.identity_git = identity_git
 			file_write(environment.path_join("first.py"), "value=2\n")
 			file_write(environment.path_join("second.py"), "other=2\n")
 			output = environment.tools.tool_run("git", {"operation": "commit", "message": "change a", "paths": ["first.py"]})
@@ -430,7 +430,7 @@ class VerifyTests(unittest.TestCase):
 			self.assertIn("run it again with network true; that call asks the user itself", output)
 			output_write = environment.tools.tool_run("shell", {"argv": ["mkdir", "made"]})
 			self.assertIn("write was off", output_write)
-			self.assertIn("run it again with network true and write true", module_tools._sandbox_notes(["npm", "install", "left-pad"], {"returncode": None, "timed_out": True, "output": "", "errors": ""}, False, False))
+			self.assertIn("run it again with network true and write true", tool_shell.sandbox_notes(["npm", "install", "left-pad"], {"returncode": None, "timed_out": True, "output": "", "errors": ""}, False, False))
 			self.assertIn("run it again with write true", output_write)
 			self.assertIn('"network": true to verify.check', environment.tools.tool_run("verify", {"name": "check"}))
 

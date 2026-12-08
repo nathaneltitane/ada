@@ -4,13 +4,15 @@
 ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard library http.client, NDJSON stream)
                     │                    ├──> context.py      (estimate, calibrate, prune, validate and repair)
                     │                    ├──> permissions.py  (policy: hard denies, rules, defaults)
-                    │                    └──> tools.py ──> filesystem.py  (workspace, protected paths, ignore, Git-aware enumeration)
-                    │                                  ├─> project.py     (manifest parsing, entry-point ranking, cache)
-                    │                                  ├─> symbols.py     (symbol index, references, outlines, repository map)
-                    │                                  ├─> sandbox.py     (Bubblewrap command, masks, bounded runner, background jobs)
-                    │                                  ├─> language.py    (language server diagnostics over JSON-RPC)
-                    │                                  ├─> web.py         (public page fetch, search results, html to text)
-                    │                                  └─> memory.py      (memory topics, index, project file)
+                    │                    └──> tools.py  (registry, shared state, preflight and run dispatch)
+                    │                           └──> tool_<name>.py  (one module per tool; tools_shared.py holds common helpers)
+                    │                                 ├─> filesystem.py  (workspace, protected paths, ignore, Git-aware enumeration)
+                    │                                 ├─> project.py     (manifest parsing, entry-point ranking, cache)
+                    │                                 ├─> symbols.py     (symbol index, references, outlines, repository map)
+                    │                                 ├─> sandbox.py     (Bubblewrap command, masks, bounded runner, background jobs)
+                    │                                 ├─> language.py    (language server diagnostics over JSON-RPC)
+                    │                                 ├─> web.py         (public page fetch, search results, html to text)
+                    │                                 └─> memory.py      (memory topics, index, project file)
                     ├──> render.py         (markdown and code styling of streamed answers)
                     ├──> configuration.py  (defaults, precedence, validation)
                     ├──> session.py        (atomic JSON sessions, index, rotation to the Trash)
@@ -18,6 +20,15 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
 ```
 About 9,000 lines of source (plus about 5,000 of tests and benchmark code), no third-party dependencies, no classes beyond data holders and the few stateful objects above.
 Startup measured at about 0.12 seconds (`ada --version`).
+
+## Tool modules
+Each tool lives in `source/ada_agent/tool_<name>.py` and holds everything about it: `NAME`, `SCHEMA` (the definition sent to the model),
+`call_run(tools, arguments)`, and when it needs them `call_preflight(tools, arguments, result_preflight)` (summary, policy arguments, destructive
+flag, diff) and `tool_available(tools)` (offered only when turned on or installed). `tools.py` lists the modules in `MODULES_TOOL`, whose order is
+the schema order and stays fixed for the prompt cache, and holds the state the tools share (`Tools`: workspace, configuration, read paths,
+approved plans, the user's edited proposals, the task list, shell folder and variables, background jobs). `tools_shared.py` keeps the helpers several
+tools use (argument parsing, diffs, atomic file replace, process result formatting). `test_tool_modules.py` checks that every module file is
+registered, every tool has its module, the schema order and the helper's reading-only set.
 
 ## Request flow
 1. `turn_run` appends the user message. Each step: prune if the count (last measured prompt plus an estimate of what was added) exceeds `prune_at`; one streaming `/api/chat` call;
@@ -37,7 +48,7 @@ Startup measured at about 0.12 seconds (`ada --version`).
    context exhaustion, two refusals in a run with no one to approve (also followed by one pass without tools that reports), or interrupt. Each stop reason is reported.
 4. Loop guards: the third identical tool call in a turn is refused (a change after a check lets `verify` calls run again), and a tool that failed three times on the same target (path, pattern,
    command) is refused for the rest of the request.
-5. `ask` and `task` run in the agent rather than in `tools.py`: `ask` goes to the interface's `question_answer`, and `task` builds a second
+5. `ask` and `task` run in the agent rather than in their tool modules: `ask` goes to the interface's `question_answer`, and `task` builds a second
    `Agent` with its own `Tools`, a short helper prompt, read-only definitions, a quiet interface that refuses every approval, and
    `helper_steps` as its step limit. Its statistics count toward the turn, and the next main pass reads the whole prompt again.
 6. Ollama requests are tried again up to three times (after 1, 3 and 8 seconds) when the service cannot be reached, answers 500 to 504, or
