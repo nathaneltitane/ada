@@ -28,7 +28,7 @@ One run of ADA from the launcher to the exit code: opening the folder or chat, t
            └─ Each line                                               │
                 ├─ cd directory → switch folder, new session          │
                 ├─ /command     → slash command handler               │
-                └─ text         → run the request ←───────────────────┘
+                └─ text         → run the request ────────────────────┘
                                    │
                                    │  session line follows the request
                                    ↓

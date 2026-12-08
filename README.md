@@ -131,7 +131,7 @@ From your request to the answer: what ADA does at each step.
            └─ Each line                                               │
                 ├─ cd directory → switch folder, new session          │
                 ├─ /command     → slash command handler               │
-                └─ text         → run the request ←───────────────────┘
+                └─ text         → run the request ────────────────────┘
                                    │
                                    │  session line follows the request
                                    ↓
