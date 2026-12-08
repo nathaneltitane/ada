@@ -1052,7 +1052,7 @@ class RoutingTests(unittest.TestCase):
 		# use to build an agent with the real lazy project context, counting builds and repository maps
 
 		from unittest import mock
-		from ada_agent import command_line as module_command_line, symbols as module_symbols
+		from ada_agent import instructions as module_instructions, symbols as module_symbols
 		agent, server_mock, interface = agent_make(environment, script, **configuration_override)
 		counts = {"builds": 0, "maps": 0}
 		map_build_real = module_symbols.map_build
@@ -1064,7 +1064,7 @@ class RoutingTests(unittest.TestCase):
 		def context_counted():
 			counts["builds"] += 1
 			with mock.patch.object(module_symbols, "map_build", map_build_counted):
-				return module_command_line.workspace_context_load(environment.configuration, environment.workspace)
+				return module_instructions.workspace_context_load(environment.configuration, environment.workspace)
 
 		agent.workspace_context = context_counted
 		return agent, server_mock, interface, counts

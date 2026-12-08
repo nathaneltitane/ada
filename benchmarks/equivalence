@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-import argparse, difflib, json, os, re, subprocess, sys, tempfile
+import argparse, difflib, json, os, re, subprocess, sys, tempfile, time
 
 # help text
 
-text_description = """ADA tool equivalence check.
+text_description = """ADA equivalence check.
 
-  equivalence                  compare the working tree's tools with the last commit's
-  equivalence --base REVISION  compare with another commit
-  equivalence --source PATH    run one source folder and print its results
+  equivalence                       compare the working tree with the last commit, every suite
+  equivalence --base REVISION       compare with another commit
+  equivalence --suite tools         one suite: tools, agent or terminal
+  equivalence --source PATH         compare another ada_agent folder, such as an installed copy
+  equivalence --print               print one version's results as json
 
-Every tool runs through the same fixed calls, preflight then run, on a fresh workspace,
-and the results of both versions are compared line by line. A refactor that keeps every
-result identical changed no behaviour. Times, commit hashes and the workspace path are
-masked, so two runs of one version always agree. Nothing here touches a real repository."""
+tools     every tool through fixed calls, preflight then run
+agent     scripted requests through the agent against a scripted model server
+terminal  the ada launcher with prompts, errors and typed slash commands on a terminal
+
+Both versions run on fresh workspaces, each in its own interpreter, and their results are
+compared line by line. A refactor that keeps every result identical changed no behaviour.
+Times, decimals, session names, commit hashes and the fixture path are masked, so two runs of
+one version always agree. Nothing here touches a real repository or a real model."""
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -24,6 +30,9 @@ ENVIRONMENT_GIT = {"GIT_AUTHOR_DATE": "2026-01-01T00:00:00", "GIT_COMMITTER_DATE
 # parts of a result that change between runs
 
 PATTERN_VARYING = re.compile(r"\d+\.\d+s\b|duration[^,\n]*|\d+(\.\d+)? ?seconds?|\b[0-9a-f]{7,40}\b|_logs/\S+")
+PATTERN_SESSION = re.compile(r"\d{8}-\d{6}-[\w.-]+?-[0-9a-f]{6}")
+PATTERN_DECIMAL = re.compile(r"\d+\.\d+")
+PATTERN_LOCAL = re.compile(r"fixture-\w{8}|\d{4}-\d{2}-\d{2} \d{2}:\d{2}|:\d{4,5}\b")
 
 # workspace files
 
@@ -189,9 +198,39 @@ def workspace_build(directory_fixture: str) -> dict:
 		subprocess.run(argv, cwd=directories["workspace"], check=True)
 	return directories
 
-def results_collect(directory_source: str, directory_scratch: str) -> list:
+def value_clean(value, directory_fixture: str):
 
-	# use to run every call on one source folder
+	# use to mask the parts that vary
+
+	if isinstance(value, str):
+		text = value.replace(directory_fixture, "<fixture>")
+		text = PATTERN_LOCAL.sub("<local>", PATTERN_SESSION.sub("<session>", text))
+		text = PATTERN_VARYING.sub("<varying>", text)
+		return PATTERN_DECIMAL.sub("<decimal>", text)
+	if isinstance(value, float):
+		return "<decimal>"
+	if isinstance(value, dict):
+		return {key: value_clean(item, directory_fixture) for key, item in value.items()}
+	if isinstance(value, (list, tuple)):
+		return [value_clean(item, directory_fixture) for item in value]
+	return value
+
+class Recorder:
+	def __init__(self, directory_fixture: str):
+
+		# use to keep cleaned results in order
+
+		self.directory_fixture, self.results = directory_fixture, []
+
+	def __call__(self, label: str, value) -> None:
+
+		# use to keep one result
+
+		self.results.append([label, value_clean(value, self.directory_fixture)])
+
+def tools_collect(directory_source: str, directory_scratch: str) -> list:
+
+	# use to run every tool call on one source folder
 
 	from unittest import mock
 	directory_fixture = tempfile.mkdtemp(prefix="fixture-", dir=directory_scratch)
@@ -200,6 +239,7 @@ def results_collect(directory_source: str, directory_scratch: str) -> list:
 	from ada_agent import configuration as module_configuration
 	from ada_agent import tools as module_tools
 	from ada_agent.filesystem import Workspace
+	record = Recorder(directory_fixture)
 
 	def tools_build(override: dict, is_memory: bool):
 
@@ -208,26 +248,6 @@ def results_collect(directory_source: str, directory_scratch: str) -> list:
 		configuration, _ = module_configuration.configuration_load(None, {"roots": [directories["root"]], **override})
 		workspace = Workspace(directories["workspace"], configuration["roots"], directories["configuration"], paths_protected=module_configuration.paths_protected_list(configuration))
 		return module_tools.Tools(workspace, configuration, directories["data"], directories["memory"] if is_memory else None)
-
-	def value_clean(value):
-
-		# use to mask the parts that vary
-
-		if isinstance(value, str):
-			return PATTERN_VARYING.sub("<varying>", value.replace(directory_fixture, "<fixture>"))
-		if isinstance(value, dict):
-			return {key: value_clean(item) for key, item in value.items()}
-		if isinstance(value, list):
-			return [value_clean(item) for item in value]
-		return value
-
-	results = []
-
-	def record(label: str, value) -> None:
-
-		# use to keep one result
-
-		results.append([label, value_clean(value)])
 
 	tools = tools_build({"memory": True}, True)
 	tools_off = tools_build({"memory": False, "web": False}, False)
@@ -273,25 +293,466 @@ def results_collect(directory_source: str, directory_scratch: str) -> list:
 		for name, arguments in CALLS_OFF:
 			record(f"off {name}", tools_off.tool_run(name, arguments))
 		record("plan state", tools.plan)
+	return record.results
+
+# scripted model server
+
+def chunk_end(reason: str = "stop", count_prompt: int = 100) -> dict:
+
+	# use to build the last chunk of a reply
+
+	return {"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": reason, "prompt_eval_count": count_prompt, "eval_count": 5,
+			"prompt_eval_duration": 2_000_000_000, "eval_duration": 500_000_000, "load_duration": 100_000_000, "total_duration": 3_000_000_000}
+
+def reply_text(*parts: str, reason: str = "stop") -> list:
+
+	# use to build a streamed text reply
+
+	return [{"message": {"role": "assistant", "content": part}, "done": False} for part in parts] + [chunk_end(reason)]
+
+def reply_calls(*calls, text: str = "") -> list:
+
+	# use to build a reply with tool calls
+
+	return [{"message": {"role": "assistant", "content": text, "tool_calls": [{"function": {"name": name, "arguments": arguments}} for name, arguments in calls]}, "done": False},
+			chunk_end()]
+
+class ServerScripted:
+	def __init__(self, script: list, models: list | None = None):
+
+		# use to answer chat requests from a script
+
+		from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+		import threading
+		self.script, self.requests, self.models = list(script), [], models or ["ada:latest", "qwen3-coder:30b"]
+		server_scripted = self
+
+		class Handler(BaseHTTPRequestHandler):
+			def log_message(self, *arguments):
+
+				# use to keep requests quiet
+
+				pass
+
+			def answer_json(self, status: int, body: dict) -> None:
+
+				# use to send one json answer
+
+				self.send_response(status)
+				self.end_headers()
+				self.wfile.write(json.dumps(body).encode())
+
+			def do_GET(self):
+
+				# use to list models
+
+				if self.path == "/api/tags":
+					self.answer_json(200, {"models": [{"name": name} for name in server_scripted.models]})
+				elif self.path == "/api/version":
+					self.answer_json(200, {"version": "0.0.0"})
+				else:
+					self.answer_json(404, {"error": "not found"})
+
+			def do_POST(self):
+
+				# use to answer chat from the script, everything else plainly
+
+				body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+				if self.path == "/api/show":
+					self.answer_json(200, {"parameters": ""})
+					return
+				if self.path != "/api/chat":
+					self.answer_json(200, {"done": True})
+					return
+
+				# a preload asks for one token and never uses the script
+
+				if (body.get("options") or {}).get("num_predict") == 1:
+					self.send_response(200)
+					self.end_headers()
+					self.wfile.write((json.dumps(chunk_end()) + "\n").encode())
+					return
+				server_scripted.requests.append(body)
+				if not server_scripted.script:
+					self.answer_json(404, {"error": "script exhausted"})
+					return
+				entry = server_scripted.script.pop(0)
+				if isinstance(entry, tuple):
+					self.answer_json(entry[0], entry[1])
+					return
+				self.send_response(200)
+				self.send_header("Content-Type", "application/x-ndjson")
+				self.end_headers()
+				for chunk in entry:
+					self.wfile.write((json.dumps(chunk) + "\n").encode())
+					self.wfile.flush()
+
+		self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+		self.url = f"http://127.0.0.1:{self.server.server_port}"
+		threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+	def requests_summarize(self) -> list:
+
+		# use to keep what each request sent, tools by name
+
+		return [{"messages": body.get("messages"), "tools": [tool["function"]["name"] for tool in body.get("tools") or []], "options": body.get("options"),
+				 "think": body.get("think")} for body in self.requests]
+
+	def close(self) -> None:
+
+		# use to stop the server
+
+		self.server.shutdown()
+		self.server.server_close()
+
+class InterfaceRecorder:
+	def __init__(self, answers: list, interactive: bool):
+
+		# use to record what the agent shows and answer its questions
+
+		self.answers, self.interactive, self.events = list(answers), interactive, []
+		self.color = False
+
+	def answer_next(self, default: str) -> str:
+
+		# use to give the next scripted answer
+
+		return self.answers.pop(0) if self.answers else default
+
+	def stream(self, text: str) -> None:
+
+		# use to record streamed text
+
+		self.events.append(["stream", text])
+
+	def thinking_stream(self, text: str) -> None:
+
+		# use to record reasoning
+
+		self.events.append(["thinking", text])
+
+	def stream_end(self) -> None:
+
+		# use to record a finished stream
+
+		self.events.append(["stream end"])
+
+	def information_show(self, text: str) -> None:
+
+		# use to record a note
+
+		self.events.append(["information", text])
+
+	def message_show(self, kind: str, text: str, stream=None) -> None:
+
+		# use to record a message
+
+		self.events.append(["message", kind, text])
+
+	def tool_announce(self, summary: str) -> None:
+
+		# use to record a tool start
+
+		self.events.append(["tool", summary])
+
+	def result_show(self, text_raw: str, is_truncated: bool, seconds_elapsed: float) -> None:
+
+		# use to record a tool result
+
+		self.events.append(["result", text_raw, is_truncated])
+
+	def denial_show(self, summary: str, reason: str) -> None:
+
+		# use to record a refusal
+
+		self.events.append(["denied", summary, reason])
+
+	def approval_ask(self, summary: str, reason: str, text_diff: str, details: dict | None = None) -> str:
+
+		# use to answer an approval, an edited answer brings its own content
+
+		answer = self.answer_next("no")
+		self.events.append(["approval", summary, reason, text_diff, sorted((details or {}).keys()), answer])
+		if answer.startswith("edited:"):
+			details["content_edited"] = answer[len("edited:"):]
+			return "edited"
+		return answer
+
+	def approval_confirm(self, summary: str, kind_risk: str) -> bool:
+
+		# use to confirm always for a risky call
+
+		answer = self.answer_next("no")
+		self.events.append(["confirm", summary, kind_risk, answer])
+		return answer == "yes"
+
+	def question_answer(self, question: str, options: list[str]) -> str | None:
+
+		# use to answer a question for the model
+
+		answer = self.answer_next("") if self.interactive else None
+		self.events.append(["question", question, options, answer])
+		return answer
+
+# edits and writes ask, so approvals run
+
+PERMISSIONS_AGENT = {"version": 1, "autonomy": "guided", "defaults": {"edit": "ask", "write": "ask"}, "rules": []}
+
+# scripted agent requests: label, settings, answers, attended, requests, replies
+
+SCENARIOS_AGENT = [
+	("plain answer", {}, [], True, ["hi"], [reply_text("Hello", "!")]),
+	("capabilities and test answered directly", {}, [], True, ["test", "what can you do?"], []),
+	("read then answer", {}, [], True, ["show main.py"], [reply_calls(("read", {"path": "main.py"})), reply_text("It parses text.")]),
+	("edit approved, reminder, check", {}, ["yes"], True, ["change main.py"],
+	 [reply_calls(("read", {"path": "main.py"})), reply_calls(("edit", {"path": "main.py", "old": "text.split()", "new": "text.split(' ')"})), reply_text("Changed."),
+	  reply_calls(("verify", {"name": "py_syntax"})), reply_text("Checked.")]),
+	("edit declined", {}, ["no"], True, ["change main.py"],
+	 [reply_calls(("read", {"path": "main.py"})), reply_calls(("edit", {"path": "main.py", "old": "import os", "new": "import sys"})), reply_text("Left as is.")]),
+	("edit with the user's version", {}, ["edited:import re\n"], True, ["change main.py"],
+	 [reply_calls(("read", {"path": "main.py"})), reply_calls(("edit", {"path": "main.py", "old": "import os", "new": "import sys"})), reply_text("Done."),
+	  reply_text("Done again.")]),
+	("write always, then remembered", {}, ["always"], True, ["make two notes", "again"],
+	 [reply_calls(("write", {"path": "first.md", "content": "one\n"})), reply_text("Made."), reply_calls(("write", {"path": "first.md", "content": "one\n"})),
+	  reply_text("Made again.")]),
+	("shell write always needs confirming", {}, ["always", "no"], True, ["make a folder"],
+	 [reply_calls(("shell", {"argv": ["mkdir", "made"], "write": True})), reply_text("Made."), reply_text("No check needed.")]),
+	("destructive command declined", {}, ["no"], True, ["clean up"], [reply_calls(("shell", {"argv": ["rm", "-rf", "source"]})), reply_text("Kept.")]),
+	("unattended refusals stop the run", {}, [], False, ["change files"],
+	 [reply_calls(("write", {"path": "a.md", "content": "a\n"})), reply_calls(("write", {"path": "b.md", "content": "b\n"})), reply_text("I could not write.")]),
+	("question beside a call", {}, [], True, ["fix it"], [reply_calls(("read", {"path": "main.py"}), text="Which file should I fix?")]),
+	("call written in the text", {}, [], True, ["show notes"],
+	 [reply_text('<tool_call>{"name": "read", "arguments": {"path": "notes.md"}}</tool_call>'), reply_text("Notes read.")]),
+	("unreadable call asked again", {}, [], True, ["show notes"], [reply_text("<tool_call>{broken"), reply_text("Sorry, done.")]),
+	("empty answer asked again", {}, [], True, ["hi"], [reply_text(""), reply_text("Hello.")]),
+	("length stop", {}, [], True, ["write a lot"], [reply_text("partial", reason="length")]),
+	("step limit with summary", {"step_limit": 2}, [], True, ["look around"],
+	 [reply_calls(("list", {})), reply_calls(("glob", {"pattern": "*.py"})), reply_text("Summary of the work.")]),
+	("repeated calls refused", {}, [], True, ["read thrice"],
+	 [reply_calls(("read", {"path": "main.py"})), reply_calls(("read", {"path": "main.py"})), reply_calls(("read", {"path": "main.py"})), reply_text("Stop.")]),
+	("failing target blocked", {}, [], True, ["read missing"],
+	 [reply_calls(("read", {"path": "a/missing.txt"})), reply_calls(("read", {"path": "a/missing.txt", "start": 2})), reply_calls(("read", {"path": "a/missing.txt", "start": 3})),
+	  reply_calls(("read", {"path": "a/missing.txt", "start": 4})), reply_text("Missing.")]),
+	("arguments as text", {}, [], True, ["read"],
+	 [reply_calls(("read", '{"path": "main.py"}'), ("read", "{broken"), ("read", '["list"]'), ("read", 5)), reply_text("Done.")]),
+	("question tool answered", {}, ["main.py"], True, ["fix something"],
+	 [reply_calls(("ask", {"question": "Which file?", "options": ["main.py", "notes.md"]})), reply_calls(("ask", {"question": "May I turn on write access?"})), reply_text("Fine.")]),
+	("question tool unattended", {}, [], False, ["fix something"], [reply_calls(("ask", {"question": "Which file?"})), reply_text("Guessing.")]),
+	("helper task", {}, [], True, ["find the parser"],
+	 [reply_calls(("task", {"prompt": "find where Parser is defined"})), reply_calls(("grep", {"pattern": "class Parser"})), reply_text("In main.py."),
+	  reply_text("The parser is in main.py.")]),
+	("plan closed beside an answer", {}, [], True, ["plan it"],
+	 [reply_calls(("plan", {"items": [{"text": "look", "status": "active"}]})), reply_calls(("plan", {"items": [{"text": "look", "status": "done"}]}), text="All done.")]),
+	("narration and closing offer dropped", {}, [], True, ["show notes"],
+	 [reply_calls(("read", {"path": "notes.md"}), text="Let me read the notes first."), reply_text("Two needles. ", "Is there anything else I can help with?")]),
+	("named check requested", {"verify": {"unit": {"argv": ["true"]}}}, ["yes"], True, ["fix main.py, run the verify tool with name 'unit', and report"],
+	 [reply_calls(("read", {"path": "main.py"})), reply_calls(("edit", {"path": "main.py", "old": "import os", "new": "import sys"})),
+	  reply_calls(("shell", {"command": "python -m pytest -q"})), reply_calls(("verify", {"name": "unit"})), reply_text("Done."), reply_text("Reported.")]),
+	("workspace context and nested instructions", {}, [], True, ["read the helper"],
+	 [reply_calls(("read", {"path": "source/helper.py"})), reply_text("Read."), reply_text("Again.")]),
+	("context trimmed", {"context": 6144, "output": 256}, [], True, ["one", "two", "three"],
+	 [reply_text("x " * 2500), reply_text("y " * 2500), reply_text("z")]),
+	("server error", {}, [], True, ["hi"], [(404, {"error": "model not found"})]),
+]
+
+def agent_collect(directory_source: str, directory_scratch: str) -> list:
+
+	# use to run every scripted request on one source folder
+
+	sys.path.insert(0, directory_source)
+	from ada_agent import configuration as module_configuration
+	from ada_agent import ollama as module_ollama
+	from ada_agent import permissions as module_permissions
+	from ada_agent.agent import Agent
+	from ada_agent.filesystem import Workspace
+	from ada_agent.tools import Tools
+	module_ollama.RETRY_DELAYS = (0, 0, 0)
+	results = []
+	for label, override, answers, is_interactive, requests, script in SCENARIOS_AGENT:
+		directory_fixture = tempfile.mkdtemp(prefix="fixture-", dir=directory_scratch)
+		directories = workspace_build(directory_fixture)
+		with open(os.path.join(directories["workspace"], "source", "AGENTS.md"), "w") as handle:
+			handle.write("Keep helpers small.\n")
+		record = Recorder(directory_fixture)
+		server = ServerScripted(script)
+		try:
+			configuration, _ = module_configuration.configuration_load(None, {"roots": [directories["root"]], "host": server.url, "memory": True, **override})
+			module_ollama.context_resolve(configuration)
+			workspace = Workspace(directories["workspace"], configuration["roots"], directories["configuration"], paths_protected=module_configuration.paths_protected_list(configuration))
+			policy = module_permissions.Policy(PERMISSIONS_AGENT, workspace, directories["configuration"], configuration["approvals"])
+			interface = InterfaceRecorder(answers, is_interactive)
+			agent = Agent(configuration, Tools(workspace, configuration, directories["data"], directories["memory"]), policy, interface, "System rules.",
+						  workspace_context=lambda: ("Project context.", ["AGENTS.md"]))
+			for text_request in requests:
+				try:
+					result = agent.turn_run(text_request)
+					record(f"{label}: result {text_request}", {key: value for key, value in result.items() if key != "statistics"})
+					record(f"{label}: statistics {text_request}", result["statistics"].dictionary_create())
+				except Exception as error:
+					record(f"{label}: error {text_request}", f"{type(error).__name__}: {error}")
+			record(f"{label}: messages", agent.messages)
+			record(f"{label}: events", interface.events)
+			record(f"{label}: requests", server.requests_summarize())
+			record(f"{label}: approvals kept", sorted(agent.approvals_always))
+			record(f"{label}: changed", [agent.is_changed, agent.is_checked])
+			record(f"{label}: files", files_read(directories["workspace"]))
+		finally:
+			server.close()
+		results += record.results
 	return results
 
-def source_export(revision: str, directory_scratch: str) -> str:
+def files_read(directory_workspace: str) -> dict:
 
-	# use to unpack a commit's source folder
+	# use to read every workspace file outside git
 
-	directory_export = tempfile.mkdtemp(prefix="source-", dir=directory_scratch)
-	archive = subprocess.run(["git", "-C", ROOT, "archive", revision, "source"], capture_output=True, check=True).stdout
+	files = {}
+	for directory_current, names_directory, names_file in os.walk(directory_workspace):
+		names_directory[:] = sorted(name for name in names_directory if name != ".git")
+		for name_file in sorted(names_file):
+			path = os.path.join(directory_current, name_file)
+			with open(path, "rb") as handle:
+				files[os.path.relpath(path, directory_workspace)] = handle.read().decode("utf-8", "replace")
+	return files
+
+# pause so each run's session starts in its own second
+
+SECONDS_BETWEEN_RUNS = 1.1
+
+# command line runs: label, arguments, typed input on a terminal or none, replies, settings
+
+INPUT_COMMANDS = "hi\n/help\n/statistics\n/context\n/sessions\n/save\n/model\n/model missing\n/model ada\n/memory\n/memory\n/configuration\n/bogus\n/st\ncd source\n/cd ..\n/unload\n/reset\n/resume\n/exit\n"
+
+RUNS_TERMINAL = [
+	("prompt answered", ["-p", "hi"], None, [reply_text("Hello", " there.")], {}),
+	("prompt with statistics", ["-p", "hi", "--json-statistics"], None, [reply_text("Hello.")], {}),
+	("prompt with a tool, quiet", ["-p", "show notes", "-v", "0"], None, [reply_calls(("read", {"path": "notes.md"})), reply_text("Notes.")], {}),
+	("prompt with a tool, actions", ["-p", "show notes", "-v", "1"], None, [reply_calls(("read", {"path": "notes.md"})), reply_text("Notes.")], {}),
+	("prompt with a tool, previews", ["-p", "show notes", "-v", "2"], None, [reply_calls(("read", {"path": "notes.md"})), reply_text("Notes.")], {}),
+	("prompt with a tool, full", ["-p", "show notes", "-v", "3"], None, [reply_calls(("read", {"path": "notes.md"})), reply_text("Notes.")], {}),
+	("prompt refused unattended", ["-p", "write", "-v", "1"], None,
+	 [reply_calls(("write", {"path": "a.md", "content": "a\n"})), reply_calls(("write", {"path": "b.md", "content": "b\n"})), reply_text("Could not.")], {}),
+	("prompt failed", ["-p", "hi"], None, [(404, {"error": "model not found"})], {}),
+	("prompt length stop", ["-p", "hi"], None, [reply_text("cut", reason="length")], {}),
+	("prompt step limit", ["-p", "look", "--step-limit", "1"], None, [reply_calls(("list", {})), reply_text("Summary.")], {}),
+	("chat prompt", ["--chat", "-p", "hi"], None, [reply_text("Hello from chat.")], {}),
+	("missing model", ["-p", "hi", "--model", "nothere"], None, [], {}),
+	("root refused", ["-p", "hi", "--root", "/"], None, [], {}),
+	("save without settings", ["--save"], None, [], {}),
+	("resume latest", ["--resume", "latest", "-p", "again"], None, [reply_text("Resumed.")], {}),
+	("resume missing", ["--resume", "nothere", "-p", "again"], None, [], {}),
+	("no session", ["-p", "hi", "--no-session"], None, [reply_text("Hello.")], {}),
+	("preload", ["--preload"], None, [], {}),
+	("interactive commands", [], INPUT_COMMANDS, [reply_text("Hello."), reply_text("Hello again.")], {"preload_seconds": 0}),
+	("interactive chat commands", ["--chat"], "hi\n/help\n/statistics\n/cd x\n/memory\n/exit\n", [reply_text("Chat hello.")], {"preload_seconds": 0}),
+	("interactive outside roots declined", ["-w", "<outside>"], "n\n", [], {"preload_seconds": 0}),
+	("interactive outside roots for this session", ["-w", "<outside>"], "y\n/exit\n", [], {"preload_seconds": 0}),
+]
+
+def terminal_run(directory_tree: str, directory_source: str, directories: dict, arguments: list, text_input: str | None, server_url: str) -> tuple:
+
+	# use to run the ada launcher once, on a terminal when input is given
+
+	import pty
+	environment = {**os.environ, "ADA_LIBRARY": directory_source, "ADA_CONFIGURATION_DIRECTORY": directories["configuration"], "ADA_DATA_DIRECTORY": directories["data"],
+				   "COLUMNS": "100", "LINES": "40", "TERM": "dumb"}
+	argv = [sys.executable, "-B", os.path.join(directory_tree, "ada"), "-w", directories["workspace"]] + arguments
+	if "-w" in arguments:
+		argv = [sys.executable, "-B", os.path.join(directory_tree, "ada")] + arguments
+	if text_input is None:
+		result = subprocess.run(argv, capture_output=True, text=True, env=environment, timeout=120, stdin=subprocess.DEVNULL)
+		return result.returncode, result.stdout, result.stderr
+	descriptor_primary, descriptor_secondary = pty.openpty()
+	process = subprocess.Popen(argv, stdin=descriptor_secondary, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment)
+	os.close(descriptor_secondary)
+	os.write(descriptor_primary, text_input.encode())
+	try:
+		text_output, text_error = process.communicate(timeout=120)
+	finally:
+		os.close(descriptor_primary)
+	return process.returncode, text_output, text_error
+
+def sessions_read(directory_data: str, contents_known: dict) -> list:
+
+	# use to read the sessions a run added or changed, in content order
+
+	directory_sessions = os.path.join(directory_data, "sessions")
+	if not os.path.isdir(directory_sessions):
+		return []
+	sessions = []
+	for name_file in sorted(os.listdir(directory_sessions)):
+		if not name_file.endswith(".json") or name_file.startswith("index"):
+			continue
+		with open(os.path.join(directory_sessions, name_file)) as handle:
+			text_session = handle.read()
+		if contents_known.get(name_file) == text_session:
+			continue
+		contents_known[name_file] = text_session
+		data = json.loads(text_session)
+		sessions.append({"workspace": data.get("workspace"), "model": data.get("model"), "messages": data.get("messages")})
+	return sorted(sessions, key=lambda session: json.dumps(session, sort_keys=True))
+
+def terminal_collect(directory_tree: str, directory_source: str, directory_scratch: str) -> list:
+
+	# use to run every command line case on one tree
+
+	results = []
+	directory_fixture = tempfile.mkdtemp(prefix="fixture-", dir=directory_scratch)
+	directories = workspace_build(directory_fixture)
+	directory_outside = os.path.join(directory_fixture, "outside")
+	os.makedirs(directory_outside)
+	record = Recorder(directory_fixture)
+	contents_known: dict = {}
+	for label, arguments, text_input, script, override in RUNS_TERMINAL:
+
+		# sessions are named by the second they start in
+
+		time.sleep(SECONDS_BETWEEN_RUNS)
+		server = ServerScripted(script)
+		try:
+			configuration = {"roots": [directories["root"]], "host": server.url, "color": "never", "preload_seconds": 0, **override}
+			with open(os.path.join(directories["configuration"], "configuration.json"), "w") as handle:
+				json.dump(configuration, handle)
+			arguments = [directory_outside if argument == "<outside>" else argument for argument in arguments]
+			code, text_output, text_error = terminal_run(directory_tree, directory_source, directories, arguments, text_input, server.url)
+			record(f"{label}: code", code)
+			record(f"{label}: output", text_output.splitlines())
+			record(f"{label}: errors", text_error.splitlines())
+			record(f"{label}: requests", server.requests_summarize())
+			record(f"{label}: sessions", sessions_read(directories["data"], contents_known))
+		finally:
+			server.close()
+	results += record.results
+	return results
+
+SUITES = ("tools", "agent", "terminal")
+
+def results_collect(suite: str, directory_tree: str, directory_source: str, directory_scratch: str) -> list:
+
+	# use to run one suite
+
+	if suite == "tools":
+		return tools_collect(directory_source, directory_scratch)
+	if suite == "agent":
+		return agent_collect(directory_source, directory_scratch)
+	return terminal_collect(directory_tree, directory_source, directory_scratch)
+
+def tree_export(revision: str, directory_scratch: str) -> str:
+
+	# use to unpack a commit's launcher and source folder
+
+	directory_export = tempfile.mkdtemp(prefix="tree-", dir=directory_scratch)
+	archive = subprocess.run(["git", "-C", ROOT, "archive", revision, "ada", "source"], capture_output=True, check=True).stdout
 	subprocess.run(["tar", "-x", "-C", directory_export], input=archive, check=True)
-	return os.path.join(directory_export, "source")
+	return directory_export
 
-def results_run(directory_source: str, directory_scratch: str) -> str:
+def results_run(suite: str, directory_tree: str, directory_source: str, directory_scratch: str) -> str:
 
 	# use to collect results in a separate interpreter, so versions never share modules
 
-	result_process = subprocess.run([sys.executable, "-B", "-W", "ignore", os.path.abspath(__file__), "--source", directory_source, "--scratch", directory_scratch],
-									capture_output=True, text=True)
+	result_process = subprocess.run([sys.executable, "-B", "-W", "ignore", os.path.abspath(__file__), "--suite", suite, "--tree", directory_tree, "--source", directory_source,
+									 "--scratch", directory_scratch, "--print"], capture_output=True, text=True)
 	if result_process.returncode != 0:
-		sys.exit(f"equivalence: run failed for {directory_source}\n{result_process.stderr[-2000:]}")
+		sys.exit(f"equivalence: {suite} run failed for {directory_source}\n{result_process.stderr[-3000:]}")
 	return result_process.stdout
 
 def main() -> int:
@@ -300,21 +761,34 @@ def main() -> int:
 
 	parser = argparse.ArgumentParser(description=text_description, formatter_class=argparse.RawDescriptionHelpFormatter)
 	parser.add_argument("--base", default="HEAD", help="commit to compare with (default HEAD)")
-	parser.add_argument("--source", help="run one source folder and print its results as json")
+	parser.add_argument("--suite", choices=SUITES + ("all",), default="all", help="tools, agent, terminal or all (default all)")
+	parser.add_argument("--tree", default=ROOT, help="folder holding the ada launcher (default this repository)")
+	parser.add_argument("--source", help="folder holding ada_agent; with --print or --compare-source it replaces the working tree")
+	parser.add_argument("--print", action="store_true", help="print one version's results as json instead of comparing")
 	parser.add_argument("--scratch", help="folder for fixtures (default a new temporary folder)")
 	arguments = parser.parse_args()
 	directory_scratch = arguments.scratch or tempfile.mkdtemp(prefix="ada-equivalence-")
-	if arguments.source:
-		print(json.dumps(results_collect(arguments.source, directory_scratch), indent=1, sort_keys=True))
+	suites = SUITES if arguments.suite == "all" else (arguments.suite,)
+	directory_source = arguments.source or os.path.join(arguments.tree, "source")
+	if arguments.print:
+		results = []
+		for suite in suites:
+			results += results_collect(suite, arguments.tree, directory_source, directory_scratch)
+		print(json.dumps(results, indent=1, sort_keys=True))
 		return 0
-	text_base = results_run(source_export(arguments.base, directory_scratch), directory_scratch)
-	text_current = results_run(os.path.join(ROOT, "source"), directory_scratch)
-	count_results = len(json.loads(text_current))
-	if text_base == text_current:
-		print(f"identical: {count_results} results match {arguments.base}")
-		return 0
-	sys.stdout.writelines(difflib.unified_diff(text_base.splitlines(True), text_current.splitlines(True), arguments.base, "working tree"))
-	return 1
+	directory_base = tree_export(arguments.base, directory_scratch)
+	code_exit = 0
+	for suite in suites:
+		text_base = results_run(suite, directory_base, os.path.join(directory_base, "source"), directory_scratch)
+		text_current = results_run(suite, arguments.tree, directory_source, directory_scratch)
+		count_results = len(json.loads(text_current))
+		if text_base == text_current:
+			print(f"identical: {suite}, {count_results} results match {arguments.base}")
+			continue
+		code_exit = 1
+		print(f"different: {suite}")
+		sys.stdout.writelines(difflib.unified_diff(text_base.splitlines(True), text_current.splitlines(True), arguments.base, directory_source))
+	return code_exit
 
 if __name__ == "__main__":
 	sys.exit(main())

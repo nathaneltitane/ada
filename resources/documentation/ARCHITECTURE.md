@@ -13,6 +13,10 @@ ada (launcher) -> command_line.py ──> agent.py ──> ollama.py (standard l
                     │                                 ├─> language.py    (language server diagnostics over JSON-RPC)
                     │                                 ├─> web.py         (public page fetch, search results, html to text)
                     │                                 └─> memory.py      (memory topics, index, project file)
+                    ├──> commands.py       (slash commands: help, completion, one handler per command)
+                    ├──> terminal.py       (session line and the interface the agent talks to)
+                    ├──> terminal_input.py (line reading, paging, editor, trust and resize-safe questions)
+                    ├──> instructions.py   (base instructions, project context and repository map loading)
                     ├──> render.py         (markdown and code styling of streamed answers)
                     ├──> configuration.py  (defaults, precedence, validation)
                     ├──> session.py        (atomic JSON sessions, index, rotation to the Trash)
@@ -30,8 +34,19 @@ approved plans, the user's edited proposals, the task list, shell folder and var
 tools use (argument parsing, diffs, atomic file replace, process result formatting). `test_tool_modules.py` checks that every module file is
 registered, every tool has its module, the schema order and the helper's reading-only set.
 
+## Command line modules
+`command_line.py` holds the options and `CommandLine`, one run of ADA: it opens the chat or the first directory that opens (`place_open`,
+`workspace_build` asks to trust a directory outside the roots, `workspace_open` builds the policy, tools and agent), starts or resumes the session
+(`session_start`), then answers the one prompt (`prompt_run`) or reads lines (`loop_run`, `line_handle`). `request_run` runs one request:
+`status_start` and `status_stop` follow it in the session line, `summary_report` and `figures_build` say how it ended. `commands.py` holds the
+help text, tab completion and `HANDLERS`, one function per slash command given the `CommandLine` and the text after the command; `command_run`
+expands short names and refuses commands the session does not offer. `terminal.py` is the `Terminal` interface and the session line,
+`terminal_input.py` the line reader, Page Up pager, editor and questions, `instructions.py` the instructions and project context loading.
+
 ## Request flow
-1. `turn_run` appends the user message. Each step: prune if the count (last measured prompt plus an estimate of what was added) exceeds `prune_at`; one streaming `/api/chat` call;
+1. `turn_run` keeps one request's state in `TurnState` and runs steps (`_request_open`, then `_step_run` until it stops: `_context_fit`, `_calls_read`,
+   `_answer_settle` for an answer without calls, `_calls_run`, `_refusals_stop`; `_step_limit_reach` after the last). `_call_run` runs one call:
+   `_action_decide`, `_approval_get`, `_tool_dispatch`, `_change_track`. The user message goes first. Each step: prune if the count (last measured prompt plus an estimate of what was added) exceeds `prune_at`; one streaming `/api/chat` call;
    append the assistant message; for each structured tool call: `call_preflight` (summary, destructive flag, policy arguments) -> `Policy.action_decide` ->
    (ask) -> run -> clip for the model -> append the tool message. Arguments that are not a JSON object come back as an error quoting them.
    Tool calls written in the answer text (`<tool_call>` JSON, `<function=…>` blocks, or a bare JSON call) are read and run; an unreadable one

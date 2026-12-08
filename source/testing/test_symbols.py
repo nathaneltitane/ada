@@ -306,14 +306,14 @@ class SymbolIndexTests(unittest.TestCase):
 		# use to check the map joins the project context of the first workspace call, never the base instructions
 
 		with Environment({"tool.py": "class Engine:\n\tdef run(self):\n\t\tpass\n", "use.py": "from tool import Engine\nEngine().run()\n"}, configuration_override={"mode": "lenient"}) as environment:
-			from ada_agent import command_line as module_command_line
-			text_base, _, _ = module_command_line.instructions_load(environment.configuration)
+			from ada_agent import instructions as module_instructions
+			text_base, _, _ = module_instructions.instructions_load(environment.configuration)
 			self.assertNotIn("Repository map", text_base)
-			text, sources = module_command_line.workspace_context_load(environment.configuration, environment.workspace)
+			text, sources = module_instructions.workspace_context_load(environment.configuration, environment.workspace)
 			self.assertIn("Repository map", text)
 			self.assertIn("tool.py: class Engine [1 methods]", text)
 			self.assertTrue(any(source.startswith("repository map") for source in sources))
-			text_off, _ = module_command_line.workspace_context_load({**environment.configuration, "repository_map_characters": 0}, environment.workspace)
+			text_off, _ = module_instructions.workspace_context_load({**environment.configuration, "repository_map_characters": 0}, environment.workspace)
 			self.assertNotIn("Repository map", text_off)
 
 	def test_strict_maps_projects_and_lenient_any_folder(self):

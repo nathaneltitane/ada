@@ -115,7 +115,7 @@ class TrustTests(unittest.TestCase):
 
 		import io, signal
 		from unittest import mock as module_mock
-		from ada_agent import command_line
+		from ada_agent import terminal_input
 
 		handlers = {}
 
@@ -137,7 +137,7 @@ class TrustTests(unittest.TestCase):
 		output = io.StringIO()
 		with module_mock.patch.object(sys.stdin, "isatty", return_value=True), module_mock.patch.dict(sys.modules, {"readline": None}), module_mock.patch.object(signal, "signal", side_effect=handler_set), module_mock.patch("builtins.input", side_effect=answer_give), module_mock.patch.object(sys, "stderr", output):
 			del sys.modules["readline"]
-			self.assertEqual(command_line.trust_ask("/outside"), "yes")
+			self.assertEqual(terminal_input.trust_ask("/outside"), "yes")
 		text = output.getvalue()
 		self.assertEqual(text.count("trusted directories list"), 2)
 		self.assertIn("\x1b[3A\x1b[J", text)
@@ -148,7 +148,7 @@ class CommandLineTests(unittest.TestCase):
 
 		# use to check the elapsed time pads the number and the unit
 
-		from ada_agent.command_line import elapsed_build
+		from ada_agent.terminal import elapsed_build
 		for seconds, text in ((0, " 0 seconds"), (1, " 1 second "), (9, " 9 seconds"), (10, "10 seconds"), (42, "42 seconds")):
 			self.assertEqual(elapsed_build(seconds), text)
 
@@ -158,7 +158,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest.mock import patch
-		from ada_agent.command_line import Terminal
+		from ada_agent.terminal import Terminal
 		terminal = Terminal({"color": "never", "verbosity": 1, "preview_lines": 20, "tool_characters": 1000})
 		with patch("shutil.get_terminal_size", return_value=os.terminal_size((30, 24))), patch("sys.stderr", new_callable=io.StringIO) as output:
 			terminal.summary_show("Preload · 0.3 seconds · model setup 0.0 seconds · prompt evaluation 0.3 seconds")
@@ -324,15 +324,15 @@ class CommandLineTests(unittest.TestCase):
 		# use to check the mapping line names the folder, files and seconds, then stays
 
 		import io
-		from ada_agent import command_line as module_command_line
+		from ada_agent import instructions as module_instructions
 		class StreamTerminal(io.StringIO):
 			def isatty(self):
 				return True
 		stream = StreamTerminal()
-		progress = module_command_line.MapProgress("/home/user", stream)
+		progress = module_instructions.MapProgress("/home/user", stream)
 		progress(10)
 		self.assertEqual(stream.getvalue(), "")
-		progress.time_started -= module_command_line.SECONDS_WAITING_SHOWN
+		progress.time_started -= module_instructions.SECONDS_WAITING_SHOWN
 		progress(1200)
 		progress.finish()
 		text = stream.getvalue()
@@ -346,7 +346,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io, signal
 		from unittest import mock
-		from ada_agent import command_line as module_command_line, screen as module_screen
+		from ada_agent import terminal as module_terminal, terminal_input as module_terminal_input, screen as module_screen
 		class StreamTerminal(io.StringIO):
 			def isatty(self):
 				return True
@@ -357,12 +357,12 @@ class CommandLineTests(unittest.TestCase):
 		writes = []
 		try:
 			with mock.patch.object(sys, "stdout", StreamTerminal()), mock.patch.object(sys, "stderr", StreamTerminal()), mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: "12"}):
-				self.assertTrue(module_command_line.screen_redraw_setup())
+				self.assertTrue(module_terminal_input.screen_redraw_setup())
 				writes_header = []
 				with mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes_header.append(data) or len(data)):
-					module_command_line.header_print("/workspace", "20261201-150028-terminal-5072f4", False)
+					module_terminal.header_print("/workspace", "20261201-150028-terminal-5072f4", False)
 				self.assertTrue(writes_header[0].decode().startswith("\0337\033[12;1H\033[2K[ ADA "))
-				with mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_command_line.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}), mock.patch("ctypes.CDLL", side_effect=OSError), mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes.append(data) or len(data)):
+				with mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_terminal_input.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}), mock.patch("ctypes.CDLL", side_effect=OSError), mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes.append(data) or len(data)):
 					os.kill(os.getpid(), module_screen.SIGNAL_REPAINT)
 					time.sleep(0.05)
 			self.assertEqual(len(writes), 1)
@@ -372,7 +372,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertTrue(text_conversation.startswith("\033[0m\033[13;24r\033[13;1H\033[J"))
 			self.assertTrue(text_conversation.endswith("\r\n\033[1m[ > ]\033[0m half typed\033[14;17H"))
 			with mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: ""}):
-				self.assertFalse(module_command_line.screen_redraw_setup())
+				self.assertFalse(module_terminal_input.screen_redraw_setup())
 		finally:
 			signal.signal(module_screen.SIGNAL_REPAINT, handler_previous)
 			module_screen.state_screen.update(state_previous)
@@ -383,21 +383,21 @@ class CommandLineTests(unittest.TestCase):
 
 		import io, signal
 		from unittest import mock
-		from ada_agent import command_line as module_command_line, screen as module_screen
+		from ada_agent import terminal_input as module_terminal_input, screen as module_screen
 		transcript = module_screen.Transcript()
 		state_previous = dict(module_screen.state_screen)
 		try:
 			module_screen.state_screen.update({"transcript": transcript, "row_top": 11})
 			with mock.patch("builtins.input", return_value="hello"):
-				self.assertEqual(module_command_line.input_read("\001\033[1m\002[ > ]\001\033[0m\002 "), "hello")
+				self.assertEqual(module_terminal_input.input_read("\001\033[1m\002[ > ]\001\033[0m\002 "), "hello")
 			self.assertEqual(transcript.lines_render(80), ["\033[1m[ > ]\033[0m hello", ""])
 			with mock.patch("subprocess.run") as run_mock, mock.patch.object(module_screen, "screen_repaint") as repaint_mock:
-				module_command_line.editor_run(["editor", "file"])
+				module_terminal_input.editor_run(["editor", "file"])
 			run_mock.assert_called_once_with(["editor", "file"])
 			repaint_mock.assert_called_once()
 			with mock.patch.object(sys.stdin, "isatty", return_value=True), mock.patch.dict(sys.modules, {"readline": None}), mock.patch.object(signal, "signal") as signal_mock, mock.patch("builtins.input", return_value="y"), mock.patch.object(sys, "stderr", io.StringIO()):
 				del sys.modules["readline"]
-				module_command_line.question_ask(["question"], "answer: ")
+				module_terminal_input.question_ask(["question"], "answer: ")
 			signal_mock.assert_not_called()
 		finally:
 			module_screen.state_screen.update(state_previous)
@@ -474,7 +474,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest import mock as module_mock
-		from ada_agent.command_line import Terminal
+		from ada_agent.terminal import Terminal
 		from ada_agent.messages import INDENT
 		terminal = Terminal({"color": "never"})
 		terminal.is_indented = True
@@ -491,7 +491,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest import mock as module_mock
-		from ada_agent.command_line import Terminal
+		from ada_agent.terminal import Terminal
 		terminal = Terminal({"color": "never", "verbosity": 1}, interactive=True)
 		terminal.is_indented = False
 		output = io.StringIO()
@@ -512,7 +512,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest import mock as module_mock
-		from ada_agent.command_line import Terminal
+		from ada_agent.terminal import Terminal
 		from ada_agent.messages import STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_REQUEST_PROGRESS, STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS
 		terminal = Terminal({"color": "never", "verbosity": 1, "preview_lines": 20, "tool_characters": 1000}, interactive=True)
 		phases = []
@@ -532,7 +532,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest import mock as module_mock
-		from ada_agent.command_line import Terminal
+		from ada_agent.terminal import Terminal
 		terminal = Terminal({"color": "never", "verbosity": 1}, interactive=True)
 		output = io.StringIO()
 		for text_answer, is_kept in (("y", True), ("yes", True), ("n", False), ("", False)):
@@ -547,7 +547,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest import mock as module_mock
-		from ada_agent.command_line import Terminal
+		from ada_agent.terminal import Terminal
 		from ada_agent.messages import INDENT
 		terminal = Terminal({"color": "never", "verbosity": 2, "preview_lines": 20, "tool_characters": 1000}, interactive=True)
 		output = io.StringIO()
@@ -561,7 +561,7 @@ class CommandLineTests(unittest.TestCase):
 
 		# use to check the header fills the width
 
-		from ada_agent.command_line import header_build
+		from ada_agent.terminal import header_build
 		for width in (100, 70, 64, 40):
 			line = header_build("ADA 0.2.0 · ada · ", "/very/long/project/path", "20261127-180902-demo-bcccf6", width, False)
 			self.assertEqual(len(line), width)
@@ -646,7 +646,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest.mock import patch
-		from ada_agent.command_line import header_print
+		from ada_agent.terminal import header_print
 		with patch("shutil.get_terminal_size", return_value=os.terminal_size((80, 24))), patch("sys.stdout", new_callable=io.StringIO) as output:
 			header_print("chat", "20261201-150028-chat-5072f4", False)
 		self.assertIn("[ ADA ", output.getvalue())
@@ -656,7 +656,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest.mock import patch
-		from ada_agent.command_line import header_print
+		from ada_agent.terminal import header_print
 		status = f"{STATUS_PRELOAD_PENDING}{SEPARATOR_VALUES}42 seconds {TICKER_ELAPSED[0]}"
 		for width in (28, 80):
 			with patch("shutil.get_terminal_size", return_value=os.terminal_size((width, 24))), patch("sys.stdout", new_callable=io.StringIO) as output:
@@ -671,7 +671,7 @@ class CommandLineTests(unittest.TestCase):
 
 		import io
 		from unittest import mock as module_mock
-		from ada_agent.command_line import Terminal
+		from ada_agent.terminal import Terminal
 		from ada_agent.messages import INDENT
 		terminal = Terminal({"color": "never"})
 		terminal.is_indented = True
@@ -682,13 +682,24 @@ class CommandLineTests(unittest.TestCase):
 			terminal.stream_end()
 		self.assertEqual(stream_output.getvalue(), f"{INDENT}first line\n\n{INDENT}  code\n{INDENT}one two\n{INDENT}three\n")
 
+	def test_every_command_has_a_handler(self):
+
+		# use to check each command in the help runs a handler or ends the session, and chat sessions offer no folder commands
+
+		from ada_agent import commands
+		for command in commands.COMMANDS:
+			self.assertTrue(command in commands.HANDLERS or command in commands.COMMANDS_EXIT, command)
+		self.assertEqual(set(commands.HANDLERS) | set(commands.COMMANDS_EXIT), set(commands.COMMANDS))
+		self.assertNotIn("/cd", commands.COMMANDS_CHAT)
+		self.assertNotIn("/memory", commands.COMMANDS_CHAT)
+
 	def test_tab_completes_slash_commands(self):
 
 		# use to check slash command completion
 
 		import readline
 		from unittest import mock as module_mock
-		from ada_agent import command_line
+		from ada_agent import commands
 
 		def matches_list(line, text):
 
@@ -696,13 +707,13 @@ class CommandLineTests(unittest.TestCase):
 
 			with module_mock.patch.object(readline, "get_line_buffer", return_value=line), module_mock.patch.object(readline, "get_begidx", return_value=len(line) - len(text)):
 				matches = []
-				while (match := command_line.command_complete(text, len(matches))) is not None:
+				while (match := commands.command_complete(text, len(matches))) is not None:
 					matches.append(match)
 				return matches
 
 		self.assertEqual(matches_list("/s", "/s"), ["/statistics", "/save", "/sessions"])
 		self.assertEqual(matches_list("/re", "/re"), ["/reset", "/resume"])
-		self.assertEqual(len(matches_list("/", "/")), len(command_line.COMMANDS))
+		self.assertEqual(len(matches_list("/", "/")), len(commands.COMMANDS))
 
 		# arguments and plain prompts are left alone
 

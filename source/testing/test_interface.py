@@ -3,7 +3,7 @@ from unittest import mock as module_mock
 from helpers import *  # noqa
 from test_command_line import ada_run
 from ada_agent import ollama as module_ollama
-from ada_agent.command_line import Terminal
+from ada_agent.terminal import Terminal
 from ada_agent.render import MarkdownRender, STYLE_HEADING, STYLE_KEYWORD, STYLE_STRING, STYLE_COMMENT, GLYPH_BULLET
 
 def line_render(render, line):

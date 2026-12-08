@@ -7,6 +7,7 @@ import os
 import re
 import threading
 import time
+from dataclasses import dataclass, field
 from typing import Callable
 
 from . import memory as module_memory
@@ -80,6 +81,11 @@ KIND_CONTEXT_FULL = "context_full"
 KIND_LENGTH = "length"
 KIND_APPROVAL = "approval"
 KIND_STEP_LIMIT = "step_limit"
+
+# whether a request goes on after a step
+
+STEP_CONTINUE = "continue"
+STEP_STOP = "stop"
 
 # failures allowed per target
 
@@ -424,6 +430,25 @@ class HelperInterface:
 
 # agent loop
 
+# what one request keeps between its steps
+
+@dataclass
+class TurnState:
+	statistics: Statistics
+	names_tool: set[str]
+	is_unattended: bool
+	text: str = ""
+	reason_stop: str = KIND_DONE
+	kind_stop: str = KIND_DONE
+	value_stop: object = ""
+	name_verify: str | None = None
+	name_redirect: str | None = None
+	counts_seen: dict[str, int] = field(default_factory=dict)
+	list_refusals: list[str] = field(default_factory=list)
+	count_reminders: int = 0
+	count_empty: int = 0
+	count_nudges: int = 0
+
 class Agent:
 	def __init__(self, configuration: dict, tools: Tools | None, policy: Policy | None, interface, system: str,
 				 chat: Callable = module_ollama.chat_request, workspace_context: Callable[[], tuple[str, list[str]]] | None = None):
@@ -600,176 +625,219 @@ class Agent:
 
 		# use to answer one request
 
-		turn = Statistics()
-		self.last_turn_live = turn
+		state = TurnState(statistics=Statistics(), names_tool={tool["function"]["name"] for tool in self.definitions},
+						  is_unattended=not getattr(self.interface, "interactive", True))
+		self.last_turn_live = state.statistics
 		time_started = time.monotonic()
-		reason_stop = KIND_DONE
-		kind_stop = KIND_DONE
-		value_stop = ""
-		text = ""
-		counts_seen: dict[str, int] = {}
-		self.is_changed = False
-		self.is_checked = True
-		count_reminders = 0
-		count_empty = 0
+		self.is_changed, self.is_checked = False, True
 
 		# reset the failure counts
 
 		self.failures = {}
-		list_refusals: list[str] = []
-		count_nudges = 0
-		names_tool = {tool["function"]["name"] for tool in self.definitions}
-		is_unattended = not getattr(self.interface, "interactive", True)
-
-		answer_direct = ""
-		text_request = user_text.strip()
-		if PATTERN_CAPABILITIES.fullmatch(text_request):
-			answer_direct = MESSAGE_CAPABILITIES_TOOLS if self.tools else MESSAGE_CAPABILITIES_PLAIN
-		elif not self.messages and PATTERN_TEST_ALONE.fullmatch(text_request):
-			answer_direct = QUESTION_TEST_TARGET
-
-		match_verify = PATTERN_VERIFY_REQUEST.search(text_request) if self.tools else None
-		name_verify = match_verify[1] if match_verify and match_verify[1] in self.configuration.get("verify", {}) else None
-
-		# add matching memory topics to the request
-
-		text_hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory and not answer_direct else ""
-
-		self._thinking_clear()
-		name_redirect = name_verify if not re.search(r"\bshell\b", text_request, re.IGNORECASE) else None
-		text_verify = "\n\n" + MESSAGE_VERIFY_HINT.format(name_verify) if name_verify else ""
-		self.messages.append({"role": "user", "content": user_text + text_hint + text_verify})
+		answer_direct = self._request_open(user_text, state)
 		try:
 			if answer_direct:
 				self.messages.append({"role": "assistant", "content": answer_direct})
 				self.interface.stream(answer_direct)
-				return {"text": answer_direct, "stop": KIND_DONE, "kind": KIND_DONE, "value": "", "statistics": turn, "checked": True}
+				return {"text": answer_direct, "stop": KIND_DONE, "kind": KIND_DONE, "value": "", "statistics": state.statistics, "checked": True}
 			for index_step in range(self.configuration["step_limit"]):
-				messages_full = self._messages_full()
-				is_pruned, is_exhausted = self.context.messages_prune(messages_full)
-				if is_pruned:
-					self.prompt_previous = 0
-					self.messages = messages_full[head_count(messages_full):]
-					turn.prune_events += 1
-					self.interface.information_show(MESSAGE_CONTEXT_TRIMMED)
-				if is_exhausted:
-					reason_stop = RESULT_STOP_CONTEXT_FULL
-					kind_stop = KIND_CONTEXT_FULL
-					break
-				message, chunk_final = self._pass_run(messages_full, turn, self.definitions)
-				text = message.get("content", "")
-				calls = message.get("tool_calls") or []
-
-				# a question back to the user waits for the answer, so a call beside it is dropped
-
-				if calls and question_asks(text):
-					message.pop("tool_calls", None)
-					calls = []
-
-				# an empty call tag after an answer is dropped, the answer stands
-
-				text_bare = PATTERN_TAG_TRAILING.sub("", text)
-				if not calls and text_bare != text and text_bare.strip():
-					message["content"], text = text_bare, text_bare
-
-				# read tool calls written in the text
-
-				if not calls and names_tool and text:
-					calls, text_remaining = calls_extract(text, names_tool)
-
-					# a question beside a call written in the text waits for the answer too
-
-					if calls and question_asks(text_remaining):
-						calls = []
-						message["content"], text = text_remaining, text_remaining
-					elif calls:
-						message["tool_calls"], message["content"], text = calls, text_remaining, text_remaining
-						self.interface.information_show(MESSAGE_TOOL_CALL_TEXT.format(", ".join(call["function"]["name"] for call in calls)))
-
-					# ask again for an unreadable call
-
-					elif "<tool_call>" in text or "<function=" in text:
-						if count_nudges < NUDGES_LIMIT:
-							count_nudges += 1
-							self.note_add(MESSAGE_TOOL_CALL_UNREADABLE)
-							continue
-				if chunk_final.get("done_reason") == "length" and not calls:
-					reason_stop = RESULT_STOP_LENGTH
-					kind_stop = KIND_LENGTH
-					break
-				if not calls:
-
-					# ask again for an empty answer
-
-					if not text.strip() and count_empty < RETRIES_EMPTY:
-						count_empty += 1
-						self.note_add(MESSAGE_ANSWER_EMPTY)
-						continue
-
-					# remind to check a change once
-
-					if self._reminder_due(count_reminders):
-						count_reminders += 1
-						self._reminder_send(name_verify)
-						continue
-					break
-				self.interface.stream_end()
-				calls_succeeded = []
-				for call in calls:
-					function = call.get("function", {})
-					name, arguments = function.get("name", ""), function.get("arguments", {})
-					result = self._arguments_check(arguments)
-					if result is None:
-						if isinstance(arguments, str):
-							arguments = json.loads(arguments)
-						result = self._call_execute(name, arguments, turn, counts_seen, name_redirect)
-
-					# count refusals for unattended runs
-
-					if result.startswith("denied:"):
-						list_refusals.append(target_name_build(name, arguments if isinstance(arguments, dict) else {}))
-					self.messages.append({"role": "tool", "tool_name": name, "content": result})
-					if isinstance(arguments, dict) and not result.startswith(("error", "denied")):
-						calls_succeeded.append((name, arguments))
-
-				# project context with the first workspace call, then instructions of folders the calls entered
-
-				self._workspace_context_add([name for name, arguments in calls_succeeded])
-				for name, arguments in calls_succeeded:
-					self._instructions_nested(name, arguments)
-
-				# a closed plan beside an answer ends the request
-
-				if text.strip() and self._plan_closed(calls):
-					if self._reminder_due(count_reminders):
-						count_reminders += 1
-						self._reminder_send(name_verify)
-						continue
-					break
-
-				# stop after repeated refusals
-
-				if is_unattended and len(list_refusals) >= REFUSALS_UNATTENDED:
-					text_refused = ", ".join(dict.fromkeys(list_refusals))
-					reason_stop = RESULT_STOP_APPROVAL.format(text_refused)
-					kind_stop = KIND_APPROVAL
-					value_stop = text_refused
-					text = self._summary_run(turn, MESSAGE_SUMMARY_REFUSED.format(text_refused)) or text
+				if self._step_run(state) == STEP_STOP:
 					break
 			else:
-				reason_stop = RESULT_STOP_STEP_LIMIT.format(self.configuration["step_limit"])
-				kind_stop = KIND_STEP_LIMIT
-				value_stop = self.configuration["step_limit"]
-				text = self._summary_run(turn) or text
+				self._step_limit_reach(state)
 		except KeyboardInterrupt:
 			messages_repair(self.messages)
-			reason_stop = "interrupted"
 			raise
 		finally:
-			turn.elapsed_seconds = time.monotonic() - time_started
-			self.last_turn = turn
-			self.session_statistics.statistics_merge(turn)
-		return {"text": text, "stop": reason_stop, "kind": kind_stop, "value": value_stop, "statistics": turn, "checked": self.is_checked or not self.is_changed}
+			state.statistics.elapsed_seconds = time.monotonic() - time_started
+			self.last_turn = state.statistics
+			self.session_statistics.statistics_merge(state.statistics)
+		return {"text": state.text, "stop": state.reason_stop, "kind": state.kind_stop, "value": state.value_stop, "statistics": state.statistics,
+				"checked": self.is_checked or not self.is_changed}
+
+	@staticmethod
+	def _answer_direct_find(text_request: str, is_tools: bool, is_first: bool) -> str:
+
+		# use to answer standalone requests without the model
+
+		if PATTERN_CAPABILITIES.fullmatch(text_request):
+			return MESSAGE_CAPABILITIES_TOOLS if is_tools else MESSAGE_CAPABILITIES_PLAIN
+		if is_first and PATTERN_TEST_ALONE.fullmatch(text_request):
+			return QUESTION_TEST_TARGET
+		return ""
+
+	def _request_open(self, user_text: str, state: TurnState) -> str:
+
+		# use to add the request with its hints, the direct answer when there is one
+
+		text_request = user_text.strip()
+		answer_direct = self._answer_direct_find(text_request, bool(self.tools), not self.messages)
+
+		# a configured check named in the request
+
+		match_verify = PATTERN_VERIFY_REQUEST.search(text_request) if self.tools else None
+		state.name_verify = match_verify[1] if match_verify and match_verify[1] in self.configuration.get("verify", {}) else None
+
+		# add matching memory topics to the request
+
+		text_hint = module_memory.hint_build(self.tools.directory_memory, user_text) if self.tools and self.tools.directory_memory and not answer_direct else ""
+		self._thinking_clear()
+		state.name_redirect = state.name_verify if not re.search(r"\bshell\b", text_request, re.IGNORECASE) else None
+		text_verify = "\n\n" + MESSAGE_VERIFY_HINT.format(state.name_verify) if state.name_verify else ""
+		self.messages.append({"role": "user", "content": user_text + text_hint + text_verify})
+		return answer_direct
+
+	def _context_fit(self, messages_full: list[dict], turn: Statistics) -> bool:
+
+		# use to trim the conversation to the context, whether it still fits
+
+		is_pruned, is_exhausted = self.context.messages_prune(messages_full)
+		if is_pruned:
+			self.prompt_previous = 0
+			self.messages = messages_full[head_count(messages_full):]
+			turn.prune_events += 1
+			self.interface.information_show(MESSAGE_CONTEXT_TRIMMED)
+		return not is_exhausted
+
+	def _step_run(self, state: TurnState) -> str:
+
+		# use to run one pass and its calls, whether the request goes on
+
+		messages_full = self._messages_full()
+		if not self._context_fit(messages_full, state.statistics):
+			state.reason_stop, state.kind_stop = RESULT_STOP_CONTEXT_FULL, KIND_CONTEXT_FULL
+			return STEP_STOP
+		message, chunk_final = self._pass_run(messages_full, state.statistics, self.definitions)
+		calls, step_next = self._calls_read(message, state)
+		if step_next:
+			return step_next
+		if chunk_final.get("done_reason") == "length" and not calls:
+			state.reason_stop, state.kind_stop = RESULT_STOP_LENGTH, KIND_LENGTH
+			return STEP_STOP
+		if not calls:
+			return self._answer_settle(state)
+		self.interface.stream_end()
+		calls_succeeded = self._calls_run(calls, state)
+
+		# project context with the first workspace call, then instructions of folders the calls entered
+
+		self._workspace_context_add([name for name, arguments in calls_succeeded])
+		for name, arguments in calls_succeeded:
+			self._instructions_nested(name, arguments)
+
+		# a closed plan beside an answer ends the request
+
+		if state.text.strip() and self._plan_closed(calls):
+			return self._answer_settle(state)
+
+		# stop after repeated refusals
+
+		if state.is_unattended and len(state.list_refusals) >= REFUSALS_UNATTENDED:
+			self._refusals_stop(state)
+			return STEP_STOP
+		return STEP_CONTINUE
+
+	def _calls_read(self, message: dict, state: TurnState) -> tuple[list, str]:
+
+		# use to settle the calls of a pass and its text, a step when a written call is asked again
+
+		text = message.get("content", "")
+		calls = message.get("tool_calls") or []
+
+		# a question back to the user waits for the answer, so a call beside it is dropped
+
+		if calls and question_asks(text):
+			message.pop("tool_calls", None)
+			calls = []
+
+		# an empty call tag after an answer is dropped, the answer stands
+
+		text_bare = PATTERN_TAG_TRAILING.sub("", text)
+		if not calls and text_bare != text and text_bare.strip():
+			message["content"], text = text_bare, text_bare
+		state.text = text
+
+		# read tool calls written in the text
+
+		if calls or not state.names_tool or not text:
+			return calls, ""
+		calls, text_remaining = calls_extract(text, state.names_tool)
+
+		# a question beside a call written in the text waits for the answer too
+
+		if calls and question_asks(text_remaining):
+			message["content"], state.text = text_remaining, text_remaining
+			return [], ""
+		if calls:
+			message["tool_calls"], message["content"], state.text = calls, text_remaining, text_remaining
+			self.interface.information_show(MESSAGE_TOOL_CALL_TEXT.format(", ".join(call["function"]["name"] for call in calls)))
+			return calls, ""
+
+		# ask again for an unreadable call
+
+		if ("<tool_call>" in text or "<function=" in text) and state.count_nudges < NUDGES_LIMIT:
+			state.count_nudges += 1
+			self.note_add(MESSAGE_TOOL_CALL_UNREADABLE)
+			return calls, STEP_CONTINUE
+		return calls, ""
+
+	def _answer_settle(self, state: TurnState) -> str:
+
+		# use to accept an answer, or ask again when it is empty or a change is unchecked
+
+		# ask again for an empty answer
+
+		if not state.text.strip() and state.count_empty < RETRIES_EMPTY:
+			state.count_empty += 1
+			self.note_add(MESSAGE_ANSWER_EMPTY)
+			return STEP_CONTINUE
+
+		# remind to check a change once
+
+		if self._reminder_due(state.count_reminders):
+			state.count_reminders += 1
+			self._reminder_send(state.name_verify)
+			return STEP_CONTINUE
+		return STEP_STOP
+
+	def _calls_run(self, calls: list, state: TurnState) -> list[tuple[str, dict]]:
+
+		# use to run the calls of a pass, the ones that succeeded
+
+		calls_succeeded = []
+		for call in calls:
+			function = call.get("function", {})
+			name, arguments = function.get("name", ""), function.get("arguments", {})
+			result = self._arguments_check(arguments)
+			if result is None:
+				if isinstance(arguments, str):
+					arguments = json.loads(arguments)
+				result = self._call_execute(name, arguments, state.statistics, state.counts_seen, state.name_redirect)
+
+			# count refusals for unattended runs
+
+			if result.startswith("denied:"):
+				state.list_refusals.append(target_name_build(name, arguments if isinstance(arguments, dict) else {}))
+			self.messages.append({"role": "tool", "tool_name": name, "content": result})
+			if isinstance(arguments, dict) and not result.startswith(("error", "denied")):
+				calls_succeeded.append((name, arguments))
+		return calls_succeeded
+
+	def _refusals_stop(self, state: TurnState) -> None:
+
+		# use to end a run no one can approve, with a report
+
+		text_refused = ", ".join(dict.fromkeys(state.list_refusals))
+		state.reason_stop, state.kind_stop, state.value_stop = RESULT_STOP_APPROVAL.format(text_refused), KIND_APPROVAL, text_refused
+		state.text = self._summary_run(state.statistics, MESSAGE_SUMMARY_REFUSED.format(text_refused)) or state.text
+
+	def _step_limit_reach(self, state: TurnState) -> None:
+
+		# use to end a run at the step limit, with a report
+
+		state.reason_stop = RESULT_STOP_STEP_LIMIT.format(self.configuration["step_limit"])
+		state.kind_stop, state.value_stop = KIND_STEP_LIMIT, self.configuration["step_limit"]
+		state.text = self._summary_run(state.statistics) or state.text
 
 	def _pass_run(self, messages_full: list[dict], turn: Statistics, definitions: list[dict]) -> tuple[dict, dict]:
 
@@ -972,91 +1040,20 @@ class Agent:
 		if name == "verify" and not arguments.get("name") and not self.is_changed:
 			return ERROR_VERIFY_UNCHANGED
 		preflight = self.tools.call_preflight(name, arguments)
-		action, reason = self.policy.action_decide(preflight["policy_tool"], preflight["policy_args"])
-
-		# ask for destructive calls
-
-		is_destructive = bool(preflight.get("destructive"))
-		if is_destructive and action != DENY:
-
-			# deny or ask by setting
-
-			action = DENY if self.policy._action_default_find("destructive") == DENY else ASK
-
-			# use the specific reason
-
-			reason = preflight.get("destructive_reason") or DETAIL_DESTRUCTIVE
-		elif action == ALLOW and preflight.get("caution"):
-
-			# ask when caution applies
-
-			action, reason = ASK, preflight["caution"]
-		key_approval = key_call
+		action, reason, is_destructive = self._action_decide(preflight)
 		if action == DENY:
 			self.interface.denial_show(preflight["summary"], reason)
 			return RESULT_DENIED.format(reason)
-		if action == ASK and key_approval not in self.approvals_always:
-			time_asked = time.monotonic()
-
-			# full diff and content for the choices
-
-			details = {name_key: preflight[name_key] for name_key in ("diff_full", "content", "path") if name_key in preflight}
-			answer = self.interface.approval_ask(preflight["summary"], reason, preflight.get("diff", ""), details)
-			turn.approval_seconds += time.monotonic() - time_asked
-
-			# the user's version replaces the proposal
-
-			if answer == "edited":
-				self.tools.content_edited_set(arguments, details["content_edited"])
-				answer = "yes"
-
-			# always is for good, risky calls confirm it first
-
-			if answer == "always":
-				arguments_policy = preflight["policy_args"] or {}
-				kind_risk = DETAIL_RISK_DESTRUCTIVE if is_destructive else DETAIL_RISK_NETWORK if arguments_policy.get("network") else DETAIL_RISK_WRITE if arguments_policy.get("write") else ""
-				confirm = getattr(self.interface, "approval_confirm", None)
-				if kind_risk and not (callable(confirm) and confirm(preflight["summary"], kind_risk)):
-					self.interface.information_show(MESSAGE_ALLOWED_ONCE)
-				else:
-					self.approvals_always.add(key_approval)
-					try:
-						self.policy.approval_save(key_approval)
-					except OSError as error:
-						self.interface.message_show("warning", WARNING_APPROVAL_SESSION.format(detail_format(error)))
-			elif answer != "yes":
-				self.interface.denial_show(preflight["summary"], DETAIL_DECLINED)
-
-				# say why when no one can approve
-
-				if not getattr(self.interface, "interactive", True):
-					return RESULT_DENIED_UNATTENDED.format(preflight["summary"])
-				return RESULT_DENIED_DECLINED
+		if action == ASK and key_call not in self.approvals_always:
+			refusal = self._approval_get(arguments, preflight, reason, is_destructive, turn, key_call)
+			if refusal:
+				return refusal
 		self.interface.tool_announce(preflight["summary"])
 		time_began = time.monotonic()
-
-		# questions and helpers need the agent
-
-		if name == "ask":
-			output_raw = self._question_run(arguments)
-		elif name == "task":
-			output_raw = self._helper_run(arguments, turn)
-		else:
-			output_raw = self.tools.tool_run(name, arguments)
+		output_raw = self._tool_dispatch(name, arguments, turn)
 		turn.tool_seconds += time.monotonic() - time_began
 		is_succeeded = not output_raw.startswith(("error", "denied"))
-
-		# a change needs a check, notes need none
-
-		path_changed = str(arguments.get("path") or "") if name in ("edit", "write") else ""
-		is_note = os.path.splitext(path_changed)[1].lower() in EXTENSIONS_NOTES
-		if is_succeeded and ((name in ("edit", "write") and not is_note) or (name == "shell" and (preflight["policy_args"] or {}).get("write"))):
-			self.is_changed, self.is_checked = True, False
-
-		# a check that ran counts, pass or fail
-
-		elif is_succeeded and name == "verify":
-			self.is_checked = True
+		self._change_track(name, arguments, preflight, is_succeeded)
 		text_model, is_truncated = text_clip(output_raw, self.configuration["tool_characters"])
 
 		# passing checks on a change point to the finish
@@ -1067,3 +1064,89 @@ class Agent:
 			turn.truncated_results += 1
 		self.interface.result_show(output_raw, is_truncated, time.monotonic() - time_began)
 		return text_model
+
+	def _action_decide(self, preflight: dict) -> tuple[str, str, bool]:
+
+		# use to decide allow, ask or deny, its reason, and whether the call discards
+
+		action, reason = self.policy.action_decide(preflight["policy_tool"], preflight["policy_args"])
+		is_destructive = bool(preflight.get("destructive"))
+
+		# destructive calls deny or ask by setting, with the specific reason
+
+		if is_destructive and action != DENY:
+			action = DENY if self.policy._action_default_find("destructive") == DENY else ASK
+			reason = preflight.get("destructive_reason") or DETAIL_DESTRUCTIVE
+
+		# ask when caution applies
+
+		elif action == ALLOW and preflight.get("caution"):
+			action, reason = ASK, preflight["caution"]
+		return action, reason, is_destructive
+
+	def _approval_get(self, arguments: dict, preflight: dict, reason: str, is_destructive: bool, turn: Statistics, key_approval: str) -> str | None:
+
+		# use to ask the user, the refusal text when declined
+
+		time_asked = time.monotonic()
+
+		# full diff and content for the choices
+
+		details = {name_key: preflight[name_key] for name_key in ("diff_full", "content", "path") if name_key in preflight}
+		answer = self.interface.approval_ask(preflight["summary"], reason, preflight.get("diff", ""), details)
+		turn.approval_seconds += time.monotonic() - time_asked
+
+		# the user's version replaces the proposal
+
+		if answer == "edited":
+			self.tools.content_edited_set(arguments, details["content_edited"])
+			answer = "yes"
+		if answer == "always":
+			self._always_keep(preflight, is_destructive, key_approval)
+			return None
+		if answer == "yes":
+			return None
+		self.interface.denial_show(preflight["summary"], DETAIL_DECLINED)
+
+		# say why when no one can approve
+
+		if not getattr(self.interface, "interactive", True):
+			return RESULT_DENIED_UNATTENDED.format(preflight["summary"])
+		return RESULT_DENIED_DECLINED
+
+	def _always_keep(self, preflight: dict, is_destructive: bool, key_approval: str) -> None:
+
+		# use to keep an always answer for good, risky calls confirm it first
+
+		arguments_policy = preflight["policy_args"] or {}
+		kind_risk = DETAIL_RISK_DESTRUCTIVE if is_destructive else DETAIL_RISK_NETWORK if arguments_policy.get("network") else DETAIL_RISK_WRITE if arguments_policy.get("write") else ""
+		confirm = getattr(self.interface, "approval_confirm", None)
+		if kind_risk and not (callable(confirm) and confirm(preflight["summary"], kind_risk)):
+			self.interface.information_show(MESSAGE_ALLOWED_ONCE)
+			return
+		self.approvals_always.add(key_approval)
+		try:
+			self.policy.approval_save(key_approval)
+		except OSError as error:
+			self.interface.message_show("warning", WARNING_APPROVAL_SESSION.format(detail_format(error)))
+
+	def _tool_dispatch(self, name: str, arguments: dict, turn: Statistics) -> str:
+
+		# use to run a call, questions and helpers in the agent
+
+		if name == "ask":
+			return self._question_run(arguments)
+		if name == "task":
+			return self._helper_run(arguments, turn)
+		return self.tools.tool_run(name, arguments)
+
+	def _change_track(self, name: str, arguments: dict, preflight: dict, is_succeeded: bool) -> None:
+
+		# use to mark a change as needing a check, notes need none, and a check that ran, pass or fail
+
+		path_changed = str(arguments.get("path") or "") if name in ("edit", "write") else ""
+		is_note = os.path.splitext(path_changed)[1].lower() in EXTENSIONS_NOTES
+		if is_succeeded and ((name in ("edit", "write") and not is_note) or (name == "shell" and (preflight["policy_args"] or {}).get("write"))):
+			self.is_changed, self.is_checked = True, False
+		elif is_succeeded and name == "verify":
+			self.is_checked = True
