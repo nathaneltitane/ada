@@ -1,101 +1,101 @@
 # ADA request diagram
 
-One run of ADA from the launcher to the exit code: opening the folder or chat, the session, one request through the agent steps and tools, and how the result is reported. File and function names are those in `source/ada_agent`; [ARCHITECTURE.md](ARCHITECTURE.md) describes the modules.
+One run of ADA from the launcher to the exit code: opening the folder or chat, the session, one request through the agent steps and tools, and how the result is reported. [ARCHITECTURE.md](ARCHITECTURE.md) names the modules and functions behind each part.
 
 ```
- ada  (launcher)
+ ADA launcher
   │
   ↓
- command_line.py ── main(): options, root and save checks, sandbox check
+ Command line ── read the options, refuse the whole system as a root, check the sandbox
   │
-  └─ CommandLine.run()
+  └─ One run
       │
-      ├─ place_open() ──┬─ chat_open()  (no folder, no tools)
-      │                 │
-      │                 └─ workspace_open()
-      │                      ├─ workspace_build()   trust_ask() if outside the roots
-      │                      ├─ Policy              (permissions.py)
-      │                      ├─ instructions_load   (instructions.py, memory.py)
-      │                      ├─ Terminal            (terminal.py)
-      │                      └─ Agent + Tools
+      ├─ Open the place ──┬─ Chat: no folder, no tools
+      │                   │
+      │                   └─ Folder
+      │                        ├─ Trust: ask when the folder is outside the roots
+      │                        ├─ Permissions: rules and defaults
+      │                        ├─ Instructions: system prompt, memory, project file
+      │                        ├─ Terminal display
+      │                        └─ Agent and tools
       │
-      ├─ session_start(): model check, --save, --preload, new or --resume session
+      ├─ Start the session: model check, save settings, preload, new or resumed session
       │
-      ├─ prompt_run(): one --prompt ──────────────────────────────────┐
+      ├─ One prompt from the command line ────────────────────────────┐
       │                                                               │
-      └─ loop_run(): typed lines                                      │
+      └─ Interactive session: typed lines                             │
            │                                                          │
-           └─ line_handle()                                           │
-                ├─ cd directory → workspace_switch()                  │
-                ├─ /command     → command_run() → HANDLERS[/command]  │
-                └─ text         → request_run() ←─────────────────────┘
+           └─ Each line                                               │
+                ├─ cd directory → switch folder, new session          │
+                ├─ /command     → slash command handler               │
+                └─ text         → run the request ←───────────────────┘
                                    │
-                                   │  status_start(): session line follows the request
+                                   │  session line follows the request
                                    ↓
- agent.py ── Agent.turn_run(text), state kept in TurnState
+ Agent ── one request, its state kept until it ends
   │
-  ├─ _request_open(): user message, workspace context, direct answers (returned at once, done and checked)
+  ├─ Open the request: user message, workspace context, direct answers (returned at once, done and checked)
   │
-  ├─ step loop, up to the maximum steps: _step_run()
+  ├─ Steps, up to the maximum
   │    │
-  │    ├─ _context_fit(): trim old messages (context.py)
-  │    ├─ ollama.py /api/chat, streamed → Terminal.stream, Terminal.thinking_stream
-  │    ├─ _calls_read(): tool calls, structured, written in the text, or none
+  │    ├─ Fit the context: trim old messages
+  │    ├─ Ask the model, streamed → answer and thinking shown as they come
+  │    ├─ Read the tool calls: structured, written in the text, or none
   │    │
-  │    ├─ no calls → _answer_settle(): retry when empty, remind once, or stop
+  │    ├─ No calls → settle the answer: retry when empty, remind once, or stop
   │    │
-  │    ├─ calls → _calls_run() → for each call: _call_run()
+  │    ├─ Calls → run each call
   │    │    │
-  │    │    ├─ tools.call_preflight()   summary, difference, destructive flag
-  │    │    ├─ _action_decide()         allow / ask / deny (policy)
-  │    │    ├─ _approval_get()          yes / no / always / edit
-  │    │    ├─ _tool_dispatch()
+  │    │    ├─ Preview: summary, difference, destructive flag
+  │    │    ├─ Decide: allow, ask or deny by the permissions
+  │    │    ├─ Approval: yes, no, always or edit
+  │    │    ├─ Run
   │    │    │    ├─ ask  → question to the user
-  │    │    │    ├─ task → helper agent (reading tools)
-  │    │    │    └─ tools.tool_run()
-  │    │    │         └─ tool_<name>.py call_run()
-  │    │    │              ├─ filesystem.py   (workspace, protected paths)
-  │    │    │              ├─ sandbox.py      (Bubblewrap shell, background jobs)
-  │    │    │              ├─ symbols.py, project.py
-  │    │    │              ├─ language.py     (diagnostics)
-  │    │    │              ├─ web.py          (fetch, search)
-  │    │    │              └─ memory.py
-  │    │    ├─ _change_track()          changed → needs a verify
-  │    │    └─ result shortened to the limit → back to the model → next step
+  │    │    │    ├─ task → helper agent with reading tools
+  │    │    │    └─ tool
+  │    │    │         └─ one module per tool
+  │    │    │              ├─ files: workspace, protected paths
+  │    │    │              ├─ sandbox: Bubblewrap shell, background jobs
+  │    │    │              ├─ symbols and project information
+  │    │    │              ├─ language server diagnostics
+  │    │    │              ├─ web: fetch, search
+  │    │    │              └─ memory
+  │    │    ├─ Track changes: a change needs a verify
+  │    │    └─ Result shortened to the limit → back to the model → next step
   │    │
-  │    └─ _refusals_stop(), _step_limit_reach()
+  │    └─ Stop on repeated refusals or at the step limit
   │
-  ├─ finally: elapsed seconds set, last_turn kept, session statistics merged
+  ├─ Finish: elapsed time, last request and session statistics kept
   │
   ↓
- result {text, stop, kind, value, statistics, checked}
+ Result: text, stop, kind, value, statistics, checked
   │
   │  checked = a verify ran after the last change, or nothing changed
   ↓
- command_line.py ── request_run()
+ Command line ── report the request
   │
-  ├─ outcome_build(result)
+  ├─ Outcome
   │    ├─ done and checked → status done, information, exit code 0
   │    ├─ done, unchecked  → status unchecked, warning, exit code 0
   │    └─ stopped early    → status stopped, warning, exit code 1
   │                          (context full, length, approval or step limit, with its value)
   ├─ Ctrl+C → status interrupted, warning, exit code 130
   ├─ error  → status failed, error, exit code 1, history kept for a retry
-  ├─ status_stop(): session line back to the folder
-  ├─ Terminal.stream_end(): last streamed line finished
-  ├─ session_persist() → session.py session_save (messages, statistics, model)
+  ├─ Session line back to the folder
+  ├─ Last streamed line finished
+  ├─ Session saved: messages, statistics, model
   │
-  ├─ summary_report()
+  ├─ Summary
   │    ├─ verbosity 0       → status and exit code lines, only for stops and failures
-  │    └─ verbosity 1 to 3  → status line, then exit code line and figures_build():
+  │    └─ verbosity 1 to 3  → status line, then exit code line and figures:
   │                           seconds, passes, tools (names), generated tokens, inference seconds,
   │                           tool seconds, approval seconds, model waiting (1 second or more),
   │                           bytes per second
   │
-  └─ back to the caller
-       ├─ prompt_run() → Ctrl+C gives exit code 130
-       │                 --json-statistics prints the result and session statistics as JSON
-       │                 ADA exits with the request's exit code
-       └─ loop_run()   → blank line, next prompt
-                         /exit or end of input saves the session, exit code 0
+  └─ Back to where the request came from
+       ├─ One prompt          → Ctrl+C gives exit code 130
+       │                        statistics as JSON when asked
+       │                        ADA exits with the request's exit code
+       └─ Interactive session → blank line, next prompt
+                                /exit or end of input saves the session, exit code 0
 ```
