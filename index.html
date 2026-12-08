@@ -655,6 +655,43 @@
 				overflow-wrap: anywhere;
 			}
 
+			/* folded diagram */
+
+			.diagram {
+				background: #383c4a;
+				border-radius: 15px 15px 15px 15px;
+				padding: 10px 15px 10px 15px;
+				margin: 0px 0px 10px 0px;
+			}
+
+			/* diagram fold title */
+
+			.diagram-summary {
+				color: #f5f6f7;
+				font-weight: bold;
+				cursor: pointer;
+			}
+
+			/* diagram drawing */
+
+			.diagram-text {
+				background: #1e2129;
+				color: #f5f6f7;
+				border-radius: 15px 15px 15px 15px;
+				padding: 15px 20px 15px 20px;
+				margin: 10px 0px 5px 0px;
+				font-size: 10px;
+				line-height: 1.15;
+				overflow-x: auto;
+				white-space: pre;
+			}
+
+			/* diagram lines */
+
+			.diagram-code {
+				font-family: inherit;
+			}
+
 			/* footer layout */
 
 			#footer {
@@ -3967,6 +4004,114 @@
 				</ul>
 			</section>
 
+			<section class="section reveal" id="workflow">
+				<header class="section-head">
+					<svg class="icon big" style="color: #d7d787" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg>
+					<h2 class="section-title">Workflow</h2>
+				</header>
+
+				<p class="lead">From your request to the answer: what ADA does at each step.</p>
+
+				<details class="diagram">
+					<summary class="diagram-summary">Show the diagram</summary>
+					<pre class="diagram-text"><code class="diagram-code"> ADA launcher
+  │
+  ↓
+ Command line ── read the options, refuse the whole system as a root, check the sandbox
+  │
+  └─ One run
+      │
+      ├─ Open the place ──┬─ Chat: no folder, no tools
+      │                   │
+      │                   └─ Folder
+      │                        ├─ Trust: ask when the folder is outside the roots
+      │                        ├─ Permissions: rules and defaults
+      │                        ├─ Instructions: system prompt, memory, project file
+      │                        ├─ Terminal display
+      │                        └─ Agent and tools
+      │
+      ├─ Start the session: model check, save settings, preload, new or resumed session
+      │
+      ├─ One prompt from the command line ────────────────────────────┐
+      │                                                               │
+      └─ Interactive session: typed lines                             │
+           │                                                          │
+           └─ Each line                                               │
+                ├─ cd directory → switch folder, new session          │
+                ├─ /command     → slash command handler               │
+                └─ text         → run the request ←───────────────────┘
+                                   │
+                                   │  session line follows the request
+                                   ↓
+ Agent ── one request, its state kept until it ends
+  │
+  ├─ Open the request: user message, workspace context, direct answers (returned at once, done and checked)
+  │
+  ├─ Steps, up to the maximum
+  │    │
+  │    ├─ Fit the context: trim old messages
+  │    ├─ Ask the model, streamed → answer and thinking shown as they come
+  │    ├─ Read the tool calls: structured, written in the text, or none
+  │    │
+  │    ├─ No calls → settle the answer: retry when empty, remind once, or stop
+  │    │
+  │    ├─ Calls → run each call
+  │    │    │
+  │    │    ├─ Preview: summary, difference, destructive flag
+  │    │    ├─ Decide: allow, ask or deny by the permissions
+  │    │    ├─ Approval: yes, no, always or edit
+  │    │    ├─ Run
+  │    │    │    ├─ ask  → question to the user
+  │    │    │    ├─ task → helper agent with reading tools
+  │    │    │    └─ tool
+  │    │    │         └─ one module per tool
+  │    │    │              ├─ files: workspace, protected paths
+  │    │    │              ├─ sandbox: Bubblewrap shell, background jobs
+  │    │    │              ├─ symbols and project information
+  │    │    │              ├─ language server diagnostics
+  │    │    │              ├─ web: fetch, search
+  │    │    │              └─ memory
+  │    │    ├─ Track changes: a change needs a verify
+  │    │    └─ Result shortened to the limit → back to the model → next step
+  │    │
+  │    └─ Stop on repeated refusals or at the step limit
+  │
+  ├─ Finish: elapsed time, last request and session statistics kept
+  │
+  ↓
+ Result: text, stop, kind, value, statistics, checked
+  │
+  │  checked = a verify ran after the last change, or nothing changed
+  ↓
+ Command line ── report the request
+  │
+  ├─ Outcome
+  │    ├─ done and checked → status done, information, exit code 0
+  │    ├─ done, unchecked  → status unchecked, warning, exit code 0
+  │    └─ stopped early    → status stopped, warning, exit code 1
+  │                          (context full, length, approval or step limit, with its value)
+  ├─ Ctrl+C → status interrupted, warning, exit code 130
+  ├─ error  → status failed, error, exit code 1, history kept for a retry
+  ├─ Session line back to the folder
+  ├─ Last streamed line finished
+  ├─ Session saved: messages, statistics, model
+  │
+  ├─ Summary
+  │    ├─ verbosity 0       → status and exit code lines, only for stops and failures
+  │    └─ verbosity 1 to 3  → status line, then exit code line and figures:
+  │                           seconds, passes, tools (names), generated tokens, inference seconds,
+  │                           tool seconds, approval seconds, model waiting (1 second or more),
+  │                           bytes per second
+  │
+  └─ Back to where the request came from
+       ├─ One prompt          → Ctrl+C gives exit code 130
+       │                        statistics as JSON when asked
+       │                        ADA exits with the request&#x27;s exit code
+       └─ Interactive session → blank line, next prompt
+                                /exit or end of input saves the session, exit code 0</code></pre>
+				</details>
+			</section>
+
 			<section class="section reveal" id="news">
 				<header class="section-head">
 					<svg class="icon big" style="color: #87d787" aria-hidden="true" focusable="false"><use class="icon-use" href="#critter"/></svg>
@@ -4024,6 +4169,7 @@
 					<a class="navigation-button" href="#use"><span class="navigation-glyph" aria-hidden="true">$ _</span><span class="label">Use</span></a>
 					<a class="navigation-button" href="#reference"><span class="navigation-glyph" aria-hidden="true">-h</span><span class="label">Reference</span></a>
 					<a class="navigation-button" href="#features"><span class="navigation-glyph" aria-hidden="true">[+]</span><span class="label">Features</span></a>
+					<a class="navigation-button" href="#workflow"><span class="navigation-glyph" aria-hidden="true">--></span><span class="label">Workflow</span></a>
 					<a class="navigation-button" href="#news"><span class="navigation-glyph" aria-hidden="true">)))</span><span class="label">News</span></a>
 					<a class="navigation-button" href="#credits"><span class="navigation-glyph" aria-hidden="true">(c)</span><span class="label">Credits</span></a>
 					<span class="footer-end" aria-hidden="true"></span>

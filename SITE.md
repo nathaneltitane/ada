@@ -199,6 +199,14 @@ Explore code, make changes and pick up where you left off.
 
 [//]: # (include features)
 
+## Workflow
+
+[//]: # (workflow | khaki | Workflow)
+
+From your request to the answer: what ADA does at each step.
+
+[//]: # (include diagram)
+
 ## News
 
 [//]: # (news | green | News)
