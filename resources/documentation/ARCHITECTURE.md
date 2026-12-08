@@ -44,6 +44,8 @@ expands short names and refuses commands the session does not offer. `terminal.p
 `terminal_input.py` the line reader, Page Up pager, editor and questions, `instructions.py` the instructions and project context loading.
 
 ## Request flow
+The whole run, from the launcher to the exit code, is drawn in [DIAGRAM.md](DIAGRAM.md).
+
 1. `turn_run` keeps one request's state in `TurnState` and runs steps (`_request_open`, then `_step_run` until it stops: `_context_fit`, `_calls_read`,
    `_answer_settle` for an answer without calls, `_calls_run`, `_refusals_stop`; `_step_limit_reach` after the last). `_call_run` runs one call:
    `_action_decide`, `_approval_get`, `_tool_dispatch`, `_change_track`. The user message goes first. Each step: prune if the count (last measured prompt plus an estimate of what was added) exceeds `prune_at`; one streaming `/api/chat` call;
