@@ -1,5 +1,36 @@
 # ADA test results
 
+## December 9, 2026
+
+### Default model: Qwen3.6 35B-A3B Coding against qwen3-coder 30B
+
+ADA working tree with TASKS items 92 to 94 fixed, 4 threads, 32,768 tokens, thinking off, `benchmarks/benchmark live --model <model> --repository /media/internal/Git/ada`, twice per model. Run 1 starts with the model unloaded, so only its A loads the model; B to G of run 1 and all of run 2 find it loaded. Times in seconds.
+
+| Benchmark             | Qwen3.6, guessing on, run 1 | run 2 | Qwen3.6, guessing off, run 1 |  run 2 | qwen3-coder 30B, run 1 | run 2 |
+| --------------------- | --------------------------: | ----: | ---------------------------: | -----: | ---------------------: | ----: |
+| A, first request      |                   56.8 cold |  15.7 |                    50.1 cold |   14.6 |              81.7 cold |   7.8 |
+| B, simple reply       |                         1.1 |   1.0 |                          0.9 |    0.7 |                    0.5 |   0.7 |
+| C, git status         |                        57.0 |  29.8 |                         62.0 | 36.4 ¹ |                   14.4 |  17.2 |
+| D, find entry point   |                        45.6 |  44.8 |                         44.9 |   44.9 |                   44.8 |  46.5 |
+| E, fix a bug          |                       100.9 |  98.1 |                        116.8 |  111.6 |                   90.1 | 102.5 |
+| F, 8 reads, 1 session |                       410.6 | 409.1 |                        435.8 |  436.7 |                  494.2 | 495.0 |
+| G, code navigation    |                       165.7 | 160.1 |                        179.8 |  187.3 |                  177.7 | 192.4 |
+| Total                 |                         838 |   758 |                          890 |    832 |                    903 |   862 |
+| Writing, tokens/s     |                         5.8 |   6.1 |                          4.2 |    4.1 |                    4.4 |   4.3 |
+| Reading, tokens/s     |                         176 |   192 |                          190 |    204 |                    168 |   185 |
+
+- Every run answered D, E, F (8 of 8, each file read) and G (3 of 3) right, with a valid session history.
+- ¹ One C was refused: the model asked for the command with write access, which always asks. Four repeats of C on the `ada` model ran `git status --short` as argv through the allow rule.
+- "Guessing" is the draft heads the qwen3.6 tags carry (`draft_num_predict 2`); turned off (`draft_num_predict 0`), writing drops from about 6 to about 4.2 tokens per second. The `ada` model keeps them on, with `num_batch 1024`.
+
+### December 8 trials, thinking on
+
+Same machine and settings, on the code before items 92 to 94. Qwen3.6 with thinking on wrote 3,667 to 4,470 tokens per run against 992 to 1,361 for qwen3-coder 30B and Qwen3.6 with thinking off, and took 723 to 728 seconds without F against 448 to 456 for qwen3-coder; `num_batch 1024` read about 20 percent faster than the default. Ollama ignores `use_mlock`. Automatic placement puts about 5 percent of Qwen3.6 on the 4 GB card, against 69 percent for qwen3-coder 30B. Thinking is off by default since.
+
+### Suite
+
+388 tests passed (1 new: a plain command string matches an argv rule), offline benchmark complete. Equivalence: tools identical (240 results); agent and terminal differ only by the default model name and `think: false` in every request.
+
 ## December 8, 2026
 
 ### Refactor checks, step by step
@@ -72,15 +103,15 @@ Times in seconds, speeds in tokens per second. Four threads won again, and the i
 
 ADA `87bf3b6`, the `ada` model, 4 threads, `benchmarks/benchmark live --model ada --repository /media/internal/Git/ada`. Times in seconds.
 
-| Scenario         | Run 1 | Run 2 | Tools            | Result                                                           |
-| ---------------- | ----: | ----: | ---------------- | ---------------------------------------------------------------- |
-| A, first request | 100.5 |   1.5 | 0 · 0            | Run 1 loaded the model, run 2 found it loaded                    |
-| B, warm          |  0.35 |  0.36 | 0 · 0            | OK                                                               |
-| C, git status    |  19.9 |  14.3 | 1 · 1            | OK                                                               |
-| D, discovery     | 127.1 | 103.6 | 5 · 4            | Named `source/ada_agent/command_line.py` and `main()` both times |
-| E, coding fix    | 116.8 | 113.3 | 4 · 5            | The same one-line fix, independent tests passed both times       |
-| F, endurance     |     — |     — | —                | History valid, every answer right                                |
-| G, navigation    | 151.1 | 160.5 | 6 · 7 in 3 steps | 3 of 3 right both times                                          |
+| Scenario         | Run 1 | Run 2 | Tools            | Result                                                                                          |
+| ---------------- | ----: | ----: | ---------------- | ----------------------------------------------------------------------------------------------- |
+| A, first request | 100.5 |   1.5 | 0 · 0            | Run 1 loaded the model, run 2 found it loaded                                                   |
+| B, warm          |  0.35 |  0.36 | 0 · 0            | OK                                                                                              |
+| C, git status    |  19.9 |  14.3 | 1 · 1            | Refused both times: the command string skipped the allow rule (TASKS item 92, fixed December 9) |
+| D, discovery     | 127.1 | 103.6 | 5 · 4            | Named `source/ada_agent/command_line.py` and `main()` both times                                |
+| E, coding fix    | 116.8 | 113.3 | 4 · 5            | The same one-line fix, independent tests passed both times                                      |
+| F, endurance     |     — |     — | —                | History valid, every answer right                                                               |
+| G, navigation    | 151.1 | 160.5 | 6 · 7 in 3 steps | 3 of 3 right both times                                                                         |
 
 - **E** used 18,073 input and 443 output tokens in run 1, with 14,146 cached.
 - **G** was marked 2 of 3 by the script. Its third question expected `agent.py` among the callers of `tokens_estimate`, which only `context.py` calls since `de21621`. The expectation is corrected; both answers were right.

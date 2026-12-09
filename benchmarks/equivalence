@@ -324,7 +324,7 @@ class ServerScripted:
 
 		from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 		import threading
-		self.script, self.requests, self.models = list(script), [], models or ["ada:latest", "qwen3-coder:30b"]
+		self.script, self.requests, self.models = list(script), [], models or ["ada:latest", "qwen3.6:35b-a3b-coding"]
 		server_scripted = self
 
 		class Handler(BaseHTTPRequestHandler):

@@ -2543,7 +2543,7 @@
 							}
 
 							panel_fill ( panel_status, [
-								[ 'Model', 'Qwen3-Coder · 30B-A3B · Q4_K_M' ],
+								[ 'Model', 'Qwen3.6 Coding · 35B-A3B · Q4_K_M' ],
 								[ 'Context', state_loaded ? '32768 tokens · 4 threads · 28/49 GPU layers' : '32768 tokens · 4 threads' ],
 								[ 'Memory', state_loaded ? 'loaded · 19.9 GB · 90% CPU · 10% GPU' : 'preloading' ],
 								[ 'Processor', state_loaded ? '17% load · 66°C' : '94% load · 61°C' ],
@@ -2919,7 +2919,7 @@
 
 							} else if ( name_command === '/model' ) {
 
-								output_add ( [ items_join ( 'Model:', [ 'ada' ] ), items_join ( 'Installed:', [ 'ada:latest', 'qwen3-coder:30b' ] ) ] ) ;
+								output_add ( [ items_join ( 'Model:', [ 'ada' ] ), items_join ( 'Installed:', [ 'ada:latest', 'qwen3.6:35b-a3b-coding' ] ) ] ) ;
 
 							} else if ( name_command === '/unload' ) {
 
@@ -3337,7 +3337,7 @@
 					<tr class="table-row"><td class="table-cell" data-label="Component:">Graphics</td><td class="table-cell" data-label="Specification:"><span class="table-part">AMD Radeon RX Vega M GH&nbsp;·</span> <span class="table-part">4 GB</span></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Component:">Memory</td><td class="table-cell" data-label="Specification:"><span class="table-part">32 GB&nbsp;·</span> <span class="table-part">DDR4-2666&nbsp;·</span> <span class="table-part">dual channel</span> <span class="table-part">[2 × 16 GB SODIMM]</span></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Component:">System</td><td class="table-cell" data-label="Specification:"><span class="table-part"><a class="table-link" href="https://www.debian.org">Debian</a> 12&nbsp;·</span> <span class="table-part"><a class="table-link" href="https://github.com/ollama/ollama">Ollama</a> 0.40.19&nbsp;·</span> <span class="table-part"><a class="table-link" href="https://www.vulkan.org">Vulkan</a> 1.3.230</span> <span class="table-part">[<a class="table-link" href="https://docs.mesa3d.org/drivers/radv.html">RADV</a> · <a class="table-link" href="https://mesa3d.org">Mesa</a> 22.3.6]</span></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Component:">Model</td><td class="table-cell" data-label="Specification:"><span class="table-part"><a class="table-link" href="https://ollama.com/library/qwen3-coder">Qwen3 Coder 30B</a></span> <span class="table-part">[qwen3-coder:30b · Q4_K_M]&nbsp;·</span> <span class="table-part">32768 token context</span></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Component:">Model</td><td class="table-cell" data-label="Specification:"><span class="table-part"><a class="table-link" href="https://ollama.com/library/qwen3.6">Qwen3.6 35B-A3B Coding</a></span> <span class="table-part">[qwen3.6:35b-a3b-coding · Q4_K_M]&nbsp;·</span> <span class="table-part">32768 token context</span></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Component:">Placement</td><td class="table-cell" data-label="Specification:"><span class="table-part">76% on the graphics card&nbsp;·</span> <span class="table-part">24% on the processor</span> <span class="table-part">[34 of 49 layers on the card, chosen by Ollama]&nbsp;·</span> <span class="table-part">4 processor threads</span> <span class="table-part">[one per core]</span></td></tr>
 				</tbody>
 				</table>
@@ -3574,7 +3574,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">-t, --think <span class="argument">[true|false]</span></code>
-								<p class="option-paragraph">Let a thinking model think before it answers, shown dimmed above the answer and never saved. --think false turns thinking off. Without it, the model decides.</p>
+								<p class="option-paragraph">Let a thinking model think before it answers, shown dimmed above the answer and never saved. --think false turns thinking off. Thinking is off by default.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">-r, --resume <span class="argument">[id]</span></code>
@@ -3949,7 +3949,7 @@
 
 				<p class="lead">Explore code, make changes and pick up where you left off.</p>
 
-				<p class="section-paragraph">ADA is a coding agent for the terminal that runs on a local model. No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3 Coder 30B (<code class="section-code">qwen3-coder:30b</code>) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.</p>
+				<p class="section-paragraph">ADA is a coding agent for the terminal that runs on a local model. No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3.6 35B-A3B Coding (<code class="section-code">qwen3.6:35b-a3b-coding</code>) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.</p>
 
 				<h3 class="section-subtitle">Explore a project</h3>
 
@@ -3999,7 +3999,7 @@
 
 				<ul class="points">
 					<li class="point"><strong class="point-strong">Start in a second.</strong> Loads at login for your last session, chat or code. /unload frees memory.</li>
-					<li class="point"><strong class="point-strong">Run on modest hardware.</strong> Tested with Qwen3 Coder 30B on 4 GB of graphics memory.</li>
+					<li class="point"><strong class="point-strong">Run on modest hardware.</strong> Tested with Qwen3.6 35B-A3B Coding on 4 GB of graphics memory.</li>
 					<li class="point"><strong class="point-strong">Choose a model you have.</strong> Installed models only, or chat mode without project tools.</li>
 					<li class="point"><strong class="point-strong">Read answers in the terminal.</strong> Headings, lists and highlighted code as it streams.</li>
 					<li class="point"><strong class="point-strong">Run one request in a script.</strong> <code class="point-code">-p</code> answers once, with optional statistics.</li>
@@ -4638,15 +4638,15 @@
 				// card contents
 
 				const texts_tiles = [
-					[ 'ada', '{green}~/project {blue}${text} ada', '{purple}ADA {dim}// qwen3-coder:30b · 32768 tokens', '', '{blue}> {text}Where does this project read its settings?', '', '{dim}● {text}search {yellow}"load_settings"', '{dim}● {text}read {cyan}source/app/settings.py', '', '{text}Settings come from {cyan}settings.toml{text}, read', '{text}once at start by {yellow}load_settings ( ){text}.' ],
+					[ 'ada', '{green}~/project {blue}${text} ada', '{purple}ADA {dim}// qwen3.6:35b-a3b-coding · 32768 tokens', '', '{blue}> {text}Where does this project read its settings?', '', '{dim}● {text}search {yellow}"load_settings"', '{dim}● {text}read {cyan}source/app/settings.py', '', '{text}Settings come from {cyan}settings.toml{text}, read', '{text}once at start by {yellow}load_settings ( ){text}.' ],
 					[ 'bash', '{blue}${text} ls -la source/app', '{dim}drwxr-xr-x  {text}.', '{dim}drwxr-xr-x  {text}..', '{dim}-rw-r--r--  {text}__init__.py', '{dim}-rw-r--r--  {text}command_line.py', '{dim}-rw-r--r--  {text}settings.py', '{dim}-rw-r--r--  {text}server.py', '{dim}-rw-r--r--  {text}storage.py', '{blue}${text} wc -l source/app/*.py', '{text} 1204 total' ],
 					[ 'settings.py', '{purple}def {blue}load_settings {text}( path ) :', '', '{dim}	# read the file once', '', '{text}	text = path.read_text ( )', '{text}	values = tomllib.loads ( text )', '', '{purple}	if {text}"model" {purple}not in {text}values :', '{purple}		raise {yellow}SettingsError {text}( {green}"no model" {text})', '', '{purple}	return {text}values' ],
 					[ 'README.md', '{blue}### Install', '', '{text}Run the installer from the', '{text}unpacked folder:', '', '{cyan}    bash install', '', '{blue}### Use', '', '{text}Start it inside your project:', '', '{cyan}    ada' ],
 					[ 'tree', '{blue}project/', '{dim}├── {blue}source/', '{dim}│   ├── {blue}app/', '{dim}│   │   ├── {text}settings.py', '{dim}│   │   └── {text}server.py', '{dim}│   └── {text}main.py', '{dim}├── {blue}tests/', '{dim}│   └── {text}test_settings.py', '{dim}├── {text}settings.toml', '{dim}└── {text}README.md', '', '{dim}4 directories, 7 files' ],
 					[ 'git', '{blue}${text} git log --oneline -6', '{yellow}84c5b55 {text}Code & Features Update', '{yellow}a975f0a {text}Code & Features Update', '{yellow}89311a5 {text}Code & Features Update', '{yellow}3f462bf {text}Code & Features Update', '', '{blue}${text} git status --short', '{yellow} M {text}source/app/settings.py', '{yellow} M {text}tests/test_settings.py', '{red}?? {text}notes.md' ],
-					[ 'ollama', '{dim}load: {text}model qwen3-coder:30b Q4_K_M', '{dim}load: {text}vulkan0 Radeon RX Vega M GH', '{dim}load: {text}offloaded {green}26{text}/49 layers to GPU', '{dim}load: {text}context 32768 tokens', '', '{dim}prompt: {text}3299 tokens  {green}51.2 {text}tokens/s', '{dim}cache:  {text}3293 tokens reused', '{dim}answer: {text}150 tokens  {green}3.7 {text}tokens/s', '', '{green}ready {dim}in 1.1 s' ],
+					[ 'ollama', '{dim}load: {text}model qwen3.6:35b-a3b-coding Q4_K_M', '{dim}load: {text}vulkan0 Radeon RX Vega M GH', '{dim}load: {text}offloaded {green}26{text}/49 layers to GPU', '{dim}load: {text}context 32768 tokens', '', '{dim}prompt: {text}3299 tokens  {green}51.2 {text}tokens/s', '{dim}cache:  {text}3293 tokens reused', '{dim}answer: {text}150 tokens  {green}3.7 {text}tokens/s', '', '{green}ready {dim}in 1.1 s' ],
 					[ 'tool calls', '{dim}● {text}read {cyan}source/app/server.py', '{dim}  {dim}212 lines', '{dim}● {text}search {yellow}"def handle_request"', '{dim}  {dim}3 matches in 2 files', '{dim}● {text}edit {cyan}source/app/server.py', '{green}  +1 {red}-1', '{dim}● {text}run {yellow}pytest tests/test_server.py', '{green}  4 passed {dim}in 0.82 s', '', '{text}Fixed the off by one in the', '{text}request counter, the test passes.' ],
-					[ 'settings.toml', '{dim}# ADA project settings', '', '{blue}[model]', '{text}name = {green}"qwen3-coder:30b"', '{text}context = {yellow}32768', '', '{blue}[approval]', '{text}write = {green}"ask"', '{text}run = {green}"ask"', '{text}network = {green}"never"', '', '{blue}[sandbox]', '{text}memory = {green}"4G"' ],
+					[ 'settings.toml', '{dim}# ADA project settings', '', '{blue}[model]', '{text}name = {green}"qwen3.6:35b-a3b-coding"', '{text}context = {yellow}32768', '', '{blue}[approval]', '{text}write = {green}"ask"', '{text}run = {green}"ask"', '{text}network = {green}"never"', '', '{blue}[sandbox]', '{text}memory = {green}"4G"' ],
 					[ 'system', '{purple}ada{text}@{purple}nuc', '{dim}─────────────────────', '{blue}OS       {text}Debian 12', '{blue}Host     {text}Intel NUC 8', '{blue}CPU      {text}i7-8809G · 8 threads', '{blue}GPU      {text}Radeon RX Vega M GH', '{blue}Memory   {text}32 GB DDR4-2666', '{blue}Vulkan   {text}1.3.230 · RADV', '{blue}Ollama   {text}0.40.19', '', '{red}██{yellow}██{green}██{cyan}██{blue}██{purple}██' ],
 					[ 'diff', '{dim}--- a/source/app/server.py', '{dim}+++ b/source/app/server.py', '{cyan}@@ -48,7 +48,7 @@', '{text}   count = 0', '{text}   for item in items :', '{red}-      if count > limit :', '{green}+      if count >= limit :', '{text}           break', '{text}       count += 1', '', '{dim}Write this change? {blue}[y/n]' ],
 					[ 'pytest', '{blue}${text} pytest -q', '{green}........................................', '{green}........................................', '{green}......................{yellow}s{green}.................', '', '{green}310 passed{text}, {yellow}1 skipped {dim}in 41.7 s', '', '{blue}${text} python3 -m compileall -q source', '{blue}${text} echo $?', '{text}0' ],

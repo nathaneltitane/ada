@@ -1,6 +1,6 @@
 # ADA features
 
-ADA is a coding agent for the terminal that runs on a local model. No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3 Coder 30B (`qwen3-coder:30b`) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.
+ADA is a coding agent for the terminal that runs on a local model. No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3.6 35B-A3B Coding (`qwen3.6:35b-a3b-coding`) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.
 
 ### Explore a project
 
@@ -41,7 +41,7 @@ ADA is a coding agent for the terminal that runs on a local model. No subscripti
 ### Work with a local model
 
 - **Start in a second.** Loads at login for your last session, chat or code. /unload frees memory.
-- **Run on modest hardware.** Tested with Qwen3 Coder 30B on 4 GB of graphics memory.
+- **Run on modest hardware.** Tested with Qwen3.6 35B-A3B Coding on 4 GB of graphics memory.
 - **Choose a model you have.** Installed models only, or chat mode without project tools.
 - **Read answers in the terminal.** Headings, lists and highlighted code as it streams.
 - **Run one request in a script.** `-p` answers once, with optional statistics.

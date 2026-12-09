@@ -233,13 +233,13 @@ class CommandLineTests(unittest.TestCase):
 		# use to check /unload asks Ollama to drop the model and reports a failure
 
 		with Environment() as environment:
-			server_mock = MockOllama([(200, {"model": "qwen3-coder:30b", "done": True, "done_reason": "unload"}), (500, {"error": "busy"})], models=["qwen3-coder:30b"])
+			server_mock = MockOllama([(200, {"model": "qwen3.6:35b-a3b-coding", "done": True, "done_reason": "unload"}), (500, {"error": "busy"})], models=["qwen3.6:35b-a3b-coding"])
 			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/unload\n/unload\n/exit\n", server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn("Model unloaded: qwen3-coder:30b. The next request loads it again.", result.stdout)
+			self.assertIn("Model unloaded: qwen3.6:35b-a3b-coding. The next request loads it again.", result.stdout)
 			self.assertIn("did not confirm it.", result.stderr)
-			self.assertEqual(server_mock.requests[0], {"model": "qwen3-coder:30b", "keep_alive": 0})
+			self.assertEqual(server_mock.requests[0], {"model": "qwen3.6:35b-a3b-coding", "keep_alive": 0})
 			self.assertNotIn("Traceback", result.stderr)
 
 	def test_interactive_slash_commands(self):
@@ -247,15 +247,15 @@ class CommandLineTests(unittest.TestCase):
 		# use to check interactive slash commands
 
 		with Environment() as environment:
-			server_mock = MockOllama([chunks_text("hello", count_prompt=500, count_generated=3)], models=["foo:1", "qwen3-coder:30b"])
+			server_mock = MockOllama([chunks_text("hello", count_prompt=500, count_generated=3)], models=["foo:1", "qwen3.6:35b-a3b-coding"])
 			result = ada_run(environment, ["-w", environment.directory_workspace], stdin="/help\nhi\n/statistics\n/context\n/sessions\n/model\n/model bar:2\n/model foo:1\n/configuration\n/reset\n/bogus\n/exit\n", server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			for needle in ("/resume [id]", "hello", "Session:", "Times:", "cached unavailable", "Context: ≈", "Model set: foo:1.", "Instructions: built-in", "Session started:"):
 				self.assertIn(needle, result.stdout, needle)
 			self.assertIn("[  𐄂  ] Not a command: /bogus.", result.stderr)
-			self.assertIn("Installed: foo:1 · qwen3-coder:30b", result.stdout)
-			self.assertIn("Model not found: bar:2, installed are foo:1, qwen3-coder:30b.", result.stderr)
+			self.assertIn("Installed: foo:1 · qwen3.6:35b-a3b-coding", result.stdout)
+			self.assertIn("Model not found: bar:2, installed are foo:1, qwen3.6:35b-a3b-coding.", result.stderr)
 
 	def test_preload_progress_lives_in_the_session_line(self):
 
@@ -429,7 +429,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertNotIn("trusted directories", result.stderr)
 			self.assertEqual([request["tools"] for request in server_mock.requests], [[], []])
 			self.assertNotIn("system", [message["role"] for request in server_mock.requests for message in request["messages"]])
-			self.assertNotIn("think", server_mock.requests[0])
+			self.assertIs(server_mock.requests[0]["think"], False)
 
 			# a plain cd is only words in a chat
 
@@ -754,7 +754,7 @@ class CommandLineTests(unittest.TestCase):
 			result = ada_run(environment, ["-l"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn(f"Loaded qwen3-coder:30b for {directory_other}", result.stdout)
+			self.assertIn(f"Loaded qwen3.6:35b-a3b-coding for {directory_other}", result.stdout)
 			# the workspace line follows the system prompt and tools, so the cached prefix holds in every folder
 
 			messages_preload = server_mock.requests[1]["messages"]
@@ -774,7 +774,7 @@ class CommandLineTests(unittest.TestCase):
 			server_mock = MockOllama([chunks_text("", count_prompt=9, count_generated=1), chunks_text("", count_prompt=800, count_generated=1)])
 			result = ada_run(environment, ["-l"], server_mock=server_mock)
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn("Loaded qwen3-coder:30b for chat", result.stdout)
+			self.assertIn("Loaded qwen3.6:35b-a3b-coding for chat", result.stdout)
 
 			# chat profile: no tools and no workspace line
 
@@ -788,7 +788,7 @@ class CommandLineTests(unittest.TestCase):
 			result = ada_run(environment, ["-l"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn(f"Loaded qwen3-coder:30b for {environment.directory_workspace}", result.stdout)
+			self.assertIn(f"Loaded qwen3.6:35b-a3b-coding for {environment.directory_workspace}", result.stdout)
 			self.assertTrue(server_mock.requests[-1].get("tools"))
 
 	def test_preload_flag_gives_up_on_errors(self):

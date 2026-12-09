@@ -115,12 +115,12 @@ class CommandOutputTests(unittest.TestCase):
 
 		# use to check /model
 
-		server_mock = MockOllama([], models=["foo:1", "qwen3-coder:30b"])
+		server_mock = MockOllama([], models=["foo:1", "qwen3.6:35b-a3b-coding"])
 		result, _ = self.commands_run("/model\n", server_mock=server_mock)
 		server_mock.close()
 		lines = lines_of(result.stdout)
-		self.assertIn(INDENT + items_join(LABEL_MODEL, ["qwen3-coder:30b"]), lines)
-		self.assertIn(INDENT + items_join(LABEL_INSTALLED, ["foo:1", "qwen3-coder:30b"]), lines)
+		self.assertIn(INDENT + items_join(LABEL_MODEL, ["qwen3.6:35b-a3b-coding"]), lines)
+		self.assertIn(INDENT + items_join(LABEL_INSTALLED, ["foo:1", "qwen3.6:35b-a3b-coding"]), lines)
 
 	def test_sessions_name_the_count_and_one_line_each(self):
 
@@ -157,7 +157,7 @@ class CommandOutputTests(unittest.TestCase):
 		self.assertIn(INDENT + items_join(LABEL_DATA_FOLDER, [environment.directory_data]), lines)
 		self.assertTrue(any(line.startswith(INDENT + LABEL_INSTRUCTIONS + " built-in") for line in lines))
 		line_settings = next(line for line in lines if line.startswith(INDENT + LABEL_SETTINGS))
-		self.assertIn("model qwen3-coder:30b · ", line_settings)
+		self.assertIn("model qwen3.6:35b-a3b-coding · ", line_settings)
 		self.assertIn("roots " + environment.directory_root, line_settings)
 		self.assertNotIn('"model"', result.stdout)
 

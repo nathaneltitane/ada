@@ -158,6 +158,18 @@ class ShellPolicyTests(unittest.TestCase):
 				arguments = environment.tools.call_preflight("shell", {"command": command})["policy_args"]
 				self.assertEqual(environment.policy.action_decide("shell", arguments)[0], DENY, command)
 
+	def test_plain_command_matches_argv_rule(self):
+
+		# use to check plain command strings run as argv
+
+		with Environment() as environment:
+			environment.policy.permissions["rules"].append({"action": "allow", "tool": "shell", "argv": ["git", "status", "--short"]})
+			arguments = environment.tools.call_preflight("shell", {"command": "git status --short"})["policy_args"]
+			self.assertEqual(arguments["argv"], ["git", "status", "--short"])
+			self.assertEqual(environment.policy.action_decide("shell", arguments)[0], ALLOW)
+			for command in ("cd source", "FOO=1 ls", "ls *.py", "echo 'a b'", "ls ~"):
+				self.assertEqual(environment.tools.call_preflight("shell", {"command": command})["policy_args"]["argv"][:2], ["bash", "-c"], command)
+
 	def test_rules_cannot_allow_command_lines(self):
 
 		# use to check a rule never skips the question

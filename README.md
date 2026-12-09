@@ -224,7 +224,7 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | Graphics  | AMD Radeon RX Vega M GH · 4 GB                                                                                                                                                                                              |
 | Memory    | 32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM]                                                                                                                                                                         |
 | System    | [Debian](https://www.debian.org) 12 · [Ollama](https://github.com/ollama/ollama) 0.40.19 · [Vulkan](https://www.vulkan.org) 1.3.230 [[RADV](https://docs.mesa3d.org/drivers/radv.html) · [Mesa](https://mesa3d.org) 22.3.6] |
-| Model     | [Qwen3 Coder 30B](https://ollama.com/library/qwen3-coder) [qwen3-coder:30b · Q4_K_M] · 32768 token context                                                                                                                  |
+| Model     | [Qwen3.6 35B-A3B Coding](https://ollama.com/library/qwen3.6) [qwen3.6:35b-a3b-coding · Q4_K_M] · 32768 token context                                                                                                                  |
 | Placement | 76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads [one per core]                                                                                        |
 
 2, 4 and 8 processor threads, compared on this computer: one thread per core came out ahead.

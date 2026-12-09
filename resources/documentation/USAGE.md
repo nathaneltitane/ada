@@ -5,7 +5,7 @@ Deterministic code does discovery, search, editing, permissions, context pruning
 statistics. The model is used only for reasoning and code generation: one inference per
 step, no background or auxiliary model calls.
 
-No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3 Coder 30B (`qwen3-coder:30b`) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.
+No subscription, no account, and it runs well on low to mid tier hardware: tested with Qwen3.6 35B-A3B Coding (`qwen3.6:35b-a3b-coding`) on an Intel NUC 8 from 2018 (Core i7-8809G, Radeon RX Vega M GH with 4 GB, 32 GB of memory) with Ollama through Vulkan.
 
 ## Use
 
@@ -18,7 +18,7 @@ Every flag has a long form: `--workspace --model --chat --think --resume --promp
 `-c, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
-thinking off. Without it the model decides.
+thinking off. Thinking is off by default.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
 --keep-alive --step-limit --tool-characters --preview-lines --preload-seconds --host --color --approvals --mode --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
@@ -193,7 +193,7 @@ when the model sets none or Ollama does not answer. `output` (default 4096) is c
 settings still come from the model file, so plain `ollama run` can answer differently.
 `threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model). One thread per physical core is usually fastest. When part of the model is on the graphics card, the processor also feeds the card, so threads beyond the core count share cores and wait on each other. On the 4-core test computer, 8 threads made the first answer after login take 122 seconds instead of 73, and writing fell from 6.4 to 0.2 tokens per second; 2 threads wrote at 5.0, leaving cores idle (TESTING.md, December 4, 2026). The Terminal wrapper's `ada -o` measures this on your own computer.
 ADA sends no graphics card layer count (`num_gpu`): Ollama sizes the layers on the card to leave room for the context and its working buffers. On the 4 GB test card it put 34 of 49 layers there with 1.1 GB free; forcing 15 or 20 layers left under 160 MB free and halved reading speed.
-`think` is `true`, `false` or `null` (the model decides).
+`think` is `true`, `false` (the default) or `null` (the model decides).
 
 `permissions.json`: `defaults` per category, plus `rules` of `{"action": "allow|ask|deny", "tool": "shell", "argv": ["git","status"]}`
 (argv prefix, exact tokens) or `"path": "glob"` for edit/write/read. Precedence: hard denies (code) > matching deny > ask > allow > defaults.
@@ -281,7 +281,7 @@ The installer runs as your user. It asks for root only to install missing requir
 as your user. `--server [name]` installs the model server, `ollama` by default and the only one for
 now: it runs the official Ollama installer from https://ollama.com/install.sh, which asks for root
 itself. `--model [name]` downloads a model when Ollama does not have it yet, by default the one from
-the configuration (`qwen3-coder:30b`); another name is downloaded and the installer names the
+the configuration (`qwen3.6:35b-a3b-coding`); another name is downloaded and the installer names the
 `"model"` setting to change in `configuration.json`. Without Ollama the installer stops and names
 `--server ollama`; without the model it warns and names `--model`.
 

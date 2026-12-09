@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 
 from .messages import (DESCRIPTION_PARAMETER_SHELL_COMMAND, DESCRIPTION_PARAMETER_SHELL_ENVIRONMENT, DESCRIPTION_PARAMETER_SHELL_NETWORK, DESCRIPTION_PARAMETER_SHELL_TIMEOUT,
 	DESCRIPTION_TOOL_SHELL, DETAIL_NEED_NETWORK, DETAIL_NEED_WRITE, DETAIL_SHELL_FOLDER, DETAIL_SUMMARY_BACKGROUND, DETAIL_SWITCH_AND, DETAIL_SWITCH_TRUE, DETAIL_SWITCH_WAS,
@@ -28,6 +29,10 @@ SECONDS_FOREGROUND_MAXIMUM = 600
 # shell variable names
 
 PATTERN_VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+# shell syntax that needs bash to read a command
+
+PATTERN_SHELL_SYNTAX = re.compile(r"[|&;<>$`()*?\[\]{}~'\"\\#=\n]")
 
 # signs that a command needed the internet
 
@@ -57,6 +62,12 @@ def argv_build(arguments: dict) -> list[str] | None:
 
 	command = arguments.get("command")
 	if isinstance(command, str) and command.strip():
+
+		# plain words run as argv, so argv rules match
+
+		words = command.split()
+		if not PATTERN_SHELL_SYNTAX.search(command) and shutil.which(words[0]):
+			return words
 		return ["bash", "-c", command]
 	argv = arguments.get("argv")
 	if isinstance(argv, list) and argv and all(isinstance(argument, str) for argument in argv):

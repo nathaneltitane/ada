@@ -18,6 +18,11 @@ temporary fixtures; G asks code navigation questions on a copy of ADA's source; 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADA = os.path.join(ROOT, "ada")
+
+# endurance modules, each with its own values
+
+COUNT_MODULES_ENDURANCE = 8
+VALUE_MODULE_STEP = 100
 sys.path.insert(0, os.path.join(ROOT, "source"))
 
 def ada_run(directory_workspace, prompt, environment_process, arguments_extra=(), seconds_timeout=900):
@@ -44,7 +49,7 @@ def result_summarize(result):
 	if not result["output_json"]:
 		return {"error": result["stderr"] or "no output", "return_code": result["return_code"]}
 	statistics = result["output_json"]["statistics"]
-	return {"return_code": result["return_code"], "stop_reason": result["output_json"]["stop"], "answer": result["output_json"]["text"][:300], "wall_seconds": result["wall_seconds"],
+	return {"return_code": result["return_code"], "stop_reason": result["output_json"]["stop"], "answer": result["output_json"]["text"], "wall_seconds": result["wall_seconds"],
 			"passes": statistics["passes"], "tool_calls": statistics["tool_calls"], "prompt_tokens_sum": statistics["prompt_tokens"],
 			"generated": statistics["generated_tokens"], "latest_context": statistics["latest_context_tokens"],
 			"context_estimated": statistics["context_estimated"], "load_seconds": round(statistics["load_seconds"], 2),
@@ -202,7 +207,7 @@ def benchmark_live(arguments):
 		list_rules = [{"action": "allow", "tool": "shell", "argv": ["git", "status", "--short"]}]
 		environment_benchmark = environment_make(directory_temporary, [directory_temporary] + ([arguments.repository] if arguments.repository else []), list_rules, name_model=arguments.model)
 		if arguments.cold:
-			name_model = arguments.model or json.load(open(os.path.join(environment_benchmark["ADA_CONFIGURATION_DIRECTORY"], "configuration.json"))).get("model", "qwen3-coder:30b")
+			name_model = arguments.model or json.load(open(os.path.join(environment_benchmark["ADA_CONFIGURATION_DIRECTORY"], "configuration.json"))).get("model", "qwen3.6:35b-a3b-coding")
 			subprocess.run(["ollama", "stop", name_model], capture_output=True)
 		results["benchmarks"]["A_initial"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
 		results["benchmarks"]["B_warm"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
@@ -236,17 +241,22 @@ def benchmark_live(arguments):
 		# run context endurance
 
 		directory_endurance = os.path.join(directory_temporary, "directory_endurance")
-		for index in range(8):
+		for index in range(COUNT_MODULES_ENDURANCE):
 			os.makedirs(os.path.join(directory_endurance, f"module_{index}"))
-			open(os.path.join(directory_endurance, f"module_{index}", "core.py"), "w").write("".join(f"def function_{index}_{number}(value):\n    return value + {number}\n\n" for number in range(60)))
+			open(os.path.join(directory_endurance, f"module_{index}", "core.py"), "w").write("".join(f"def function_{index}_{number}(value):\n    return value + {index * VALUE_MODULE_STEP + number}\n\n" for number in range(60)))
 		git_run(directory_endurance, "init", "-q")
 		git_run(directory_endurance, "add", "-A")
 		git_run(directory_endurance, "commit", "-qm", "init")
 		environment_scenario_f = environment_make(os.path.join(directory_temporary, "scenario_endurance"), [directory_temporary], name_model=arguments.model)
 		steps = []
-		for index in range(8):
+		for index in range(COUNT_MODULES_ENDURANCE):
 			arguments_extra = ["--resume"] if index else []
-			steps.append(result_summarize(ada_run(directory_endurance, f"Read module_{index}/core.py lines 1-120 and tell me the value function_{index}_3 adds. Be concise.", environment_scenario_f, arguments_extra)))
+			step = result_summarize(ada_run(directory_endurance, f"Read module_{index}/core.py lines 1-120 and tell me the value function_{index}_3 adds. Be concise.", environment_scenario_f, arguments_extra))
+
+			# right only when it read the file and gave its value
+
+			step["correct"] = step.get("tool_calls", 0) > 0 and str(index * VALUE_MODULE_STEP + 3) in (step.get("answer") or "")
+			steps.append(step)
 		directory_sessions = os.path.join(directory_temporary, "scenario_endurance", "data", "sessions")
 		history_valid = None
 		if os.path.isdir(directory_sessions):
@@ -255,7 +265,7 @@ def benchmark_live(arguments):
 			session = json.load(open(os.path.join(directory_sessions, name_session)))
 			history_valid = messages_validate(session["messages"]) == []
 		results["benchmarks"]["F_endurance"] = {"steps": steps, "history_valid": history_valid,
-												 "all_correct": all("3" in (step.get("answer") or "") for step in steps),
+												 "all_correct": all(step["correct"] for step in steps),
 												 "prune_events": sum(step.get("prune_events", 0) for step in steps if "prune_events" in step)}
 
 		# run code navigation on a copy of ada itself

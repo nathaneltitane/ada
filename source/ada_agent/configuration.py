@@ -27,7 +27,7 @@ from .ollama import CONTEXT_FALLBACK
 
 
 DEFAULTS: dict[str, Any] = {
-	"model": "qwen3-coder:30b",
+	"model": "qwen3.6:35b-a3b-coding",
 	"host": "http://127.0.0.1:11434",
 
 	# context in tokens
@@ -43,7 +43,7 @@ DEFAULTS: dict[str, Any] = {
 
 	# thinking on or off
 
-	"think": None,
+	"think": False,
 	"roots": [],
 	"step_limit": 50,
 

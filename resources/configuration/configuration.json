@@ -15,7 +15,7 @@
 	// Ollama model to run (--model, project)
 	// range: any model name from "ollama list"
 
-	// "model": "qwen3-coder:30b",
+	// "model": "qwen3.6:35b-a3b-coding",
 
 	// Ollama address (--host)
 	// range: any http address; Ollama listens on http://127.0.0.1:11434 unless told otherwise
@@ -24,7 +24,7 @@
 
 	// context window in tokens: how much of the conversation the model sees at once (--context, project)
 	// 0 reads num_ctx from the model file through Ollama, and 16384 when the model sets none or Ollama does not answer
-	// range: 0, or 512 or more up to the model's own limit (Qwen3-Coder: 262144); each step up takes more memory
+	// range: 0, or 512 or more up to the model's own limit (Qwen3.6: 262144); each step up takes more memory
 
 	// "context": 0,
 
@@ -43,7 +43,7 @@
 	// thinking before answering (--think)
 	// range: true, false, or null to let the model decide
 
-	// "think": null,
+	// "think": false,
 
 	// ── memory and processor ─────────────────────────────────────────────────
 
