@@ -83,6 +83,10 @@ Built once per session (again on `/reset`; `cd` changes only the workspace line)
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no per-turn metadata; the repository map is not rebuilt between requests. History is append-only until pruning triggers; pruning is deterministic and hysteretic
 (prune at 80%, down to 55%) so cache invalidation happens rarely rather than every step.
+Models with recurrent layers (Qwen3.6) resume only from saved cache checkpoints, and the server saves one at the end of each prompt.
+So preload asks the server to render the prompt with a marker message (`_debug_render_only`), cuts it after the last special token before
+the marker and reads that text raw: its checkpoint sits where every request still matches, and the first request reads only its new
+tokens (16.7 seconds for "hi" became 2.4). A server that cannot render gets the plain chat preload.
 Initial overhead without memory is an estimate (characters/3.5): about 2,900 tokens. Measure the real figure with `benchmarks/benchmark live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management

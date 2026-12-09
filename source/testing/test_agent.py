@@ -336,6 +336,48 @@ class AgentLoopTests(unittest.TestCase):
 			self.assertEqual(result["statistics"].cached_tokens, 900)
 			self.assertEqual(result["statistics"].passes, 1)
 
+	def test_preload_reads_the_shared_start(self):
+
+		# use to check preload reads the rendered prompt up to the first message that changes, and the next request starts with it
+
+		def render(body_request):
+
+			# use to render like a chat template
+
+			parts = ["<|im_start|>" + message["role"] + "\n" + message["content"] + "<|im_end|>\n" for message in body_request["messages"]]
+			return "".join(parts) + "<|im_start|>assistant\n"
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [(200, chunk_final(count_prompt=900, count_generated=1)), chunks_text("hi", count_prompt=950, count_generated=2)])
+			server_mock.rendered = render
+			timings = agent.preload()[1]
+			result = agent.turn_run("hello")
+			server_mock.close()
+			request_render, request_read, request_turn = server_mock.renders[0], server_mock.requests[0], server_mock.requests[1]
+			self.assertEqual(request_render["messages"][-1]["content"], module_ollama.MARKER_PREFIX)
+			self.assertTrue(request_read["raw"])
+			self.assertEqual(request_read["options"]["num_predict"], 1)
+			self.assertEqual(request_read["options"]["num_ctx"], request_turn["options"]["num_ctx"])
+			self.assertTrue(request_read["prompt"].endswith("<|im_end|>\n<|im_start|>"))
+			self.assertNotIn(module_ollama.MARKER_PREFIX, request_read["prompt"])
+			self.assertTrue(render(request_turn).startswith(request_read["prompt"]))
+			self.assertEqual(timings["prompt_eval_count"], 900)
+			self.assertEqual(result["statistics"].passes, 1)
+
+	def test_preload_without_rendering_reads_the_instructions(self):
+
+		# use to check a server that cannot render gets the chat preload
+
+		for rendered in (None, lambda body_request: "no marker here"):
+			with self.subTest(rendered=rendered), Environment() as environment:
+				agent, server_mock, interface = agent_make(environment, [chunks_text("", count_prompt=900, count_generated=1)])
+				server_mock.rendered = rendered
+				agent.preload()
+				server_mock.close()
+				self.assertEqual(len(server_mock.renders), 1)
+				self.assertEqual([message["role"] for message in server_mock.requests[0]["messages"]], ["system", "user"])
+				self.assertNotIn("raw", server_mock.requests[0])
+
 	def test_waiting_is_time_outside_inference(self):
 
 		# use to check a busy model's wait is counted

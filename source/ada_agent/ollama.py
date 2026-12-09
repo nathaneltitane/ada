@@ -42,6 +42,17 @@ CONTEXT_FALLBACK = 16384
 
 PATTERN_CONTEXT = re.compile(r"^\s*num_ctx\s+(\d+)", re.M)
 
+# shared start of every request: the server renders the prompt with a marker message, the text before that message is read alone
+
+MARKER_PREFIX = "\u2063ada shared start\u2063"
+PATTERN_SPECIAL = re.compile(r"<\|[^|<>\s]+\|>")
+KEY_RENDER_ONLY = "_debug_render_only"
+KEY_RENDER_INFO = "_debug_info"
+KEY_RENDERED = "rendered_template"
+PATH_CHAT = "/api/chat"
+PATH_GENERATE = "/api/generate"
+BYTES_ANSWER_LIMIT = 4_000_000
+
 def messages_strip(messages: list[dict]) -> list[dict]:
 
 	# use to drop private message fields
@@ -68,15 +79,12 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 			time.sleep(seconds_delay)
 	raise OllamaError(ERROR_SERVER_NO_ATTEMPT)
 
-def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], on_content: Callable[[str], None] | None = None,
-				  on_thinking: Callable[[str], None] | None = None) -> tuple[dict, dict]:
+def request_settings(configuration: dict) -> dict:
 
-	# use to stream one chat request once
+	# use to build the settings every request to the model shares, so none reloads it
 
-	url_parsed = urllib.parse.urlparse(configuration["host"])
 	request = {
-		"model": configuration["model"], "messages": messages_strip(messages), "tools": tools, "stream": True,
-		"keep_alive": configuration["keep_alive"],
+		"model": configuration["model"], "keep_alive": configuration["keep_alive"],
 		"options": {"num_ctx": configuration["context"], "num_predict": configuration["output"], "temperature": configuration["temperature"]},
 	}
 
@@ -89,6 +97,64 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 
 	if configuration.get("think") is not None:
 		request["think"] = bool(configuration["think"])
+	return request
+
+def _request_send(configuration: dict, path: str, request: dict) -> dict:
+
+	# use to send one request and read its whole answer
+
+	url_parsed = urllib.parse.urlparse(configuration["host"])
+	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
+	connection = class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=configuration["request_timeout"])
+	try:
+		try:
+			connection.request("POST", path, json.dumps(request, separators=(",", ":")).encode(), {"Content-Type": "application/json"})
+			response = connection.getresponse()
+			body = response.read(BYTES_ANSWER_LIMIT)
+		except (OSError, http.client.HTTPException) as error:
+			raise OllamaError(ERROR_SERVER_UNREACHABLE_SHORT.format(configuration["host"], detail_format(error)))
+	finally:
+		connection.close()
+	try:
+		answer = json.loads(body or b"{}")
+	except ValueError:
+		raise OllamaError(ERROR_SERVER_UNREADABLE)
+	if response.status != 200 or not isinstance(answer, dict) or answer.get("error"):
+		raise OllamaError(ERROR_SERVER_STATUS.format(response.status, detail_format((answer.get("error") if isinstance(answer, dict) else None) or DETAIL_NO_DETAIL)))
+	return answer
+
+def prefix_render(configuration: dict, messages: list[dict], tools: list[dict]) -> str | None:
+
+	# use to get the prompt text every request starts with, up to the special token before the first message that changes; None when the server cannot render
+
+	request = {**request_settings(configuration), "messages": messages_strip(messages) + [{"role": "user", "content": MARKER_PREFIX}], "tools": tools,
+			   "stream": False, KEY_RENDER_ONLY: True}
+	answer = _request_send(configuration, PATH_CHAT, request)
+	text_rendered = (answer.get(KEY_RENDER_INFO) or {}).get(KEY_RENDERED) if isinstance(answer.get(KEY_RENDER_INFO), dict) else None
+	if not isinstance(text_rendered, str) or text_rendered.count(MARKER_PREFIX) != 1:
+		return None
+
+	# special tokens never merge with their neighbours, so the cut text reads as the same tokens as inside a full prompt
+
+	index_marker = text_rendered.index(MARKER_PREFIX)
+	ends_special = [match.end() for match in PATTERN_SPECIAL.finditer(text_rendered, 0, index_marker)]
+	return text_rendered[:ends_special[-1]] if ends_special else None
+
+def prompt_read(configuration: dict, prompt: str) -> dict:
+
+	# use to read raw prompt text into the model's cache, with one token out, and return the timings
+
+	request = request_settings({**configuration, "output": 1})
+	request.pop("think", None)
+	return _request_send(configuration, PATH_GENERATE, {**request, "prompt": prompt, "raw": True, "stream": False})
+
+def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], on_content: Callable[[str], None] | None = None,
+				  on_thinking: Callable[[str], None] | None = None) -> tuple[dict, dict]:
+
+	# use to stream one chat request once
+
+	url_parsed = urllib.parse.urlparse(configuration["host"])
+	request = {**request_settings(configuration), "messages": messages_strip(messages), "tools": tools, "stream": True}
 	body_request = json.dumps(request, separators=(",", ":")).encode()
 	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
 	connection = class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=configuration["request_timeout"])

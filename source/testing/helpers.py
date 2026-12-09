@@ -105,12 +105,13 @@ def environment_protect(environment, paths_relative: list) -> None:
 
 class MockOllama:
 
-	def __init__(self, script, parameters="", models=None, is_parallel=False):
+	def __init__(self, script, parameters="", models=None, is_parallel=False, rendered=None):
 
-		# use to script chat replies, models answer the tags list, parallel answers overlapping requests together
+		# use to script chat replies, models answer the tags list, parallel answers overlapping requests together, rendered answers render-only requests
 
 		self.script, self.requests = list(script), []
 		self.parameters, self.shows = parameters, []
+		self.rendered, self.renders = rendered, []
 		self.models = models
 		mock_server = self
 
@@ -148,6 +149,15 @@ class MockOllama:
 					self.send_response(200)
 					self.end_headers()
 					self.wfile.write(json.dumps({"parameters": mock_server.parameters}).encode())
+					return
+
+				# rendering never uses the script, and answers nothing to render unless given
+
+				if body_request.get("_debug_render_only"):
+					mock_server.renders.append(body_request)
+					self.send_response(200)
+					self.end_headers()
+					self.wfile.write(json.dumps({"_debug_info": {"rendered_template": mock_server.rendered(body_request)}} if mock_server.rendered else {}).encode())
 					return
 				mock_server.requests.append(body_request)
 				if not mock_server.script:

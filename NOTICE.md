@@ -6,6 +6,7 @@
   - The default model is now Qwen3.6 35B-A3B Coding, qwen3.6:35b-a3b-coding, which writes about half again as fast as qwen3-coder:30b on the same machine
   - Thinking is off by default ("think": false); --think turns it on for one run, and "think": null lets the model decide
   - A shell command line of plain words, such as git status --short, runs as its words, so a rule that allows those words applies to it; command lines with pipes, redirects, quotes, globs or variables still run through bash and ask
+  - The first request after a preload starts at once on models with recurrent layers such as Qwen3.6: preload reads only the start every request shares, so "hi" after a reload took 2.4 seconds instead of 16.7
 
   </details>
 

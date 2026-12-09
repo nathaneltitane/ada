@@ -537,6 +537,15 @@ class Agent:
 
 		def request() -> dict:
 
+			# read only the start every request shares, so its last cache checkpoint is one the next request can resume from
+
+			if self.system and self.chat is module_ollama.chat_request:
+				try:
+					prefix = module_ollama.prefix_render(self.configuration, messages_base, self.definitions)
+				except module_ollama.OllamaError:
+					prefix = None
+				if prefix:
+					return module_ollama.prompt_read(self.configuration, prefix)
 			return self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)[1]
 
 		chunk_final = preload_share(self.preload_profile(), self.workspace_line, request, waiting)
