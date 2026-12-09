@@ -23,6 +23,25 @@ ADA working tree with TASKS items 92 to 94 fixed, 4 threads, 32,768 tokens, thin
 - ¹ One C was refused: the model asked for the command with write access, which always asks. Four repeats of C on the `ada` model ran `git status --short` as argv through the allow rule.
 - "Guessing" is the draft heads the qwen3.6 tags carry (`draft_num_predict 2`); turned off (`draft_num_predict 0`), writing drops from about 6 to about 4.2 tokens per second. The `ada` model keeps them on, with `num_batch 1024`.
 
+### Graphics card placement without the vision projector
+
+The qwen3.6 tags carry a vision projector (900 MB), and llama.cpp reserves its worst case (1,134 MiB) on the card before placing layers. With it, automatic placement put 1 of 42 layers on the 4 GB card (the output layer, 398 MiB) and left 2,344 MiB free; the expert weights already stay in system memory. A copy without the projector (same weights, settings and draft heads; ADA sends images only to `vision_model`) gets 27 of 42 layers, 3,222 of 4,096 MiB in use, no stall. Same command as above, cold then warm:
+
+| Benchmark           | Text only, run 1 | run 2 |
+| ------------------- | ---------------: | ----: |
+| A, first request    |        50.6 cold |  15.6 |
+| B, simple reply     |              1.2 |   1.1 |
+| C, git status       |           42.3 ¹ |  52.8 |
+| D, find entry point |             44.7 |  43.6 |
+| E, fix a bug        |             81.9 |  87.0 |
+| F, 8 reads          |            387.2 | 372.4 |
+| G, code navigation  |            147.1 | 146.0 |
+| Total               |              755 |   718 |
+| Writing, tokens/s   |              7.4 |   7.4 |
+| Reading, tokens/s   |              183 |   192 |
+
+Writing went from about 6 to 7.4 tokens per second and the totals from 838 and 758 to 755 and 718 seconds; D to G all right. The `ada` model is now the text-only build. ¹ Refused; see TASKS item 95.
+
 ### December 8 trials, thinking on
 
 Same machine and settings, on the code before items 92 to 94. Qwen3.6 with thinking on wrote 3,667 to 4,470 tokens per run against 992 to 1,361 for qwen3-coder 30B and Qwen3.6 with thinking off, and took 723 to 728 seconds without F against 448 to 456 for qwen3-coder; `num_batch 1024` read about 20 percent faster than the default. Ollama ignores `use_mlock`. Automatic placement puts about 5 percent of Qwen3.6 on the 4 GB card, against 69 percent for qwen3-coder 30B. Thinking is off by default since.
