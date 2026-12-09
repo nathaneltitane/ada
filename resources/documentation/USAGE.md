@@ -249,7 +249,7 @@ python3 benchmarks/benchmark live --repository /path/to/repository --cold   # A-
 `live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.
 Results are written to `benchmarks/results/`. See `resources/documentation/RESULTS.md` for what was and was not run.
 
-More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`, `RESULTS.md` (all in `resources/documentation/`).
+More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`, `RESULTS.md`, `DIRECTORIES.md` (all in `resources/documentation/`).
 
 ## Install details
 
@@ -285,11 +285,8 @@ the configuration (`qwen3.6:35b-a3b-coding`); another name is downloaded and the
 `"model"` setting to change in `configuration.json`. Without Ollama the installer stops and names
 `--server ollama`; without the model it warns and names `--model`.
 
-It backs up an existing install to
-`~/.local/share/ada/backup/<timestamp>/`, installs the executable to `~/.local/bin/ada`,
-the library to `~/.local/share/ada/library/`, the manual page to `~/.local/share/man/man1/ada.1` (`man ada`), installs missing configuration defaults to `~/.config/ada/`,
-and never overwrites existing configuration (a changed default is saved beside yours as `<name>.default`).
-The previous library directory is moved into that backup, so removed modules never linger. Your Bash `ada` function
-and your models are not touched, and uninstalling leaves Ollama in place.
+Every file and folder the installer creates, and the option that removes it: [DIRECTORIES.md](DIRECTORIES.md).
+Existing configuration is never overwritten (a changed default is saved beside yours as `<name>.default`), the previous
+library moves into the backup so removed modules never linger, and your Bash `ada` function, your models and Ollama stay in place.
 
 Requirements: Git, curl, Python 3.10+ (Debian 12 ships 3.11), Bubblewrap and Ollama.
