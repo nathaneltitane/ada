@@ -321,15 +321,29 @@ xychart-beta
 	line [6.1, 7.4, 11.4, 16.7, 19.5]
 ```
 
-**As downloaded:** Qwen3.6 as Ollama ships it. Its vision part reserves 1.1 GB of the 4 GB card before any layer and only 1 of 42 layers fits.
+**As downloaded:**\
+Qwen3.6 as Ollama ships it.\
+Its vision part takes 1.1 GB of the 4 GB card: 1 of 42 layers fits.
 
-**No vision:** `ada` is built without the vision part since ADA sends images only to its vision model. 27 of 42 layers fit.
+**No vision:**\
+`ada` is built without the vision part.\
+ADA sends images only to its vision model.\
+27 of 42 layers fit.
 
-**Card settings:** llama.cpp keeps 512 MB of the card free instead of 1 GB, copies weights to the card only for reads of 500 tokens or more and the card no longer powers down when idle. Preload also leaves a cache point where the instructions end. All 42 layers fit.
+**Card settings:**\
+512 MB of the card kept free instead of 1 GB.\
+Weights copied to the card only for reads of 500+ tokens.\
+The card stays powered when idle.\
+All 42 layers fit.
 
-**No strays:** a stray is a process still running after the window or job that started it closed. A shell left by a closed terminal window kept one of the 4 processor cores busy for 9 days and the model's 4 threads had to share it. Every test now starts by finding and ending strays.
+**No strays:**\
+A stray is a process left running after its window or job closed.\
+One held a processor core for 9 days.\
+Every test now starts by ending strays.
 
-**Memory lock:** the model's weights stay locked in system memory. Unlocked they were pushed out by file sync and indexing after hours of uptime and a run took 2,244 s at 5 tk/s.
+**Memory lock:**\
+The model stays locked in system memory.\
+File sync and indexing used to push it out after hours of uptime: 2,244 s at 5 tk/s.
 
 Real coding work, run twice, same results.
 
