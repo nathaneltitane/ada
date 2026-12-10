@@ -248,6 +248,34 @@ The seven live tasks below [A to G], end to end on the computer above, after eac
 | Memory lock                                                  | 42 of 42           | 19.5 tok/s | 441 s     | Unlocked, file sync and indexing pushed the weights out of memory: 2,244 s and 5 tok/s after hours of uptime · **locked, they stay**            |
 
 ```mermaid
+---
+config:
+  theme: base
+  xyChart:
+    width: 860
+    height: 240
+    titleFontSize: 14
+    showDataLabel: true
+    xAxis:
+      labelFontSize: 12
+      showTitle: false
+    yAxis:
+      labelFontSize: 12
+      titleFontSize: 12
+  themeVariables:
+    xyChart:
+      backgroundColor: "transparent"
+      titleColor: "#d1d7e0"
+      dataLabelColor: "#d1d7e0"
+      xAxisLabelColor: "#d1d7e0"
+      xAxisLineColor: "#3d444d"
+      xAxisTickColor: "#3d444d"
+      yAxisLabelColor: "#d1d7e0"
+      yAxisTitleColor: "#d1d7e0"
+      yAxisLineColor: "#3d444d"
+      yAxisTickColor: "#3d444d"
+      plotColorPalette: "#3d444d"
+---
 xychart-beta
 	title "Whole run, seconds"
 	x-axis ["As downloaded", "No vision part", "Card settings", "No strays", "Memory lock"]
@@ -256,6 +284,34 @@ xychart-beta
 ```
 
 ```mermaid
+---
+config:
+  theme: base
+  xyChart:
+    width: 860
+    height: 240
+    titleFontSize: 14
+    showDataLabel: true
+    xAxis:
+      labelFontSize: 12
+      showTitle: false
+    yAxis:
+      labelFontSize: 12
+      titleFontSize: 12
+  themeVariables:
+    xyChart:
+      backgroundColor: "transparent"
+      titleColor: "#d1d7e0"
+      dataLabelColor: "#d1d7e0"
+      xAxisLabelColor: "#d1d7e0"
+      xAxisLineColor: "#3d444d"
+      xAxisTickColor: "#3d444d"
+      yAxisLabelColor: "#d1d7e0"
+      yAxisTitleColor: "#d1d7e0"
+      yAxisLineColor: "#3d444d"
+      yAxisTickColor: "#3d444d"
+      plotColorPalette: "#d1d7e0"
+---
 xychart-beta
 	title "Writing, tokens per second"
 	x-axis ["As downloaded", "No vision part", "Card settings", "No strays", "Memory lock"]
