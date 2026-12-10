@@ -260,7 +260,8 @@ config:
     showDataLabel: true
     xAxis:
       labelFontSize: 17
-      showTitle: false
+      showTitle: true
+      titleFontSize: 17
     yAxis:
       labelFontSize: 17
       titleFontSize: 17
@@ -271,6 +272,7 @@ config:
       titleColor: "#d1d7e0"
       dataLabelColor: "#d1d7e0"
       xAxisLabelColor: "#d1d7e0"
+      xAxisTitleColor: "#d1d7e0"
       xAxisLineColor: "#3d444d"
       xAxisTickColor: "#3d444d"
       yAxisLabelColor: "#d1d7e0"
@@ -281,8 +283,8 @@ config:
 ---
 xychart-beta
 	title "Whole run in seconds"
-	x-axis ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
-	y-axis "Whole run" 0 --> 800
+	x-axis "Whole run" ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
+	y-axis "Seconds" 0 --> 800
 	bar [758, 718, 538, 470, 441, 0]
 ```
 
@@ -299,7 +301,8 @@ config:
     showDataLabel: true
     xAxis:
       labelFontSize: 17
-      showTitle: false
+      showTitle: true
+      titleFontSize: 17
     yAxis:
       labelFontSize: 17
       titleFontSize: 17
@@ -310,6 +313,7 @@ config:
       titleColor: "#d1d7e0"
       dataLabelColor: "#d1d7e0"
       xAxisLabelColor: "#d1d7e0"
+      xAxisTitleColor: "#d1d7e0"
       xAxisLineColor: "#3d444d"
       xAxisTickColor: "#3d444d"
       yAxisLabelColor: "#d1d7e0"
@@ -320,7 +324,7 @@ config:
 ---
 xychart-beta
 	title "Writing in tokens per second"
-	x-axis ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
+	x-axis "Writing" ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
 	y-axis "Tokens per second" 0 --> 20
 	line [6.1, 7.4, 11.4, 16.7, 19.5]
 ```
