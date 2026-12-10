@@ -38,9 +38,9 @@ ADA talks only to your [Ollama](https://ollama.com) server, on the same computer
 
 **Your code stays with you.** Prompts, files and answers never leave your system. Sessions and memory stay in your settings folder.
 
-**Web is off by default.** Turn on `web` and each request asks first. Public sites only.
+**Web is off by default.** Turn on web access and each request asks first. Public sites only.
 
-**Secrets stay hidden.** SSH and cloud keys, `.env` files and tokens are out of reach.
+**Secrets stay hidden.** SSH and cloud keys, .env files and tokens are out of reach.
 
 ## Safety
 
@@ -124,7 +124,7 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Start the model               | preload off                 | {-342.5} s                                    | {+68.7} s ready                                        | Part of the model moved to the graphics card · **ADA loads it in the background at login**                |
 | Log in and get a first answer | `ada -c`                    | {-122.4} s at 8 threads                       | {+72.5} s at 4 threads                                 | One thread per core: the processor also feeds the graphics card, so 8 threads **compete for its 4 cores** |
 | Change folder                 | `cd`                        | {-55.1} s                                     | {+0.4} s                                               | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused**  |
-| Chat briefly                  | `test` · `What can you do?` | {-6.0} → {-79.8} s · stray tool calls         | {+0.13} s or less · no tool calls                      | Short chats are answered **without calling the model**                                                    |
+| Chat briefly                  | "test" · "What can you do?" | {-6.0} → {-79.8} s · stray tool calls         | {+0.13} s or less · no tool calls                      | Short chats are answered **without calling the model**                                                    |
 | Chat in a row                 | 14 prompts                  | {-84} tool calls                              | {+4} tool calls                                        | Conversation comes first in the instructions · **project tools wait for real work**                       |
 | Find and fix a bug            | run the named test          | {-876.1} s · right fix · named test never run | {+91.0} s · one line fixed · named test run and passed | **ADA carries the named test into the work and steers the model to it**                                   |
 | Run every test                | every test                  | {-193} tests                                  | {+396} tests                                           | A test for **each fix and feature**                                                                       |
@@ -171,7 +171,7 @@ Open a terminal in your project and start ADA. Asked to trust the folder? Check 
 ada
 ```
 
-Try `Where does this project read its settings?` or `Update the help text and run the tests.`
+Try "Where does this project read its settings?" or "Update the help text and run the tests."
 
 Just chatting? No project tools:
 
@@ -179,7 +179,7 @@ Just chatting? No project tools:
 ada --chat
 ```
 
-Same options every time? Alias them in your `.bashrc`:
+Same options every time? Alias them in your .bashrc:
 
 ```
 alias ada='ada --think'
