@@ -352,6 +352,8 @@ xychart-beta
 
 ---
 
+#### Results that speak
+
 Real coding work, run twice, same results.
 
 The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.

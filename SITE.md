@@ -100,6 +100,8 @@ The seven live tasks below [A to G] end to end on the computer above after each 
 | Stray processes ended                                        | {+42} of 42        | 16.7 tk/s    | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
 | Memory lock                                                  | {+42} of 42        | {+19.5} tk/s | {+441} s  | File sync and indexing pushed unlocked weights out of memory: {-2,244} s and {-5} tk/s after hours of uptime · **locked they stay**             |
 
+### Results that speak
+
 Real coding work, run twice, same results.
 
 The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
