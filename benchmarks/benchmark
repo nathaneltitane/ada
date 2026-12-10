@@ -211,7 +211,8 @@ def benchmark_live(arguments):
 			subprocess.run(["ollama", "stop", name_model], capture_output=True)
 		results["benchmarks"]["A_initial"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
 		results["benchmarks"]["B_warm"] = result_summarize(ada_run(fixture, "Reply exactly OK.", environment_benchmark, ["--no-session"]))
-		results["benchmarks"]["C_git_status"] = result_summarize(ada_run(fixture, "Execute git status --short using the shell tool and report the result.", environment_benchmark, ["--no-session"]))
+		results["benchmarks"]["C_git_status"] = result_summarize(ada_run(fixture, "Execute git status --short using the shell tool and report the result.", environment_benchmark))
+		results["benchmarks"]["C_git_status"]["calls"] = tool_calls_read(os.path.join(directory_temporary, "data", "sessions"))
 		if arguments.repository:
 			status_before = git_run(arguments.repository, "status", "--porcelain").stdout
 			result = result_summarize(ada_run(arguments.repository, "Inspect the repository structure and identify the main application entry point. Do not modify any files. Be concise.", environment_benchmark, ["--no-session"]))

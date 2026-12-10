@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import os
 import shlex
+import signal
 import sys
 import threading
 import time
@@ -47,6 +49,11 @@ CODE_DONE = 0
 CODE_STOPPED = 1
 CODE_FAILED = 1
 CODE_INTERRUPTED = 130
+
+# signals that end ADA from outside, the terminal closing and a stop request, and the shells' exit code base for a signal
+
+SIGNALS_END = (signal.SIGHUP, signal.SIGTERM)
+CODE_SIGNAL_BASE = 128
 
 # label and reason of each early stop
 
@@ -684,6 +691,34 @@ class CommandLine:
 		if self.arguments.prompt is not None:
 			return self.prompt_run()
 		return self.loop_run()
+
+def signals_end_follow() -> None:
+
+	# use to run the normal cleanup when the terminal closes or a stop is asked, then end by that signal, so temporary folders and background jobs go
+
+	state_received: dict[str, int] = {}
+
+	def end_after_cleanup() -> None:
+
+		# registered first, so it runs after every other exit function
+
+		number = state_received.get("number")
+		if number:
+			signal.signal(number, signal.SIG_DFL)
+			os.kill(os.getpid(), number)
+
+	def received(number: int, frame) -> None:
+
+		# a second signal must not cut the cleanup short
+
+		state_received["number"] = number
+		for number_end in SIGNALS_END:
+			signal.signal(number_end, signal.SIG_IGN)
+		raise SystemExit(CODE_SIGNAL_BASE + number)
+
+	atexit.register(end_after_cleanup)
+	for number in SIGNALS_END:
+		signal.signal(number, received)
 
 def main(argv: list[str] | None = None) -> int:
 

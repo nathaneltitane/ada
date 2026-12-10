@@ -800,6 +800,26 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(result.returncode, 1)
 			self.assertIn("Server error: 500", result.stderr)
 
+class EndSignalTests(unittest.TestCase):
+	def test_end_signal_runs_cleanup_then_ends_by_it(self):
+
+		# use to check a closed terminal or a stop request runs the exit cleanup and still ends by its signal
+
+		import signal, tempfile
+		directory_source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+		for number in (signal.SIGHUP, signal.SIGTERM):
+			with self.subTest(number=number), tempfile.TemporaryDirectory() as directory:
+				path_mark = os.path.join(directory, "cleaned")
+				code = (f"import atexit, sys, time; sys.path.insert(0, {directory_source!r}); "
+						"from ada_agent.command_line import signals_end_follow; signals_end_follow(); "
+						f"atexit.register(lambda: open({path_mark!r}, 'w').close()); print('ready', flush=True); time.sleep(30)")
+				process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+				self.assertEqual(process.stdout.readline().strip(), "ready")
+				process.send_signal(number)
+				self.assertEqual(process.wait(timeout=10), -number)
+				process.stdout.close()
+				self.assertTrue(os.path.exists(path_mark))
+
 class StatusLineTests(unittest.TestCase):
 	def test_outcome_names_status_message_and_code(self):
 

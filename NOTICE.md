@@ -1,6 +1,14 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-10</summary>
+
+  - Closing the terminal window or stopping ADA runs its normal cleanup: temporary folders and background jobs went with a closed window only when ADA exited by itself
+  - A request to read, list or check something calls the tool even when an earlier answer seems to cover it
+
+  </details>
+
+  <details>
   <summary>2026-12-09</summary>
 
   - The default model is now Qwen3.6 35B-A3B Coding, qwen3.6:35b-a3b-coding, which writes about half again as fast as qwen3-coder:30b on the same machine

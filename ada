@@ -19,7 +19,8 @@ for directory_candidate in (os.environ.get("ADA_LIBRARY", ""),
 else:
 	sys.exit("ada: error: ada_agent package not found (reinstall with install)")
 
-from ada_agent.command_line import main
+from ada_agent.command_line import main, signals_end_follow
 
 if __name__ == "__main__":
+	signals_end_follow()
 	sys.exit(main())
