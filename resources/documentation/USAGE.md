@@ -292,8 +292,8 @@ names the `"model"` setting to change in `configuration.json`. A model without a
 with `--vision`). Without `--model`, an existing `ada` is kept, and a downloaded model with no `ada`
 yet is built. Without Ollama the installer stops and names `--server ollama`; without the model it
 warns and names `--model`. `--model` never updates a model Ollama already has; `--model-upgrade [name]`
-does: it pulls the model again, and when the weights changed it unloads and rebuilds every build made
-from it (`ada`, and `ada-vision` when present), then preload loads the new one. Unchanged weights keep
+does: it pulls the model again and when the weights changed it unloads and rebuilds every build made
+from it (`ada` and `ada-vision` when present) before preload loads the new one. Unchanged weights keep
 the existing builds. The old copy leaves memory before the rebuild, so a locked model and the new one
 never need memory at the same time.
 

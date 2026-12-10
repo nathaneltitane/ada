@@ -88,9 +88,9 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | 3                | 8.7 tk/s     | 6.8 tk/s      | 4.4 s            | A core left idle            |
 | 8                | {-0.7} tk/s  | {-0.5} tk/s   | {-11.9} s        | Threads crowd the 4 cores   |
 
-From 758 to 441 seconds, one change at a time.
+From 758 to 441 seconds in five changes.
 
-The seven live tasks below [A to G], end to end on the computer above, after each change.
+The seven live tasks below [A to G] end to end on the computer above after each change.
 
 | Change                                                       | Layers on the card | Writing      | Whole run | What changed?                                                                                                                                   |
 | ------------------------------------------------------------ | ------------------ | ------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -98,7 +98,7 @@ The seven live tasks below [A to G], end to end on the computer above, after eac
 | Vision part left out                                         | 27 of 42           | 7.4 tk/s     | 718 s     | ADA sends images only to its vision model · **ada is built text only**                                                                          |
 | Card margin, copy threshold, cache points, card kept powered | {+42} of 42        | 11.4 tk/s    | 538 s     | 512 MB kept free instead of 1 GB · weights copied to the card only for reads of 500+ tokens · no power saving that moved the model off the card |
 | Stray processes ended                                        | {+42} of 42        | 16.7 tk/s    | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
-| Memory lock                                                  | {+42} of 42        | {+19.5} tk/s | {+441} s  | Unlocked, file sync and indexing pushed the weights out of memory: {-2,244} s and {-5} tk/s after hours of uptime · **locked, they stay**       |
+| Memory lock                                                  | {+42} of 42        | {+19.5} tk/s | {+441} s  | File sync and indexing pushed unlocked weights out of memory: {-2,244} s and {-5} tk/s after hours of uptime · **locked they stay**             |
 
 Real coding work, run twice, same results.
 

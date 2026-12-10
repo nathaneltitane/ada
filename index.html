@@ -3356,9 +3356,9 @@
 				</table>
 				</div>
 
-				<p class="section-paragraph">From 758 to 441 seconds, one change at a time.</p>
+				<p class="section-paragraph">From 758 to 441 seconds in five changes.</p>
 
-				<p class="section-paragraph">The seven live tasks below [A to G], end to end on the computer above, after each change.</p>
+				<p class="section-paragraph">The seven live tasks below [A to G] end to end on the computer above after each change.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3368,7 +3368,7 @@
 					<tr class="table-row"><td class="table-cell" data-label="Change:">Vision part left out</td><td class="table-cell" data-label="Layers on the card:">27 of 42</td><td class="table-cell" data-label="Writing:">7.4 tk/s</td><td class="table-cell" data-label="Whole run:">718 s</td><td class="table-cell" data-label="What changed?"><span class="table-part">ADA sends images only to its vision model&nbsp;·</span> <span class="table-part"><strong class="table-strong">ada is built text only</strong></span></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Change:">Card margin, copy threshold, cache points, card kept powered</td><td class="table-cell" data-label="Layers on the card:"><span class="figure-better">42</span> of 42</td><td class="table-cell" data-label="Writing:">11.4 tk/s</td><td class="table-cell" data-label="Whole run:">538 s</td><td class="table-cell" data-label="What changed?"><span class="table-part">512 MB kept free instead of 1 GB&nbsp;·</span> <span class="table-part">weights copied to the card only for reads of 500+ tokens&nbsp;·</span> <span class="table-part">no power saving that moved the model off the card</span></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Change:">Stray processes ended</td><td class="table-cell" data-label="Layers on the card:"><span class="figure-better">42</span> of 42</td><td class="table-cell" data-label="Writing:">16.7 tk/s</td><td class="table-cell" data-label="Whole run:">470 s</td><td class="table-cell" data-label="What changed?"><span class="table-part">A leftover shell held a core for 9 days&nbsp;·</span> <span class="table-part"><strong class="table-strong">every test now starts with a sweep</strong></span></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Change:">Memory lock</td><td class="table-cell" data-label="Layers on the card:"><span class="figure-better">42</span> of 42</td><td class="table-cell" data-label="Writing:"><span class="figure-better">19.5</span> tk/s</td><td class="table-cell" data-label="Whole run:"><span class="figure-better">441</span> s</td><td class="table-cell" data-label="What changed?"><span class="table-part">Unlocked, file sync and indexing pushed the weights out of memory: <span class="figure-worse">2,244</span> s and <span class="figure-worse">5</span> tk/s after hours of uptime&nbsp;·</span> <span class="table-part"><strong class="table-strong">locked, they stay</strong></span></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Change:">Memory lock</td><td class="table-cell" data-label="Layers on the card:"><span class="figure-better">42</span> of 42</td><td class="table-cell" data-label="Writing:"><span class="figure-better">19.5</span> tk/s</td><td class="table-cell" data-label="Whole run:"><span class="figure-better">441</span> s</td><td class="table-cell" data-label="What changed?"><span class="table-part">File sync and indexing pushed unlocked weights out of memory: <span class="figure-worse">2,244</span> s and <span class="figure-worse">5</span> tk/s after hours of uptime&nbsp;·</span> <span class="table-part"><strong class="table-strong">locked they stay</strong></span></td></tr>
 				</tbody>
 				</table>
 				</div>

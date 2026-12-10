@@ -55,7 +55,7 @@ ada -p "Where does this project read its settings?"
 
 **Upgrade ↴**
 
-Run the installer again, settings stay; `--model-upgrade` also brings a newer model:
+Run the installer again and settings stay; `--model-upgrade` also brings a newer model:
 
 ```
 ada-install
@@ -235,9 +235,9 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | 3                | 8.7 tk/s     | 6.8 tk/s      | 4.4 s            | A core left idle            |
 | 8                | 0.7 tk/s     | 0.5 tk/s      | 11.9 s           | Threads crowd the 4 cores   |
 
-From 758 to 441 seconds, one change at a time.
+From 758 to 441 seconds in five changes.
 
-The seven live tasks below [A to G], end to end on the computer above, after each change.
+The seven live tasks below [A to G] end to end on the computer above after each change.
 
 | Change                                                       | Layers on the card | Writing   | Whole run | What changed?                                                                                                                                   |
 | ------------------------------------------------------------ | ------------------ | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -245,7 +245,7 @@ The seven live tasks below [A to G], end to end on the computer above, after eac
 | Vision part left out                                         | 27 of 42           | 7.4 tk/s  | 718 s     | ADA sends images only to its vision model · **ada is built text only**                                                                          |
 | Card margin, copy threshold, cache points, card kept powered | 42 of 42           | 11.4 tk/s | 538 s     | 512 MB kept free instead of 1 GB · weights copied to the card only for reads of 500+ tokens · no power saving that moved the model off the card |
 | Stray processes ended                                        | 42 of 42           | 16.7 tk/s | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
-| Memory lock                                                  | 42 of 42           | 19.5 tk/s | 441 s     | Unlocked, file sync and indexing pushed the weights out of memory: 2,244 s and 5 tk/s after hours of uptime · **locked, they stay**             |
+| Memory lock                                                  | 42 of 42           | 19.5 tk/s | 441 s     | File sync and indexing pushed unlocked weights out of memory: 2,244 s and 5 tk/s after hours of uptime · **locked they stay**                   |
 
 ```mermaid
 ---
@@ -278,7 +278,7 @@ config:
       plotColorPalette: "#3d444d"
 ---
 xychart-beta
-	title "Whole run, seconds"
+	title "Whole run in seconds"
 	x-axis ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
 	y-axis "Whole run" 0 --> 800
 	bar [758, 718, 538, 470, 441, 0]
@@ -315,13 +315,21 @@ config:
       plotColorPalette: "#d1d7e0"
 ---
 xychart-beta
-	title "Writing, tokens per second"
+	title "Writing in tokens per second"
 	x-axis ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
 	y-axis "Tokens per second" 0 --> 20
 	line [6.1, 7.4, 11.4, 16.7, 19.5]
 ```
 
-No strays: a stray is a process still running after the window or job that started it closed. One, a shell from a closed terminal window, kept one of the 4 processor cores busy for 9 days, so the model's 4 threads had to share it. Ending it took writing from 11.4 to 16.7 tk/s, and every test now starts by finding and ending strays.
+**As downloaded:** Qwen3.6 as Ollama ships it. Its vision part reserves 1.1 GB of the 4 GB card before any layer and only 1 of 42 layers fits.
+
+**No vision:** `ada` is built without the vision part since ADA sends images only to its vision model. 27 of 42 layers fit.
+
+**Card settings:** llama.cpp keeps 512 MB of the card free instead of 1 GB, copies weights to the card only for reads of 500 tokens or more and the card no longer powers down when idle. Preload also leaves a cache point where the instructions end. All 42 layers fit.
+
+**No strays:** a stray is a process still running after the window or job that started it closed. A shell left by a closed terminal window kept one of the 4 processor cores busy for 9 days and the model's 4 threads had to share it. Every test now starts by finding and ending strays.
+
+**Memory lock:** the model's weights stay locked in system memory. Unlocked they were pushed out by file sync and indexing after hours of uptime and a run took 2,244 s at 5 tk/s.
 
 Real coding work, run twice, same results.
 

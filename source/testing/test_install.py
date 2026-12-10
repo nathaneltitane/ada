@@ -67,7 +67,7 @@ def function_text(name_function):
 
 def function_run(directory_test, name_function, text_calls, tags_after):
 
-	# use to run installer functions alone, with stand-ins for frobulator, curl, ollama and the build
+	# use to run installer functions alone with stand-ins for frobulator, curl, ollama and the build
 
 	path_curl = os.path.join(directory_test, "curl")
 	path_ollama = os.path.join(directory_test, "ollama")
@@ -269,7 +269,7 @@ class InstallTests(unittest.TestCase):
 
 	def test_model_upgrade_notes_changed_weights(self):
 
-		# use to check the digest comparison, run alone with stand-ins for curl and ollama
+		# use to check the digest comparison with stand-ins for curl and ollama
 
 		name_model = "base:tag"
 		tags_before = '{"models":[{"name":"base:tag","model":"base:tag","size":1,"digest":"aaa111","details":{}}]}'
@@ -288,7 +288,7 @@ echo "changed=${{state_model_changed}}"
 
 	def test_model_upgrade_rebuilds_every_build(self):
 
-		# use to check that each existing build is unloaded and rebuilt, the selected one restored
+		# use to check that each existing build is unloaded and rebuilt and the selected one restored
 
 		tags_found = '{"models":[{"name":"ada:latest"},{"name":"ada-vision:latest"},{"name":"base:tag"}]}'
 		with tempfile.TemporaryDirectory() as directory_test:
