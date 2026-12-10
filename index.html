@@ -524,6 +524,14 @@
 				font-size: 15px;
 			}
 
+			/* indented explanation under a label */
+
+			.section-quote {
+				border-left: 5px solid #404552;
+				padding: 0px 0px 0px 15px;
+				margin: 0px 0px 15px 0px;
+			}
+
 			/* section introduction */
 
 			.lead {
@@ -3373,11 +3381,31 @@
 				</table>
 				</div>
 
+				<p class="section-paragraph"><strong class="section-strong">As downloaded:</strong></p>
+
+				<p class="section-quote">Qwen3.6 as Ollama ships it.<br class="section-quote-break">Its vision part takes 1.1 GB of the 4 GB card: 1 of 42 layers fits.</p>
+
+				<p class="section-paragraph"><strong class="section-strong">No vision:</strong></p>
+
+				<p class="section-quote">ADA&#x27;s model is built without the vision part.<br class="section-quote-break">ADA sends images only to its vision model.<br class="section-quote-break">27 of 42 layers fit.</p>
+
+				<p class="section-paragraph"><strong class="section-strong">Card settings:</strong></p>
+
+				<p class="section-quote">512 MB of the card kept free instead of 1 GB.<br class="section-quote-break">Weights copied to the card only for reads of 500+ tokens.<br class="section-quote-break">The card stays powered when idle.<br class="section-quote-break">All 42 layers fit.</p>
+
+				<p class="section-paragraph"><strong class="section-strong">No strays:</strong></p>
+
+				<p class="section-quote">A stray is a process left running after its window or job closed.<br class="section-quote-break">One held a processor core for 9 days.<br class="section-quote-break">Every test now starts by ending strays.</p>
+
+				<p class="section-paragraph"><strong class="section-strong">Memory lock:</strong></p>
+
+				<p class="section-quote">The model stays locked in system memory.<br class="section-quote-break">File sync and indexing used to push it out after hours of uptime: <span class="figure-worse">2,244</span> s at <span class="figure-worse">5</span> tk/s.</p>
+
 				<h3 class="section-subtitle">Results that speak</h3>
 
-				<p class="section-paragraph">Real coding work, run twice, same results.</p>
+				<p class="section-paragraph"><strong class="section-strong">Real coding work:</strong></p>
 
-				<p class="section-paragraph">The same tasks, run twice on the computer above: times shift a little from run to run, the answers don&#x27;t.</p>
+				<p class="section-quote">The same tasks run twice on the computer above.<br class="section-quote-break">Times shift a little from run to run; the answers don&#x27;t.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3393,9 +3421,9 @@
 				</table>
 				</div>
 
-				<p class="section-paragraph">Each fix measured before, during and after.</p>
+				<p class="section-paragraph"><strong class="section-strong">Each fix measured:</strong></p>
 
-				<p class="section-paragraph">Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each previous figure was taken right before its fix.</p>
+				<p class="section-quote">Vulkan makes each step faster and ADA takes fewer steps: the two multiply.<br class="section-quote-break">Each previous figure was taken right before its fix.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3412,7 +3440,9 @@
 				</table>
 				</div>
 
-				<p class="section-paragraph">The model itself, with the current build.</p>
+				<p class="section-paragraph"><strong class="section-strong">The model itself:</strong></p>
+
+				<p class="section-quote">Measured with the current build.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3426,7 +3456,9 @@
 				</table>
 				</div>
 
-				<p class="section-paragraph">Preloaded at login to match your last session.</p>
+				<p class="section-paragraph"><strong class="section-strong">Preloaded at login:</strong></p>
+
+				<p class="section-quote">Matched to your last session.<br class="section-quote-break">The newest saved session decides at 4 threads.<br class="section-quote-break">A mismatch waits behind the wrong preload: up to <span class="figure-worse">166</span> seconds.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3437,8 +3469,6 @@
 				</tbody>
 				</table>
 				</div>
-
-				<p class="section-paragraph">The newest saved session decides, at 4 threads. A mismatch waits behind the wrong preload: up to <span class="figure-worse">166</span> seconds.</p>
 			</section>
 
 			<section class="section reveal" id="install">

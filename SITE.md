@@ -100,11 +100,41 @@ The seven live tasks below [A to G] end to end on the computer above after each 
 | Stray processes ended                                        | {+42} of 42        | 16.7 tk/s    | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
 | Memory lock                                                  | {+42} of 42        | {+19.5} tk/s | {+441} s  | File sync and indexing pushed unlocked weights out of memory: {-2,244} s and {-5} tk/s after hours of uptime · **locked they stay**             |
 
+**As downloaded:**
+
+> Qwen3.6 as Ollama ships it.\
+> Its vision part takes 1.1 GB of the 4 GB card: 1 of 42 layers fits.
+
+**No vision:**
+
+> ADA's model is built without the vision part.\
+> ADA sends images only to its vision model.\
+> 27 of 42 layers fit.
+
+**Card settings:**
+
+> 512 MB of the card kept free instead of 1 GB.\
+> Weights copied to the card only for reads of 500+ tokens.\
+> The card stays powered when idle.\
+> All 42 layers fit.
+
+**No strays:**
+
+> A stray is a process left running after its window or job closed.\
+> One held a processor core for 9 days.\
+> Every test now starts by ending strays.
+
+**Memory lock:**
+
+> The model stays locked in system memory.\
+> File sync and indexing used to push it out after hours of uptime: {-2,244} s at {-5} tk/s.
+
 ### Results that speak
 
-Real coding work, run twice, same results.
+**Real coding work:**
 
-The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
+> The same tasks run twice on the computer above.\
+> Times shift a little from run to run; the answers don't.
 
 | Task                        | Parameter       | Run 1   | Run 2   | Result                                              |
 | --------------------------- | --------------- | ------- | ------- | --------------------------------------------------- |
@@ -115,9 +145,10 @@ The same tasks, run twice on the computer above: times shift a little from run t
 | Check Git status            | allowed command | 17.0 s  | 16.8 s  | Ran through the allow rule                          |
 | Make small talk             | 8 prompts       |         |         | One or two sentences · **no tool calls**            |
 
-Each fix measured before, during and after.
+**Each fix measured:**
 
-Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each previous figure was taken right before its fix.
+> Vulkan makes each step faster and ADA takes fewer steps: the two multiply.\
+> Each previous figure was taken right before its fix.
 
 | Task                          | Parameter                   | Previous build                                | Current build                                          | What changed?                                                                                             |
 | ----------------------------- | --------------------------- | --------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
@@ -129,7 +160,9 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Find and fix a bug            | run the named test          | {-876.1} s · right fix · named test never run | {+91.0} s · one line fixed · named test run and passed | **ADA carries the named test into the work and steers the model to it**                                   |
 | Run every test                | every test                  | {-193} tests                                  | {+396} tests                                           | A test for **each fix and feature**                                                                       |
 
-The model itself, with the current build.
+**The model itself:**
+
+> Measured with the current build.
 
 | Task             | Parameter   | Previous build                                                | Current build                                                                               | What changed?                                                                           |
 | ---------------- | ----------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -138,14 +171,16 @@ The model itself, with the current build.
 | Write the answer | answer      | {-1.4} tk/s                                                   | ≈ {+19.5} tk/s                                                                              | All 42 layers on the card · draft heads write 2 tokens ahead · 4 threads [one per core] |
 | Start the model  | preload off | {-7.8} s model start · **64.9** s ready [3,299 prompt tokens] | {+5.0} s model start · **70** s ready · {+2.7} s more to first answer [3,315 prompt tokens] | 4 processor threads [one per core] · **the instructions grew by 16 tokens**             |
 
-Preloaded at login to match your last session.
+**Preloaded at login:**
+
+> Matched to your last session.\
+> The newest saved session decides at 4 threads.\
+> A mismatch waits behind the wrong preload: up to {-166} seconds.
 
 | Last session | Preloaded            | Ready         | First answer   | Shared                          |
 | ------------ | -------------------- | ------------- | -------------- | ------------------------------- |
 | Chat         | `ada --chat`         | {+6} → {+8} s | {+8} → {+10} s | One request only                |
 | Code         | `ada` in that folder | {+70} s       | {+73} s        | {+3,309} of 3,332 tokens reused |
-
-The newest saved session decides, at 4 threads. A mismatch waits behind the wrong preload: up to {-166} seconds.
 
 ## Install
 
