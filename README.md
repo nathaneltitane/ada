@@ -279,7 +279,7 @@ config:
 ---
 xychart-beta
 	title "Whole run, seconds"
-	x-axis ["As downloaded", "No vision part", "Card settings", "No strays", "Memory lock", " "]
+	x-axis ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
 	y-axis "Seconds" 0 --> 800
 	bar [758, 718, 538, 470, 441]
 ```
@@ -316,7 +316,7 @@ config:
 ---
 xychart-beta
 	title "Writing, tokens per second"
-	x-axis ["As downloaded", "No vision part", "Card settings", "No strays", "Memory lock", " "]
+	x-axis ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
 	y-axis "Tokens per second" 0 --> 20
 	line [6.1, 7.4, 11.4, 16.7, 19.5]
 ```
