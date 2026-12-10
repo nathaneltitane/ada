@@ -6,19 +6,19 @@
 
 Commit 2bdc540 from a clean copy, `ada` model, thinking off, model loaded, no stray processes, `benchmarks/benchmark live --model ada --repository /media/internal/Git/studworx`. Times in seconds.
 
-| Benchmark             | Morning (December 9 table) | 13:16, runner up 15 hours | 13:47, after reboot | 14:29, memory lock |
-| --------------------- | -------------------------: | ------------------------: | ------------------: | -----------------: |
-| A, first request      |                       12.7 |                      48.4 |                12.1 |               12.3 |
-| B, simple reply       |                        0.5 |                       1.1 |                 0.4 |                0.4 |
-| C, git status         |                       17.9 |                      66.2 |                17.0 |               16.8 |
-| D, find entry point   |                       38.6 |                     147.8 |                37.8 |               37.3 |
-| E, fix a bug          |                       42.0 |                     134.5 |                40.9 |               37.9 |
-| F, 8 reads            |                      253.3 |                   1,383.8 |               237.3 |              236.7 |
-| G, code navigation    |                      105.0 |                     462.1 |               109.3 |              100.1 |
-| Total                 |                        470 |                     2,244 |                 455 |                441 |
-| Writing, tokens/s     |                       16.7 |                   about 5 |                19.9 |               19.5 |
-| Reading, tokens/s     |                        261 |                  32 to 63 |                 269 |                273 |
-| Pages read from disk  |                            |     18,506 in one reply ¹ |        1,284 in all |       1,929 in all |
+| Benchmark            | Morning (December 9 table) | 13:16, runner up 15 hours | 13:47, after reboot | 14:29, memory lock |
+| -------------------- | -------------------------: | ------------------------: | ------------------: | -----------------: |
+| A, first request     |                       12.7 |                      48.4 |                12.1 |               12.3 |
+| B, simple reply      |                        0.5 |                       1.1 |                 0.4 |                0.4 |
+| C, git status        |                       17.9 |                      66.2 |                17.0 |               16.8 |
+| D, find entry point  |                       38.6 |                     147.8 |                37.8 |               37.3 |
+| E, fix a bug         |                       42.0 |                     134.5 |                40.9 |               37.9 |
+| F, 8 reads           |                      253.3 |                   1,383.8 |               237.3 |              236.7 |
+| G, code navigation   |                      105.0 |                     462.1 |               109.3 |              100.1 |
+| Total                |                        470 |                     2,244 |                 455 |                441 |
+| Writing, tk/s        |                       16.7 |                   about 5 |                19.9 |               19.5 |
+| Reading, tk/s        |                        261 |                  32 to 63 |                 269 |                273 |
+| Pages read from disk |                            |     18,506 in one reply ¹ |        1,284 in all |       1,929 in all |
 
 - ¹ A 120-token reply right after the run, at 4.2 tokens per second.
 - Every answer right in both runs: D found `source/application/sw_main.cpp` with StudWorx unchanged, E made the one-line fix and the independent tests passed, F 8 of 8 with a valid history, G 3 of 3.
@@ -32,19 +32,19 @@ Commit 2bdc540 from a clean copy, `ada` model, thinking off, model loaded, no st
 
 Commit 1fe6750 from a clean copy, `ada` model (text only, 4 threads, draft heads 2, `num_batch 1024`), thinking off, model loaded, `benchmarks/benchmark live --repository /media/internal/Git/studworx`. Against the text-only run 2 of the morning (below). Times in seconds.
 
-| Benchmark             | Morning, text only | Evening | Stray shell ended |
-| --------------------- | -----------------: | ------: | ----------------: |
-| A, first request      |               15.6 |    13.7 |              12.7 |
-| B, simple reply       |                1.1 |     0.8 |               0.5 |
-| C, git status         |               52.8 |    21.6 |              17.9 |
-| D, find entry point   |               43.6 |    41.0 |              38.6 |
-| E, fix a bug          |               87.0 |    56.9 |              42.0 |
-| F, 8 reads            |              372.4 |   282.8 |             253.3 |
-| G, code navigation    |              146.0 |   121.3 |             105.0 |
-| Total                 |                718 |     538 |               470 |
-| Writing, tokens/s     |                7.4 |    11.4 |              16.7 |
-| Reading, tokens/s     |                192 |     243 |               261 |
-| Layers on the card    |           27 of 42 | 42 of 42 |          42 of 42 |
+| Benchmark           | Morning, text only |  Evening | Stray shell ended |
+| ------------------- | -----------------: | -------: | ----------------: |
+| A, first request    |               15.6 |     13.7 |              12.7 |
+| B, simple reply     |                1.1 |      0.8 |               0.5 |
+| C, git status       |               52.8 |     21.6 |              17.9 |
+| D, find entry point |               43.6 |     41.0 |              38.6 |
+| E, fix a bug        |               87.0 |     56.9 |              42.0 |
+| F, 8 reads          |              372.4 |    282.8 |             253.3 |
+| G, code navigation  |              146.0 |    121.3 |             105.0 |
+| Total               |                718 |      538 |               470 |
+| Writing, tk/s       |                7.4 |     11.4 |              16.7 |
+| Reading, tk/s       |                192 |      243 |               261 |
+| Layers on the card  |           27 of 42 | 42 of 42 |          42 of 42 |
 
 - Stray shell ended: the evening runs shared a core with a leftover shell from a closed Konsole that had spun at 100% for 9 days; with it ended (December 10, 07:10), llama.cpp's 4 threads each have a core and writing rose by half.
 - Every answer right (D found `source/application/sw_main.cpp`, F 8 of 8 with each file read, G 3 of 3), session history valid, StudWorx unchanged.
@@ -62,9 +62,9 @@ llama.cpp started directly with the Ollama runner's settings, one load at a time
 | Rewrite a function  |           9.4 |     9.2 |
 | Tool call JSON      |          10.3 |    10.4 |
 
-| Writing code, tokens/s | Draft 0 | Draft 1 | Draft 2 | Draft 3 |
-| ---------------------- | ------: | ------: | ------: | ------: |
-| 4 threads              |     8.2 |     8.2 |     9.5 |    10.7 |
+| Writing code, tk/s | Draft 0 | Draft 1 | Draft 2 | Draft 3 |
+| ------------------ | ------: | ------: | ------: | ------: |
+| 4 threads          |     8.2 |     8.2 |     9.5 |    10.7 |
 
 | Threads (draft 2) | Writing code | Writing prose | Cached + 120 new |
 | ----------------- | -----------: | ------------: | ---------------: |
@@ -89,8 +89,8 @@ ADA working tree with TASKS items 92 to 94 fixed, 4 threads, 32,768 tokens, thin
 | F, 8 reads, 1 session |                       410.6 | 409.1 |                        435.8 |  436.7 |                  494.2 | 495.0 |
 | G, code navigation    |                       165.7 | 160.1 |                        179.8 |  187.3 |                  177.7 | 192.4 |
 | Total                 |                         838 |   758 |                          890 |    832 |                    903 |   862 |
-| Writing, tokens/s     |                         5.8 |   6.1 |                          4.2 |    4.1 |                    4.4 |   4.3 |
-| Reading, tokens/s     |                         176 |   192 |                          190 |    204 |                    168 |   185 |
+| Writing, tk/s         |                         5.8 |   6.1 |                          4.2 |    4.1 |                    4.4 |   4.3 |
+| Reading, tk/s         |                         176 |   192 |                          190 |    204 |                    168 |   185 |
 
 - Every run answered D, E, F (8 of 8, each file read) and G (3 of 3) right, with a valid session history.
 - ¹ One C was refused: the model asked for the command with write access, which always asks. Four repeats of C on the `ada` model ran `git status --short` as argv through the allow rule.
@@ -110,8 +110,8 @@ The qwen3.6 tags carry a vision projector (900 MB), and llama.cpp reserves its w
 | F, 8 reads          |            387.2 | 372.4 |
 | G, code navigation  |            147.1 | 146.0 |
 | Total               |              755 |   718 |
-| Writing, tokens/s   |              7.4 |   7.4 |
-| Reading, tokens/s   |              183 |   192 |
+| Writing, tk/s       |              7.4 |   7.4 |
+| Reading, tk/s       |              183 |   192 |
 
 Writing went from about 6 to 7.4 tokens per second and the totals from 838 and 758 to 755 and 718 seconds; D to G all right. The `ada` model is now the text-only build. ¹ Refused; see TASKS item 95.
 

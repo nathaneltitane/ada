@@ -87,15 +87,15 @@ Started by Ollama for the loaded model.
 
 Prompt reading with llama.cpp started directly, one load at a time (2026-12-09).
 
-| Test                           | Default       | `--no-op-offload` | Threshold 500 (set) |
-| ------------------------------ | ------------- | ----------------- | ------------------- |
-| Read 50 tokens                 | 3.26 s        | 1.50 s            | 1.45 s              |
-| Read 500 tokens                | 6.48 s        | 8.08 s            | 6.62 s              |
-| Read 1,600 tokens              | 15.90 s       | 24.03 s           | 15.80 s             |
-| Read 3,000 tokens (load)       | 30.03 s       | 49.06 s           | 29.20 s             |
-| Cached + 130 new (tool result) | 4.97 s        | 3.17 s            | 2.92 s              |
-| Cached + 510 new               | 10.36 s       | 9.01 s            | 8.16 s              |
-| Writing                        | 10.9 tokens/s | 13.6 tokens/s     | 13.1 tokens/s       |
+| Test                           | Default   | `--no-op-offload` | Threshold 500 (set) |
+| ------------------------------ | --------- | ----------------- | ------------------- |
+| Read 50 tokens                 | 3.26 s    | 1.50 s            | 1.45 s              |
+| Read 500 tokens                | 6.48 s    | 8.08 s            | 6.62 s              |
+| Read 1,600 tokens              | 15.90 s   | 24.03 s           | 15.80 s             |
+| Read 3,000 tokens (load)       | 30.03 s   | 49.06 s           | 29.20 s             |
+| Cached + 130 new (tool result) | 4.97 s    | 3.17 s            | 2.92 s              |
+| Cached + 510 new               | 10.36 s   | 9.01 s            | 8.16 s              |
+| Writing                        | 10.9 tk/s | 13.6 tk/s         | 13.1 tk/s           |
 
 `LLAMA_ARG_NO_OP_OFFLOAD` is not read by this llama.cpp build, and Ollama cannot pass `--no-op-offload`; the threshold is an environment setting, so Ollama passes it through.
 

@@ -231,21 +231,21 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 
 | Threads          | Writing code | Writing prose | Cached + 120 new | Result                      |
 | ---------------- | ------------ | ------------- | ---------------- | --------------------------- |
-| 4 [one per core] | 9.5 tok/s    | 7.6 tok/s     | 4.0 s            | **Fastest** · ADA's setting |
-| 3                | 8.7 tok/s    | 6.8 tok/s     | 4.4 s            | A core left idle            |
-| 8                | 0.7 tok/s    | 0.5 tok/s     | 11.9 s           | Threads crowd the 4 cores   |
+| 4 [one per core] | 9.5 tk/s     | 7.6 tk/s      | 4.0 s            | **Fastest** · ADA's setting |
+| 3                | 8.7 tk/s     | 6.8 tk/s      | 4.4 s            | A core left idle            |
+| 8                | 0.7 tk/s     | 0.5 tk/s      | 11.9 s           | Threads crowd the 4 cores   |
 
 From 758 to 441 seconds, one change at a time.
 
 The seven live tasks below [A to G], end to end on the computer above, after each change.
 
-| Change                                                       | Layers on the card | Writing    | Whole run | What changed?                                                                                                                                   |
-| ------------------------------------------------------------ | ------------------ | ---------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Qwen3.6 as downloaded                                        | 1 of 42            | 6.1 tok/s  | 758 s     | Its vision part reserves 1.1 GB of the card before any layer                                                                                    |
-| Vision part left out                                         | 27 of 42           | 7.4 tok/s  | 718 s     | ADA sends images only to its vision model · **ada is built text only**                                                                          |
-| Card margin, copy threshold, cache points, card kept powered | 42 of 42           | 11.4 tok/s | 538 s     | 512 MB kept free instead of 1 GB · weights copied to the card only for reads of 500+ tokens · no power saving that moved the model off the card |
-| Stray processes ended                                        | 42 of 42           | 16.7 tok/s | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
-| Memory lock                                                  | 42 of 42           | 19.5 tok/s | 441 s     | Unlocked, file sync and indexing pushed the weights out of memory: 2,244 s and 5 tok/s after hours of uptime · **locked, they stay**            |
+| Change                                                       | Layers on the card | Writing   | Whole run | What changed?                                                                                                                                   |
+| ------------------------------------------------------------ | ------------------ | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qwen3.6 as downloaded                                        | 1 of 42            | 6.1 tk/s  | 758 s     | Its vision part reserves 1.1 GB of the card before any layer                                                                                    |
+| Vision part left out                                         | 27 of 42           | 7.4 tk/s  | 718 s     | ADA sends images only to its vision model · **ada is built text only**                                                                          |
+| Card margin, copy threshold, cache points, card kept powered | 42 of 42           | 11.4 tk/s | 538 s     | 512 MB kept free instead of 1 GB · weights copied to the card only for reads of 500+ tokens · no power saving that moved the model off the card |
+| Stray processes ended                                        | 42 of 42           | 16.7 tk/s | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
+| Memory lock                                                  | 42 of 42           | 19.5 tk/s | 441 s     | Unlocked, file sync and indexing pushed the weights out of memory: 2,244 s and 5 tk/s after hours of uptime · **locked, they stay**             |
 
 ```mermaid
 ---
@@ -353,8 +353,8 @@ The model itself, with the current build.
 | Task             | Parameter   | Previous build                                             | Current build                                                                         | What changed?                                                                           |
 | ---------------- | ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Start the model  | preload on  | 68.7 s with preload off                                    | 1.1 s ready [average]                                                                 | The login preload has the model ready **before you open ADA**                           |
-| Read the prompt  | prompt      | 5 tok/s                                                    | ≈ 273 tok/s                                                                           | All 42 layers on the graphics card **through Vulkan** · experts locked in system memory |
-| Write the answer | answer      | 1.4 tok/s                                                  | ≈ 19.5 tok/s                                                                          | All 42 layers on the card · draft heads write 2 tokens ahead · 4 threads [one per core] |
+| Read the prompt  | prompt      | 5 tk/s                                                     | ≈ 273 tk/s                                                                            | All 42 layers on the graphics card **through Vulkan** · experts locked in system memory |
+| Write the answer | answer      | 1.4 tk/s                                                   | ≈ 19.5 tk/s                                                                           | All 42 layers on the card · draft heads write 2 tokens ahead · 4 threads [one per core] |
 | Start the model  | preload off | 7.8 s model start · **64.9** s ready [3,299 prompt tokens] | 5.0 s model start · **70** s ready · 2.7 s more to first answer [3,315 prompt tokens] | 4 processor threads [one per core] · **the instructions grew by 16 tokens**             |
 
 Preloaded at login to match your last session.
