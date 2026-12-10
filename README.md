@@ -350,6 +350,8 @@ xychart-beta
 > The model stays locked in system memory.\
 > File sync and indexing used to push it out after hours of uptime: 2,244 s at 5 tk/s.
 
+---
+
 Real coding work, run twice, same results.
 
 The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
