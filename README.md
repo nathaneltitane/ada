@@ -55,7 +55,7 @@ ada -p "Where does this project read its settings?"
 
 **Upgrade ↴**
 
-Run the installer again, settings stay:
+Run the installer again, settings stay; `--model-upgrade` also brings a newer model:
 
 ```
 ada-install

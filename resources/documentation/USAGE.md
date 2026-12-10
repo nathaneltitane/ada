@@ -258,6 +258,7 @@ curl -s -L get.ada-cli.run > ada-install && bash ada-install    # first install
 ada-install                                                      # upgrade to the latest release
 ada-install --server --model                                     # also install the server, download the model and build ada
 ada-install --model --vision                                     # build ada-vision instead, keeping the model's vision part
+ada-install --model-upgrade                                      # also upgrade the model when a newer one is published
 ada-install --dry-run                                            # show every step first
 ada-install --uninstall                                          # program and installer to the Trash, settings and sessions kept
 ada-install --uninstall --purge                                  # settings, sessions, logs and backups to the Trash too
@@ -290,7 +291,11 @@ names the `"model"` setting to change in `configuration.json`. A model without a
 `ada` either way. The build's settings file is `~/.local/share/ada/modelfile-ada` (`modelfile-ada-vision`
 with `--vision`). Without `--model`, an existing `ada` is kept, and a downloaded model with no `ada`
 yet is built. Without Ollama the installer stops and names `--server ollama`; without the model it
-warns and names `--model`.
+warns and names `--model`. `--model` never updates a model Ollama already has; `--model-upgrade [name]`
+does: it pulls the model again, and when the weights changed it unloads and rebuilds every build made
+from it (`ada`, and `ada-vision` when present), then preload loads the new one. Unchanged weights keep
+the existing builds. The old copy leaves memory before the rebuild, so a locked model and the new one
+never need memory at the same time.
 
 Every file and folder the installer creates, and the option that removes it: [DIRECTORIES.md](DIRECTORIES.md).
 Existing configuration is never overwritten (a changed default is saved beside yours as `<name>.default`), the previous

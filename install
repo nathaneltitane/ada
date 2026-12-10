@@ -151,6 +151,20 @@ do
 			fi
 		;;
 
+		-g|--model-upgrade)
+			state_upgrade="${state_true}"
+			state_model="${state_true}"
+
+			# optional model name
+
+			if [ -n "${2}" ] && [[ ! "${2}" =~ ${pattern_option} ]]
+			then
+				name_model="${2}"
+
+				shift
+			fi
+		;;
+
 		-i|--vision)
 			state_vision="${state_true}"
 		;;
@@ -165,35 +179,39 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -g [Model] | -i | -u | -p | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "Note:            Set ADA_INSTALL_HOME to install under another home directory."
+			echo -e "Note:                  Set ADA_INSTALL_HOME to install under another home directory."
 			echo
-			echo -e "-d, --dry-run    Show the installation steps as a [d]ry run."
+			echo -e "-d, --dry-run          Show the installation steps as a [d]ry run."
 			echo
-			echo -e "-s, --server     Install the model [s]erver with its official installer when missing."
+			echo -e "-s, --server           Install the model [s]erver with its official installer when missing."
 			echo
-			echo -e "                 [ Server ]    [ Default - ${name_server_default} ]"
+			echo -e "                       [ Server ]    [ Default - ${name_server_default} ]"
 			echo
-			echo -e "-m, --model      Download the [m]odel when missing and build '${name_assistant_default}' from it."
+			echo -e "-m, --model            Download the [m]odel when missing and build '${name_assistant_default}' from it."
 			echo
-			echo -e "                 [ Model ]     [ Default - ${name_model_default} ]"
+			echo -e "                       [ Model ]     [ Default - ${name_model_default} ]"
 			echo
-			echo -e "-i, --vision     Keep the model's v[i]sion part, for models that read images,"
-			echo -e "                 as '${name_assistant_default}${suffix_vision}'."
+			echo -e "-g, --model-upgrade    Up[g]rade the model when a newer one is published, then rebuild '${name_assistant_default}' from it."
 			echo
-			echo -e "                 [ off ]       [ Default ]"
+			echo -e "                       [ Model ]     [ Default - ${name_model_default} ]"
 			echo
-			echo -e "-u, --uninstall  Run [u]ninstallation of ADA, keeping your settings and sessions."
+			echo -e "-i, --vision           Keep the model's v[i]sion part, for models that read images,"
+			echo -e "                       as '${name_assistant_default}${suffix_vision}'."
 			echo
-			echo -e "-p, --purge      With --uninstall, also [p]urge settings, sessions,"
-			echo -e "                 logs and backups."
+			echo -e "                       [ off ]       [ Default ]"
 			echo
-			echo -e "-h, --help       Show [h]elp and usage information."
+			echo -e "-u, --uninstall        Run [u]ninstallation of ADA, keeping your settings and sessions."
 			echo
-			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo -e "-p, --purge            With --uninstall, also [p]urge settings, sessions,"
+			echo -e "                       logs and backups."
+			echo
+			echo -e "-h, --help             Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -208,7 +226,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -g [Model] | -i | -u | -p | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -229,7 +247,7 @@ done
 if [ "${state_server}" = "${state_true}" ] && [[ " ${list_servers[*]} " != *" ${name_server} "* ]]
 then
 	echo
-	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
+	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -g [Model] | -i | -u | -p | -h"
 	echo
 	echo -e "Unknown server: '${name_server}' - known: ${list_servers[*]}"
 	echo -e "Type './${script} -h' for help and usage information."
@@ -243,7 +261,7 @@ fi
 if [ "${state_purge}" = "${state_true}" ] && [ "${option}" != "${option_uninstall}" ]
 then
 	echo
-	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
+	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -g [Model] | -i | -u | -p | -h"
 	echo
 	echo -e "Option '--purge' needs '--uninstall':"
 	echo -e "Type './${script} -h' for help and usage information."
@@ -266,6 +284,7 @@ name_shell="bash"
 name_root="root"
 command_trash="trash"
 command_pull="pull"
+command_stop="stop"
 pattern_python="*.py"
 extension_default=".default"
 stamp_backup="$(date +%Y%m%d-%H%M%S)"
@@ -616,6 +635,13 @@ model_check () {
 	then
 		frobulator.inf "Would download when missing" "[ ${name_model} ]"
 
+		if [ "${state_upgrade}" = "${state_true}" ]
+		then
+			frobulator.inf "Would upgrade when a newer one is published" "[ ${name_model} ]"
+
+			frobulator.inf "Would rebuild when changed" "[ ${name_assistant_default} ]"
+		fi
+
 		frobulator.inf "Would build" "[ ${name_assistant}${marker_spc}${marker_hnt}${marker_spc}${name_model}${marker_spc}${marker_hnt}${marker_spc}vision ${text_vision} ]"
 
 		return 0
@@ -659,6 +685,29 @@ model_check () {
 	if [[ "${text_tags}" == *"${text_model}"* ]]
 	then
 		frobulator.inf "Model present" "[ ${name_model} ]"
+
+		if [ "${state_upgrade}" = "${state_true}" ]
+		then
+			model_upgrade "${text_tags}" || return
+
+			# unchanged weights keep an existing build
+
+			if [ "${state_model_changed}" != "${state_true}" ] &&
+			   [[ "${text_tags}" == *"${text_assistant}"* ]]
+			then
+				model_hint
+
+				return 0
+
+			elif [ "${state_model_changed}" = "${state_true}" ]
+			then
+				assistants_rebuild "${text_tags}" || return
+
+				model_hint
+
+				return 0
+			fi
+		fi
 
 	elif [ "${state_model}" != "${state_true}" ]
 	then
@@ -739,6 +788,112 @@ model_build () {
 	frobulator.fail "Unable to build the model" "[ ${name_assistant} ]" || return
 
 	frobulator.scs "Model built" "[ ${name_assistant}${marker_spc}${marker_hnt}${marker_spc}${name_model}${marker_spc}${marker_hnt}${marker_spc}vision ${text_vision} ]"
+
+}
+
+model_upgrade () {
+
+	# use to pull a newer model and note whether its weights changed
+
+	local text_tags_before="${1}"
+
+	local text_tags_after
+	local digest_before
+	local digest_after
+	local pattern_digest="\"name\":\"${name_model}\"[^}]*\"digest\":\"([0-9a-f]+)\""
+
+	state_model_changed="false"
+
+	if [[ "${text_tags_before}" =~ ${pattern_digest} ]]
+	then
+		digest_before="${BASH_REMATCH[1]}"
+	fi
+
+	frobulator.background pull "[ ${name_model} ]" -- frobulator.silence log "${name_ollama} ${command_pull} ${name_model}"
+
+	frobulator.fail "Unable to upgrade the model" "[ ${name_model} ]" || return
+
+	text_tags_after="$("${name_curl}" --silent --fail --max-time "${seconds_request}" "${url_ollama}${path_tags}" 2> "${sink}")"
+
+	if [[ "${text_tags_after}" =~ ${pattern_digest} ]]
+	then
+		digest_after="${BASH_REMATCH[1]}"
+	fi
+
+	if [ "${digest_before}" != "${digest_after}" ]
+	then
+		state_model_changed="${state_true}"
+
+		frobulator.scs "Model upgraded" "[ ${name_model} ]"
+	else
+		frobulator.inf "Model up to date" "[ ${name_model} ]"
+	fi
+
+}
+
+assistant_select () {
+
+	# use to point the build at one assistant model
+
+	local name_build="${1}"
+
+	name_assistant="${name_build}"
+	state_vision="false"
+	text_vision="${text_vision_off}"
+
+	if [ "${name_build}" = "${name_assistant_default}${suffix_vision}" ]
+	then
+		state_vision="${state_true}"
+		text_vision="${text_vision_on}"
+	fi
+
+	file_modelfile="${directory_share}/${prefix_modelfile}${name_assistant}"
+
+}
+
+assistants_rebuild () {
+
+	# use to unload and rebuild every assistant model built from the upgraded one
+
+	local text_tags_found="${1}"
+
+	local name_build
+	local name_selected="${name_assistant}"
+
+	local -a list_builds=(
+		"${name_assistant_default}"
+		"${name_assistant_default}${suffix_vision}"
+	)
+
+	local -a list_found=()
+
+	for name_build in "${list_builds[@]}"
+	do
+		if [[ "${text_tags_found}" == *"\"name\":\"${name_build}:latest\""* ]]
+		then
+			list_found+=("${name_build}")
+		fi
+
+	done
+
+	if [ "${#list_found[@]}" -eq 0 ]
+	then
+		list_found=("${name_selected}")
+	fi
+
+	# the old weights leave memory first - a locked copy and the new one together would need twice the memory
+
+	for name_build in "${list_found[@]}"
+	do
+		"${name_ollama}" "${command_stop}" "${name_build}" > "${sink}" 2>&1
+
+		assistant_select "${name_build}"
+
+		model_build || return
+
+	done
+
+	assistant_select "${name_selected}"
 
 }
 

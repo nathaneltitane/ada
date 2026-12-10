@@ -58,6 +58,53 @@ def home_make(directory_home, ollama=True):
 	if os.path.exists(FILE_FROBULATOR):
 		shutil.copy2(FILE_FROBULATOR, os.path.join(directory_home, ".local/bin/frobulator"))
 
+def function_text(name_function):
+
+	# use to read one installer function by name
+
+	text_install = file_read(os.path.join(ROOT, "install"))
+	return re.search(rf"^{name_function} \(\) \{{\n.*?^\}}\n", text_install, re.MULTILINE | re.DOTALL).group(0)
+
+def function_run(directory_test, name_function, text_calls, tags_after):
+
+	# use to run installer functions alone, with stand-ins for frobulator, curl, ollama and the build
+
+	path_curl = os.path.join(directory_test, "curl")
+	path_ollama = os.path.join(directory_test, "ollama")
+	file_write(path_curl, "#!/bin/sh\ncat " + os.path.join(directory_test, "tags") + "\n")
+	file_write(os.path.join(directory_test, "tags"), tags_after)
+	file_write(path_ollama, '#!/bin/sh\necho "ollama $*" >> ' + os.path.join(directory_test, "calls") + '\n')
+	os.chmod(path_curl, 0o755)
+	os.chmod(path_ollama, 0o755)
+	list_functions = [name_function]
+	if name_function == "assistants_rebuild":
+		list_functions.append("assistant_select")
+	text_script = f"""
+sink=/dev/null
+state_true=true
+name_curl="{path_curl}"
+name_ollama="{path_ollama}"
+command_pull=pull
+command_stop=stop
+url_ollama=http://mock
+path_tags=/api/tags
+seconds_request=1
+name_assistant_default=ada
+suffix_vision=-vision
+text_vision_on=on
+text_vision_off=off
+prefix_modelfile=modelfile-
+directory_share="{directory_test}"
+frobulator.background () {{ shift 2; [ "${{1}}" = "--" ] && shift; "$@"; }}
+frobulator.silence () {{ [ "${{1}}" = "log" ] && shift; eval "${{1}}"; }}
+frobulator.fail () {{ return 0; }}
+frobulator.scs () {{ echo "$*"; }}
+frobulator.inf () {{ echo "$*"; }}
+model_build () {{ echo "build ${{name_assistant}} ${{state_vision}}" >> "{directory_test}/calls"; }}
+""" + "".join(function_text(name) for name in list_functions) + text_calls
+	text_script += "\ncat " + os.path.join(directory_test, "calls") + " 2> /dev/null\n"
+	return subprocess.run(["bash", "-c", text_script], capture_output=True, text=True)
+
 class InstallTests(unittest.TestCase):
 	def test_fresh_install_upgrade_and_preservation(self):
 
@@ -205,6 +252,55 @@ class InstallTests(unittest.TestCase):
 			self.assertIn("vision on", result.stdout)
 			result = installer_run(directory_home, "--help")
 			self.assertIn("-i, --vision", result.stdout)
+
+	def test_model_upgrade_dry_run(self):
+
+		# use to check the upgrade preview and help
+
+		with tempfile.TemporaryDirectory() as directory_home:
+			home_make(directory_home)
+			result = installer_run(directory_home, "--dry-run", "--model-upgrade")
+			self.assertEqual(result.returncode, 0, result.stdout)
+			self.assertIn("Would download when missing", result.stdout)
+			self.assertIn("Would upgrade when a newer one is published", result.stdout)
+			self.assertIn("Would rebuild when changed", result.stdout)
+			result = installer_run(directory_home, "--help")
+			self.assertIn("-g, --model-upgrade", result.stdout)
+
+	def test_model_upgrade_notes_changed_weights(self):
+
+		# use to check the digest comparison, run alone with stand-ins for curl and ollama
+
+		name_model = "base:tag"
+		tags_before = '{"models":[{"name":"base:tag","model":"base:tag","size":1,"digest":"aaa111","details":{}}]}'
+		for digest_after, state_expected, text_expected in (("aaa111", "false", "Model up to date"), ("bbb222", "true", "Model upgraded")):
+			with tempfile.TemporaryDirectory() as directory_test:
+				tags_after = tags_before.replace("aaa111", digest_after)
+				result = function_run(directory_test, "model_upgrade", f"""
+name_model="{name_model}"
+model_upgrade '{tags_before}'
+echo "changed=${{state_model_changed}}"
+""", tags_after)
+				self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+				self.assertIn(f"changed={state_expected}", result.stdout)
+				self.assertIn(text_expected, result.stdout)
+				self.assertIn("ollama pull base:tag", result.stdout)
+
+	def test_model_upgrade_rebuilds_every_build(self):
+
+		# use to check that each existing build is unloaded and rebuilt, the selected one restored
+
+		tags_found = '{"models":[{"name":"ada:latest"},{"name":"ada-vision:latest"},{"name":"base:tag"}]}'
+		with tempfile.TemporaryDirectory() as directory_test:
+			result = function_run(directory_test, "assistants_rebuild", f"""
+name_assistant="ada"
+assistants_rebuild '{tags_found}'
+echo "selected=${{name_assistant}}"
+""", "")
+			self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+			self.assertLess(result.stdout.index("ollama stop ada\n"), result.stdout.index("build ada false"))
+			self.assertLess(result.stdout.index("ollama stop ada-vision"), result.stdout.index("build ada-vision true"))
+			self.assertIn("selected=ada", result.stdout)
 
 	def test_help_names_the_default_model(self):
 

@@ -94,7 +94,7 @@ do
 			state_uninstall="true"
 		;;
 
-		-s|--server|-m|--model)
+		-s|--server|-m|--model|-g|--model-upgrade)
 			list_arguments_install+=("${1}")
 
 			# optional name passed on
@@ -113,37 +113,41 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -g [Model] | -i | -u | -p | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "Note:            Download the latest ADA release and run its installer."
-			echo -e "                 Every option is passed on to that installer."
-			echo -e "                 Places itself in ~/.local/bin, so 'ada-install' upgrades later."
+			echo -e "Note:                  Download the latest ADA release and run its installer."
+			echo -e "                       Every option is passed on to that installer."
+			echo -e "                       Places itself in ~/.local/bin, so 'ada-install' upgrades later."
 			echo
-			echo -e "-d, --dry-run    Show the installation steps as a [d]ry run."
+			echo -e "-d, --dry-run          Show the installation steps as a [d]ry run."
 			echo
-			echo -e "-s, --server     Install the model [s]erver with its official installer when missing."
+			echo -e "-s, --server           Install the model [s]erver with its official installer when missing."
 			echo
-			echo -e "                 [ Server ]    [ Default - ${name_server_default} ]"
+			echo -e "                       [ Server ]    [ Default - ${name_server_default} ]"
 			echo
-			echo -e "-m, --model      Download the [m]odel when missing and build '${name_assistant_default}' from it."
+			echo -e "-m, --model            Download the [m]odel when missing and build '${name_assistant_default}' from it."
 			echo
-			echo -e "                 [ Model ]     [ Default - ${name_model_default} ]"
+			echo -e "                       [ Model ]     [ Default - ${name_model_default} ]"
 			echo
-			echo -e "-i, --vision     Keep the model's v[i]sion part, for models that read images,"
-			echo -e "                 as '${name_assistant_default}${suffix_vision}'."
+			echo -e "-g, --model-upgrade    Up[g]rade the model when a newer one is published, then rebuild '${name_assistant_default}' from it."
 			echo
-			echo -e "                 [ off ]       [ Default ]"
+			echo -e "                       [ Model ]     [ Default - ${name_model_default} ]"
 			echo
-			echo -e "-u, --uninstall  Run [u]ninstallation of ADA, keeping your settings and sessions."
+			echo -e "-i, --vision           Keep the model's v[i]sion part, for models that read images,"
+			echo -e "                       as '${name_assistant_default}${suffix_vision}'."
 			echo
-			echo -e "-p, --purge      With --uninstall, also [p]urge settings, sessions,"
-			echo -e "                 logs and backups."
+			echo -e "                       [ off ]       [ Default ]"
 			echo
-			echo -e "-h, --help       Show [h]elp and usage information."
+			echo -e "-u, --uninstall        Run [u]ninstallation of ADA, keeping your settings and sessions."
 			echo
-			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo -e "-p, --purge            With --uninstall, also [p]urge settings, sessions,"
+			echo -e "                       logs and backups."
+			echo
+			echo -e "-h, --help             Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -158,7 +162,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -g [Model] | -i | -u | -p | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."

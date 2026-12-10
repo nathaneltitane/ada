@@ -8,6 +8,7 @@
   - The installer builds an ada model from the downloaded one, and ada is the default model: the model's own template and settings, a 1024 token batch, and no vision part, which kept most of the model off the graphics card
   - New --vision for the installer and ada-install: keeps the model's vision part and builds ada-vision instead, for models that read images; off by default
   - A missing ada model points to ada-install --model instead of ollama pull
+  - New --model-upgrade for the installer and ada-install: pulls a newer model when one is published and rebuilds ada (and ada-vision) from it; unchanged weights keep the existing build
 
   </details>
 
