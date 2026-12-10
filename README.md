@@ -328,7 +328,7 @@ xychart-beta
 
 **No vision:**
 
-> `ada` is built without the vision part.\
+> ADA's model is built without the vision part.\
 > ADA sends images only to its vision model.\
 > 27 of 42 layers fit.
 
