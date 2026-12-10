@@ -321,6 +321,8 @@ xychart-beta
 	line [6.1, 7.4, 11.4, 16.7, 19.5]
 ```
 
+No strays: a stray is a process still running after the window or job that started it closed. One, a shell from a closed terminal window, kept one of the 4 processor cores busy for 9 days, so the model's 4 threads had to share it. Ending it took writing from 11.4 to 16.7 tk/s, and every test now starts by finding and ending strays.
+
 Real coding work, run twice, same results.
 
 The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
