@@ -252,8 +252,8 @@ The seven live tasks below [A to G], end to end on the computer above, after eac
 config:
   theme: base
   xyChart:
-    width: 860
-    height: 240
+    width: 420
+    height: 420
     titleFontSize: 14
     showDataLabel: true
     xAxis:
@@ -289,8 +289,8 @@ xychart-beta
 config:
   theme: base
   xyChart:
-    width: 860
-    height: 240
+    width: 420
+    height: 420
     titleFontSize: 14
     showDataLabel: true
     xAxis:
