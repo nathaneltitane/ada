@@ -2,6 +2,52 @@
 
 ## December 9, 2026
 
+### Evening: card margin, copy threshold, cache points and card power
+
+Commit 1fe6750 from a clean copy, `ada` model (text only, 4 threads, draft heads 2, `num_batch 1024`), thinking off, model loaded, `benchmarks/benchmark live --repository /media/internal/Git/studworx`. Against the text-only run 2 of the morning (below). Times in seconds.
+
+| Benchmark             | Morning, text only | Evening |
+| --------------------- | -----------------: | ------: |
+| A, first request      |               15.6 |    13.7 |
+| B, simple reply       |                1.1 |     0.8 |
+| C, git status         |               52.8 |    21.6 |
+| D, find entry point   |               43.6 |    41.0 |
+| E, fix a bug          |               87.0 |    56.9 |
+| F, 8 reads            |              372.4 |   282.8 |
+| G, code navigation    |              146.0 |   121.3 |
+| Total                 |                718 |     538 |
+| Writing, tokens/s     |                7.4 |    11.4 |
+| Reading, tokens/s     |                192 |     243 |
+| Layers on the card    |           27 of 42 | 42 of 42 |
+
+- Every answer right (D found `source/application/sw_main.cpp`, F 8 of 8 with each file read, G 3 of 3), session history valid, StudWorx unchanged.
+- A first evening run answered F steps 3 to 8 right without reading the file, from the pattern of the earlier answers, although each prompt says to read it (TASKS item 102); the rerun above read every file.
+- Settings changed since the morning: llama.cpp keeps 512 MiB of the card free instead of 1,024 (`LLAMA_ARG_FIT_TARGET`), so 42 layers fit with the desktop running; weights are copied to the card only for reads of 500 tokens or more (`GGML_OP_OFFLOAD_MIN_BATCH`); preload leaves a cache point where the instructions end, so a request in another folder rereads about 50 tokens instead of 1,000; the Radeon stays powered (`power/control` on), as a runtime suspend after 5 seconds idle moved the model into system memory, where reads ran at 7.8 tokens per second until a reload.
+
+### Draft heads and threads
+
+llama.cpp started directly with the Ollama runner's settings, one load at a time. Writing in tokens per second, three runs each after a warm-up.
+
+| Task                | Draft 2 (set) | Draft 3 |
+| ------------------- | ------------: | ------: |
+| Python function     |          10.1 |    10.3 |
+| Bash script         |          10.2 |    10.5 |
+| Rewrite a function  |           9.4 |     9.2 |
+| Tool call JSON      |          10.3 |    10.4 |
+
+| Writing code, tokens/s | Draft 0 | Draft 1 | Draft 2 | Draft 3 |
+| ---------------------- | ------: | ------: | ------: | ------: |
+| 4 threads              |     8.2 |     8.2 |     9.5 |    10.7 |
+
+| Threads (draft 2) | Writing code | Writing prose | Cached + 120 new |
+| ----------------- | -----------: | ------------: | ---------------: |
+| 3                 |          8.7 |           6.8 |           4.4 s  |
+| 4 (set)           |          9.5 |           7.6 |           4.0 s  |
+| 8                 |          0.7 |           0.5 |          11.9 s  |
+
+- Draft 3 is within noise of draft 2 over repeated runs; draft 2 (the model's own value) stays.
+- 8 threads share the 4 cores and stall each other; `utility-llm-gpu` built `ada` with 8 and now builds it with 4.
+
 ### Default model: Qwen3.6 35B-A3B Coding against qwen3-coder 30B
 
 ADA working tree with TASKS items 92 to 94 fixed, 4 threads, 32,768 tokens, thinking off, `benchmarks/benchmark live --model <model> --repository /media/internal/Git/ada`, twice per model. Run 1 starts with the model unloaded, so only its A loads the model; B to G of run 1 and all of run 2 find it loaded. Times in seconds.

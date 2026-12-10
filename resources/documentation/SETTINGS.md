@@ -22,6 +22,14 @@ Model: `qwen3.6:35b-a3b-coding` (Q4_K_M), a mixture of experts with about 3B act
 | `LLAMA_ARG_FIT_TARGET`      | 512                         | card memory llama.cpp keeps free, in MiB (default 1024)  |
 | `GGML_OP_OFFLOAD_MIN_BATCH` | 500                         | weights copied to the card only for reads of 500+ tokens |
 
+## Graphics card power
+
+`/etc/udev/rules.d/80-ollama-power.rules`, written by `utility-llm-gpu`.
+
+| Setting         | Value | Purpose                                                                                       |
+| --------------- | ----- | --------------------------------------------------------------------------------------------- |
+| `power/control` | on    | no runtime suspend: after 5 seconds idle it moved the model into system memory until reloaded |
+
 ## Model build `ada`
 
 `/home/<user>/.local/share/ada/modelfile-ada`, built by `install --model` from the downloaded model, text only.
@@ -88,3 +96,5 @@ Prompt reading with llama.cpp started directly, one load at a time (2026-12-09).
 | Writing                        | 10.9 tokens/s | 13.6 tokens/s     | 13.1 tokens/s       |
 
 `LLAMA_ARG_NO_OP_OFFLOAD` is not read by this llama.cpp build, and Ollama cannot pass `--no-op-offload`; the threshold is an environment setting, so Ollama passes it through.
+
+Draft heads and threads are compared in `TESTING.md` (December 9, 2026): draft 3 is within noise of draft 2, and 8 threads write at 0.5 tokens per second against 9.5 on 4.
