@@ -254,14 +254,14 @@ config:
   xyChart:
     width: 896
     height: 896
-    titleFontSize: 15
+    titleFontSize: 17
     showDataLabel: true
     xAxis:
-      labelFontSize: 15
+      labelFontSize: 17
       showTitle: false
     yAxis:
-      labelFontSize: 15
-      titleFontSize: 15
+      labelFontSize: 17
+      titleFontSize: 17
   themeVariables:
     background: "#212830"
     xyChart:
@@ -291,14 +291,14 @@ config:
   xyChart:
     width: 896
     height: 896
-    titleFontSize: 15
+    titleFontSize: 17
     showDataLabel: true
     xAxis:
-      labelFontSize: 15
+      labelFontSize: 17
       showTitle: false
     yAxis:
-      labelFontSize: 15
-      titleFontSize: 15
+      labelFontSize: 17
+      titleFontSize: 17
   themeVariables:
     background: "#212830"
     xyChart:
