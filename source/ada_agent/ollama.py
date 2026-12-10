@@ -40,6 +40,15 @@ STATUS_RETRY = (500, 502, 503, 504)
 
 CONTEXT_FALLBACK = 16384
 
+# the installer builds the assistant model from the base, without its vision part unless asked
+
+MODEL_BASE = "qwen3.6:35b-a3b-coding"
+MODEL_ASSISTANT = "ada"
+SUFFIX_MODEL_VISION = "-vision"
+COMMAND_MODEL_BUILD = "ada-install --model"
+COMMAND_MODEL_BUILD_VISION = "ada-install --model --vision"
+COMMAND_MODEL_PULL = "ollama pull {}"
+
 PATTERN_CONTEXT = re.compile(r"^\s*num_ctx\s+(\d+)", re.M)
 
 # shared start of every request: the server renders the prompt with a marker message, the text before that message is read alone
@@ -78,6 +87,16 @@ def chat_request(configuration: dict, messages: list[dict], tools: list[dict], o
 
 			time.sleep(seconds_delay)
 	raise OllamaError(ERROR_SERVER_NO_ATTEMPT)
+
+def command_model_install(name: str) -> str:
+
+	# use to name the command that installs a model
+
+	if name == MODEL_ASSISTANT:
+		return COMMAND_MODEL_BUILD
+	if name == MODEL_ASSISTANT + SUFFIX_MODEL_VISION:
+		return COMMAND_MODEL_BUILD_VISION
+	return COMMAND_MODEL_PULL.format(name)
 
 def request_settings(configuration: dict) -> dict:
 
@@ -181,7 +200,7 @@ def _chat_attempt(configuration: dict, messages: list[dict], tools: list[dict], 
 			except ValueError:
 				pass
 			if response.status == 404:
-				raise OllamaError(ERROR_MODEL_NOT_INSTALLED.format(configuration["model"], configuration["model"]))
+				raise OllamaError(ERROR_MODEL_NOT_INSTALLED.format(configuration["model"], command_model_install(configuration["model"])))
 
 			# retry a busy service
 
@@ -363,7 +382,7 @@ def image_describe(configuration: dict, model: str, question: str, text_image: s
 	# report missing models plainly
 
 	if response.status == 404:
-		raise OllamaError(ERROR_VISION_NOT_INSTALLED.format(model, model))
+		raise OllamaError(ERROR_VISION_NOT_INSTALLED.format(model, command_model_install(model)))
 	if response.status != 200 or answer.get("error"):
 		raise OllamaError(ERROR_SERVER_STATUS.format(response.status, detail_format(answer.get("error") or DETAIL_NO_DETAIL)))
 	return ((answer.get("message") or {}).get("content") or "").strip()

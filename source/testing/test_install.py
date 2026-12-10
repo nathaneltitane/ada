@@ -189,12 +189,29 @@ class InstallTests(unittest.TestCase):
 			self.assertIn("Would install Ollama", result.stdout)
 			self.assertIn("Would download when missing", result.stdout)
 
+	def test_vision_names_the_build(self):
+
+		# use to check the build name with and without vision
+
+		with tempfile.TemporaryDirectory() as directory_home:
+			home_make(directory_home)
+			result = installer_run(directory_home, "--dry-run", "--model")
+			self.assertEqual(result.returncode, 0, result.stdout)
+			self.assertIn("[ ada ", result.stdout)
+			self.assertIn("vision off", result.stdout)
+			result = installer_run(directory_home, "--dry-run", "--model", "--vision")
+			self.assertEqual(result.returncode, 0, result.stdout)
+			self.assertIn("[ ada-vision ", result.stdout)
+			self.assertIn("vision on", result.stdout)
+			result = installer_run(directory_home, "--help")
+			self.assertIn("-i, --vision", result.stdout)
+
 	def test_help_names_the_default_model(self):
 
 		# use to check help and source agree
 
-		text_settings = file_read(os.path.join(ROOT, "source", "ada_agent", "configuration.py"))
-		name_model = re.search(r'^\s*"model":\s*"([^"]+)"', text_settings, re.MULTILINE).group(1)
+		text_settings = file_read(os.path.join(ROOT, "source", "ada_agent", "ollama.py"))
+		name_model = re.search(r'^MODEL_BASE = "([^"]+)"', text_settings, re.MULTILINE).group(1)
 		with tempfile.TemporaryDirectory() as directory_home:
 			home_make(directory_home)
 			result = installer_run(directory_home, "--help")

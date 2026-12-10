@@ -178,7 +178,7 @@ def model_missing_text(name: str, names_installed: list[str]) -> str:
 
 	# use to word a model that is not installed
 
-	return ERROR_MODEL_MISSING.format(name, ", ".join(names_installed) or DETAIL_INSTALLED_NONE, name)
+	return ERROR_MODEL_MISSING.format(name, ", ".join(names_installed) or DETAIL_INSTALLED_NONE, module_ollama.command_model_install(name))
 
 # one handler per slash command, given the session and the text after the command
 

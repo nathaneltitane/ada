@@ -235,7 +235,7 @@ LABEL_STATE_OFF = "off"
 
 # command line start and settings
 
-ERROR_MODEL_MISSING = "Model not found: {}, installed are {}. Pull it with 'ollama pull {}', then try again."
+ERROR_MODEL_MISSING = "Model not found: {}, installed are {}. Install it with '{}', then try again."
 MESSAGE_MODEL_LOADED = "Loaded {} for {}: {:.1f} seconds."
 ERROR_ROOT_REFUSED = "Directory refused: the system root is never trusted."
 ERROR_SAVE_EMPTY = "Nothing to save: give the settings to keep with --save."
@@ -368,8 +368,8 @@ ERROR_SERVER_DETAIL = "Server error: {}."
 ERROR_SERVER_DROPPED = "Connection to the server dropped: {}."
 ERROR_SERVER_UNREADABLE = "Server answer unreadable: malformed data."
 ERROR_SERVER_INCOMPLETE = "Answer incomplete: it stopped before the end."
-ERROR_MODEL_NOT_INSTALLED = "Model not installed: {}. Install it with 'ollama pull {}'."
-ERROR_VISION_NOT_INSTALLED = "Vision model not installed: {}. Install it with 'ollama pull {}'."
+ERROR_MODEL_NOT_INSTALLED = "Model not installed: {}. Install it with '{}'."
+ERROR_VISION_NOT_INSTALLED = "Vision model not installed: {}. Install it with '{}'."
 DETAIL_NO_DETAIL = "no detail"
 
 # session errors

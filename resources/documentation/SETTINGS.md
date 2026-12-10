@@ -21,6 +21,10 @@ Model: `qwen3.6:35b-a3b-coding` (Q4_K_M), a mixture of experts with about 3B act
 | `OLLAMA_KV_CACHE_TYPE`      | q8_0                        | context cache at half size                               |
 | `LLAMA_ARG_FIT_TARGET`      | 512                         | card memory llama.cpp keeps free, in MiB (default 1024)  |
 | `GGML_OP_OFFLOAD_MIN_BATCH` | 500                         | weights copied to the card only for reads of 500+ tokens |
+| `LLAMA_ARG_LOAD_MODE`       | mmap+mlock                  | weights locked in memory while loaded (`-l`, 32 GB)      |
+| `LimitMEMLOCK`              | infinity                    | lets the service lock that much memory                   |
+
+The memory lock is on by default and needs 32 GB installed (30 GiB or more reported); `utility-llm-gpu -l off` leaves it out. Without it, file reads by other programs (`rclone bisync --compare checksum`, the file indexer) pushed the experts out of the page cache after hours of uptime: the live benchmark went from 455 to 2,244 seconds and writing from 19.9 to about 5 tokens per second (TESTING.md, December 10). Locked, the weights take about 20.3 GiB that nothing else can reclaim; with no swap, other programs share the remaining 11 GB. This Ollama runner reads `LLAMA_ARG_LOAD_MODE`; it ignores the older `LLAMA_ARG_MLOCK` and the API's `use_mlock`.
 
 ## Graphics card power
 
@@ -32,15 +36,13 @@ Model: `qwen3.6:35b-a3b-coding` (Q4_K_M), a mixture of experts with about 3B act
 
 ## Model build `ada`
 
-`/home/<user>/.local/share/ada/modelfile-ada`, built by `install --model` from the downloaded model, text only.
+`/home/<user>/.local/share/ada/modelfile-ada`, built by `install --model` from the downloaded model, text only; `utility-llm-gpu` sets up Ollama and no longer builds it. The model's own settings are kept, and the build adds only the batch. The context window comes from ADA's `"context"` setting (32768 here). Threads stay at llama.cpp's default, one per physical core (4 here): 8 threads share the cores and wrote at 0.5 tokens per second.
 
 | Setting                              | Value       | Purpose                                         |
 | ------------------------------------ | ----------- | ----------------------------------------------- |
 | Renderer, parser                     | qwen3.5     | the model's own chat format and tool calls      |
 | `draft_num_predict`                  | 2           | built-in draft heads write up to 2 tokens ahead |
 | `num_batch`                          | 1024        | tokens read per step                            |
-| `num_ctx`                            | 32768       | context window                                  |
-| `num_thread`                         | 4           | one per core                                    |
 | `temperature`                        | 0.6         | ADA's own temperature overrides it              |
 | `top_k`, `top_p`, `min_p`            | 20, 0.95, 0 | the model's recommended sampling                |
 | `repeat_penalty`, `presence_penalty` | 1, 0        | off                                             |

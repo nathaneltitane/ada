@@ -253,7 +253,7 @@ class ModelCheckTests(unittest.TestCase):
 		finally:
 			server_mock.close()
 		self.assertEqual(result.returncode, 2)
-		self.assertIn("Model not found: missing:1b, installed are ada:latest. Pull it with 'ollama pull missing:1b', then try again.", result.stderr)
+		self.assertIn("Model not found: missing:1b, installed are ada:latest. Install it with 'ollama pull missing:1b', then try again.", result.stderr)
 		self.assertEqual(server_mock.requests, [])
 
 if __name__ == "__main__":

@@ -62,7 +62,9 @@ class OllamaTransportTests(unittest.TestCase):
 			environment.configuration["host"] = server_mock.url
 			with self.assertRaises(module_ollama.OllamaError) as error_raised:
 				module_ollama.chat_request(environment.configuration, [], [], None)
-			self.assertIn("ollama pull", str(error_raised.exception))
+			self.assertIn("ada-install --model", str(error_raised.exception))
+			self.assertEqual(module_ollama.command_model_install("ada-vision"), "ada-install --model --vision")
+			self.assertEqual(module_ollama.command_model_install("other:1b"), "ollama pull other:1b")
 			with self.assertRaises(module_ollama.OllamaError) as error_raised:
 				module_ollama.chat_request(environment.configuration, [], [], None)
 			self.assertIn("stopped before the end", str(error_raised.exception))

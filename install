@@ -73,8 +73,10 @@ version="2026-12-10"
 
 frobulator.locate
 
-file_source_settings="${directory_script}/source/ada_agent/configuration.py"
-pattern_model='^[[:space:]]*"model":[[:space:]]*"([^"]+)"'
+file_source_models="${directory_script}/source/ada_agent/ollama.py"
+pattern_model_base='^MODEL_BASE = "([^"]+)"'
+pattern_model_assistant='^MODEL_ASSISTANT = "([^"]+)"'
+pattern_suffix_vision='^SUFFIX_MODEL_VISION = "([^"]+)"'
 option_install="install"
 name_server_ollama="ollama"
 name_server_default="${name_server_ollama}"
@@ -88,19 +90,25 @@ state_true="true"
 
 list_lines_settings=()
 
-# default model from the source
+# default models from the source
 
-mapfile -t list_lines_settings < "${file_source_settings}"
+mapfile -t list_lines_settings < "${file_source_models}"
 
 for line_settings in "${list_lines_settings[@]}"
 do
-	if [[ "${line_settings}" =~ ${pattern_model} ]]
+	if [[ "${line_settings}" =~ ${pattern_model_base} ]]
 	then
 		name_model="${BASH_REMATCH[1]}"
 
 		name_model_default="${name_model}"
 
-		break
+	elif [[ "${line_settings}" =~ ${pattern_model_assistant} ]]
+	then
+		name_assistant_default="${BASH_REMATCH[1]}"
+
+	elif [[ "${line_settings}" =~ ${pattern_suffix_vision} ]]
+	then
+		suffix_vision="${BASH_REMATCH[1]}"
 	fi
 
 done
@@ -143,6 +151,10 @@ do
 			fi
 		;;
 
+		-i|--vision)
+			state_vision="${state_true}"
+		;;
+
 		-u|--uninstall)
 			option="${option_uninstall}"
 		;;
@@ -153,7 +165,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -165,9 +177,14 @@ do
 			echo
 			echo -e "                 [ Server ]    [ Default - ${name_server_default} ]"
 			echo
-			echo -e "-m, --model      Download the [m]odel when missing."
+			echo -e "-m, --model      Download the [m]odel when missing and build '${name_assistant_default}' from it."
 			echo
 			echo -e "                 [ Model ]     [ Default - ${name_model_default} ]"
+			echo
+			echo -e "-i, --vision     Keep the model's v[i]sion part, for models that read images,"
+			echo -e "                 as '${name_assistant_default}${suffix_vision}'."
+			echo
+			echo -e "                 [ off ]       [ Default ]"
 			echo
 			echo -e "-u, --uninstall  Run [u]ninstallation of ADA, keeping your settings and sessions."
 			echo
@@ -191,7 +208,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
+			echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -212,7 +229,7 @@ done
 if [ "${state_server}" = "${state_true}" ] && [[ " ${list_servers[*]} " != *" ${name_server} "* ]]
 then
 	echo
-	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
+	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
 	echo
 	echo -e "Unknown server: '${name_server}' - known: ${list_servers[*]}"
 	echo -e "Type './${script} -h' for help and usage information."
@@ -226,7 +243,7 @@ fi
 if [ "${state_purge}" = "${state_true}" ] && [ "${option}" != "${option_uninstall}" ]
 then
 	echo
-	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -u | -p | -h"
+	echo -e "Usage: ./${script} -d | -s [Server] | -m [Model] | -i | -u | -p | -h"
 	echo
 	echo -e "Option '--purge' needs '--uninstall':"
 	echo -e "Type './${script} -h' for help and usage information."
@@ -314,6 +331,33 @@ file_manual="${directory_manual}/${name_manual}"
 file_index="${directory_memory}/${name_index}"
 
 path_library="${directory_library}/${name_library}"
+
+# assistant model built from the downloaded one - vision part left out unless asked
+
+size_batch="1024"
+prefix_modelfile="modelfile-"
+name_capability_vision="vision"
+keyword_from="FROM"
+keyword_license="LICENSE"
+keyword_parameter="PARAMETER"
+mark_comment="#"
+mark_block='"""'
+text_vision_on="on"
+text_vision_off="off"
+command_show="show"
+command_create="create"
+option_modelfile="--modelfile"
+option_file="-f"
+name_assistant="${name_assistant_default}"
+text_vision="${text_vision_off}"
+
+if [ "${state_vision}" = "${state_true}" ]
+then
+	name_assistant="${name_assistant_default}${suffix_vision}"
+	text_vision="${text_vision_on}"
+fi
+
+file_modelfile="${directory_share}/${prefix_modelfile}${name_assistant}"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -559,10 +603,11 @@ model_check () {
 
 	local text_tags
 	local text_model="\"name\":\"${name_model}\""
+	local text_assistant="\"name\":\"${name_assistant}:latest\""
 
 	if [ -z "${name_model}" ]
 	then
-		frobulator.err "Default model not found" "[ ${file_source_settings} ]"
+		frobulator.err "Default model not found" "[ ${file_source_models} ]"
 
 		return 1
 	fi
@@ -570,6 +615,8 @@ model_check () {
 	if [ "${state_preview}" = "${state_true}" ] && [ "${state_model}" = "${state_true}" ]
 	then
 		frobulator.inf "Would download when missing" "[ ${name_model} ]"
+
+		frobulator.inf "Would build" "[ ${name_assistant}${marker_spc}${marker_hnt}${marker_spc}${name_model}${marker_spc}${marker_hnt}${marker_spc}vision ${text_vision} ]"
 
 		return 0
 	fi
@@ -598,41 +645,208 @@ model_check () {
 
 	text_tags="$("${name_curl}" --silent --fail --max-time "${seconds_request}" "${url_ollama}${path_tags}" 2> "${sink}")"
 
-	if [[ "${text_tags}" == *"${text_model}"* ]]
+	# assistant built before - kept unless --model asks again
+
+	if [[ "${text_tags}" == *"${text_assistant}"* ]] && [ "${state_model}" != "${state_true}" ]
 	then
-		frobulator.inf "Model present" "[ ${name_model} ]"
+		frobulator.inf "Model present" "[ ${name_assistant} ]"
 
 		model_hint
 
 		return 0
 	fi
 
-	if [ "${state_model}" != "${state_true}" ]
+	if [[ "${text_tags}" == *"${text_model}"* ]]
+	then
+		frobulator.inf "Model present" "[ ${name_model} ]"
+
+	elif [ "${state_model}" != "${state_true}" ]
 	then
 		frobulator.wrn "Model not installed - run again with --model" "[ ${name_model} ]"
 
 		return 0
+	else
+		# download through ollama
+
+		frobulator.background pull "[ ${name_model} ]" -- frobulator.silence log "${name_ollama} ${command_pull} ${name_model}"
+
+		frobulator.fail "Unable to download the model" "[ ${name_model} ]" || return
+
+		frobulator.scs "Model installed" "[ ${name_model} ]"
 	fi
 
-	# download through ollama
-
-	frobulator.background pull "[ ${name_model} ]" -- frobulator.silence log "${name_ollama} ${command_pull} ${name_model}"
-
-	frobulator.fail "Unable to download the model" "[ ${name_model} ]" || return
-
-	frobulator.scs "Model installed" "[ ${name_model} ]"
+	model_build || return
 
 	model_hint
 
 }
 
+model_build () {
+
+	# use to build the assistant model from the downloaded one
+
+	local text_detail
+	local line_detail
+	local state_capable_vision="false"
+
+	local -a list_details=()
+
+	if [ "${state_preview}" = "${state_true}" ]
+	then
+		frobulator.inf "Would build" "[ ${name_assistant}${marker_spc}${marker_hnt}${marker_spc}${name_model}${marker_spc}${marker_hnt}${marker_spc}vision ${text_vision} ]"
+
+		return 0
+	fi
+
+	mapfile -t list_details < <("${name_ollama}" "${command_show}" "${name_model}" 2> "${sink}")
+
+	for line_detail in "${list_details[@]}"
+	do
+		text_detail="${line_detail//[[:space:]]/}"
+
+		if [ "${text_detail}" = "${name_capability_vision}" ]
+		then
+			state_capable_vision="true"
+		fi
+
+	done
+
+	# vision asked of a model without it
+
+	if [ "${state_vision}" = "${state_true}" ] && [ "${state_capable_vision}" != "true" ]
+	then
+		frobulator.wrn "Model has no vision part - building without it" "[ ${name_model} ]"
+
+		state_vision="false"
+		name_assistant="${name_assistant_default}"
+		text_vision="${text_vision_off}"
+		file_modelfile="${directory_share}/${prefix_modelfile}${name_assistant}"
+	fi
+
+	step_run frobulator.directory "${directory_share}" || return
+
+	if [ "${state_vision}" != "${state_true}" ] && [ "${state_capable_vision}" = "true" ]
+	then
+		model_text_write
+	else
+		echo "${keyword_from} ${name_model}" > "${file_modelfile}"
+	fi
+
+	echo "${keyword_parameter} num_batch ${size_batch}" >> "${file_modelfile}"
+
+	frobulator.silence log "${name_ollama} ${command_create} ${name_assistant} ${option_file} ${file_modelfile}"
+
+	frobulator.fail "Unable to build the model" "[ ${name_assistant} ]" || return
+
+	frobulator.scs "Model built" "[ ${name_assistant}${marker_spc}${marker_hnt}${marker_spc}${name_model}${marker_spc}${marker_hnt}${marker_spc}vision ${text_vision} ]"
+
+}
+
+model_text_write () {
+
+	# use to write the model's own settings without its vision part
+
+	local line_model
+	local keyword_line
+	local name_parameter
+	local text_unmarked
+	local count_from=0
+	local count_marks
+	local state_block="false"
+	local state_skip="false"
+	local state_keep
+
+	local -a list_modelfile=()
+
+	local -a list_kept=()
+
+	local -a list_parameters_own=(
+		num_batch
+	)
+
+	mapfile -t list_modelfile < <("${name_ollama}" "${command_show}" "${name_model}" "${option_modelfile}" 2> "${sink}")
+
+	for line_model in "${list_modelfile[@]}"
+	do
+		# inside a quoted block - kept or skipped with its opening line
+
+		if [ "${state_block}" = "true" ]
+		then
+			if [ "${state_skip}" = "false" ]
+			then
+				list_kept+=("${line_model}")
+			fi
+
+			if [[ "${line_model}" == *"${mark_block}"* ]]
+			then
+				state_block="false"
+			fi
+
+			continue
+		fi
+
+		keyword_line="${line_model%% *}"
+		name_parameter="${line_model#* }"
+		name_parameter="${name_parameter%% *}"
+		text_unmarked="${line_model//"${mark_block}"/}"
+		count_marks=$(( ( ${#line_model} - ${#text_unmarked} ) / ${#mark_block} ))
+		state_keep="true"
+
+		if [ -z "${line_model}" ] || [ "${keyword_line:0:1}" = "${mark_comment}" ]
+		then
+			state_keep="false"
+
+		elif [ "${keyword_line}" = "${keyword_license}" ]
+		then
+			state_keep="false"
+
+		elif [ "${keyword_line}" = "${keyword_from}" ]
+		then
+			(( count_from ++ ))
+
+			# first source is the weights, later ones are the vision part
+
+			if [ "${count_from}" -gt 1 ]
+			then
+				state_keep="false"
+			fi
+
+		elif [ "${keyword_line}" = "${keyword_parameter}" ] && [[ " ${list_parameters_own[*]} " == *" ${name_parameter} "* ]]
+		then
+			state_keep="false"
+		fi
+
+		if [ "${state_keep}" = "true" ]
+		then
+			list_kept+=("${line_model}")
+		fi
+
+		# an odd count of marks opens a block
+
+		if (( count_marks % 2 == 1 ))
+		then
+			state_block="true"
+			state_skip="true"
+
+			if [ "${state_keep}" = "true" ]
+			then
+				state_skip="false"
+			fi
+		fi
+
+	done
+
+	printf '%s\n' "${list_kept[@]}" > "${file_modelfile}"
+
+}
+
 model_hint () {
 
-	# use to name the setting for another model
+	# use to name the setting for the vision build
 
-	if [ "${name_model}" != "${name_model_default}" ]
+	if [ "${name_assistant}" != "${name_assistant_default}" ]
 	then
-		frobulator.wrn "Set the model in ${directory_configuration}/configuration.json to use it" "[ \"model\": \"${name_model}\" ]"
+		frobulator.wrn "Set the model in ${directory_configuration}/configuration.json to use it" "[ \"model\": \"${name_assistant}\" ]"
 	fi
 
 }

@@ -6,23 +6,24 @@
 
 Commit 2bdc540 from a clean copy, `ada` model, thinking off, model loaded, no stray processes, `benchmarks/benchmark live --model ada --repository /media/internal/Git/studworx`. Times in seconds.
 
-| Benchmark             | Morning (December 9 table) | 13:16, runner up 15 hours | 13:47, after reboot |
-| --------------------- | -------------------------: | ------------------------: | ------------------: |
-| A, first request      |                       12.7 |                      48.4 |                12.1 |
-| B, simple reply       |                        0.5 |                       1.1 |                 0.4 |
-| C, git status         |                       17.9 |                      66.2 |                17.0 |
-| D, find entry point   |                       38.6 |                     147.8 |                37.8 |
-| E, fix a bug          |                       42.0 |                     134.5 |                40.9 |
-| F, 8 reads            |                      253.3 |                   1,383.8 |               237.3 |
-| G, code navigation    |                      105.0 |                     462.1 |               109.3 |
-| Total                 |                        470 |                     2,244 |                 455 |
-| Writing, tokens/s     |                       16.7 |                   about 5 |                19.9 |
-| Reading, tokens/s     |                        261 |                  32 to 63 |                 269 |
-| Pages read from disk  |                            |     18,506 in one reply ¹ |        1,284 in all |
+| Benchmark             | Morning (December 9 table) | 13:16, runner up 15 hours | 13:47, after reboot | 14:29, memory lock |
+| --------------------- | -------------------------: | ------------------------: | ------------------: | -----------------: |
+| A, first request      |                       12.7 |                      48.4 |                12.1 |               12.3 |
+| B, simple reply       |                        0.5 |                       1.1 |                 0.4 |                0.4 |
+| C, git status         |                       17.9 |                      66.2 |                17.0 |               16.8 |
+| D, find entry point   |                       38.6 |                     147.8 |                37.8 |               37.3 |
+| E, fix a bug          |                       42.0 |                     134.5 |                40.9 |               37.9 |
+| F, 8 reads            |                      253.3 |                   1,383.8 |               237.3 |              236.7 |
+| G, code navigation    |                      105.0 |                     462.1 |               109.3 |              100.1 |
+| Total                 |                        470 |                     2,244 |                 455 |                441 |
+| Writing, tokens/s     |                       16.7 |                   about 5 |                19.9 |               19.5 |
+| Reading, tokens/s     |                        261 |                  32 to 63 |                 269 |                273 |
+| Pages read from disk  |                            |     18,506 in one reply ¹ |        1,284 in all |       1,929 in all |
 
 - ¹ A 120-token reply right after the run, at 4.2 tokens per second.
 - Every answer right in both runs: D found `source/application/sw_main.cpp` with StudWorx unchanged, E made the one-line fix and the independent tests passed, F 8 of 8 with a valid history, G 3 of 3.
 - Same runner and placement at 13:16 as in the morning, so the card was not the cause. llama.cpp maps the 20.7 GB weights from disk and the experts are read from the page cache; `rclone bisync --compare checksum` and the file indexer had pushed those pages out (15.7 million page reads from disk over the runner's life). After the reboot the whole model was in memory (20.9 GB) and rclone and the indexer ran during the test without slowing it. TASKS item 104 holds the fix, still to decide: lock the weights in memory.
+- The 14:29 run had the weights locked in memory (`LLAMA_ARG_LOAD_MODE=mmap+mlock` from `utility-llm-gpu`, terminal 40029ea, 20,293 MiB locked before and after), the clean install of the working tree with `ada` built by ADA's installer only (llama.cpp's default 4 threads, 42 of 42 layers on the card), and rclone syncing Lego at about 50% of a core at the start. Every answer right. The lock keeps the post-reboot speed for as long as the model stays loaded; whether it holds after hours of uptime is the next check.
 - The 13:47 run had no desktop shell (plasmashell masked by `utility-desktop-manager`, terminal 49a3182) and no login splash.
 
 ## December 9, 2026

@@ -13,9 +13,9 @@
 	// ── model ────────────────────────────────────────────────────────────────
 
 	// Ollama model to run (--model, project)
-	// range: any model name from "ollama list"
+	// range: any model name from "ollama list"; ada is built by the installer (ada-install --model)
 
-	// "model": "qwen3.6:35b-a3b-coding",
+	// "model": "ada",
 
 	// Ollama address (--host)
 	// range: any http address; Ollama listens on http://127.0.0.1:11434 unless told otherwise

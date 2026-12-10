@@ -5,6 +5,9 @@
 
   - Closing the terminal window or stopping ADA runs its normal cleanup: temporary folders and background jobs went with a closed window only when ADA exited by itself
   - A request to read, list or check something calls the tool even when an earlier answer seems to cover it
+  - The installer builds an ada model from the downloaded one, and ada is the default model: the model's own template and settings, a 1024 token batch, and no vision part, which kept most of the model off the graphics card
+  - New --vision for the installer and ada-install: keeps the model's vision part and builds ada-vision instead, for models that read images; off by default
+  - A missing ada model points to ada-install --model instead of ollama pull
 
   </details>
 

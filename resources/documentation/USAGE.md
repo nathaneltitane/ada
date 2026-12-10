@@ -256,7 +256,8 @@ More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`,
 ```text
 curl -s -L get.ada-cli.run > ada-install && bash ada-install    # first install
 ada-install                                                      # upgrade to the latest release
-ada-install --server --model                                     # also install the server and download the model
+ada-install --server --model                                     # also install the server, download the model and build ada
+ada-install --model --vision                                     # build ada-vision instead, keeping the model's vision part
 ada-install --dry-run                                            # show every step first
 ada-install --uninstall                                          # program and installer to the Trash, settings and sessions kept
 ada-install --uninstall --purge                                  # settings, sessions, logs and backups to the Trash too
@@ -280,10 +281,16 @@ The installer runs as your user. It asks for root only to install missing requir
 (Git, curl, Python, Bubblewrap) through the system package manager, then asks you to run it again
 as your user. `--server [name]` installs the model server, `ollama` by default and the only one for
 now: it runs the official Ollama installer from https://ollama.com/install.sh, which asks for root
-itself. `--model [name]` downloads a model when Ollama does not have it yet, by default the one from
-the configuration (`qwen3.6:35b-a3b-coding`); another name is downloaded and the installer names the
-`"model"` setting to change in `configuration.json`. Without Ollama the installer stops and names
-`--server ollama`; without the model it warns and names `--model`.
+itself. `--model [name]` downloads a model when Ollama does not have it yet, `qwen3.6:35b-a3b-coding`
+by default, then builds the `ada` model from it, which is ADA's default `"model"`. The build keeps the
+model's own template and settings, adds a 1024 token batch and leaves out the vision part: Ollama
+reserves card memory for it, which leaves little room for the model's layers, and ADA sends images
+only to `vision_model`. `--vision` keeps that part and builds `ada-vision` instead; the installer then
+names the `"model"` setting to change in `configuration.json`. A model without a vision part builds
+`ada` either way. The build's settings file is `~/.local/share/ada/modelfile-ada` (`modelfile-ada-vision`
+with `--vision`). Without `--model`, an existing `ada` is kept, and a downloaded model with no `ada`
+yet is built. Without Ollama the installer stops and names `--server ollama`; without the model it
+warns and names `--model`.
 
 Every file and folder the installer creates, and the option that removes it: [DIRECTORIES.md](DIRECTORIES.md).
 Existing configuration is never overwritten (a changed default is saved beside yours as `<name>.default`), the previous
