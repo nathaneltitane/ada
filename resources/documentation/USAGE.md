@@ -249,7 +249,7 @@ python3 benchmarks/benchmark live --repository /path/to/repository --cold   # A-
 `live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.
 Results are written to `benchmarks/results/`. See `resources/documentation/RESULTS.md` for what was and was not run.
 
-More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`, `RESULTS.md`, `DIRECTORIES.md` (all in `resources/documentation/`).
+More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`, `RESULTS.md`, `DIRECTORIES.md`, `SETTINGS.md` (all in `resources/documentation/`).
 
 ## Install details
 
