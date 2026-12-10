@@ -13,6 +13,10 @@ from .messages import (SEPARATOR_VALUES, STATUS_MAP_DONE, STATUS_MAP_PROGRESS, U
 
 SECONDS_WAITING_SHOWN = 1.0
 
+# ADA's own files, so a question about its settings is answered from them and not from another tool's folder
+
+PROMPT_DIRECTORIES_OWN = "Your own files as ADA: settings, instructions (system.md) and approvals in {configuration}, memory in {memory}, sessions, logs and library in {data}."
+
 class MapProgress:
 
 	# use to show the mapping as it happens, on one line overwritten in place
@@ -52,7 +56,8 @@ def instructions_load(configuration: dict) -> tuple[str, str, list[str]]:
 	# use to build the base instructions, the project context waits for a workspace call
 
 	system, system_source = module_configuration.prompt_load(configuration)
-	text, sources = module_memory.instructions_build(system, configuration, module_configuration.memory_locate())
+	directories = PROMPT_DIRECTORIES_OWN.format(configuration=module_configuration.configuration_locate(), memory=module_configuration.memory_locate(), data=module_configuration.data_locate())
+	text, sources = module_memory.instructions_build("\n\n".join(part for part in (system, directories) if part), configuration, module_configuration.memory_locate())
 	return text, system_source, sources
 
 def workspace_context_load(configuration: dict, workspace: Workspace) -> tuple[str, list[str]]:

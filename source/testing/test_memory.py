@@ -224,6 +224,16 @@ class MemoryToolTests(unittest.TestCase):
 		text_lenient, _ = module_memory.instructions_build("System.", {"mode": "lenient"}, None)
 		self.assertEqual(text_strict, text_lenient)
 
+	def test_instructions_name_the_directories_of_ada(self):
+
+		# use to check the base instructions give ADA's own folders, so it answers questions about its settings from them
+
+		with Environment() as environment:
+			from ada_agent import instructions as module_instructions
+			text, _, _ = module_instructions.instructions_load(environment.configuration)
+			for directory in (environment.directory_configuration, os.path.join(environment.directory_configuration, "memory"), environment.directory_data):
+				self.assertIn(directory, text)
+
 	def test_hint_on_request_not_instructions(self):
 
 		# use to check hints keep the instructions unchanged
