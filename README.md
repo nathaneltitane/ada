@@ -396,17 +396,14 @@ xychart-beta
 
 **Preloaded at login:**
 
-> Matched to your last session.
+> Matched to your last session.\
+> The newest saved session decides at 4 threads.\
+> A mismatch waits behind the wrong preload: up to 166 seconds.
 
 | Last session | Preloaded            | Ready   | First answer | Shared                       |
 | ------------ | -------------------- | ------- | ------------ | ---------------------------- |
 | Chat         | `ada --chat`         | 6 → 8 s | 8 → 10 s     | One request only             |
 | Code         | `ada` in that folder | 70 s    | 73 s         | 3,309 of 3,332 tokens reused |
-
-> The newest saved session decides at 4 threads.\
-> A mismatch waits behind the wrong preload: up to 166 seconds.
-
-
 
 ---
 
