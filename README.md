@@ -224,37 +224,41 @@ Another computer will differ: `ada -o` in the [Terminal](https://github.com/nath
 | Graphics  | AMD Radeon RX Vega M GH · 4 GB                                                                                                                                                                                              |
 | Memory    | 32 GB · DDR4-2666 · dual channel [2 × 16 GB SODIMM]                                                                                                                                                                         |
 | System    | [Debian](https://www.debian.org) 12 · [Ollama](https://github.com/ollama/ollama) 0.40.19 · [Vulkan](https://www.vulkan.org) 1.3.230 [[RADV](https://docs.mesa3d.org/drivers/radv.html) · [Mesa](https://mesa3d.org) 22.3.6] |
-| Model     | [Qwen3.6 35B-A3B Coding](https://ollama.com/library/qwen3.6) [qwen3.6:35b-a3b-coding · Q4_K_M] · 32768 token context                                                                                                                  |
-| Placement | 76% on the graphics card · 24% on the processor [34 of 49 layers on the card, chosen by Ollama] · 4 processor threads [one per core]                                                                                        |
+| Model     | [Qwen3.6 35B-A3B Coding](https://ollama.com/library/qwen3.6) [qwen3.6:35b-a3b-coding · Q4_K_M] · 32768 token context                                                                                                        |
+| Placement | 42 of 42 layers on the graphics card [2.1 GB shared weights] · experts in system memory, locked [20.3 GB] · 4 processor threads [one per core]                                                                              |
 
-2, 4 and 8 processor threads, compared on this computer: one thread per core came out ahead.
+3, 4 and 8 processor threads, compared on this computer: one thread per core came out ahead.
 
-| Threads          | Model setup | Writing   | Whole answer | Result                      |
-| ---------------- | ----------- | --------- | ------------ | --------------------------- |
-| 4 [one per core] | 5.7 s       | 6.4 tok/s | 88.1 s       | **Fastest** · ADA's setting |
-| 2                | 5.8 s       | 5.0 tok/s | 92.4 s       | Cores left idle             |
-| 8                | 33.3 s      | 0.2 tok/s | 536.7 s      | Threads crowd the 4 cores   |
+| Threads          | Writing code | Writing prose | Cached + 120 new | Result                      |
+| ---------------- | ------------ | ------------- | ---------------- | --------------------------- |
+| 4 [one per core] | 9.5 tok/s    | 7.6 tok/s     | 4.0 s            | **Fastest** · ADA's setting |
+| 3                | 8.7 tok/s    | 6.8 tok/s     | 4.4 s            | A core left idle            |
+| 8                | 0.7 tok/s    | 0.5 tok/s     | 11.9 s           | Threads crowd the 4 cores   |
 
-The processor also feeds the card.
+From 758 to 441 seconds, one change at a time.
 
-Ollama leaves room on the card for the context.
+The seven live tasks below [A to G], end to end on the computer above, after each change.
 
-| Layers on the card         | Free card memory | Reading       | Whole answer | Result                                       |
-| -------------------------- | ---------------- | ------------- | ------------ | -------------------------------------------- |
-| Ollama's choice · 34 of 49 | 1,105 MB         | 18 → 20 tok/s | 23 s         | Room left for the context · **ADA keeps it** |
-| Forced 20                  | 86 MB            | 8.3 tok/s     | 33 s         | Card full · reading speed halved             |
-| Forced 15                  | 156 MB           | 9.6 tok/s     | 28 s         | Card full · reading speed halved             |
+| Change                                                       | Layers on the card | Writing    | Whole run | What changed?                                                                                                                                   |
+| ------------------------------------------------------------ | ------------------ | ---------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qwen3.6 as downloaded                                        | 1 of 42            | 6.1 tok/s  | 758 s     | Its vision part reserves 1.1 GB of the card before any layer                                                                                    |
+| Vision part left out                                         | 27 of 42           | 7.4 tok/s  | 718 s     | ADA sends images only to its vision model · **ada is built text only**                                                                          |
+| Card margin, copy threshold, cache points, card kept powered | 42 of 42           | 11.4 tok/s | 538 s     | 512 MB kept free instead of 1 GB · weights copied to the card only for reads of 500+ tokens · no power saving that moved the model off the card |
+| Stray processes ended                                        | 42 of 42           | 16.7 tok/s | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
+| Memory lock                                                  | 42 of 42           | 19.5 tok/s | 441 s     | Unlocked, file sync and indexing pushed the weights out of memory: 2,244 s and 5 tok/s after hours of uptime · **locked, they stay**            |
 
 Real coding work, run twice, same results.
 
 The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
 
-| Task                 | Parameter      | Run 1   | Run 2   | Result                                               |
-| -------------------- | -------------- | ------- | ------- | ---------------------------------------------------- |
-| Find and fix a bug   | coding fixture | 116.8 s | 113.3 s | **Same one-line fix** · independent tests **passed** |
-| Find the entry point | ADA's own code | 127.1 s | 103.6 s | **Right file and function**                          |
-| Navigate code        | 3 questions    | 151.1 s | 160.5 s | **3 of 3 right** · symbol tool first                 |
-| Make small talk      | 8 prompts      |         |         | One or two sentences · **no tool calls**             |
+| Task                        | Parameter       | Run 1   | Run 2   | Result                                           |
+| --------------------------- | --------------- | ------- | ------- | ------------------------------------------------ |
+| Find and fix a bug          | coding fixture  | 40.9 s  | 37.9 s  | **Same one-line fix** · independent tests passed |
+| Find the entry point        | StudWorx [C++]  | 37.8 s  | 37.3 s  | **Right file** · repository unchanged            |
+| Navigate code               | 3 questions     | 109.3 s | 100.1 s | **3 of 3 right** · symbol tool first             |
+| Read 8 files in one session | 8 questions     | 237.3 s | 236.7 s | **8 of 8 right** · each file read                |
+| Check Git status            | allowed command | 17.0 s  | 16.8 s  | Ran through the allow rule                       |
+| Make small talk             | 8 prompts       |         |         | One or two sentences · **no tool calls**         |
 
 Each fix measured before, during and after.
 
@@ -268,16 +272,16 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Chat briefly                  | `test` · `What can you do?` | 6.0 → 79.8 s · stray tool calls            | 0.13 s or less · no tool calls                      | Short chats are answered **without calling the model**                                                    |
 | Chat in a row                 | 14 prompts                  | 84 tool calls                              | 4 tool calls                                        | Conversation comes first in the instructions · **project tools wait for real work**                       |
 | Find and fix a bug            | run the named test          | 876.1 s · right fix · named test never run | 91.0 s · one line fixed · named test run and passed | **ADA carries the named test into the work and steers the model to it**                                   |
-| Run every test                | every test                  | 193 tests                                  | 356 tests                                           | A test for **each fix and feature**                                                                       |
+| Run every test                | every test                  | 193 tests                                  | 396 tests                                           | A test for **each fix and feature**                                                                       |
 
 The model itself, with the current build.
 
-| Task             | Parameter   | Previous build                                             | Current build                                                                         | What changed?                                                                              |
-| ---------------- | ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Start the model  | preload on  | 68.7 s with preload off                                    | 1.1 s ready [average]                                                                 | The login preload has the model ready **before you open ADA**                              |
-| Read the prompt  | prompt      | 5 tok/s                                                    | ≈ 51 tok/s                                                                            | Part of the model moved to the graphics card **through Vulkan**                            |
-| Write the answer | answer      | 1.4 tok/s                                                  | ≈ 6.5 tok/s                                                                           | Part of the model moved to the graphics card **through Vulkan** · 4 threads [one per core] |
-| Start the model  | preload off | 7.8 s model start · **64.9** s ready [3,299 prompt tokens] | 5.0 s model start · **70** s ready · 2.7 s more to first answer [3,315 prompt tokens] | 4 processor threads [one per core] · **the instructions grew by 16 tokens**                |
+| Task             | Parameter   | Previous build                                             | Current build                                                                         | What changed?                                                                           |
+| ---------------- | ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Start the model  | preload on  | 68.7 s with preload off                                    | 1.1 s ready [average]                                                                 | The login preload has the model ready **before you open ADA**                           |
+| Read the prompt  | prompt      | 5 tok/s                                                    | ≈ 273 tok/s                                                                           | All 42 layers on the graphics card **through Vulkan** · experts locked in system memory |
+| Write the answer | answer      | 1.4 tok/s                                                  | ≈ 19.5 tok/s                                                                          | All 42 layers on the card · draft heads write 2 tokens ahead · 4 threads [one per core] |
+| Start the model  | preload off | 7.8 s model start · **64.9** s ready [3,299 prompt tokens] | 5.0 s model start · **70** s ready · 2.7 s more to first answer [3,315 prompt tokens] | 4 processor threads [one per core] · **the instructions grew by 16 tokens**             |
 
 Preloaded at login to match your last session.
 
