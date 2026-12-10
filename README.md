@@ -263,6 +263,7 @@ config:
       labelFontSize: 12
       titleFontSize: 12
   themeVariables:
+    background: "transparent"
     xyChart:
       backgroundColor: "transparent"
       titleColor: "#d1d7e0"
@@ -299,6 +300,7 @@ config:
       labelFontSize: 12
       titleFontSize: 12
   themeVariables:
+    background: "transparent"
     xyChart:
       backgroundColor: "transparent"
       titleColor: "#d1d7e0"
