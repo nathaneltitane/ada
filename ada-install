@@ -64,7 +64,7 @@ frobulator.script "ADA installer from the latest release"
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-07"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -136,7 +136,7 @@ do
 			echo
 			echo -e "-h, --help       Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'     [ Version // ${version} ]"
+			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
