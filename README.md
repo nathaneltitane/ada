@@ -354,9 +354,10 @@ xychart-beta
 
 ### Results That Speak:
 
-Real coding work, run twice, same results.
+**Real coding work:**
 
-The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
+> The same tasks run twice on the computer above.\
+> Times shift a little from run to run; the answers don't.
 
 | Task                        | Parameter       | Run 1   | Run 2   | Result                                           |
 | --------------------------- | --------------- | ------- | ------- | ------------------------------------------------ |
@@ -367,9 +368,10 @@ The same tasks, run twice on the computer above: times shift a little from run t
 | Check Git status            | allowed command | 17.0 s  | 16.8 s  | Ran through the allow rule                       |
 | Make small talk             | 8 prompts       |         |         | One or two sentences · **no tool calls**         |
 
-Each fix measured before, during and after.
+**Each fix measured:**
 
-Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each previous figure was taken right before its fix.
+> Vulkan makes each step faster and ADA takes fewer steps: the two multiply.\
+> Each previous figure was taken right before its fix.
 
 | Task                          | Parameter                   | Previous build                             | Current build                                       | What changed?                                                                                             |
 | ----------------------------- | --------------------------- | ------------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -381,7 +383,9 @@ Vulkan makes each step faster, ADA takes fewer steps, and the two multiply. Each
 | Find and fix a bug            | run the named test          | 876.1 s · right fix · named test never run | 91.0 s · one line fixed · named test run and passed | **ADA carries the named test into the work and steers the model to it**                                   |
 | Run every test                | every test                  | 193 tests                                  | 396 tests                                           | A test for **each fix and feature**                                                                       |
 
-The model itself, with the current build.
+**The model itself:**
+
+> Measured with the current build.
 
 | Task             | Parameter   | Previous build                                             | Current build                                                                         | What changed?                                                                           |
 | ---------------- | ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -390,14 +394,17 @@ The model itself, with the current build.
 | Write the answer | answer      | 1.4 tk/s                                                   | ≈ 19.5 tk/s                                                                           | All 42 layers on the card · draft heads write 2 tokens ahead · 4 threads [one per core] |
 | Start the model  | preload off | 7.8 s model start · **64.9** s ready [3,299 prompt tokens] | 5.0 s model start · **70** s ready · 2.7 s more to first answer [3,315 prompt tokens] | 4 processor threads [one per core] · **the instructions grew by 16 tokens**             |
 
-Preloaded at login to match your last session.
+**Preloaded at login:**
+
+> Matched to your last session.
 
 | Last session | Preloaded            | Ready   | First answer | Shared                       |
 | ------------ | -------------------- | ------- | ------------ | ---------------------------- |
 | Chat         | `ada --chat`         | 6 → 8 s | 8 → 10 s     | One request only             |
 | Code         | `ada` in that folder | 70 s    | 73 s         | 3,309 of 3,332 tokens reused |
 
-The newest saved session decides, at 4 threads. A mismatch waits behind the wrong preload: up to 166 seconds.
+> The newest saved session decides at 4 threads.\
+> A mismatch waits behind the wrong preload: up to 166 seconds.
 
 
 
