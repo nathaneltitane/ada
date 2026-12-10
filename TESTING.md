@@ -6,20 +6,21 @@
 
 Commit 1fe6750 from a clean copy, `ada` model (text only, 4 threads, draft heads 2, `num_batch 1024`), thinking off, model loaded, `benchmarks/benchmark live --repository /media/internal/Git/studworx`. Against the text-only run 2 of the morning (below). Times in seconds.
 
-| Benchmark             | Morning, text only | Evening |
-| --------------------- | -----------------: | ------: |
-| A, first request      |               15.6 |    13.7 |
-| B, simple reply       |                1.1 |     0.8 |
-| C, git status         |               52.8 |    21.6 |
-| D, find entry point   |               43.6 |    41.0 |
-| E, fix a bug          |               87.0 |    56.9 |
-| F, 8 reads            |              372.4 |   282.8 |
-| G, code navigation    |              146.0 |   121.3 |
-| Total                 |                718 |     538 |
-| Writing, tokens/s     |                7.4 |    11.4 |
-| Reading, tokens/s     |                192 |     243 |
-| Layers on the card    |           27 of 42 | 42 of 42 |
+| Benchmark             | Morning, text only | Evening | Stray shell ended |
+| --------------------- | -----------------: | ------: | ----------------: |
+| A, first request      |               15.6 |    13.7 |              12.7 |
+| B, simple reply       |                1.1 |     0.8 |               0.5 |
+| C, git status         |               52.8 |    21.6 |              17.9 |
+| D, find entry point   |               43.6 |    41.0 |              38.6 |
+| E, fix a bug          |               87.0 |    56.9 |              42.0 |
+| F, 8 reads            |              372.4 |   282.8 |             253.3 |
+| G, code navigation    |              146.0 |   121.3 |             105.0 |
+| Total                 |                718 |     538 |               470 |
+| Writing, tokens/s     |                7.4 |    11.4 |              16.7 |
+| Reading, tokens/s     |                192 |     243 |               261 |
+| Layers on the card    |           27 of 42 | 42 of 42 |          42 of 42 |
 
+- Stray shell ended: the evening runs shared a core with a leftover shell from a closed Konsole that had spun at 100% for 9 days; with it ended (December 10, 07:10), llama.cpp's 4 threads each have a core and writing rose by half.
 - Every answer right (D found `source/application/sw_main.cpp`, F 8 of 8 with each file read, G 3 of 3), session history valid, StudWorx unchanged.
 - A first evening run answered F steps 3 to 8 right without reading the file, from the pattern of the earlier answers, although each prompt says to read it (TASKS item 102); the rerun above read every file.
 - Settings changed since the morning: llama.cpp keeps 512 MiB of the card free instead of 1,024 (`LLAMA_ARG_FIT_TARGET`), so 42 layers fit with the desktop running; weights are copied to the card only for reads of 500 tokens or more (`GGML_OP_OFFLOAD_MIN_BATCH`); preload leaves a cache point where the instructions end, so a request in another folder rereads about 50 tokens instead of 1,000; the Radeon stays powered (`power/control` on), as a runtime suspend after 5 seconds idle moved the model into system memory, where reads ran at 7.8 tokens per second until a reload.
