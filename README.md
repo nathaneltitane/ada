@@ -321,29 +321,34 @@ xychart-beta
 	line [6.1, 7.4, 11.4, 16.7, 19.5]
 ```
 
-**As downloaded:**\
-Qwen3.6 as Ollama ships it.\
-Its vision part takes 1.1 GB of the 4 GB card: 1 of 42 layers fits.
+**As downloaded:**
 
-**No vision:**\
-`ada` is built without the vision part.\
-ADA sends images only to its vision model.\
-27 of 42 layers fit.
+> Qwen3.6 as Ollama ships it.\
+> Its vision part takes 1.1 GB of the 4 GB card: 1 of 42 layers fits.
 
-**Card settings:**\
-512 MB of the card kept free instead of 1 GB.\
-Weights copied to the card only for reads of 500+ tokens.\
-The card stays powered when idle.\
-All 42 layers fit.
+**No vision:**
 
-**No strays:**\
-A stray is a process left running after its window or job closed.\
-One held a processor core for 9 days.\
-Every test now starts by ending strays.
+> `ada` is built without the vision part.\
+> ADA sends images only to its vision model.\
+> 27 of 42 layers fit.
 
-**Memory lock:**\
-The model stays locked in system memory.\
-File sync and indexing used to push it out after hours of uptime: 2,244 s at 5 tk/s.
+**Card settings:**
+
+> 512 MB of the card kept free instead of 1 GB.\
+> Weights copied to the card only for reads of 500+ tokens.\
+> The card stays powered when idle.\
+> All 42 layers fit.
+
+**No strays:**
+
+> A stray is a process left running after its window or job closed.\
+> One held a processor core for 9 days.\
+> Every test now starts by ending strays.
+
+**Memory lock:**
+
+> The model stays locked in system memory.\
+> File sync and indexing used to push it out after hours of uptime: 2,244 s at 5 tk/s.
 
 Real coding work, run twice, same results.
 
