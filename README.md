@@ -263,9 +263,9 @@ config:
       labelFontSize: 12
       titleFontSize: 12
   themeVariables:
-    background: "transparent"
+    background: "#212830"
     xyChart:
-      backgroundColor: "transparent"
+      backgroundColor: "#212830"
       titleColor: "#d1d7e0"
       dataLabelColor: "#d1d7e0"
       xAxisLabelColor: "#d1d7e0"
@@ -300,9 +300,9 @@ config:
       labelFontSize: 12
       titleFontSize: 12
   themeVariables:
-    background: "transparent"
+    background: "#212830"
     xyChart:
-      backgroundColor: "transparent"
+      backgroundColor: "#212830"
       titleColor: "#d1d7e0"
       dataLabelColor: "#d1d7e0"
       xAxisLabelColor: "#d1d7e0"
