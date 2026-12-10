@@ -281,7 +281,7 @@ xychart-beta
 	title "Whole run, seconds"
 	x-axis ["As downloaded", "No vision", "Card settings", "No strays", "Memory lock", " "]
 	y-axis "Seconds" 0 --> 800
-	bar [758, 718, 538, 470, 441]
+	bar [758, 718, 538, 470, 441, 0]
 ```
 
 ```mermaid
