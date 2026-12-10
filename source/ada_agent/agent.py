@@ -542,9 +542,15 @@ class Agent:
 			if self.system and self.chat is module_ollama.chat_request:
 				try:
 					prefix = module_ollama.prefix_render(self.configuration, messages_base, self.definitions)
+					prefix_shared = module_ollama.prefix_render(self.configuration, messages_base[:1], self.definitions) if prefix and len(messages_base) > 1 else None
 				except module_ollama.OllamaError:
-					prefix = None
+					prefix = prefix_shared = None
 				if prefix:
+
+					# a checkpoint where the instructions end, so a request in another workspace resumes before its own line
+
+					if prefix_shared and prefix_shared != prefix and prefix.startswith(prefix_shared):
+						module_ollama.prompt_read(self.configuration, prefix_shared)
 					return module_ollama.prompt_read(self.configuration, prefix)
 			return self.chat({**self.configuration, "output": 1}, messages_base, self.definitions, None)[1]
 

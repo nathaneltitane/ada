@@ -7,6 +7,7 @@
   - Thinking is off by default ("think": false); --think turns it on for one run, and "think": null lets the model decide
   - A shell command line of plain words, such as git status --short, runs as its words, so a rule that allows those words applies to it; command lines with pipes, redirects, quotes, globs or variables still run through bash and ask
   - The first request after a preload starts at once on models with recurrent layers such as Qwen3.6: preload reads only the start every request shares, so "hi" after a reload took 2.4 seconds instead of 16.7
+  - Switching directory with /cd no longer rereads about 1,000 tokens of instructions on Qwen3.6: the first request in the new directory took 15 seconds longer before
 
   </details>
 

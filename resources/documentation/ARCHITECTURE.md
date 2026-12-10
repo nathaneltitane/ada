@@ -86,7 +86,8 @@ no date, no per-turn metadata; the repository map is not rebuilt between request
 Models with recurrent layers (Qwen3.6) resume only from saved cache checkpoints, and the server saves one at the end of each prompt.
 So preload asks the server to render the prompt with a marker message (`_debug_render_only`), cuts it after the last special token before
 the marker and reads that text raw: its checkpoint sits where every request still matches, and the first request reads only its new
-tokens (16.7 seconds for "hi" became 2.4). A server that cannot render gets the plain chat preload.
+tokens (16.7 seconds for "hi" became 2.4). With a workspace it reads the instructions alone first, so a request in another workspace
+(`/cd`) resumes where they end instead of a checkpoint about 1,000 tokens earlier. A server that cannot render gets the plain chat preload.
 Initial overhead without memory is an estimate (characters/3.5): about 2,900 tokens. Measure the real figure with `benchmarks/benchmark live` (benchmark A, `prompt_tokens_sum`).
 
 ## Context management

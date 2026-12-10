@@ -348,13 +348,21 @@ class AgentLoopTests(unittest.TestCase):
 			return "".join(parts) + "<|im_start|>assistant\n"
 
 		with Environment() as environment:
-			agent, server_mock, interface = agent_make(environment, [(200, chunk_final(count_prompt=900, count_generated=1)), chunks_text("hi", count_prompt=950, count_generated=2)])
+			agent, server_mock, interface = agent_make(environment, [(200, chunk_final(count_prompt=880, count_generated=1)), (200, chunk_final(count_prompt=900, count_generated=1)), chunks_text("hi", count_prompt=950, count_generated=2)])
 			server_mock.rendered = render
 			timings = agent.preload()[1]
 			result = agent.turn_run("hello")
 			server_mock.close()
-			request_render, request_read, request_turn = server_mock.renders[0], server_mock.requests[0], server_mock.requests[1]
-			self.assertEqual(request_render["messages"][-1]["content"], module_ollama.MARKER_PREFIX)
+			request_shared, request_read, request_turn = server_mock.requests
+			self.assertTrue(agent.workspace_line)
+			self.assertEqual([request["messages"][-1]["content"] for request in server_mock.renders], [module_ollama.MARKER_PREFIX] * 2)
+
+			# the instructions alone first, so a request in another workspace resumes where they end
+
+			self.assertTrue(request_shared["raw"])
+			self.assertTrue(request_read["prompt"].startswith(request_shared["prompt"]))
+			self.assertNotIn(agent.workspace_line, request_shared["prompt"])
+			self.assertIn(agent.workspace_line, request_read["prompt"])
 			self.assertTrue(request_read["raw"])
 			self.assertEqual(request_read["options"]["num_predict"], 1)
 			self.assertEqual(request_read["options"]["num_ctx"], request_turn["options"]["num_ctx"])
