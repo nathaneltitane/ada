@@ -1,5 +1,30 @@
 # ADA test results
 
+## December 10, 2026
+
+### Model pages out of memory, then a fresh boot
+
+Commit 2bdc540 from a clean copy, `ada` model, thinking off, model loaded, no stray processes, `benchmarks/benchmark live --model ada --repository /media/internal/Git/studworx`. Times in seconds.
+
+| Benchmark             | Morning (December 9 table) | 13:16, runner up 15 hours | 13:47, after reboot |
+| --------------------- | -------------------------: | ------------------------: | ------------------: |
+| A, first request      |                       12.7 |                      48.4 |                12.1 |
+| B, simple reply       |                        0.5 |                       1.1 |                 0.4 |
+| C, git status         |                       17.9 |                      66.2 |                17.0 |
+| D, find entry point   |                       38.6 |                     147.8 |                37.8 |
+| E, fix a bug          |                       42.0 |                     134.5 |                40.9 |
+| F, 8 reads            |                      253.3 |                   1,383.8 |               237.3 |
+| G, code navigation    |                      105.0 |                     462.1 |               109.3 |
+| Total                 |                        470 |                     2,244 |                 455 |
+| Writing, tokens/s     |                       16.7 |                   about 5 |                19.9 |
+| Reading, tokens/s     |                        261 |                  32 to 63 |                 269 |
+| Pages read from disk  |                            |     18,506 in one reply ¹ |        1,284 in all |
+
+- ¹ A 120-token reply right after the run, at 4.2 tokens per second.
+- Every answer right in both runs: D found `source/application/sw_main.cpp` with StudWorx unchanged, E made the one-line fix and the independent tests passed, F 8 of 8 with a valid history, G 3 of 3.
+- Same runner and placement at 13:16 as in the morning, so the card was not the cause. llama.cpp maps the 20.7 GB weights from disk and the experts are read from the page cache; `rclone bisync --compare checksum` and the file indexer had pushed those pages out (15.7 million page reads from disk over the runner's life). After the reboot the whole model was in memory (20.9 GB) and rclone and the indexer ran during the test without slowing it. TASKS item 104 holds the fix, still to decide: lock the weights in memory.
+- The 13:47 run had no desktop shell (plasmashell masked by `utility-desktop-manager`, terminal 49a3182) and no login splash.
+
 ## December 9, 2026
 
 ### Evening: card margin, copy threshold, cache points and card power
