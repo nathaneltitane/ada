@@ -247,6 +247,22 @@ The seven live tasks below [A to G], end to end on the computer above, after eac
 | Stray processes ended                                        | 42 of 42           | 16.7 tok/s | 470 s     | A leftover shell held a core for 9 days · **every test now starts with a sweep**                                                                |
 | Memory lock                                                  | 42 of 42           | 19.5 tok/s | 441 s     | Unlocked, file sync and indexing pushed the weights out of memory: 2,244 s and 5 tok/s after hours of uptime · **locked, they stay**            |
 
+```mermaid
+xychart-beta
+	title "Whole run, seconds"
+	x-axis ["As downloaded", "No vision part", "Card settings", "No strays", "Memory lock"]
+	y-axis "Seconds" 0 --> 800
+	bar [758, 718, 538, 470, 441]
+```
+
+```mermaid
+xychart-beta
+	title "Writing, tokens per second"
+	x-axis ["As downloaded", "No vision part", "Card settings", "No strays", "Memory lock"]
+	y-axis "Tokens per second" 0 --> 20
+	line [6.1, 7.4, 11.4, 16.7, 19.5]
+```
+
 Real coding work, run twice, same results.
 
 The same tasks, run twice on the computer above: times shift a little from run to run, the answers don't.
