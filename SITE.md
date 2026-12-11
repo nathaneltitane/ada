@@ -68,7 +68,7 @@ No guesswork: we measured everything.
 
 ADA was built and tested on a 2018 mini PC with 4 GB of graphics memory. The model doesn't fit on the card, so Ollama splits it between the card and the processor, and ADA still gets real work done.
 
-Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper finds the fastest thread count, and with `-o context` the fastest context window, for your own computer.
+Another computer will differ: `ada -o` finds the fastest thread count and with `-o context` the fastest context window for your own computer.
 
 | Component | Specification                                                                                                                                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -220,7 +220,7 @@ Same options every time? Alias them in your .bashrc:
 alias ada='ada --think'
 ```
 
-With [Terminal](https://github.com/nathaneltitane/terminal)'s `ada` function, `ada` chats and `ada -c` codes: `alias ada='ada -c'` opens code directly.
+`ada` codes in this folder and `ada -a` chats.
 
 `/help` in ADA, `man ada`, or the [usage guide](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md).
 

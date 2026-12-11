@@ -6,6 +6,7 @@ import argparse
 import atexit
 import json
 import os
+import re
 import shlex
 import signal
 import sys
@@ -13,17 +14,17 @@ import threading
 import time
 
 from . import __version__, configuration as module_configuration, ollama as module_ollama, output as module_output, permissions as module_permissions
-from . import optimize as module_optimize, screen as module_screen
+from . import optimize as module_optimize, panels as module_panels, screen as module_screen
 from .agent import KIND_APPROVAL, KIND_CONTEXT_FULL, KIND_DONE, KIND_LENGTH, KIND_STEP_LIMIT, Agent
 from .commands import COMMANDS, COMMANDS_CHAT, command_run, completion_setup, configuration_lines_build, model_missing_text, sessions_lines_build, statistics_lines_build
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .instructions import SECONDS_WAITING_SHOWN, instructions_load, workspace_context_load
 from .messages import (DETAIL_DONE, DETAIL_FAILED, DETAIL_INSTRUCTIONS_CHAT, DETAIL_INTERRUPTED, DETAIL_PLACE_CHAT, DETAIL_PLACE_DIRECTORY, DETAIL_SETTINGS_READY,
 	DETAIL_STOP_APPROVAL, DETAIL_STOP_CONTEXT_FULL, DETAIL_STOP_LENGTH, DETAIL_STOP_STEP_LIMIT, DETAIL_UNCHECKED, DETAIL_WORKSPACE_READY,
-	ERROR_EXIT_ONLY_CONFLICT, ERROR_ROOT_REFUSED, ERROR_SANDBOX_START, ERROR_SAVE_EMPTY, ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
+	COUNT_ROWS_MINIMUM, ERROR_EXIT_ONLY_CONFLICT, ERROR_ROOT_REFUSED, ERROR_SANDBOX_START, ERROR_SAVE_EMPTY, ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
 	ERROR_UNEXPECTED, ERROR_UNLOAD_FAILED, ERROR_UNLOAD_LIST, FORMAT_STATUS_CODE, FORMAT_STATUS_MESSAGE, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_CODE, HELP_OPTION_CONFIGURATION, HELP_OPTION_IGNORE,
 	HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_OPTIMIZE, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
-	HELP_OPTION_ROOT, HELP_OPTION_SAVE, HELP_OPTION_SESSIONS, HELP_OPTION_STATISTICS, HELP_OPTION_THINK, HELP_OPTION_UNLOAD, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
+	HELP_OPTION_ROOT, HELP_OPTION_SAVE, HELP_OPTION_SESSIONS, HELP_OPTION_STATISTICS, HELP_OPTION_THINK, HELP_OPTION_UNLOAD, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, HELP_ARGUMENT_MODEL, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
 	LABEL_ITEM_GENERATED, LABEL_ITEM_INFERENCE, LABEL_ITEM_TOOLS, LABEL_ITEM_WAITING, LABEL_PRELOAD, LABEL_PRELOAD_SHARED, MODE_OPTIMIZE_MODEL, MODES_OPTIMIZE, LABEL_STOP_APPROVAL,
 	LABEL_STOP_CONTEXT_FULL, LABEL_STOP_LENGTH, LABEL_STOP_STEP_LIMIT, LABEL_TIMING_LOAD, LABEL_TIMING_PROMPT, MESSAGE_MODEL_LOADED,
 	MESSAGE_PRELOAD_BACKGROUND, MESSAGE_READY, MESSAGE_SETTINGS_SAVED, MESSAGE_STEPS_REPAIRED, MESSAGE_UNLOAD_DONE, MESSAGE_UNLOAD_NONE, SECONDS_TICKER, SEPARATOR_VALUES, STATUS_DONE,
@@ -88,6 +89,11 @@ OPTIONS_SHORT_SETTINGS = {"threads": "-e"}
 
 # options that stand on their own, one at a time
 
+# latest session and the shape of a session id
+
+RESUME_LATEST = "latest"
+PATTERN_ID_SESSION = re.compile(r"^[0-9]{8}-[0-9]{6}-")
+
 NAMES_EXIT_ONLY = ("preload", "unload", "sessions", "configuration", "optimize")
 
 # errors that keep a place from opening
@@ -104,7 +110,7 @@ def parser_build() -> argparse.ArgumentParser:
 	parser.add_argument("--chat", "-a", dest="mode_agent", action="store_const", const=MODE_CHAT, help=HELP_OPTION_CHAT)
 	parser.add_argument("--code", "-c", dest="mode_agent", action="store_const", const=MODE_CODE, help=HELP_OPTION_CODE)
 	parser.add_argument("--think", "-t", nargs="?", const="true", choices=("true", "false"), help=HELP_OPTION_THINK)
-	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help=HELP_OPTION_RESUME)
+	parser.add_argument("--resume", "-r", nargs="?", const=RESUME_LATEST, metavar="ID", help=HELP_OPTION_RESUME)
 	parser.add_argument("--prompt", "-p", help=HELP_OPTION_PROMPT)
 	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help=HELP_OPTION_VERBOSITY)
 	parser.add_argument("--statistics", "-i", choices=FORMATS_STATISTICS, metavar="FORMAT", help=HELP_OPTION_STATISTICS)
@@ -115,6 +121,7 @@ def parser_build() -> argparse.ArgumentParser:
 	parser.add_argument("--sessions", action="store_true", help=HELP_OPTION_SESSIONS)
 	parser.add_argument("--configuration", action="store_true", help=HELP_OPTION_CONFIGURATION)
 	parser.add_argument("--version", "-V", action="version", version=f"ada {__version__}")
+	parser.add_argument("name_model", nargs="?", metavar="MODEL", help=HELP_ARGUMENT_MODEL)
 
 	# one option per setting
 
@@ -136,6 +143,16 @@ def arguments_parse(argv: list[str] | None = None) -> argparse.Namespace:
 
 	arguments = parser_build().parse_args(argv)
 	arguments.chat = arguments.mode_agent == MODE_CHAT
+
+	# a word after --resume that is no session id names the model
+
+	if arguments.resume not in (None, RESUME_LATEST) and not PATTERN_ID_SESSION.match(arguments.resume) and arguments.name_model is None:
+		arguments.name_model, arguments.resume = arguments.resume, RESUME_LATEST
+
+	# the model named last on the line, unless --model was given
+
+	if arguments.name_model and not arguments.model:
+		arguments.model = arguments.name_model
 	return arguments
 
 def keep_alive_type(text: str):
@@ -402,6 +419,11 @@ class CommandLine:
 		# use to make an opened place the current one
 
 		self.configuration, self.workspace, self.system_source, self.interface, self.agent = result_open
+
+		# the panels follow the settings of the current place
+
+		if module_screen.state_screen["panels"] is not None:
+			module_screen.state_screen["panels"].configuration = self.configuration
 
 	def session_key_find(self) -> str:
 
@@ -794,6 +816,31 @@ def signals_end_follow() -> None:
 	for number in SIGNALS_END:
 		signal.signal(number, received)
 
+def panels_start(arguments: argparse.Namespace, overrides: dict) -> module_panels.Panels | None:
+
+	# use to start the status line and panels for an interactive session on a terminal, none when they are off or cannot show
+
+	if arguments.optimize or not sys.stdin.isatty() or not sys.stdout.isatty():
+		return None
+
+	# the panels setting decides, a broken configuration is reported by the session
+
+	try:
+		configuration = module_configuration.configuration_load(None, overrides)[0]
+	except module_configuration.ConfigurationError:
+		return None
+	if not configuration["panels"]:
+		return None
+
+	# the screen needs its rows
+
+	size = module_panels.size_read_default()
+	if size is None or size[0] < COUNT_ROWS_MINIMUM or not screen_redraw_setup():
+		return None
+	panels = module_panels.Panels(configuration, arguments.chat)
+	panels.start()
+	return panels
+
 def main(argv: list[str] | None = None) -> int:
 
 	# use to run the command line
@@ -845,11 +892,19 @@ def main(argv: list[str] | None = None) -> int:
 
 	is_interactive = arguments.prompt is None and not arguments.preload and sys.stdin.isatty()
 
-	# record for resize repaints
+	# the status line, panels and the record for resize repaints
 
-	if is_interactive:
-		screen_redraw_setup()
-	return CommandLine(arguments, overrides, lists, store, path_workspace, is_interactive).run()
+	panels = panels_start(arguments, overrides) if is_interactive else None
+	code_exit = CODE_FAILED
+	try:
+		code_exit = CommandLine(arguments, overrides, lists, store, path_workspace, is_interactive).run()
+	finally:
+
+		# the scroll region resets even when the session fails
+
+		if panels is not None:
+			panels.stop(code_exit)
+	return code_exit
 
 if __name__ == "__main__":
 	sys.exit(main())

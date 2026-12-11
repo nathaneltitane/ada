@@ -189,12 +189,15 @@ def echo_set(is_echo: bool) -> list | None:
 
 	try:
 		import termios
+	except ImportError:
+		return None
+	try:
 		settings = termios.tcgetattr(sys.stdin)
 		settings_new = list(settings)
 		settings_new[3] = settings_new[3] | termios.ECHO if is_echo else settings_new[3] & ~termios.ECHO
 		termios.tcsetattr(sys.stdin, termios.TCSANOW, settings_new)
 		return settings
-	except (ImportError, OSError, ValueError, AttributeError):
+	except (OSError, ValueError, AttributeError, termios.error):
 		return None
 
 def echo_restore(settings: list | None) -> None:
@@ -205,8 +208,11 @@ def echo_restore(settings: list | None) -> None:
 		return
 	try:
 		import termios
+	except ImportError:
+		return
+	try:
 		termios.tcsetattr(sys.stdin, termios.TCSANOW, settings)
-	except (ImportError, OSError, ValueError):
+	except (OSError, ValueError, termios.error):
 		pass
 
 def editor_find() -> list[str]:

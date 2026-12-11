@@ -12,12 +12,12 @@ from . import jsonc as module_jsonc
 from .filesystem import protected_check
 from .messages import (PROMPT_SYSTEM_BUILTIN, DETAIL_SOURCE_BUILTIN, DETAIL_SOURCE_SETTING, ERROR_INSTRUCTIONS_UNREADABLE, ERROR_SETTINGS_INVALID, ERROR_SETTINGS_OBJECT, ERROR_SETTINGS_SAVE,
 	ERROR_SETTINGS_UNREADABLE, ERROR_SETTING_CHOICE, ERROR_SETTING_CONTEXT, ERROR_SETTING_HOST, ERROR_SETTING_INTEGER, ERROR_SETTING_KEEP_ALIVE,
-	ERROR_SETTING_LANGUAGE_SERVERS, ERROR_SETTING_LIST, ERROR_SETTING_MEMORY, ERROR_SETTING_MINIMUM, ERROR_SETTING_MODEL, ERROR_SETTING_PROJECT_FILE,
+	ERROR_SETTING_LANGUAGE_SERVERS, ERROR_SETTING_LIST, ERROR_SETTING_MEMORY, ERROR_SETTING_MINIMUM, ERROR_SETTING_PANELS, ERROR_SETTING_THREADS, ERROR_SETTING_MODEL, ERROR_SETTING_PROJECT_FILE,
 	ERROR_SETTING_PROTECTED, ERROR_SETTING_PRUNE, ERROR_SETTING_ROOTS, ERROR_SETTING_SANDBOX_HOME, ERROR_SETTING_SANDBOX_LIST,
 	ERROR_SETTING_SANDBOX_PRIVATE, ERROR_SETTING_SEARCH_URL, ERROR_SETTING_STEP_LIMIT, ERROR_SETTING_TEMPERATURE, ERROR_SETTING_THINK,
 	ERROR_SETTING_VERIFY, ERROR_SETTING_VERIFY_ARGV, ERROR_SETTING_VERIFY_FLAGS, ERROR_SETTING_VISION, ERROR_SETTING_WEB, HELP_SETTING_APPROVALS,
 	HELP_SETTING_COLOR, HELP_SETTING_CONTEXT, HELP_SETTING_DIAGNOSTICS_TIMEOUT, HELP_SETTING_HELPER_STEPS, HELP_SETTING_HOST, HELP_SETTING_KEEP_ALIVE,
-	HELP_SETTING_MEMORY, HELP_SETTING_MEMORY_INDEX_CHARACTERS, HELP_SETTING_MODE, HELP_SETTING_OUTPUT, HELP_SETTING_PRELOAD_SECONDS,
+	HELP_SETTING_MEMORY, HELP_SETTING_MEMORY_INDEX_CHARACTERS, HELP_SETTING_MODE, HELP_SETTING_OUTPUT, HELP_SETTING_PANELS, HELP_SETTING_PRELOAD_SECONDS,
 	HELP_SETTING_PREVIEW_LINES, HELP_SETTING_PROJECT_FILE, HELP_SETTING_PROJECT_FILE_CHARACTERS, HELP_SETTING_PRUNE_AT, HELP_SETTING_PRUNE_TO,
 	HELP_SETTING_REPOSITORY_MAP_CHARACTERS, HELP_SETTING_REQUEST_TIMEOUT, HELP_SETTING_SANDBOX_MASK_LIMIT, HELP_SETTING_SANDBOX_MEMORY_SIZE,
 	HELP_SETTING_SANDBOX_PROCESSES, HELP_SETTING_SEARCH_TIMEOUT, HELP_SETTING_SEARCH_URL, HELP_SETTING_SESSIONS_KEEP, HELP_SETTING_SHELL_OUTPUT_BYTES,
@@ -63,6 +63,10 @@ DEFAULTS: dict[str, Any] = {
 
 	"verbosity": 2,
 	"color": "auto",
+
+	# status line and panels above the conversation on a terminal
+
+	"panels": True,
 
 	# where always answers count
 
@@ -175,6 +179,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"preload_seconds": ("number", HELP_SETTING_PRELOAD_SECONDS),
 	"host": ("text", HELP_SETTING_HOST),
 	"color": ("color", HELP_SETTING_COLOR),
+	"panels": ("boolean", HELP_SETTING_PANELS),
 	"approvals": ("approvals", HELP_SETTING_APPROVALS),
 	"mode": ("mode", HELP_SETTING_MODE),
 	"system": ("text", HELP_SETTING_SYSTEM),
@@ -330,6 +335,15 @@ def keep_alive_parse(value: Any) -> int | str | None:
 		return value
 	return None
 
+def threads_limit_read() -> int:
+
+	# use to count the logical processors this run may use
+
+	try:
+		return len(os.sched_getaffinity(0))
+	except (AttributeError, OSError):
+		return os.cpu_count() or 1
+
 def configuration_validate(configuration: dict) -> list[str]:
 
 	# use to list configuration problems
@@ -341,6 +355,12 @@ def configuration_validate(configuration: dict) -> list[str]:
 			problems.append(ERROR_SETTING_INTEGER.format(key))
 	if isinstance(configuration.get("context"), int) and 0 < configuration["context"] < 512:
 		problems.append(ERROR_SETTING_CONTEXT)
+
+	# threads beyond the logical processors only wait on each other
+
+	count_limit = threads_limit_read()
+	if isinstance(configuration.get("threads"), int) and not isinstance(configuration["threads"], bool) and configuration["threads"] > count_limit:
+		problems.append(ERROR_SETTING_THREADS.format(count_limit))
 
 	if isinstance(configuration.get("step_limit"), int) and configuration["step_limit"] < 1:
 		problems.append(ERROR_SETTING_STEP_LIMIT)
@@ -380,6 +400,8 @@ def configuration_validate(configuration: dict) -> list[str]:
 		problems.append(ERROR_SETTING_PRUNE)
 	if not isinstance(configuration.get("memory"), bool):
 		problems.append(ERROR_SETTING_MEMORY)
+	if not isinstance(configuration.get("panels"), bool):
+		problems.append(ERROR_SETTING_PANELS)
 	project_file = configuration.get("project_file")
 	if not isinstance(project_file, str) or "/" in project_file or project_file in (".", ".."):
 		problems.append(ERROR_SETTING_PROJECT_FILE)

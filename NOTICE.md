@@ -3,6 +3,12 @@
   <details open>
   <summary>2026-12-10</summary>
 
+  - A model name can be given as a plain word: ada qwen3:8b is ada --model qwen3:8b, and a word after --resume that is no session id names the model
+  - ADA draws its own screen on a terminal: the animated status line, the critter, the command sheet, the model, context, memory, processor, system, server and session values and the memory bar, above the session line and the conversation, so ada alone looks the way the Terminal function did; the environment variables ADA_ROW_SESSION and ADA_PID_PANELS are gone
+  - New --panels true|false (panels in configuration.json, true by default) turns the screen off; --prompt, --preload, --unload, --sessions, --configuration, --optimize and piped runs stay plain
+  - Values come from Ollama's API, /proc, /sys and the Ollama service log, and one that cannot be read stays empty
+  - A threads value above the logical processors of the computer is refused, naming the setting and the range
+  - The installer adds bash Tab completion for ada: directories after --root, files after --system-file, model and context after -o, json and text after -i, the options of ada --help, otherwise the installed models; uninstalling sends it to the Trash
   - New -c, --code opens the coding agent, the default; of --chat and --code the last one given wins
   - New -u, --unload unloads every model Ollama has loaded and reports each one, then exits
   - New --sessions lists the saved sessions of a directory (or the chats with --chat) and --configuration shows the settings in effect and the file locations, both then exit

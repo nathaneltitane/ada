@@ -343,9 +343,9 @@ class CommandLineTests(unittest.TestCase):
 		self.assertTrue(text.endswith(" seconds\n"))
 		self.assertIn("Mapped /home/user · 1200 files · ", text)
 
-	def test_conversation_repainted_when_the_wrapper_asks(self):
+	def test_conversation_repainted_when_the_panels_ask(self):
 
-		# use to check the repaint request
+		# use to check the repaint request from the panels
 
 		import io, signal
 		from unittest import mock
@@ -359,12 +359,12 @@ class CommandLineTests(unittest.TestCase):
 		readline_mock.get_line_buffer.return_value = "half typed"
 		writes = []
 		try:
-			with mock.patch.object(sys, "stdout", StreamTerminal()), mock.patch.object(sys, "stderr", StreamTerminal()), mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: "12"}):
+			with mock.patch.object(sys, "stdin", StreamTerminal()), mock.patch.object(sys, "stdout", StreamTerminal()), mock.patch.object(sys, "stderr", StreamTerminal()):
 				self.assertTrue(module_terminal_input.screen_redraw_setup())
 				writes_header = []
 				with mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes_header.append(data) or len(data)):
 					module_terminal.header_print("/workspace", "20261201-150028-terminal-5072f4", False)
-				self.assertTrue(writes_header[0].decode().startswith("\0337\033[12;1H\033[2K[ ADA "))
+				self.assertTrue(writes_header[0].decode().startswith("\0337\033[11;1H\033[2K[ ADA "))
 				with mock.patch.dict(sys.modules, {"readline": readline_mock}), mock.patch.dict(module_terminal_input.state_input, {"prompt": "\001\033[1m\002[ > ]\001\033[0m\002 "}), mock.patch("ctypes.CDLL", side_effect=OSError), mock.patch("os.get_terminal_size", return_value=os.terminal_size((40, 24))), mock.patch("os.write", side_effect=lambda descriptor, data: writes.append(data) or len(data)):
 					os.kill(os.getpid(), module_screen.SIGNAL_REPAINT)
 					time.sleep(0.05)
@@ -372,9 +372,9 @@ class CommandLineTests(unittest.TestCase):
 			text_repaint = writes[0].decode()
 			text_header, text_conversation = text_repaint.split("\0338", 1)
 			self.assertEqual(len(text_header.split("\033[2K", 1)[1]), 40)
-			self.assertTrue(text_conversation.startswith("\033[0m\033[13;24r\033[13;1H\033[J"))
-			self.assertTrue(text_conversation.endswith("\r\n\033[1m[ > ]\033[0m half typed\033[14;17H"))
-			with mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: ""}):
+			self.assertTrue(text_conversation.startswith("\033[0m\033[12;24r\033[12;1H\033[J"))
+			self.assertTrue(text_conversation.endswith("\r\n\033[1m[ > ]\033[0m half typed\033[13;17H"))
+			with mock.patch.object(sys, "stdin", io.StringIO()):
 				self.assertFalse(module_terminal_input.screen_redraw_setup())
 		finally:
 			signal.signal(module_screen.SIGNAL_REPAINT, handler_previous)
@@ -992,6 +992,26 @@ class ExitOnlyOptionTests(unittest.TestCase):
 
 		self.assertEqual(command_line.arguments_parse(["-e", "4"]).threads, 4)
 		self.assertEqual(command_line.arguments_parse(["--threads", "3"]).threads, 3)
+
+	def test_model_given_as_a_word(self):
+
+		# use to check a plain word names the model
+
+		self.assertEqual(command_line.arguments_parse(["qwen3:8b"]).model, "qwen3:8b")
+		self.assertEqual(command_line.arguments_parse(["-a", "qwen3:8b"]).model, "qwen3:8b")
+		self.assertEqual(command_line.arguments_parse(["--model", "ada", "qwen3:8b"]).model, "ada")
+		self.assertIsNone(command_line.arguments_parse([]).model)
+
+	def test_resume_word_names_the_model_unless_an_id(self):
+
+		# use to check the word after resume
+
+		arguments = command_line.arguments_parse(["-r", "qwen3:8b"])
+		self.assertEqual((arguments.resume, arguments.model), ("latest", "qwen3:8b"))
+		arguments = command_line.arguments_parse(["-r", "20261210-192914-home-e24c0a"])
+		self.assertEqual((arguments.resume, arguments.model), ("20261210-192914-home-e24c0a", None))
+		arguments = command_line.arguments_parse(["-r"])
+		self.assertEqual((arguments.resume, arguments.model), ("latest", None))
 
 	def test_unload_with_no_model_loaded(self):
 

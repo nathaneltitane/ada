@@ -1,0 +1,168 @@
+#!/bin/bash
+
+# bash tab completion for ada, installed to ${XDG_DATA_HOME:-${HOME}/.local/share}/bash-completion/completions/ada
+
+# models ───────────────────────────────────────────────────────────────────────
+
+_ada_models_list () {
+
+	# use to list the installed models from the Ollama API, else from ollama list
+
+	# server address
+
+	local address_server="${OLLAMA_HOST:-127.0.0.1:11434}"
+	local pattern_scheme='^https?://'
+	local path_tags="/api/tags"
+	local seconds_request="2"
+
+	# model entries
+
+	local pattern_name='"name":"([^"]+)"'
+	local name_command="ollama"
+	local index_row_first="1"
+
+	local line_model
+	local name_model
+	local text_rest
+	local text_tags
+
+	local list_lines=()
+	local list_models=()
+
+	if [[ ! "${address_server}" =~ ${pattern_scheme} ]]
+	then
+		address_server="http://${address_server}"
+	fi
+
+	text_tags="$(curl --silent --fail --max-time "${seconds_request}" "${address_server}${path_tags}" 2> /dev/null)"
+
+	while [[ "${text_tags}" =~ ${pattern_name} ]]
+	do
+		list_models+=("${BASH_REMATCH[1]}")
+
+		text_tags="${text_tags#*"${BASH_REMATCH[0]}"}"
+	done
+
+	# the command lists models when the server does not answer
+
+	if [ "${#list_models[@]}" -eq 0 ]
+	then
+		mapfile -t list_lines < <(command "${name_command}" list 2> /dev/null)
+
+		for line_model in "${list_lines[@]:index_row_first}"
+		do
+			read -r name_model text_rest <<< "${line_model}"
+
+			list_models+=("${name_model}")
+		done
+	fi
+
+	if [ "${#list_models[@]}" -gt 0 ]
+	then
+		printf '%s\n' "${list_models[@]}"
+	fi
+
+}
+
+# completion ───────────────────────────────────────────────────────────────────
+
+_ada_complete () {
+
+	# use to complete options, directories, files and models
+
+	# command name
+
+	local name_function="ada"
+
+	# options taking a path
+
+	local option_root="--root"
+	local option_file="--system-file"
+
+	# options taking a word
+
+	local option_optimize="--optimize"
+	local option_optimize_short="-o"
+	local words_optimize="model context"
+	local option_statistics="--statistics"
+	local option_statistics_short="-i"
+	local words_statistics="json text"
+
+	# options from the help
+
+	local option_help="--help"
+	local prefix_option="-"
+	local separator_option=","
+	local count_words_option="2"
+	local pattern_option='^--[a-z][a-z-]*$'
+	local line_help
+	local word_help
+
+	# words on the line
+
+	local text_line="${COMP_LINE:0:COMP_POINT}"
+	local word_current="${text_line##* }"
+	local text_before="${text_line% *}"
+	local word_previous="${text_before##* }"
+	local prefix_colon="${word_current%"${word_current##*:}"}"
+
+	local list_help=()
+	local list_words=()
+	local list_options=()
+	local list_models=()
+
+	COMPREPLY=()
+
+	# paths, words, options or models
+
+	if [ "${word_previous}" = "${option_root}" ]
+	then
+		mapfile -t COMPREPLY < <(compgen -d -- "${word_current}")
+
+	elif [ "${word_previous}" = "${option_file}" ]
+	then
+		mapfile -t COMPREPLY < <(compgen -f -- "${word_current}")
+
+	elif [ "${word_previous}" = "${option_optimize}" ] ||
+	     [ "${word_previous}" = "${option_optimize_short}" ]
+	then
+		mapfile -t COMPREPLY < <(compgen -W "${words_optimize}" -- "${word_current}")
+
+	elif [ "${word_previous}" = "${option_statistics}" ] ||
+	     [ "${word_previous}" = "${option_statistics_short}" ]
+	then
+		mapfile -t COMPREPLY < <(compgen -W "${words_statistics}" -- "${word_current}")
+
+	elif [ "${word_current:0:${#prefix_option}}" = "${prefix_option}" ]
+	then
+		mapfile -t list_help < <(command "${name_function}" "${option_help}" 2> /dev/null)
+
+		for line_help in "${list_help[@]}"
+		do
+			read -r -a list_words <<< "${line_help}"
+
+			for word_help in "${list_words[@]:0:count_words_option}"
+			do
+				word_help="${word_help%"${separator_option}"}"
+
+				if [[ "${word_help}" =~ ${pattern_option} ]]
+				then
+					list_options+=("${word_help}")
+				fi
+			done
+		done
+
+		mapfile -t COMPREPLY < <(compgen -W "${list_options[*]}" -- "${word_current}")
+	else
+		mapfile -t list_models < <(_ada_models_list)
+
+		mapfile -t COMPREPLY < <(compgen -W "${list_models[*]}" -- "${word_current}")
+
+		# strip colon prefix
+
+		COMPREPLY=("${COMPREPLY[@]#"${prefix_colon}"}")
+	fi
+
+}
+
+complete -F _ada_complete ada

@@ -53,7 +53,7 @@
 	// "keep_alive": -1,
 
 	// processor threads (--threads)
-	// range: 0 or more; 0 keeps the model's own, best at the number of physical cores
+	// range: 0 up to the logical processors of this computer; 0 keeps the model's own, best at the number of physical cores
 
 	// "threads": 0,
 
@@ -157,6 +157,12 @@
 	// range: auto colors a terminal only, always, never; the NO_COLOR variable also turns auto off
 
 	// "color": "auto",
+
+	// status line and panels above the conversation: the animated status line, the critter, the command sheet, the model, memory and processor values and the memory bar (--panels)
+	// drawn on a terminal for interactive sessions only; one-shot (--prompt) and piped runs never show them
+	// range: true or false; false leaves the plain screen with the session line and the conversation
+
+	// "panels": true,
 
 	// ── instructions ─────────────────────────────────────────────────────────
 

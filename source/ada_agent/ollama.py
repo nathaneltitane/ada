@@ -60,6 +60,8 @@ KEY_RENDER_INFO = "_debug_info"
 KEY_RENDERED = "rendered_template"
 PATH_CHAT = "/api/chat"
 PATH_GENERATE = "/api/generate"
+PATH_RUNNING = "/api/ps"
+PATH_VERSION = "/api/version"
 BYTES_ANSWER_LIMIT = 4_000_000
 
 def messages_strip(messages: list[dict]) -> list[dict]:
@@ -346,11 +348,11 @@ def models_unload(configuration: dict) -> tuple[list[str], list[str]] | None:
 		(names_unloaded if model_unload_named(configuration, name_loaded) else names_failed).append(name_loaded)
 	return names_unloaded, names_failed
 
-def model_show(configuration: dict, name: str) -> dict | None:
+def model_show(configuration: dict, name: str, seconds: int = 10) -> dict | None:
 
 	# use to read what the server knows of one model, none when unreachable
 
-	connection = connection_open(configuration, 10)
+	connection = connection_open(configuration, seconds)
 	try:
 		connection.request("POST", "/api/show", json.dumps({"model": name}).encode(), {"Content-Type": "application/json"})
 		response = connection.getresponse()
@@ -363,11 +365,44 @@ def model_show(configuration: dict, name: str) -> dict | None:
 		connection.close()
 	return information_model if isinstance(information_model, dict) else None
 
-def models_parents_list(configuration: dict) -> dict[str, str] | None:
+def json_read(configuration: dict, path: str, seconds: float) -> dict | None:
+
+	# use to read one json answer from the server, none when unreachable or not an object
+
+	connection = connection_open(configuration, seconds)
+	try:
+		connection.request("GET", path)
+		response = connection.getresponse()
+		if response.status != 200:
+			return None
+		information = json.loads(response.read(5_000_000) or b"{}")
+	except (OSError, http.client.HTTPException, ValueError):
+		return None
+	finally:
+		connection.close()
+	return information if isinstance(information, dict) else None
+
+def models_running_read(configuration: dict, seconds: float) -> list[dict] | None:
+
+	# use to list the models loaded now with their sizes, none when unreachable
+
+	information = json_read(configuration, PATH_RUNNING, seconds)
+	if information is None:
+		return None
+	return [entry_model for entry_model in information.get("models") or [] if isinstance(entry_model, dict)]
+
+def version_read(configuration: dict, seconds: float) -> str:
+
+	# use to read the server version, empty when unreachable
+
+	information = json_read(configuration, PATH_VERSION, seconds)
+	return str((information or {}).get("version") or "")
+
+def models_parents_list(configuration: dict, seconds: int = 10) -> dict[str, str] | None:
 
 	# use to map each installed model to its parent, none when unreachable
 
-	connection = connection_open(configuration, 10)
+	connection = connection_open(configuration, seconds)
 	try:
 		connection.request("GET", "/api/tags")
 		response = connection.getresponse()

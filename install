@@ -303,6 +303,7 @@ name_service="ada-preload.service"
 name_systemctl="systemctl"
 name_target="default.target.wants"
 name_manual="ada.1"
+name_completion="ada"
 name_memory="memory"
 name_index="MEMORY.md"
 
@@ -330,6 +331,7 @@ directory_source_library="${directory_source}/source/${name_library}"
 directory_source_configuration="${directory_source}/resources/configuration"
 directory_source_memory="${directory_source_configuration}/${name_memory}"
 directory_source_documentation="${directory_source}/resources/documentation"
+directory_source_completion="${directory_source}/resources/completion"
 directory_binary="${directory_home}/.local/bin"
 directory_share="${directory_home}/.local/share/ada"
 directory_library="${directory_share}/library"
@@ -343,10 +345,22 @@ directory_service="${directory_home}/.config/systemd/user"
 directory_target="${directory_service}/${name_target}"
 directory_manual="${directory_home}/.local/share/man/man1"
 
+# completions follow XDG_DATA_HOME, a test home keeps its own folder
+
+directory_data_home="${directory_home}/.local/share"
+
+if [ -z "${ADA_INSTALL_HOME}" ] && [ -n "${XDG_DATA_HOME}" ]
+then
+	directory_data_home="${XDG_DATA_HOME}"
+fi
+
+directory_completion="${directory_data_home}/bash-completion/completions"
+
 file_executable="${directory_binary}/${name_executable}"
 file_service="${directory_service}/${name_service}"
 file_service_link="${directory_target}/${name_service}"
 file_manual="${directory_manual}/${name_manual}"
+file_completion="${directory_completion}/${name_completion}"
 file_index="${directory_memory}/${name_index}"
 
 path_library="${directory_library}/${name_library}"
@@ -1307,6 +1321,18 @@ manual_install () {
 
 }
 
+completion_install () {
+
+	# use to install the bash tab completion
+
+	step_run frobulator.directory "${directory_completion}" || return
+
+	step_run frobulator.copy "${directory_source_completion}" "${directory_completion}" "${name_completion}" || return
+
+	frobulator.scs "Completion installed" "[ ${file_completion} ]"
+
+}
+
 program_remove () {
 
 	# use to move the program to the trash
@@ -1319,6 +1345,7 @@ program_remove () {
 		"${file_service}"
 		"${file_executable}"
 		"${file_manual}"
+		"${file_completion}"
 		"${directory_library}"
 	)
 
@@ -1474,6 +1501,10 @@ service_install
 frobulator.complete halt
 
 manual_install
+
+frobulator.complete halt
+
+completion_install
 
 frobulator.complete halt
 

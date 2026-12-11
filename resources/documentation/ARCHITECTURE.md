@@ -41,7 +41,7 @@ registered, every tool has its module, the schema order and the helper's reading
 `status_start` and `status_stop` follow it in the session line, `summary_report` and `figures_build` say how it ended. `commands.py` holds the
 help text, tab completion and `HANDLERS`, one function per slash command given the `CommandLine` and the text after the command; `command_run`
 expands short names and refuses commands the session does not offer. `terminal.py` is the `Terminal` interface and the session line,
-`terminal_input.py` the line reader, Page Up pager, editor and questions, `instructions.py` the instructions and project context loading.
+`terminal_input.py` the line reader, Page Up pager, editor and questions, `panels.py` the status line, critter and panel block that a thread draws above the conversation (every write goes through the lock in `screen.py`), `instructions.py` the instructions and project context loading.
 
 ## Request flow
 The whole run, from the launcher to the exit code, is drawn in [DIAGRAM.md](DIAGRAM.md).

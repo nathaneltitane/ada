@@ -87,6 +87,7 @@ paths_code=(
 	ada
 	install
 	source/ada_agent
+	resources/completion
 	resources/configuration
 	resources/documentation/ada.1
 )

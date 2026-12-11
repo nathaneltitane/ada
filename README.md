@@ -71,7 +71,7 @@ ada-install --uninstall
 
 **Learn ↴**
 
-`/help` inside ADA, `man ada`, or the [usage reference](resources/documentation/USAGE.md). With [Terminal](https://github.com/nathaneltitane/terminal)'s `ada` function, `ada` chats, `ada -c` codes and `ada -o` finds your fastest settings.
+`/help` inside ADA, `man ada`, or the [usage reference](resources/documentation/USAGE.md). `ada` codes in this folder, `ada -a` chats and `ada -o` finds your fastest settings.
 
 ---
 
@@ -215,7 +215,7 @@ ADA was built and tested on a 2018 mini PC with 4 GB of graphics memory. The mod
 Through [Vulkan](https://www.vulkan.org), [Ollama](https://github.com/ollama/ollama) runs on AMD, Intel or NVIDIA graphics: [CUDA](https://developer.nvidia.com/cuda-toolkit) cores are great, not a must.
 Every change is tested on Python 3.10 → 3.14 and against a real model before release.
 
-Another computer will differ: `ada -o` in the [Terminal](https://github.com/nathaneltitane/terminal) wrapper finds the fastest thread count, and with `-o context` the fastest context window, for your own computer.
+Another computer will differ: `ada -o` finds the fastest thread count and with `-o context` the fastest context window for your own computer.
 
 | Component | Specification                                                                                                                                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -421,7 +421,7 @@ xychart-beta
 
 ADA is written in [Python](https://www.python.org) and talks to [Ollama](https://ollama.com), with commands sandboxed by [Bubblewrap](https://github.com/containers/bubblewrap).
 
-ADA is related to [Terminal](https://github.com/nathaneltitane/terminal), shell scripts, templates, dotfiles and utilities, where the `ada` shell function opens it for chatting and `ada --code` for coding, and [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting library its installer uses.
+ADA is related to [Terminal](https://github.com/nathaneltitane/terminal), shell scripts, templates, dotfiles and utilities, where the `ada` shell function runs it with web tools on, and [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting library its installer uses.
 
 ---
 

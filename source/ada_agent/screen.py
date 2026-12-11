@@ -13,12 +13,10 @@ import unicodedata
 from contextlib import contextmanager
 from typing import Callable
 
-from .messages import ERROR_PAGER_FAILED, ERROR_PAGER_MISSING, MESSAGE_PAGER_NOT_NEEDED
+from .messages import COUNT_ROW_REGION, COUNT_ROW_SESSION, ERROR_PAGER_FAILED, ERROR_PAGER_MISSING, MESSAGE_PAGER_NOT_NEEDED
 
-# names shared with the wrapper
+# the repaint request, sent to ADA itself by the panels when the window size changes
 
-NAME_ROW_SESSION = "ADA_ROW_SESSION"
-NAME_PID_PANELS = "ADA_PID_PANELS"
 SIGNAL_REPAINT = getattr(signal, "SIGUSR1", None)
 
 # lines kept for a repaint
@@ -272,33 +270,48 @@ def repaint_build(lines: list[str], text_input: str, column_input: int, row_top:
 		text_output += f"\x1b[{row_cursor};{column_cursor % count_columns + 1}H"
 	return text_output
 
-# record under the wrapper
+# record under the panels
 
-state_screen = {"transcript": None, "row_top": 0, "row_session": 0, "pid_panels": 0, "header": None, "stream": None}
+state_screen = {"transcript": None, "row_top": 0, "row_session": 0, "header": None, "stream": None, "panels": None}
 
-# one writer at a time, the session line is drawn from the status thread
+# one writer at a time: the conversation, the session line and the panels all write through this lock
 
 LOCK_WRITE = threading.Lock()
 
 def screen_setup() -> bool:
 
-	# use to start the record
+	# use to start the record, the panels need a terminal on input and output
 
-	text_row = os.environ.get(NAME_ROW_SESSION, "")
-	if SIGNAL_REPAINT is None or not text_row.isdigit() or not sys.stdout.isatty() or not sys.stderr.isatty():
+	if SIGNAL_REPAINT is None or not sys.stdin.isatty() or not sys.stdout.isatty():
 		return False
 	transcript = Transcript()
 	transcript.gap_open()
 
 	# the session line keeps its own row above the conversation
 
-	state_screen["transcript"], state_screen["row_session"], state_screen["row_top"] = transcript, int(text_row), int(text_row) + 1
+	state_screen["transcript"], state_screen["row_session"], state_screen["row_top"] = transcript, COUNT_ROW_SESSION, COUNT_ROW_REGION
 	state_screen["header"], state_screen["stream"] = None, sys.stdout
-	text_pid = os.environ.get(NAME_PID_PANELS, "")
-	state_screen["pid_panels"] = int(text_pid) if text_pid.isdigit() else 0
 	sys.stdout = StreamRecorded(sys.stdout, transcript)
-	sys.stderr = StreamRecorded(sys.stderr, transcript)
+
+	# a redirected error stream is not on the screen
+
+	if sys.stderr.isatty():
+		sys.stderr = StreamRecorded(sys.stderr, transcript)
 	return True
+
+def terminal_write(text: str) -> None:
+
+	# use to write to the terminal in one go, the caller holds the write lock
+
+	descriptor = sys.__stdout__.fileno()
+	if state_screen["stream"] is not None:
+		state_screen["stream"].flush()
+	bytes_output = text.encode("utf-8", "replace")
+
+	# short writes continue
+
+	while bytes_output:
+		bytes_output = bytes_output[os.write(descriptor, bytes_output):]
 
 def screen_active() -> bool:
 
@@ -329,15 +342,9 @@ def header_draw(builder: Callable[[int], str]) -> None:
 
 	state_screen["header"] = builder
 	try:
-		descriptor = sys.__stdout__.fileno()
-		bytes_output = header_sequence(builder, os.get_terminal_size(descriptor).columns).encode("utf-8", "replace")
+		text_output = header_sequence(builder, os.get_terminal_size(sys.__stdout__.fileno()).columns)
 		with LOCK_WRITE:
-			state_screen["stream"].flush()
-
-			# short writes continue
-
-			while bytes_output:
-				bytes_output = bytes_output[os.write(descriptor, bytes_output):]
+			terminal_write(text_output)
 	except Exception:
 		pass
 
@@ -376,29 +383,19 @@ def screen_repaint(input_state: Callable[[], tuple[str, int]]) -> None:
 	except Exception:
 		pass
 
-def panels_signal(number_signal: int) -> None:
-
-	# use to stop or continue the wrapper's panels
-
-	if state_screen["pid_panels"] > 0:
-		try:
-			os.kill(state_screen["pid_panels"], number_signal)
-		except OSError:
-			pass
-
 @contextmanager
 def screen_lent():
 
 	# use to lend the whole screen to a pager or editor, panels held until it returns
 
-	is_held = screen_active() and hasattr(signal, "SIGSTOP")
-	if is_held:
-		panels_signal(signal.SIGSTOP)
+	panels = state_screen["panels"]
+	if panels is not None:
+		panels.hold()
 	try:
 		yield
 	finally:
-		if is_held:
-			panels_signal(signal.SIGCONT)
+		if panels is not None:
+			panels.release()
 
 def parent_death_follow() -> None:
 

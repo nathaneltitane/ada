@@ -10,7 +10,7 @@ No subscription, no account, and it runs well on low to mid tier hardware: teste
 ## Use
 
 ```text
-command ada [-w WORKSPACE] [-m MODEL] [-a | -c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-i FORMAT] [-n] [-o [model|context]] [-l] [-u] [--sessions] [--configuration] [-e N] [-V] [-h]
+command ada [-w WORKSPACE] [-m MODEL] [-a | -c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-i FORMAT] [-n] [-o [model|context]] [-l] [-u] [--sessions] [--configuration] [-e N] [-V] [-h] [MODEL]
           [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
@@ -24,7 +24,7 @@ question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Thinking is off by default.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
---keep-alive --step-limit --tool-characters --preview-lines --preload-seconds --host --color --approvals --mode --system --system-file --memory
+--keep-alive --step-limit --tool-characters --preview-lines --preload-seconds --host --color --panels --approvals --mode --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
 --prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-size --sandbox-processes --request-timeout --sessions-keep
 --web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
@@ -40,7 +40,7 @@ in the background. It waits up to 2 minutes for Ollama. Log: `journalctl --user 
 Slash commands: `/help /cd [directory] /statistics /context /history /reset /save /sessions /resume [id] /model [model] /unload /configuration /memory [topic] /exit`.
 `/unload` frees the model's memory in Ollama, and the next request loads it again. Page Up at the prompt opens the same pager as `/history` and keeps the line being typed.
 `/stats` and `/info` run `/statistics`, `/config` runs `/configuration`, and any unique start of a command runs it (`/sess` is `/sessions`).
-Tab completes slash commands at the start of the line; `/` then Tab lists them all.
+Tab completes slash commands at the start of the line; `/` then Tab lists them all. In bash, the installer adds Tab completion for the command itself to `${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/ada`: directories after `--root`, files after `--system-file`, `model` and `context` after `-o`, `json` and `text` after `-i`, the options of `ada --help` after a dash, otherwise the installed model names; uninstalling sends it to the Trash.
 Ctrl+C during a request stops it and saves the conversation so far; at the prompt it drops the typed line. Ctrl+D at an empty prompt ends the session, like `/exit`.
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
@@ -66,6 +66,7 @@ For example, the session line changes in place and the Ready message appears bel
 
 Typing remains hidden until the prompt appears. Ctrl+C skips the startup wait: the model keeps loading in the background, and the first request may wait for it. Interactive preload is skipped with `--resume`, `-p` and piped input.
 The built-in `verify` checks only run after an edit, write or shell change in the same request.
+Panels: on a terminal, an interactive session draws its own screen: the animated status line (Loading model, Coding with model or Chatting with model), a block of seven rows with the critter, the command sheet, the model, context, memory, processor, system, server and session values and the memory bar, then the session line and the conversation below. The status line refreshes four times a second and the values every 2 seconds while the model works and every 6 seconds while it idles. They come from Ollama's API (`/api/ps`, `/api/show`, `/api/version`), `/proc`, `/sys` and `journalctl --unit ollama`; a source that cannot be read leaves its value empty. The `panels` setting (`--panels false` for one run) turns them off, and `--prompt`, `--preload`, `--unload`, `--sessions`, `--configuration`, `--optimize` and piped runs never show them. The screen is cleared when the session ends, except after a refused start so the message stays readable.
 `-v`: 0 quiet, 1 one-line tool trace, 2 the first lines of each result (`preview_lines`, default), 3 full tool results. From 2 on the model is told you see the results, so it answers with only what they do not show.
 Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/approvals.json` for later sessions: in every directory with
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
@@ -190,12 +191,12 @@ Trusted directories: `roots` lists the directories ADA may work in. Starting ADA
 `configuration.json` and never asks again for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
-Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_lines verbosity color approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_size sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
+Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_lines verbosity color panels approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_size sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling
 settings still come from the model file, so plain `ollama run` can answer differently.
-`threads` sends Ollama's `num_thread` when above 0 (0 keeps the model's own; a different count makes Ollama reload the model). One thread per physical core is usually fastest. When part of the model is on the graphics card, the processor also feeds the card, so threads beyond the core count share cores and wait on each other. On the 4-core test computer, 8 threads made the first answer after login take 122 seconds instead of 73, and writing fell from 6.4 to 0.2 tokens per second; 2 threads wrote at 5.0, leaving cores idle (TESTING.md, December 4, 2026). The Terminal wrapper's `ada -o` measures this on your own computer.
+`threads` sends Ollama's `num_thread` when above 0 and is refused above the logical processors of the computer (0 keeps the model's own; a different count makes Ollama reload the model). One thread per physical core is usually fastest. When part of the model is on the graphics card, the processor also feeds the card, so threads beyond the core count share cores and wait on each other. On the 4-core test computer, 8 threads made the first answer after login take 122 seconds instead of 73, and writing fell from 6.4 to 0.2 tokens per second; 2 threads wrote at 5.0, leaving cores idle (TESTING.md, December 4, 2026). The Terminal wrapper's `ada -o` measures this on your own computer.
 ADA sends no graphics card layer count (`num_gpu`): Ollama sizes the layers on the card to leave room for the context and its working buffers. On the 4 GB test card it put 34 of 49 layers there with 1.1 GB free; forcing 15 or 20 layers left under 160 MB free and halved reading speed.
 `think` is `true`, `false` (the default) or `null` (the model decides).
 

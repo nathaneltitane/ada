@@ -174,6 +174,7 @@ DETAIL_INSTRUCTIONS_CHAT = "none in a chat"
 HELP_DESCRIPTION = "ADA - Local Autonomous Development Agent"
 HELP_OPTION_WORKSPACE = "workspace directory (default: current directory)"
 HELP_OPTION_MODEL = "model"
+HELP_ARGUMENT_MODEL = "model, the same as --model"
 HELP_OPTION_CHAT = "chat without tools or a workspace; the last of --chat and --code wins"
 HELP_OPTION_CODE = "open the coding agent (default); the last of --chat and --code wins"
 HELP_OPTION_UNLOAD = "unload every model Ollama has loaded, and exit"
@@ -461,7 +462,7 @@ HELP_SETTING_SANDBOX_MEMORY_SIZE = "memory cap for each sandboxed command in meg
 HELP_SETTING_SANDBOX_PROCESSES = "process cap for each sandboxed command, 0 turns it off"
 HELP_SETTING_REQUEST_TIMEOUT = "model request time limit in seconds"
 HELP_SETTING_SESSIONS_KEEP = "most saved sessions kept, the oldest go to the Trash, 0 keeps all"
-HELP_SETTING_WEB = "web fetch and search tools, each call asks: true or false"
+HELP_SETTING_WEB = "web fetch and search tools; every call asks first: true or false"
 HELP_SETTING_SEARCH_URL = "search page address with {query} where the words go"
 HELP_SETTING_VISION_MODEL = "model that reads images for the image tool, empty turns it off"
 HELP_SETTING_DIAGNOSTICS_TIMEOUT = "language server time limit in seconds"
@@ -1059,6 +1060,246 @@ FOUND_DOWNLOAD = ("Download found", "Download stopped")
 FOUND_BUILD = ("Model build found", "Model build stopped")
 FOUND_SERVICE = ("Service found", "Service stopped")
 FOUND_MODEL = ("Model loaded", "Model unloaded")
+
+# panels: the rows ADA draws above the conversation, status line, panel block, session line
+
+COUNT_ROW_STATUS = 1
+COUNT_ROW_GAP = 2
+COUNT_ROW_PANEL = 3
+COUNT_HEIGHT_PANEL = 7
+COUNT_ROW_GAP_PANEL = COUNT_ROW_PANEL + COUNT_HEIGHT_PANEL
+COUNT_ROW_SESSION = COUNT_ROW_GAP_PANEL + 1
+COUNT_ROW_REGION = COUNT_ROW_SESSION + 1
+COUNT_ROW_OUTPUT = COUNT_ROW_SESSION + 2
+COUNT_ROWS_MINIMUM = COUNT_ROW_OUTPUT + 1
+COUNT_COLUMN_FIRST = 1
+
+# terminal sequences the panels use
+
+SEQUENCE_CURSOR_RESTORE = "\0338"
+SEQUENCE_WRAP_OFF = "\033[?7l"
+SEQUENCE_WRAP_ON = "\033[?7h"
+SEQUENCE_REGION_RESET = "\033[r"
+SEQUENCE_LINE_CLEAR = "\033[2K"
+SEQUENCE_HISTORY_CLEAR = "\033[3J"
+SEQUENCE_SCREEN_CLEAR = "\033[H\033[2J\033[3J"
+SEQUENCE_COLOR_RESET = "\033[39m"
+FORMAT_POSITION = "\033[{};{}H"
+FORMAT_REGION = "\033[{};{}r"
+FORMAT_COLOR = "\033[{}m"
+
+# panel colors, the memory bar colors follow its segments
+
+COLOR_ORANGE = "38;5;202"
+COLOR_BAR_CARD = "38;5;80"
+COLOR_BAR_FILLED = "38;5;183"
+COLOR_BAR_RESERVED = "38;5;60"
+COLOR_BAR_OTHER = "38;5;138"
+COLOR_BAR_REST = "38;5;237"
+
+# panel timing: the first draw may take this long before the session starts, a frame, the wait for a resize to settle, the wait for the thread to end
+
+SECONDS_PANEL_READY = 5
+SECONDS_PANEL_FRAME = 0.25
+SECONDS_PANEL_SETTLE = 0.25
+SECONDS_PANEL_JOIN = 2
+SECONDS_PANEL_PS = 1
+SECONDS_PANEL_SHOW = 2
+SECONDS_PANEL_COMMAND = 5
+
+# frames between refreshes, busy and idle, and the other animation steps in frames
+
+COUNT_FRAMES_STATUS = 8
+COUNT_FRAMES_IDLE = 24
+COUNT_TICKS_VIEW = 40
+COUNT_TICKS_BLINK = 20
+COUNT_TICKS_ANTENNA = 48
+COUNT_TICK_WIGGLE_LAST = 2
+COUNT_TIME_WORKING = 2
+
+# status line: marker frames while the server works or waits, labels and widths
+
+TICKERS_WORK = ("⣀⣤⣶", "⣤⣶⣿", "⣶⣿⣶", "⣿⣶⣤", "⣶⣤⣀", "⣤⣀⣤")
+TICKERS_WAIT = ("⣇⣀⣀", "⣸⣀⣀", "⣀⣇⣀", "⣀⣸⣀", "⣀⣀⣇", "⣀⣀⣸", "⣀⣀⣇", "⣀⣸⣀", "⣀⣇⣀", "⣸⣀⣀")
+FORMAT_MARKER_PANEL = "[ {} ]"
+FORMAT_MODEL_BRACKETS = "[ {} ]"
+LABEL_PANEL_LOADING = "Loading model"
+LABEL_PANEL_CODING = "Coding with model"
+LABEL_PANEL_CHATTING = "Chatting with model"
+GLYPH_RULE_PANEL = "─"
+COUNT_STATUS_MARGIN = 8
+COUNT_STATUS_RULE_SPACE = 8
+MARKER_ELLIPSIS = "..."
+COUNT_ELLIPSIS_TAIL = 3
+
+# critter, seven lines of fifteen columns
+
+CRITTER_ANTENNA = {"up": "  ▀█▄      ▄█▀", "wiggle": "  ▄█▀      ▀█▄"}
+CRITTER_EYES = {"open": " ███ ██████ ███", "shut": " ███▄██████▄███"}
+CRITTER_LEGS = {"stand": "   █ █    █ █", "left": "  █ █    █ █", "right": "    █ █    █ █"}
+CRITTER_MOUTHS = (" ██████████████", " ██████▀▀██████", " ██████  ██████")
+CRITTER_HEAD_TOP = "   ▄▄▄▄▄▄▄▄▄▄"
+CRITTER_HEAD_UPPER = " ▄████████████▄"
+CRITTER_HEAD_LOWER = " ██████████████"
+PATTERN_MOUTH = (1, 2, 1, 0, 1, 2, 2, 1, 0, 1, 2, 1, 0, 0, 0, 0, 0)
+
+# panel frame glyphs: top, middle and bottom rows, left and right
+
+FRAMES_PANEL = (("⎡", "⎤"), ("⎢", "⎥"), ("⎣", "⎦"))
+
+# panel geometry: critter width and gap, the frame's inner width, gaps, the memory bar
+
+COUNT_WIDTH_CRITTER = 15
+COUNT_GAP_CRITTER = 1
+COUNT_WIDTH_FRAME_INNER = 3
+COUNT_GAP_SHEET = 1
+COUNT_PADDING_COMMAND = 2
+COUNT_PADDING_LABEL = 2
+COUNT_BAR_COLUMNS = 22
+COUNT_BAR_FRAMES = 4
+COUNT_GAP_BAR = 1
+PADDING_SHRINK = "   "
+PADDING_SHRUNK = "  "
+
+# panel labels, one per row
+
+LABELS_PANEL = ("Model", "Context", "Memory", "Processor", "System", "Server", "Session")
+
+# command sheet views, the command and what it does, chat has two views and code three
+
+SHEET_VIEWS_CHAT = (
+	(("/help", "all commands"), ("/statistics", "statistics"), ("/reset", "fresh session"), ("/save", "save session"), ("/model", "show or set model"), ("/configuration", "configuration"), ("/exit", "exit session")),
+	(("/help", "all commands"), ("/context", "context occupancy"), ("/resume", "resume session"), ("/sessions", "list sessions"), ("/unload", "free model memory"), ("/history", "read conversation"), ("/exit", "exit session")),
+)
+SHEET_VIEWS_CODE = (
+	(("/help", "all commands"), ("/cd", "switch directory"), ("/statistics", "statistics"), ("/reset", "fresh session"), ("/save", "save session"), ("/model", "show or set model"), ("/exit", "exit session")),
+	(("/help", "all commands"), ("/unload", "free model memory"), ("/context", "context occupancy"), ("/resume", "resume session"), ("/sessions", "list sessions"), ("/configuration", "configuration"), ("/exit", "exit session")),
+	(("/help", "all commands"), ("/history", "read conversation"), ("/memory", "memory topics"), ("/context", "context occupancy"), ("/statistics", "statistics"), ("/configuration", "configuration"), ("/exit", "exit session")),
+)
+SHEET_HINT = ("/unload", "more GPU layers")
+
+# memory bar segments in fill order: glyph and color
+
+GLYPHS_BAR = ("█", "▓", "▒", "▒", "▓", "░")
+COLORS_BAR = (COLOR_LAVENDER, COLOR_BAR_CARD, COLOR_BAR_FILLED, COLOR_BAR_RESERVED, COLOR_BAR_OTHER, COLOR_BAR_REST)
+
+# panel values
+
+LABEL_TOKENS = "tokens"
+LABEL_THREADS = "threads"
+LABEL_THREADS_DEFAULT = "default"
+LABEL_LOAD = "load"
+LABEL_MEMORY_USED = "memory"
+LABEL_CARD = "card"
+LABEL_LAYERS = "GPU layers"
+LABEL_LOADED = "loaded"
+LABEL_PRELOADING = "preloading"
+LABEL_NOT_LOADED = "not loaded"
+LABEL_SERVER_DOWN = "server not answering"
+LABEL_UNLOADS_IN = "unloads in"
+LABEL_RETENTION_PERMANENT = "permanent"
+LABEL_RETENTION_EACH = "unloads after each answer"
+LABEL_RETENTION_UNLOADS = "unloads"
+LABEL_RETENTION_AFTER = "after use"
+LABEL_RETENTION_DEFAULT = "unloads 5 minutes after use (default)"
+UNITS_RETENTION = ("hour", "minute", "second")
+UNIT_SHARE = "%"
+UNIT_TEMPERATURE = "°C"
+UNIT_GIGABYTE = "GB"
+SEPARATOR_MEMORY = " / "
+SEPARATOR_LAYERS = "/"
+NAME_PROCESSOR = "CPU"
+NAME_GRAPHICS = "GPU"
+NAME_SERVER = "ollama"
+FORMAT_TENTHS = "{}.{}"
+FORMAT_ELAPSED = "{:02d}:{:02d}:{:02d}"
+FORMAT_CLOCK = "%H:%M"
+FORMAT_SECONDS_REMAINING = "{} {}s"
+
+# panel numbers
+
+COUNT_DIVISOR_DEGREES = 1000
+COUNT_DIVISOR_MEMORY = 1048576
+COUNT_DIVISOR_CARD = 1073741824
+COUNT_DIVISOR_GIGABYTE = 1000000000
+COUNT_FACTOR_TENTHS = 10
+COUNT_FACTOR_PERCENT = 100
+COUNT_BYTES_KIBIBYTE = 1024
+COUNT_BYTES_MEBIBYTE = 1048576
+COUNT_SECONDS_HOUR = 3600
+COUNT_SECONDS_MINUTE = 60
+COUNT_LIMIT_CARD_OTHER = 1250
+COUNT_SECONDS_BEFORE = 5
+COUNT_SECONDS_AFTER = 1
+COUNT_YEAR_PERMANENT = 9999
+COUNT_EXPIRY_PERMANENT = -1
+
+# where the panels read the machine
+
+PATH_STAT = "/proc/stat"
+PATH_MEMORY_INFORMATION = "/proc/meminfo"
+PATH_THERMAL = "/sys/class/thermal"
+PATH_CARDS = "/sys/class/drm"
+NAME_ZONE_PATTERN = "thermal_zone*"
+NAME_ZONE_TYPE = "type"
+NAME_ZONE_TEMPERATURE = "temp"
+NAME_ZONE_PACKAGE = "x86_pkg_temp"
+NAME_CARD_PATTERN = "card*"
+NAME_CARD_TOTAL = "device/mem_info_vram_total"
+NAME_CARD_USED = "device/mem_info_vram_used"
+NAME_FILE_PROCESS_STATUS = "status"
+NAME_FILE_STAT = "stat"
+NAME_FILE_CHILDREN = "children"
+NAME_DIRECTORY_TASKS = "task"
+NAMES_RUNNER = ("llama-server", "ollama runner")
+OPTION_RUNNER_MODEL = "--model"
+SEPARATOR_COMMAND_LINE = "\0"
+
+# system commands: the service manager and the journal
+
+COMMAND_SERVICE_PID = ("systemctl", "show", "ollama", "--property=MainPID", "--value")
+COMMAND_SERVICE_ACTIVE = ("systemctl", "--user", "is-active", "ada-preload.service")
+COMMAND_JOURNAL = ("journalctl", "--quiet", "--unit", "ollama", "--no-pager")
+OPTIONS_JOURNAL_LAST = ("--reverse", "--lines", "1")
+OPTION_JOURNAL_OUTPUT = "--output"
+OPTION_JOURNAL_SINCE = "--since"
+OPTION_JOURNAL_UNTIL = "--until"
+OPTION_JOURNAL_GREP = "--grep"
+FORMAT_JOURNAL_TIME = "@{}"
+OUTPUT_JOURNAL_UNIX = "short-unix"
+OUTPUT_JOURNAL_PLAIN = "cat"
+STATE_ACTIVATING = "activating"
+PATTERN_PANEL_ESCAPE = re.compile(r"\x1b\[[0-9;]*m|\x1b\(B")
+CODE_EXIT_REFUSED = 2
+NAME_BUFFER_PROCESSOR = "CPU"
+
+# journal searches and the lines they match
+
+GREP_CACHE_SIZE = "llama_kv_cache: size ="
+GREP_CACHE_BUFFER = "KV buffer size"
+GREP_LAYERS = "offloaded [0-9]+/[0-9]+ layers"
+GREP_CARD_FREE = r"\([0-9]+ MiB, [0-9]+ MiB free\)"
+GREP_TOKENS = r"llama_kv_cache: size =|task\.n_tokens = |stop processing: n_tokens = "
+MARKER_CACHE_LINE = "llama_kv_cache"
+PATTERN_CACHE_SIZE = re.compile(r"size = ([0-9]+)[.0-9]* MiB \( *([0-9]+) cells")
+PATTERN_CACHE_BUFFER = re.compile(r"^llama_kv_cache: +([^ ]+) KV buffer size = +([0-9]+)")
+PATTERN_LAYERS = re.compile(r"offloaded ([0-9]+)/([0-9]+) layers")
+PATTERN_CARD_FREE = re.compile(r"\(([0-9]+) MiB, ([0-9]+) MiB free\)")
+PATTERN_TOKENS_COUNT = re.compile(r"n_tokens = ([0-9]+)")
+PATTERN_RESIDENT = re.compile(r"^VmRSS:\s+([0-9]+)", re.M)
+PATTERN_THREADS_MODEL = re.compile(r"^\s*num_thread\s+([0-9]+)", re.M)
+PATTERN_SECONDS_ONLY = re.compile(r"[0-9]+")
+PATTERN_RETENTION_DURATION = re.compile(r"([0-9]+h)?([0-9]+m)?([0-9]+)?(\.[0-9]+)?s?")
+PATTERN_FRACTION_LONG = re.compile(r"(\.[0-9]{6})[0-9]+")
+KEY_ARCHITECTURE = "general.architecture"
+KEY_BASENAME = "general.basename"
+KEY_SIZE_LABEL = "general.size_label"
+
+# settings: the panels switch and the thread limit
+
+HELP_SETTING_PANELS = "status line and panels above the conversation on a terminal: true or false"
+ERROR_SETTING_PANELS = "'panels' must be true or false"
+ERROR_SETTING_THREADS = "'threads' must be 0 to {}, the logical processors of this computer"
 
 def count_build(count: int, singular: str, plural: str) -> str:
 

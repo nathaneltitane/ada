@@ -27,6 +27,7 @@ ada \- Local Autonomous Development Agent
 .RB [ \-\-configuration ]
 .RB [ \-V ]
 .RB [ \-h ]
+.RI [ model ]
 .RB [ \-\-setting
 .IR value " ...]"
 .RB [ \-\-root
@@ -202,6 +203,19 @@ Ollama address, with its scheme, such as http://127.0.0.1:11434; one without is 
 .BR \-\-color " \fIauto\fR|\fIalways\fR|\fInever\fR"
 Colored output.
 .TP
+.BR \-\-panels " \fItrue\fR|\fIfalse\fR"
+The status line and panels above the conversation: the animated status line, the critter, the command sheet, the model, memory, processor, system, server and session values, and the memory bar.
+They are drawn by ADA itself on a terminal for interactive sessions only, so
+.BR \-\-prompt ,
+.BR \-\-preload ,
+.BR \-\-unload ,
+.BR \-\-sessions ,
+.B \-\-configuration
+.RB "and piped runs stay plain."
+.B false
+leaves the plain screen with the session line and the conversation.
+The values come from Ollama's API, /proc, /sys and the Ollama service log; one that cannot be read stays empty.
+.TP
 .BR \-\-approvals " \fIgeneral\fR|\fIdirectory\fR"
 Where
 .B always
@@ -324,9 +338,7 @@ Show how much of the context is used.
 .B /history
 Read back the last 2,000 lines of the conversation in a pager, starting at the end.
 Page Up at the prompt does the same and keeps the line being typed.
-Under the
-.B ada
-shell function the panels stay at the top, so the terminal's own history does not hold the conversation.
+With the panels on they stay at the top, so the terminal's own history does not hold the conversation.
 .B q
 goes back.
 .TP
@@ -467,6 +479,25 @@ is read where there is none.
 .TP
 .I <project>/.ada/
 Settings for one project, on top of yours.
+.TP
+.I ~/.local/share/bash-completion/completions/ada
+Tab completion for bash: directories after
+.BR \-\-root ,
+files after
+.BR \-\-system\-file ,
+.B model
+and
+.B context
+after
+.BR \-o ,
+.B json
+and
+.B text
+after
+.BR \-i ,
+options from
+.BR "ada \-\-help" ,
+otherwise the installed model names.
 .TP
 .I ~/.local/share/ada/sessions/
 Saved sessions, one per directory run, with an index of them.

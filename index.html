@@ -3334,7 +3334,7 @@
 
 				<p class="section-paragraph">ADA was built and tested on a 2018 mini PC with 4 GB of graphics memory. The model doesn&#x27;t fit on the card, so Ollama splits it between the card and the processor, and ADA still gets real work done.</p>
 
-				<p class="section-paragraph">Another computer will differ: <code class="section-code">ada -o</code> in the <a class="section-link" href="https://github.com/nathaneltitane/terminal">Terminal</a> wrapper finds the fastest thread count, and with <code class="section-code">-o context</code> the fastest context window, for your own computer.</p>
+				<p class="section-paragraph">Another computer will differ: <code class="section-code">ada -o</code> finds the fastest thread count and with <code class="section-code">-o context</code> the fastest context window for your own computer.</p>
 
 				<div class="table">
 				<table class="table-grid">
@@ -3506,7 +3506,7 @@
 
 				<pre class="terminal"><code class="terminal-code">alias ada=&#x27;ada --think&#x27;</code></pre>
 
-				<p class="section-paragraph">With <a class="section-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>&#x27;s <code class="section-code">ada</code> function, <code class="section-code">ada</code> chats and <code class="section-code">ada -c</code> codes: <code class="section-code">alias ada=&#x27;ada -c&#x27;</code> opens code directly.</p>
+				<p class="section-paragraph"><code class="section-code">ada</code> codes in this folder and <code class="section-code">ada -a</code> chats.</p>
 
 				<p class="section-paragraph"><code class="section-code">/help</code> in ADA, <code class="section-code">man ada</code>, or the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md">usage guide</a>.</p>
 			</section>
@@ -3549,7 +3549,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">/history</code>
-								<p class="option-paragraph">Read back the last 2,000 lines of the conversation in a pager, starting at the end. Page Up at the prompt does the same and keeps the line being typed. Under the ada shell function the panels stay at the top, so the terminal&#x27;s own history does not hold the conversation. q goes back.</p>
+								<p class="option-paragraph">Read back the last 2,000 lines of the conversation in a pager, starting at the end. Page Up at the prompt does the same and keeps the line being typed. With the panels on they stay at the top, so the terminal&#x27;s own history does not hold the conversation. q goes back.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">/reset</code>
@@ -3591,9 +3591,9 @@
 					</article>
 					<article class="command" id="command-options" data-group="Options">
 						<div class="command-body">
-							<div class="command-head"><h3 class="command-title">Options</h3><span class="command-meta">16 entries</span></div>
+							<div class="command-head"><h3 class="command-title">Options</h3><span class="command-meta">17 entries</span></div>
 							<p class="command-paragraph">Given to ada when it starts.</p>
-							<pre class="command-example"><code class="command-example-code">ada [-w directory] [-m model] [-a|-c] [-t [true|false]] [-r [id]] [-p request] [-v 0..3] [-i format] [-n] [-l] [-u] [--sessions] [--configuration] [-V] [-h] [--setting value ...] [--root directory] [--ignore pattern] [-s]</code></pre>
+							<pre class="command-example"><code class="command-example-code">ada [-w directory] [-m model] [-a|-c] [-t [true|false]] [-r [id]] [-p request] [-v 0..3] [-i format] [-n] [-o [model|context]] [-l] [-u] [--sessions] [--configuration] [-V] [-h] [model] [--setting value ...] [--root directory] [--ignore pattern] [-s]</code></pre>
 						</div>
 						<div class="options">
 							<div class="option">
@@ -3637,6 +3637,10 @@
 								<p class="option-paragraph">Do not save this run.</p>
 							</div>
 							<div class="option">
+								<code class="option-code">-o, --optimize <span class="argument">[model|context]</span></code>
+								<p class="option-paragraph">Measure and offer the fastest settings, then go on or exit. model (the default) times each thread count, and context times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count. Each setting runs two trials, in turn the other way round the second time, and each trial runs ADA itself on a short request in an empty temporary folder, with a limit of 10 minutes. A trial over the limit is left out of the comparison. The thread counts are the cores, the logical processors and half the cores; a table shows the setup time, reading and writing speed, and first and whole answer, with the fastest marked. Other ADA sessions, downloads, model builds, the login preload service and loaded models share the memory, and ADA asks before it closes them. Answer yes to go on into a normal session with the best --threads (and --context) for this run, or always to also keep them in the settings file; anything else keeps the settings and restarts the preload service. A failed trial offers to restart the trials. It never changes Ollama&#x27;s models or service.</p>
+							</div>
+							<div class="option">
 								<code class="option-code">-l, --preload</code>
 								<p class="option-paragraph">Load the model for your latest session, then exit: the chat profile when it was a chat, otherwise its directory. The login service uses it so the first request is fast; install also starts it right after installing.</p>
 							</div>
@@ -3664,7 +3668,7 @@
 					</article>
 					<article class="command" id="command-settings" data-group="Settings">
 						<div class="command-body">
-							<div class="command-head"><h3 class="command-title">Settings</h3><span class="command-meta">38 entries</span></div>
+							<div class="command-head"><h3 class="command-title">Settings</h3><span class="command-meta">39 entries</span></div>
 							<p class="command-paragraph">Any setting from configuration.json can be given as an option for one run, on top of your files. Values are checked like the files, and a bad one exits with code 2.</p>
 							<pre class="command-example"><code class="command-example-code">ada --setting value [--save]</code></pre>
 						</div>
@@ -3712,6 +3716,10 @@
 							<div class="option">
 								<code class="option-code">--color <span class="argument">auto|always|never</span></code>
 								<p class="option-paragraph">Colored output.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--panels <span class="argument">true|false</span></code>
+								<p class="option-paragraph">The status line and panels above the conversation: the animated status line, the critter, the command sheet, the model, memory, processor, system, server and session values, and the memory bar. They are drawn by ADA itself on a terminal for interactive sessions only, so --prompt, --preload, --unload, --sessions, --configuration and piped runs stay plain. false leaves the plain screen with the session line and the conversation. The values come from Ollama&#x27;s API, /proc, /sys and the Ollama service log; one that cannot be read stays empty.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">--approvals <span class="argument">general|directory</span></code>
@@ -3931,68 +3939,6 @@
 							</div>
 						</div>
 					</article>
-					<article class="command" id="command-terminal" data-group="Terminal">
-						<div class="command-body">
-							<div class="command-head"><h3 class="command-title">Terminal</h3><span class="command-meta">13 entries</span></div>
-							<p class="command-paragraph">The ada function from <a class="reference-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>: it chats by default, codes with -c and takes every setting above.</p>
-							<pre class="command-example"><code class="command-example-code">ada [-a] [-c] [-t] [-s] [-p prompt] [-n] [-i format] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]</code></pre>
-						</div>
-						<div class="options">
-							<div class="option">
-								<code class="option-code">-a, --chat</code>
-								<p class="option-paragraph">Ch<span class="marker">a</span>t instead, also after an alias that adds -c; the later option wins.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-c, --code</code>
-								<p class="option-paragraph">Open the <span class="marker">c</span>oding agent in this folder, under the same header and with the same model.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-t, --think</code>
-								<p class="option-paragraph">Let the model <span class="marker">t</span>hink before it answers.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-s, --save</code>
-								<p class="option-paragraph">Keep and <span class="marker">s</span>ave the model, thinking and profile settings given in the agent settings file.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-p, --prompt <span class="argument">prompt</span></code>
-								<p class="option-paragraph">Run one request from the <span class="marker">p</span>rompt given, without the chat screen, and exit.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-n, --no-session</code>
-								<p class="option-paragraph">Keep <span class="marker">n</span>o session record of this run.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-i, --statistics <span class="argument">format</span></code>
-								<p class="option-paragraph">[Format]          Print request stat<span class="marker">i</span>stics on exit as json or text, with --prompt.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-l, --preload</code>
-								<p class="option-paragraph">Pre<span class="marker">l</span>oad the model and exit, as the login service does.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-u, --unload</code>
-								<p class="option-paragraph"><span class="marker">U</span>nload every model from memory, processor and card, and exit.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-o, --optimize <span class="argument">[model|context]</span></code>
-								<p class="option-paragraph">Measure and <span class="marker">o</span>ffer the fastest settings: thread counts, or thread counts then context windows.</p>
-								<div class="values"><span class="value">model <i class="value-note">// Default</i></span><span class="value">context</span></div>
-							</div>
-							<div class="option">
-								<code class="option-code">-r, --resume <span class="argument">[id]</span></code>
-								<p class="option-paragraph">Load and <span class="marker">r</span>esume the latest session here, or the session id given.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-h, --help</code>
-								<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
-							</div>
-							<div class="option">
-								<code class="option-code">-e, --threads <span class="argument">threads</span></code>
-								<p class="option-paragraph">Set the <span class="marker">e</span>xecution threads, 0 keeps the model&#x27;s own.</p>
-							</div>
-						</div>
-					</article>
 				</div>
 				<p id="command-empty" class="command-empty" hidden>Nothing matches your search.</p>
 			</section>
@@ -4046,7 +3992,7 @@
 					<li class="point"><strong class="point-strong">Move between folders.</strong> <code class="point-code">cd</code> starts a fresh session there.</li>
 					<li class="point"><strong class="point-strong">Read back the conversation.</strong> Page Up or /history. Resizes redraw it.</li>
 					<li class="point"><strong class="point-strong">See what happened.</strong> One line per tool call, and after each answer how it ended with its exit code.</li>
-					<li class="point"><strong class="point-strong">Watch the status.</strong> With Terminal&#x27;s <code class="point-code">ada</code> function: model, memory split and GPU layers, processor, card memory, server and session, live, with a hint when other programs crowded the card as the model loaded.</li>
+					<li class="point"><strong class="point-strong">Watch the status.</strong> On a terminal, ADA draws it above the conversation (<code class="point-code">--panels false</code> turns it off): model, memory split and GPU layers, processor, card memory, server and session, live, with a hint when other programs crowded the card as the model loaded.</li>
 					<li class="point"><strong class="point-strong">Complete with Tab.</strong> Commands inside ADA. Options, models and folders in the shell.</li>
 					<li class="point"><strong class="point-strong">Stop any time.</strong> Ctrl+C stops the answer and keeps the conversation.</li>
 				</ul>
@@ -4184,11 +4130,11 @@
 				<details class="notice" open>
 					<summary class="notice-date">2026-12-10</summary>
 					<ul class="notice-list">
-						<li class="notice-item">New -c, --code opens the coding agent, the default; of --chat and --code the last one given wins</li>
-						<li class="notice-item">New -u, --unload unloads every model Ollama has loaded and reports each one, then exits</li>
-						<li class="notice-item">New --sessions lists the saved sessions of a directory (or the chats with --chat) and --configuration shows the settings in effect and the file locations, both then exit</li>
-						<li class="notice-item">-e is the short form of --threads</li>
-						<li class="notice-item">-j, --json-statistics is now -i, --statistics FORMAT with json or text: text prints the readable lines of /statistics</li>
+						<li class="notice-item">A model name can be given as a plain word: ada qwen3:8b is ada --model qwen3:8b, and a word after --resume that is no session id names the model</li>
+						<li class="notice-item">ADA draws its own screen on a terminal: the animated status line, the critter, the command sheet, the model, context, memory, processor, system, server and session values and the memory bar, above the session line and the conversation, so ada alone looks the way the Terminal function did; the environment variables ADA_ROW_SESSION and ADA_PID_PANELS are gone</li>
+						<li class="notice-item">New --panels true|false (panels in configuration.json, true by default) turns the screen off; --prompt, --preload, --unload, --sessions, --configuration, --optimize and piped runs stay plain</li>
+						<li class="notice-item">Values come from Ollama&#x27;s API, /proc, /sys and the Ollama service log, and one that cannot be read stays empty</li>
+						<li class="notice-item">A threads value above the logical processors of the computer is refused, naming the setting and the range</li>
 					</ul>
 				</details>
 

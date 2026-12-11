@@ -121,6 +121,9 @@ class InstallTests(unittest.TestCase):
 			# dry run changed nothing
 
 			self.assertIn("previous", file_read(os.path.join(directory_home, ".local/bin/ada")))
+			self.assertIn("Completion installed", result.stdout)
+			self.assertIn("Would run", result.stdout)
+			self.assertFalse(os.path.exists(os.path.join(directory_home, ".local/share/bash-completion")))
 			result = installer_run(directory_home)
 			self.assertEqual(result.returncode, 0, result.stderr)
 			path_ada = os.path.join(directory_home, ".local/bin/ada")
@@ -150,6 +153,13 @@ class InstallTests(unittest.TestCase):
 
 			self.assertIn(".TH ADA 1", file_read(os.path.join(directory_home, ".local/share/man/man1/ada.1")))
 
+			# bash completion installed in the user's data folder
+
+			path_completion = os.path.join(directory_home, ".local/share/bash-completion/completions/ada")
+			self.assertEqual(file_read(path_completion), file_read(os.path.join(ROOT, "resources", "completion", "ada")))
+			self.assertIn("Completion installed", result.stdout)
+			self.assertEqual(subprocess.run(["bash", "-n", path_completion]).returncode, 0)
+
 			# user customization survives a re-install
 
 			configuration = os.path.join(directory_home, ".config/ada/configuration.json")
@@ -171,6 +181,7 @@ class InstallTests(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as directory_home:
 			home_make(directory_home)
 			path_ada = os.path.join(directory_home, ".local/bin/ada")
+			path_completion = os.path.join(directory_home, ".local/share/bash-completion/completions/ada")
 			directory_library = os.path.join(directory_home, ".local/share/ada/library")
 			directory_configuration = os.path.join(directory_home, ".config/ada")
 			directory_share = os.path.join(directory_home, ".local/share/ada")
@@ -189,7 +200,9 @@ class InstallTests(unittest.TestCase):
 			result = installer_run(directory_home, "--uninstall", "--dry-run")
 			self.assertEqual(result.returncode, 0, result.stdout)
 			self.assertIn("Would run", result.stdout)
+			self.assertEqual(result.stdout.count("Would run"), 6, result.stdout)
 			self.assertTrue(os.path.exists(path_ada))
+			self.assertTrue(os.path.exists(path_completion))
 			self.assertTrue(os.path.isdir(directory_library))
 
 			# uninstall keeps settings and sessions
@@ -206,6 +219,7 @@ class InstallTests(unittest.TestCase):
 			self.assertIn("library", os.listdir(directory_trash))
 			self.assertIn("ada.1", os.listdir(directory_trash))
 			self.assertFalse(os.path.exists(os.path.join(directory_home, ".local/share/man/man1/ada.1")))
+			self.assertFalse(os.path.exists(path_completion))
 			self.assertIn("Kept your settings and sessions", result.stdout)
 
 			# purge moves the rest to the trash
@@ -216,7 +230,7 @@ class InstallTests(unittest.TestCase):
 			self.assertFalse(os.path.exists(directory_configuration))
 			self.assertFalse(os.path.exists(directory_share))
 			self.assertIn("Purged settings and sessions", result.stdout)
-			self.assertEqual(len(os.listdir(directory_trash)), 7, os.listdir(directory_trash))
+			self.assertEqual(len(os.listdir(directory_trash)), 8, os.listdir(directory_trash))
 
 	def test_ollama_is_required(self):
 

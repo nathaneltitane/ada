@@ -1,8 +1,17 @@
-import json, os, select, signal, subprocess, sys, time, unittest
+import io, json, os, select, signal, subprocess, sys, time, unittest
 from unittest import mock
 
 from helpers import Environment
 from ada_agent import screen as module_screen
+from ada_agent.messages import (CODE_EXIT_REFUSED, COUNT_COLUMN_FIRST, COUNT_ROW_GAP_PANEL, COUNT_ROW_OUTPUT, COUNT_ROW_REGION, COUNT_ROW_SESSION, COUNT_ROW_STATUS, FORMAT_POSITION, FORMAT_REGION, LABEL_PANEL_LOADING,
+	SEQUENCE_CURSOR_RESTORE, SEQUENCE_CURSOR_SAVE, SEQUENCE_CURSOR_SHOW, SEQUENCE_LINE_CLEAR, SEQUENCE_REGION_RESET, SEQUENCE_SCREEN_CLEAR, SEQUENCE_WRAP_ON, TICKERS_WAIT)
+
+class StreamTerminal(io.StringIO):
+	def isatty(self):
+
+		# use to stand in for a terminal
+
+		return True
 
 ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ada")
 
@@ -108,26 +117,33 @@ class RecordTests(unittest.TestCase):
 		sys.stdout, sys.stderr = self.streams
 		module_screen.state_screen.update(self.state)
 
-	def test_setup_needs_the_wrapper_and_a_terminal(self):
+	def test_setup_needs_a_terminal_on_input_and_output(self):
 
 		# use to check plain runs
 
-		with mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: ""}):
-			self.assertFalse(module_screen.screen_setup())
-		with mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: "11"}), mock.patch.object(sys.stdout, "isatty", return_value=False):
-			self.assertFalse(module_screen.screen_setup())
+		for is_input, is_output in ((False, True), (True, False), (False, False)):
+			with mock.patch.object(sys, "stdin", StreamTerminal() if is_input else io.StringIO()), mock.patch.object(sys, "stdout", StreamTerminal() if is_output else io.StringIO()):
+				self.assertFalse(module_screen.screen_setup())
 		self.assertFalse(module_screen.screen_active())
+
+	def test_setup_records_a_terminal_and_leaves_a_redirected_error_stream_alone(self):
+
+		# use to check the record start
+
+		stream_error = io.StringIO()
+		with mock.patch.object(sys, "stdin", StreamTerminal()), mock.patch.object(sys, "stdout", StreamTerminal()), mock.patch.object(sys, "stderr", stream_error):
+			self.assertTrue(module_screen.screen_setup())
+			self.assertIsInstance(sys.stdout, module_screen.StreamRecorded)
+			self.assertIs(sys.stderr, stream_error)
+		self.assertEqual((module_screen.state_screen["row_session"], module_screen.state_screen["row_top"]), (COUNT_ROW_SESSION, COUNT_ROW_REGION))
+		self.assertTrue(module_screen.screen_active())
 
 	def test_repaint_writes_once_for_the_new_size(self):
 
 		# use to check one repaint write
 
-		import io
-		class StreamTerminal(io.StringIO):
-			def isatty(self):
-				return True
 		stream_output, stream_error = StreamTerminal(), StreamTerminal()
-		with mock.patch.dict(os.environ, {module_screen.NAME_ROW_SESSION: "11"}), mock.patch.object(sys, "stdout", stream_output), mock.patch.object(sys, "stderr", stream_error):
+		with mock.patch.object(sys, "stdin", StreamTerminal()), mock.patch.object(sys, "stdout", stream_output), mock.patch.object(sys, "stderr", stream_error):
 			self.assertTrue(module_screen.screen_setup())
 			module_screen.text_built(sys.stdout, lambda width: "=" * width, 30)
 			sys.stdout.write("\n\n")
@@ -162,153 +178,213 @@ class PagerTests(unittest.TestCase):
 			os.kill(pid_child, signal.SIGKILL)
 			self.fail("the child outlived its parent")
 
+def pty_session(test, environment, extra_options=None, directory_bin=None, rows=24, columns=100):
+
+	# use to run ADA on a stand-in terminal with a host that does not answer, stand-in system commands first on the path
+
+	import fcntl, pty, struct, termios
+	configuration = {"roots": [environment.directory_root], "host": "http://127.0.0.1:1", "color": "never", "context": 4096, "preload_seconds": 0}
+	with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
+		json.dump(configuration, handle)
+	directory_stand_in = directory_bin or os.path.join(environment.directory_root, "bin")
+	os.makedirs(directory_stand_in, exist_ok=True)
+	for name_command in ("systemctl", "journalctl"):
+		path_command = os.path.join(directory_stand_in, name_command)
+		if not os.path.exists(path_command):
+			with open(path_command, "w") as handle:
+				handle.write("#!/bin/sh\nexit 1\n")
+			os.chmod(path_command, 0o755)
+	environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, "PATH": directory_stand_in + os.pathsep + os.environ.get("PATH", "")}
+	environment_variables.pop("COLUMNS", None)
+	environment_variables.pop("LINES", None)
+	descriptor_primary, descriptor_secondary = pty.openpty()
+	fcntl.ioctl(descriptor_secondary, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+	process = subprocess.Popen([sys.executable, ADA, "-w", environment.directory_root] + (extra_options or []), stdin=descriptor_secondary, stdout=descriptor_secondary, stderr=descriptor_secondary, env=environment_variables,
+		start_new_session=True)
+	os.close(descriptor_secondary)
+	state = {"text": ""}
+
+	def output_read(text_wanted: str, seconds: float = 20) -> str:
+
+		# use to read until the text
+
+		time_limit = time.monotonic() + seconds
+		while text_wanted not in state["text"] and time.monotonic() < time_limit:
+			list_ready, _, _ = select.select([descriptor_primary], [], [], 0.2)
+			if list_ready:
+				try:
+					state["text"] += os.read(descriptor_primary, 65536).decode("utf-8", "replace")
+				except OSError:
+					break
+		return state["text"]
+
+	def cleanup() -> None:
+
+		# use to end the run
+
+		if process.poll() is None:
+			process.kill()
+			process.wait()
+		os.close(descriptor_primary)
+
+	test.addCleanup(cleanup)
+	return process, descriptor_primary, output_read, state
+
+class TerminalScreenTests(unittest.TestCase):
+	def test_the_screen_draws_itself_and_ends_clean(self):
+
+		# use to check the whole screen on a stand-in terminal
+
+		with Environment() as environment:
+			process, descriptor_primary, output_read, state = pty_session(self, environment)
+			text_screen = output_read("[  >  ]")
+			self.assertIn("[  >  ]", text_screen)
+
+			# clear, status line, scroll region, then the cursor under the session line
+
+			self.assertTrue(text_screen.startswith(SEQUENCE_SCREEN_CLEAR + SEQUENCE_CURSOR_SAVE))
+			self.assertIn(LABEL_PANEL_LOADING, text_screen)
+			self.assertIn(FORMAT_REGION.format(COUNT_ROW_REGION, 24), text_screen)
+			self.assertIn(FORMAT_POSITION.format(COUNT_ROW_OUTPUT, COUNT_COLUMN_FIRST), text_screen)
+
+			# the session line sits on its own row, the panel and critter rows are drawn
+
+			self.assertIn(SEQUENCE_CURSOR_SAVE + FORMAT_POSITION.format(COUNT_ROW_SESSION, COUNT_COLUMN_FIRST) + SEQUENCE_LINE_CLEAR + "[ ADA ", text_screen)
+			self.assertIn(FORMAT_POSITION.format(COUNT_ROW_SESSION - 1 - 1, COUNT_COLUMN_FIRST) + SEQUENCE_LINE_CLEAR, text_screen)
+			self.assertIn("server not answering", text_screen)
+
+			# the animation frames move in the first cell group
+
+			output_read(FORMAT_POSITION.format(COUNT_ROW_STATUS, COUNT_COLUMN_FIRST) + "\033[38;5;141m[ " + TICKERS_WAIT[1])
+			self.assertIn("[ " + TICKERS_WAIT[1] + " ]", state["text"])
+			os.write(descriptor_primary, b"/exit\r")
+			self.assertEqual(process.wait(timeout=20), 0)
+			text_end = output_read(SEQUENCE_CURSOR_SAVE + SEQUENCE_REGION_RESET + SEQUENCE_CURSOR_RESTORE + SEQUENCE_WRAP_ON + SEQUENCE_CURSOR_SHOW + SEQUENCE_SCREEN_CLEAR, 5)
+			self.assertTrue(text_end.endswith(SEQUENCE_CURSOR_SAVE + SEQUENCE_REGION_RESET + SEQUENCE_CURSOR_RESTORE + SEQUENCE_WRAP_ON + SEQUENCE_CURSOR_SHOW + SEQUENCE_SCREEN_CLEAR))
+
+	def test_the_setting_turns_the_screen_off(self):
+
+		# use to check the plain screen on a terminal
+
+		with Environment() as environment:
+			process, descriptor_primary, output_read, state = pty_session(self, environment, ["--panels", "false"])
+			text_plain = output_read("[  >  ]")
+			self.assertIn("[  >  ]", text_plain)
+			os.write(descriptor_primary, b"/exit\r")
+			self.assertEqual(process.wait(timeout=20), 0)
+			text_plain = output_read("never", 1)
+			self.assertNotIn(LABEL_PANEL_LOADING, text_plain)
+			self.assertNotIn(FORMAT_REGION.format(COUNT_ROW_REGION, 24), text_plain)
+			self.assertNotIn(SEQUENCE_SCREEN_CLEAR, text_plain)
+			self.assertIn("[ ADA ", text_plain)
+
+	def test_a_refused_start_leaves_its_message_on_the_screen(self):
+
+		# use to check that a refusal is not cleared
+
+		with Environment() as environment:
+			os.makedirs(os.path.join(environment.directory_root, ".ada"))
+			with open(os.path.join(environment.directory_root, ".ada", "configuration.json"), "w") as handle:
+				json.dump({"context": 100}, handle)
+			process, descriptor_primary, output_read, state = pty_session(self, environment)
+			self.assertEqual(process.wait(timeout=30), CODE_EXIT_REFUSED)
+			text_screen = output_read(SEQUENCE_CURSOR_SAVE + SEQUENCE_REGION_RESET + SEQUENCE_CURSOR_RESTORE + SEQUENCE_WRAP_ON + SEQUENCE_CURSOR_SHOW, 5)
+			self.assertTrue(text_screen.endswith(SEQUENCE_CURSOR_SAVE + SEQUENCE_REGION_RESET + SEQUENCE_CURSOR_RESTORE + SEQUENCE_WRAP_ON + SEQUENCE_CURSOR_SHOW))
+			self.assertIn("context", text_screen)
+
 class TerminalResizeTests(unittest.TestCase):
-	def test_wrapper_resize_repaints_the_conversation(self):
+	def test_a_resize_redraws_the_status_line_and_repaints_the_conversation(self):
 
 		# use to check a live resize
 
-		import fcntl, pty, struct, termios
+		import fcntl, struct, termios
 		with Environment() as environment:
-			configuration = {"roots": [environment.directory_root], "host": "http://127.0.0.1:1", "color": "never", "context": 4096, "preload_seconds": 0}
-			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
-				json.dump(configuration, handle)
-			environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, module_screen.NAME_ROW_SESSION: "3"}
-			environment_variables.pop("COLUMNS", None)
-			environment_variables.pop("LINES", None)
-			descriptor_primary, descriptor_secondary = pty.openpty()
-			fcntl.ioctl(descriptor_secondary, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 80, 0, 0))
-			process = subprocess.Popen([sys.executable, ADA, "-w", environment.directory_root], stdin=descriptor_secondary, stdout=descriptor_secondary, stderr=descriptor_secondary, env=environment_variables, start_new_session=True)
-			os.close(descriptor_secondary)
-			text_output = ""
+			process, descriptor_primary, output_read, state = pty_session(self, environment)
+			self.assertIn("[  >  ]", output_read("[  >  ]"))
+			os.write(descriptor_primary, b"/help")
+			self.assertIn("/help", output_read("/help"))
 
-			def output_read(text_wanted: str, seconds: float = 20) -> str:
+			# narrower terminal: the panels see the new size and ask ADA to repaint
 
-				# use to read until the text
+			state["text"] = ""
+			fcntl.ioctl(descriptor_primary, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 40, 0, 0))
+			text_repaint = output_read("[  >  ] /help\033[")
+			self.assertIn(FORMAT_REGION.format(COUNT_ROW_REGION, 20) + FORMAT_POSITION.format(COUNT_ROW_REGION, COUNT_COLUMN_FIRST) + "\033[J", text_repaint)
+			self.assertIn(FORMAT_REGION.format(COUNT_ROW_REGION, 20), text_repaint)
 
-				nonlocal text_output
-				time_limit = time.monotonic() + seconds
-				while text_wanted not in text_output and time.monotonic() < time_limit:
-					list_ready, _, _ = select.select([descriptor_primary], [], [], 0.2)
-					if list_ready:
-						try:
-							text_output += os.read(descriptor_primary, 65536).decode("utf-8", "replace")
-						except OSError:
-							break
-				return text_output
+			# the rows above are cleared and drawn for the new width, the session line comes back on its row
 
-			try:
-				self.assertIn("[  >  ]", output_read("[  >  ]"))
-				os.write(descriptor_primary, b"/help")
-				self.assertIn("/help", output_read("/help"))
+			line_session = text_repaint.split(FORMAT_POSITION.format(COUNT_ROW_SESSION, COUNT_COLUMN_FIRST) + SEQUENCE_LINE_CLEAR, 1)[1].split(SEQUENCE_CURSOR_RESTORE, 1)[0]
+			self.assertEqual(len(line_session), 40, repr(text_repaint))
+			self.assertIn(FORMAT_POSITION.format(COUNT_ROW_GAP_PANEL, COUNT_COLUMN_FIRST) + SEQUENCE_LINE_CLEAR, text_repaint)
+			self.assertIn("[  >  ] /help", text_repaint)
+			os.write(descriptor_primary, b"\x15/exit\r")
+			self.assertEqual(process.wait(timeout=20), 0)
 
-				# narrower terminal, then the request
-
-				text_output = ""
-				fcntl.ioctl(descriptor_primary, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 40, 0, 0))
-				time.sleep(0.2)
-				os.kill(process.pid, module_screen.SIGNAL_REPAINT)
-				text_repaint = output_read("[  >  ] /help")
-				self.assertIn("\033[4;20r\033[4;1H\033[J", text_repaint)
-
-				# session line on its own row, draft and cursor
-
-				self.assertIn("\0337\033[3;1H\033[2K", text_repaint)
-				line_session = text_repaint.split("\033[3;1H\033[2K", 1)[1].split("\0338", 1)[0]
-				self.assertEqual(len(line_session), 40, repr(text_repaint))
-				self.assertTrue(text_repaint.endswith("[  >  ] /help\033[5;14H"), repr(text_repaint[-80:]))
-				os.write(descriptor_primary, b"\x15/exit\r")
-				self.assertEqual(process.wait(timeout=20), 0)
-			finally:
-				if process.poll() is None:
-					process.kill()
-				os.close(descriptor_primary)
-
-	def test_page_up_pages_back_and_keeps_the_draft(self):
+	def test_page_up_pages_back_holds_the_panels_and_keeps_the_draft(self):
 
 		# use to check the pager, the held panels and the draft
 
-		import fcntl, pty, struct, termios
 		with Environment() as environment:
-			configuration = {"roots": [environment.directory_root], "host": "http://127.0.0.1:1", "color": "never", "context": 4096, "preload_seconds": 0}
-			with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
-				json.dump(configuration, handle)
-
-			# pager stand-in keeps what it got and the panels' state
-
 			directory_bin = os.path.join(environment.directory_root, "bin")
 			os.makedirs(directory_bin)
 			path_paged = os.path.join(environment.directory_root, "paged.txt")
-			path_state = os.path.join(environment.directory_root, "state.txt")
-			process_panels = subprocess.Popen(["sleep", "60"])
+			path_started = os.path.join(environment.directory_root, "started")
+			path_finished = os.path.join(environment.directory_root, "finished")
+
+			# pager stand-in keeps what it got and stays open for a while
+
 			with open(os.path.join(directory_bin, "less"), "w") as handle:
-				handle.write(f"#!/bin/sh\ncat > '{path_paged}'\ncut -d ' ' -f 3 /proc/{process_panels.pid}/stat > '{path_state}'\n")
+				handle.write(f"#!/bin/sh\ncat > '{path_paged}'\n: > '{path_started}'\nsleep 1.5\n: > '{path_finished}'\n")
 			os.chmod(os.path.join(directory_bin, "less"), 0o755)
-			environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, module_screen.NAME_ROW_SESSION: "3", module_screen.NAME_PID_PANELS: str(process_panels.pid), "PATH": directory_bin + os.pathsep + os.environ.get("PATH", "")}
-			environment_variables.pop("COLUMNS", None)
-			environment_variables.pop("LINES", None)
-			descriptor_primary, descriptor_secondary = pty.openpty()
-			fcntl.ioctl(descriptor_secondary, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 80, 0, 0))
-			process = subprocess.Popen([sys.executable, ADA, "-w", environment.directory_root], stdin=descriptor_secondary, stdout=descriptor_secondary, stderr=descriptor_secondary, env=environment_variables, start_new_session=True)
-			os.close(descriptor_secondary)
-			text_output = ""
+			process, descriptor_primary, output_read, state = pty_session(self, environment, directory_bin=directory_bin)
+			self.assertIn("[  >  ]", output_read("[  >  ]"))
+			os.write(descriptor_primary, b"/context\r")
+			output_read("0 messages")
 
-			def output_read(text_wanted: str, seconds: float = 20) -> str:
+			# draft with the cursor moved back, then Page Up
 
-				# use to read until the text
+			state["text"] = ""
+			os.write(descriptor_primary, b"/hlp\x1b[D\x1b[D\x1b[5~")
+			time_limit = time.monotonic() + 10
+			while not os.path.exists(path_started) and time.monotonic() < time_limit:
+				output_read("never", 0.1)
+			self.assertTrue(os.path.exists(path_started))
+			with open(path_paged) as handle:
+				text_paged = handle.read()
+			self.assertIn("/context", text_paged)
+			self.assertIn("0 messages", text_paged)
+			self.assertNotIn("/hlp", text_paged)
 
-				nonlocal text_output
-				time_limit = time.monotonic() + seconds
-				while text_wanted not in text_output and time.monotonic() < time_limit:
-					list_ready, _, _ = select.select([descriptor_primary], [], [], 0.2)
-					if list_ready:
-						try:
-							text_output += os.read(descriptor_primary, 65536).decode("utf-8", "replace")
-						except OSError:
-							break
-				return text_output
+			# no panel frame is drawn while the pager owns the screen
 
-			try:
-				self.assertIn("[  >  ]", output_read("[  >  ]"))
-				os.write(descriptor_primary, b"/context\r")
-				output_read("0 messages")
+			state["text"] = ""
+			while not os.path.exists(path_finished) and time.monotonic() < time_limit:
+				output_read("never", 0.1)
+			self.assertTrue(os.path.exists(path_finished))
+			marker_frame = FORMAT_POSITION.format(COUNT_ROW_STATUS, COUNT_COLUMN_FIRST) + "\033[38;5;141m[ "
+			self.assertNotIn(marker_frame, state["text"])
 
-				# draft with the cursor moved back, then Page Up
+			# the repaint comes after, then the panels draw again, everything once
 
-				text_output = ""
-				os.write(descriptor_primary, b"/hlp\x1b[D\x1b[D\x1b[5~")
-				output_read("\033[3;20r\033[3;1H\033[J")
-				time_limit = time.monotonic() + 10
-				while not os.path.exists(path_state) and time.monotonic() < time_limit:
-					time.sleep(0.1)
-				with open(path_paged) as handle:
-					text_paged = handle.read()
-				self.assertIn("/context", text_paged)
-				self.assertIn("0 messages", text_paged)
-				self.assertNotIn("/hlp", text_paged)
-				with open(path_state) as handle:
-					self.assertEqual(handle.read().strip(), "T")
-				with open(f"/proc/{process_panels.pid}/stat") as handle:
-					self.assertNotEqual(handle.read().split()[2], "T")
+			output_read(FORMAT_REGION.format(COUNT_ROW_REGION, 24) + FORMAT_POSITION.format(COUNT_ROW_REGION, COUNT_COLUMN_FIRST) + "\033[J")
+			state["text"] = ""
+			output_read(marker_frame, 10)
+			self.assertIn(marker_frame, state["text"])
 
-				# draft back with the cursor where it was
+			# draft back with the cursor where it was
 
-				text_output = ""
-				os.write(descriptor_primary, b"e\r")
-				self.assertIn("/history", output_read("/history"))
+			state["text"] = ""
+			os.write(descriptor_primary, b"e\r")
+			self.assertIn("/history", output_read("/history"))
 
-				# Up arrow skips the paging line
+			# Up arrow skips the paging line
 
-				text_output = ""
-				os.write(descriptor_primary, b"\x1b[A\x1b[A\r")
-				self.assertIn("0 messages", output_read("0 messages"))
-				os.write(descriptor_primary, b"/exit\r")
-				self.assertEqual(process.wait(timeout=20), 0)
-			finally:
-				if process.poll() is None:
-					process.kill()
-				process_panels.kill()
-				process_panels.wait()
-				os.close(descriptor_primary)
+			state["text"] = ""
+			os.write(descriptor_primary, b"\x1b[A\x1b[A\r")
+			self.assertIn("0 messages", output_read("0 messages"))
+			os.write(descriptor_primary, b"/exit\r")
+			self.assertEqual(process.wait(timeout=20), 0)
 
 if __name__ == "__main__":
 	unittest.main()
