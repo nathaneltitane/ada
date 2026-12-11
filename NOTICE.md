@@ -8,7 +8,8 @@
   - New --sessions lists the saved sessions of a directory (or the chats with --chat) and --configuration shows the settings in effect and the file locations, both then exit
   - -e is the short form of --threads
   - -j, --json-statistics is now -i, --statistics FORMAT with json or text: text prints the readable lines of /statistics
-  - Only one of --preload, --unload, --sessions and --configuration can be given at a time
+  - Only one of --preload, --unload, --sessions, --configuration and --optimize can be given at a time
+  - New -o, --optimize [model|context] times the thread counts, or the thread counts then the context windows, in short trials of ADA itself, shows a table with the fastest marked, and offers to go on with them for this run (yes), keep them in the settings (always) or keep your settings
   - Closing the terminal window or stopping ADA runs its normal cleanup: temporary folders and background jobs went with a closed window only when ADA exited by itself
   - A request to read, list or check something calls the tool even when an earlier answer seems to cover it
   - The installer builds an ada model from the downloaded one, and ada is the default model: the model's own template and settings, a 1024 token batch, and no vision part, which kept most of the model off the graphics card

@@ -346,6 +346,46 @@ def models_unload(configuration: dict) -> tuple[list[str], list[str]] | None:
 		(names_unloaded if model_unload_named(configuration, name_loaded) else names_failed).append(name_loaded)
 	return names_unloaded, names_failed
 
+def model_show(configuration: dict, name: str) -> dict | None:
+
+	# use to read what the server knows of one model, none when unreachable
+
+	connection = connection_open(configuration, 10)
+	try:
+		connection.request("POST", "/api/show", json.dumps({"model": name}).encode(), {"Content-Type": "application/json"})
+		response = connection.getresponse()
+		if response.status != 200:
+			return None
+		information_model = json.loads(response.read(2_000_000) or b"{}")
+	except (OSError, http.client.HTTPException, ValueError):
+		return None
+	finally:
+		connection.close()
+	return information_model if isinstance(information_model, dict) else None
+
+def models_parents_list(configuration: dict) -> dict[str, str] | None:
+
+	# use to map each installed model to its parent, none when unreachable
+
+	connection = connection_open(configuration, 10)
+	try:
+		connection.request("GET", "/api/tags")
+		response = connection.getresponse()
+		if response.status != 200:
+			return None
+		information_tags = json.loads(response.read(5_000_000) or b"{}")
+	except (OSError, http.client.HTTPException, ValueError):
+		return None
+	finally:
+		connection.close()
+	if not isinstance(information_tags, dict):
+		return None
+	parents = {}
+	for entry_model in information_tags.get("models") or []:
+		if isinstance(entry_model, dict):
+			parents[str(entry_model.get("name") or "")] = str((entry_model.get("details") or {}).get("parent_model") or "")
+	return parents
+
 def model_find(name: str, names_installed: list[str]) -> str | None:
 
 	# use to match a model name, a missing tag means latest

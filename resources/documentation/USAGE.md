@@ -10,13 +10,14 @@ No subscription, no account, and it runs well on low to mid tier hardware: teste
 ## Use
 
 ```text
-command ada [-w WORKSPACE] [-m MODEL] [-a | -c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-i FORMAT] [-n] [-l] [-u] [--sessions] [--configuration] [-e N] [-V] [-h]
+command ada [-w WORKSPACE] [-m MODEL] [-a | -c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-i FORMAT] [-n] [-o [model|context]] [-l] [-u] [--sessions] [--configuration] [-e N] [-V] [-h]
           [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
-Every flag has a long form: `--workspace --model --chat --code --think --resume --prompt --verbosity --statistics --no-session --preload --unload --sessions --configuration --version --help`; `-e` is the short form of `--threads`.
+Every flag has a long form: `--workspace --model --chat --code --think --resume --prompt --verbosity --statistics --no-session --optimize --preload --unload --sessions --configuration --version --help`; `-e` is the short form of `--threads`.
 `-c, --code` opens the coding agent, the default; of `--chat` and `--code` the last one given wins.
-`-u, --unload` unloads every model Ollama has loaded, reports each and exits. `--sessions` lists the saved sessions of the directory (with `--chat` the chat sessions) and exits, and `--configuration` shows the settings in effect and the file locations and exits, the same as `/sessions` and `/configuration`. Only one of `--preload`, `--unload`, `--sessions` and `--configuration` can be given at a time.
+`-u, --unload` unloads every model Ollama has loaded, reports each and exits. `--sessions` lists the saved sessions of the directory (with `--chat` the chat sessions) and exits, and `--configuration` shows the settings in effect and the file locations and exits, the same as `/sessions` and `/configuration`. Only one of `--preload`, `--unload`, `--sessions`, `--configuration` and `--optimize` can be given at a time.
+`-o, --optimize [model|context]` measures and offers the fastest settings. `model` (the default) times each thread count: the cores, the logical processors and half the cores; `context` times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count. Each setting runs two trials, the second round in the opposite order, and a trial runs ADA itself on a short request in an empty temporary folder with a limit of 10 minutes; a trial over the limit is left out. The header shows the trial count and the minutes to expect, and a table shows setup, reading, writing, first answer and whole answer, with the fastest marked. ADA asks before it closes other ADA sessions, downloads, model builds, the login preload service and loaded models, and puts them back or starts the preload service again when it ends. A failed trial offers to restart the trials, and Ctrl+C restores everything. Then answer `yes` to go on into a normal session with the best `--threads` (and `--context`) for this run, `always` to also keep them in `configuration.json`, or anything else to keep your settings. It never rewrites an Ollama model: the installer is the only builder of `ada`.
 `-a, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
 `-i, --statistics FORMAT` prints the request statistics on exit with `--prompt`: `json` as one JSON line, `text` as the lines of `/statistics`.

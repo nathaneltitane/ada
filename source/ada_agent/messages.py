@@ -185,6 +185,7 @@ HELP_OPTION_PROMPT = "run one request non-interactively and exit"
 HELP_OPTION_VERBOSITY = "0 quiet, 1 actions, 2 first lines of each result (default), 3 full tool results"
 HELP_OPTION_STATISTICS = "print request statistics on exit, as json or readable text (with --prompt)"
 HELP_OPTION_NO_SESSION = "do not persist this run"
+HELP_OPTION_OPTIMIZE = "measure and offer the fastest settings: thread counts (model), or thread counts then context windows (context)"
 HELP_OPTION_PRELOAD = "load the model for the latest session, chat or directory, and exit (login service)"
 HELP_GROUP_PROFILE = "settings for this run, on top of configuration.json; --save keeps them"
 HELP_OPTION_ROOT = "trust one more directory, repeatable"
@@ -242,7 +243,7 @@ LABEL_STATE_OFF = "off"
 ERROR_MODEL_MISSING = "Model not found: {}, installed are {}. Install it with '{}', then try again."
 MESSAGE_MODEL_LOADED = "Loaded {} for {}: {:.1f} seconds."
 ERROR_ROOT_REFUSED = "Directory refused: the system root is never trusted."
-ERROR_EXIT_ONLY_CONFLICT = "Give only one of --preload, --unload, --sessions and --configuration: each one exits on its own."
+ERROR_EXIT_ONLY_CONFLICT = "Give only one of --preload, --unload, --sessions, --configuration and --optimize: each one stands on its own."
 MESSAGE_UNLOAD_NONE = "No model loaded"
 MESSAGE_UNLOAD_DONE = "Model unloaded: {}"
 ERROR_UNLOAD_FAILED = "Unable to unload model: {}"
@@ -916,6 +917,148 @@ DETAIL_SUMMARY_JOB_LIST = "list"
 DETAIL_SUMMARY_JOB_STOP = " stop"
 DETAIL_SUMMARY_BUILTIN = "(built-in)"
 UNIT_ITEMS = "{} items"
+
+# optimize: modes, tuning values, commands and names
+
+MODE_OPTIMIZE_MODEL = "model"
+MODE_OPTIMIZE_CONTEXT = "context"
+MODES_OPTIMIZE = (MODE_OPTIMIZE_MODEL, MODE_OPTIMIZE_CONTEXT)
+TEXT_TRIAL_PROMPT = "Count from 1 to 40, separated by spaces."
+SECONDS_TRIAL_LIMIT = 600
+SECONDS_TRIAL_ESTIMATE = 105
+SECONDS_TRIAL_GRACE = 60
+SECONDS_TRIAL_TICKER = 10
+SECONDS_LIMIT_WARNING = 60
+SECONDS_CLOSE_WAIT = 10
+SECONDS_CLOSE_STEP = 1
+SECONDS_PER_MINUTE = 60
+COUNT_ROUNDS = 2
+COUNTS_CONTEXT_CANDIDATES = (32768, 16384, 8192)
+COUNT_GAUGE_MINIMUM = 10
+COUNT_GAUGE_FRAME = 5
+COUNT_COLUMNS_MINIMUM = 80
+COUNT_MILLISECONDS = 1000
+COUNT_FRACTION_DIGITS = 3
+COUNT_TENTHS = 10
+COUNT_TENTHS_SECOND_DIVIDER = 100
+COUNT_RATE_FACTOR = 10000
+CODE_TRIAL_TIMEOUT = 124
+CODE_OPTIMIZE_INTERRUPTED = 130
+CODE_SIGNAL_OFFSET = 128
+NAME_MODEL_DEFAULT_INSTANCE = "ada"
+
+# optimize: services, programs and files
+
+UNIT_PRELOAD = "ada-preload.service"
+STATE_PRELOAD_ACTIVATING = "activating"
+STATE_PRELOAD_LOADED = "loaded"
+COMMAND_PRELOAD_ACTIVE = ("systemctl", "--user", "show", UNIT_PRELOAD, "--property=ActiveState", "--value")
+COMMAND_PRELOAD_LOADED = ("systemctl", "--user", "show", UNIT_PRELOAD, "--property=LoadState", "--value")
+COMMAND_PRELOAD_STOP = ("systemctl", "--user", "stop", UNIT_PRELOAD)
+COMMAND_PRELOAD_START = ("systemctl", "--user", "start", "--no-block", UNIT_PRELOAD)
+COMMAND_LSCPU = ("lscpu",)
+COMMAND_TRASH = ("gio", "trash")
+NAME_PROGRAM_OLLAMA = "ollama"
+WORD_OLLAMA_PULL = "pull"
+WORD_OLLAMA_CREATE = "create"
+ARGUMENT_MODEL = "--model"
+ARGUMENT_MODEL_PREFIX = "--model="
+DIRECTORY_OPTIMIZE_CACHE = "ada-optimize"
+PREFIX_OPTIMIZE_TEMPORARY = "ada-optimize."
+SUFFIX_TRIAL_JSON = ".json"
+SUFFIX_TRIAL_ERRORS = ".errors"
+DIRECTORY_PROCESSES = "/proc"
+NAME_FILE_COMMAND_LINE = "cmdline"
+NAME_FILE_STATUS = "stat"
+LABEL_LSCPU_CORES = "Core(s) per socket:"
+LABEL_LSCPU_SOCKETS = "Socket(s):"
+NAME_PROGRAM_AGENT = "ada"
+MODULE_AGENT_ENTRY = "ada_agent.command_line"
+KEY_STATISTICS_LOAD = "load_seconds"
+KEY_STATISTICS_PROMPT_TOKENS = "prompt_tokens"
+KEY_STATISTICS_PROMPT_SECONDS = "prompt_evaluation_seconds"
+KEY_STATISTICS_GENERATED_TOKENS = "generated_tokens"
+KEY_STATISTICS_GENERATION_SECONDS = "generation_seconds"
+PATTERN_STATISTICS_VALUE = r'"{}"[ \t\r\n]*:[ \t\r\n]*([0-9.eE+-]+)'
+PATTERN_TRIAL_REASON = r"^\[[^\]]*\][ \t]*(.*)$"
+PREFIX_BLOB = "sha256-"
+SUFFIX_LATEST = ":latest"
+PREFIX_MODEL_SOURCE = "FROM "
+KEY_CAPABILITIES = "capabilities"
+CAPABILITY_THINKING = "thinking"
+CODE_COLOR_ORANGE = "38;5;202"
+CODE_COLOR_GAUGE_REST = "38;5;250"
+CODE_COLOR_GAUGE_EMPTY = "38;5;241"
+SEQUENCE_CURSOR_SAVE = "\0337"
+SEQUENCE_LINE_RESTORE = "\0338\033[2K"
+SEQUENCE_CURSOR_HIDE = "\033[?25l"
+SEQUENCE_CURSOR_SHOW = "\033[?25h"
+CHARACTER_GAUGE = "█"
+CHARACTER_GAUGE_POINTER = " "
+MARKER_BEST = "◀ best"
+ANSWERS_YES = ("yes", "y")
+ANSWERS_ALWAYS = ("always", "a")
+
+# optimize: wording
+
+LABEL_OPTIMIZE_CELL_EMPTY = "-"
+LABEL_OPTIMIZE_OVER = "over"
+LABEL_OPTIMIZE_MINUTES = "minutes"
+LABEL_OPTIMIZE_SECONDS_ZERO = "0 seconds"
+LABEL_OPTIMIZE_THREADS = "threads"
+LABEL_OPTIMIZE_CONTEXT = "context"
+LABEL_TABLE_THREADS = "Threads"
+LABEL_TABLE_CONTEXT = "Context"
+LABEL_TABLE_SETUP = "Setup"
+LABEL_TABLE_READING = "Reading"
+LABEL_TABLE_WRITING = "Writing"
+LABEL_TABLE_FIRST = "First answer"
+LABEL_TABLE_WHOLE = "Whole answer"
+FORMAT_TABLE_ROW = "{:<10}{:<10}{:<10}{:<10}{:<15}{:<15}{}"
+FORMAT_OPTIMIZE_HINT = "{} [ {} ]"
+FORMAT_OPTIMIZE_CLOCK = "{}:{:02d}"
+FORMAT_OPTIMIZE_TENTHS = "{}.{}"
+FORMAT_OPTIMIZE_OVER_LIMIT = "{} {}"
+FORMAT_TICKER_NORMAL = "{} / ≈ {} {} · run {} / ≈ {} {}"
+FORMAT_TICKER_LIMIT = "{} / ≈ {} {} · stops at {} {}"
+FORMAT_TICKER_LINE = "{}{}{}{} [ {}{} ]{}"
+FORMAT_TRIAL_THREADS = "{} threads"
+FORMAT_TRIAL_CONTEXT = "{} threads · {} context"
+FORMAT_TRIAL_NUMBER = "Trial {} of {}"
+FORMAT_TRIAL_SETUP = "[ setup {} seconds · reading {} tokens per second ]"
+FORMAT_TRIAL_WRITING = "[ writing {} tokens per second ]"
+FORMAT_TRIAL_SLOW_VALUE = "{} {} · {} {}"
+FORMAT_TRIAL_FAILED_VALUE = "{} · status {}"
+FORMAT_OPTIMIZE_HEADER = "Measuring {}"
+FORMAT_OPTIMIZE_HEADER_HINT = "{} · {} trials · ≈ {} minutes"
+FORMAT_OPTIMIZE_APPLY = "Use -e {}{}? [ yes / no / always ]"
+FORMAT_OPTIMIZE_APPLY_CONTEXT = " --context {}"
+FORMAT_OPTIMIZE_STOPPED = "No settings were changed. Run 'ada -o {}' again, for complete results and a fair comparison of accuracy and performance."
+FORMAT_FOUND_PROCESS = "{} · {}"
+MESSAGE_OPTIMIZE_NOTICES = (
+	"Each trial loads the model and runs one short request, timing the model setup, reading and writing speed, and the first and whole answer.",
+	"Progress is drawn every 10 seconds, so a still line means a trial is working, not stuck.",
+	"Close memory hungry applications and activities, such as browsers, games, renders or other models, for more accurate results.",
+)
+MESSAGE_OPTIMIZE_NOTICE_CONTEXT = "A smaller context fits more of the model on the card, but the model keeps less in mind."
+MESSAGE_TABLE_NOTE = "Times in seconds, speeds in tokens per second, averages of 2 rounds."
+MESSAGE_TRIAL_SLOW = "Trial over the time limit"
+MESSAGE_TRIAL_SLOW_NOTICE = "Too slow on this machine, so this setting is left out of the comparison and of later rounds."
+MESSAGE_NONE_FINISHED = "No setting finished within the time limit"
+MESSAGE_TRIAL_FAILED = "Trial failed"
+MESSAGE_OPTIMIZE_STOPPED = "Optimization stopped"
+MESSAGE_OPTIMIZE_INTERRUPTED = "Trials interrupted"
+MESSAGE_OPTIMIZE_NOTHING = "Nothing measured"
+MESSAGE_OPTIMIZE_KEPT = "Settings kept"
+PROMPT_OPTIMIZE_CLOSE = "Close and unload them for the trials? [ yes / no ]"
+PROMPT_OPTIMIZE_RESTART = "Restart the trials? [ yes / no ]"
+ERROR_OPTIMIZE_DIRECTORY = "Unable to create the trial folder: {}."
+ERROR_OPTIMIZE_UNREACHABLE = "Unable to list the installed models: the server at {} did not answer."
+FOUND_INSTANCE = ("Instance found", "Instance closed")
+FOUND_DOWNLOAD = ("Download found", "Download stopped")
+FOUND_BUILD = ("Model build found", "Model build stopped")
+FOUND_SERVICE = ("Service found", "Service stopped")
+FOUND_MODEL = ("Model loaded", "Model unloaded")
 
 def count_build(count: int, singular: str, plural: str) -> str:
 

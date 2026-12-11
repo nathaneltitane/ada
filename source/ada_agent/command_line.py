@@ -13,7 +13,7 @@ import threading
 import time
 
 from . import __version__, configuration as module_configuration, ollama as module_ollama, output as module_output, permissions as module_permissions
-from . import screen as module_screen
+from . import optimize as module_optimize, screen as module_screen
 from .agent import KIND_APPROVAL, KIND_CONTEXT_FULL, KIND_DONE, KIND_LENGTH, KIND_STEP_LIMIT, Agent
 from .commands import COMMANDS, COMMANDS_CHAT, command_run, completion_setup, configuration_lines_build, model_missing_text, sessions_lines_build, statistics_lines_build
 from .filesystem import OutsideRootsError, PathError, Workspace
@@ -22,9 +22,9 @@ from .messages import (DETAIL_DONE, DETAIL_FAILED, DETAIL_INSTRUCTIONS_CHAT, DET
 	DETAIL_STOP_APPROVAL, DETAIL_STOP_CONTEXT_FULL, DETAIL_STOP_LENGTH, DETAIL_STOP_STEP_LIMIT, DETAIL_UNCHECKED, DETAIL_WORKSPACE_READY,
 	ERROR_EXIT_ONLY_CONFLICT, ERROR_ROOT_REFUSED, ERROR_SANDBOX_START, ERROR_SAVE_EMPTY, ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
 	ERROR_UNEXPECTED, ERROR_UNLOAD_FAILED, ERROR_UNLOAD_LIST, FORMAT_STATUS_CODE, FORMAT_STATUS_MESSAGE, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_CODE, HELP_OPTION_CONFIGURATION, HELP_OPTION_IGNORE,
-	HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
+	HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_OPTIMIZE, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
 	HELP_OPTION_ROOT, HELP_OPTION_SAVE, HELP_OPTION_SESSIONS, HELP_OPTION_STATISTICS, HELP_OPTION_THINK, HELP_OPTION_UNLOAD, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
-	LABEL_ITEM_GENERATED, LABEL_ITEM_INFERENCE, LABEL_ITEM_TOOLS, LABEL_ITEM_WAITING, LABEL_PRELOAD, LABEL_PRELOAD_SHARED, LABEL_STOP_APPROVAL,
+	LABEL_ITEM_GENERATED, LABEL_ITEM_INFERENCE, LABEL_ITEM_TOOLS, LABEL_ITEM_WAITING, LABEL_PRELOAD, LABEL_PRELOAD_SHARED, MODE_OPTIMIZE_MODEL, MODES_OPTIMIZE, LABEL_STOP_APPROVAL,
 	LABEL_STOP_CONTEXT_FULL, LABEL_STOP_LENGTH, LABEL_STOP_STEP_LIMIT, LABEL_TIMING_LOAD, LABEL_TIMING_PROMPT, MESSAGE_MODEL_LOADED,
 	MESSAGE_PRELOAD_BACKGROUND, MESSAGE_READY, MESSAGE_SETTINGS_SAVED, MESSAGE_STEPS_REPAIRED, MESSAGE_UNLOAD_DONE, MESSAGE_UNLOAD_NONE, SECONDS_TICKER, SEPARATOR_VALUES, STATUS_DONE,
 	STATUS_FAILED, STATUS_INTERRUPTED, STATUS_LOAD_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
@@ -86,9 +86,9 @@ FORMAT_STATISTICS_TEXT = "text"
 FORMATS_STATISTICS = (FORMAT_STATISTICS_JSON, FORMAT_STATISTICS_TEXT)
 OPTIONS_SHORT_SETTINGS = {"threads": "-e"}
 
-# options that do one thing and exit
+# options that stand on their own, one at a time
 
-NAMES_EXIT_ONLY = ("preload", "unload", "sessions", "configuration")
+NAMES_EXIT_ONLY = ("preload", "unload", "sessions", "configuration", "optimize")
 
 # errors that keep a place from opening
 
@@ -109,6 +109,7 @@ def parser_build() -> argparse.ArgumentParser:
 	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help=HELP_OPTION_VERBOSITY)
 	parser.add_argument("--statistics", "-i", choices=FORMATS_STATISTICS, metavar="FORMAT", help=HELP_OPTION_STATISTICS)
 	parser.add_argument("--no-session", "-n", action="store_true", help=HELP_OPTION_NO_SESSION)
+	parser.add_argument("--optimize", "-o", nargs="?", const=MODE_OPTIMIZE_MODEL, choices=MODES_OPTIMIZE, metavar="MODE", help=HELP_OPTION_OPTIMIZE)
 	parser.add_argument("--preload", "-l", action="store_true", help=HELP_OPTION_PRELOAD)
 	parser.add_argument("--unload", "-u", action="store_true", help=HELP_OPTION_UNLOAD)
 	parser.add_argument("--sessions", action="store_true", help=HELP_OPTION_SESSIONS)
@@ -817,6 +818,14 @@ def main(argv: list[str] | None = None) -> int:
 
 	if arguments.unload:
 		return models_unload_run(overrides)
+
+	# measuring offers settings for this run, or ends
+
+	if arguments.optimize:
+		code_optimize, settings_optimize = module_optimize.optimize_run(arguments.optimize, overrides)
+		if code_optimize is not None:
+			return code_optimize
+		overrides.update(settings_optimize)
 
 	store = SessionStore(module_configuration.data_locate())
 	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))

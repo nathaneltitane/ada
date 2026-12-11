@@ -19,6 +19,8 @@ ada \- Local Autonomous Development Agent
 .RB [ \-i
 .IR format ]
 .RB [ \-n ]
+.RB [ \-o
+.RI [ model | context ]]
 .RB [ \-l ]
 .RB [ \-u ]
 .RB [ \-\-sessions ]
@@ -99,6 +101,28 @@ as the readable lines of
 .BR \-n ", " \-\-no\-session
 Do not save this run.
 .TP
+.BR \-o ", " \-\-optimize " [model|context]"
+Measure and offer the fastest settings, then go on or exit.
+.B model
+(the default) times each thread count, and
+.B context
+times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count.
+Each setting runs two trials, in turn the other way round the second time, and each trial runs ADA itself on a short request in an empty temporary folder, with a limit of 10 minutes.
+A trial over the limit is left out of the comparison.
+The thread counts are the cores, the logical processors and half the cores; a table shows the setup time, reading and writing speed, and first and whole answer, with the fastest marked.
+Other ADA sessions, downloads, model builds, the login preload service and loaded models share the memory, and ADA asks before it closes them.
+Answer
+.B yes
+to go on into a normal session with the best
+.B \-\-threads
+(and
+.BR \-\-context )
+for this run, or
+.B always
+to also keep them in the settings file; anything else keeps the settings and restarts the preload service.
+A failed trial offers to restart the trials.
+It never changes Ollama's models or service.
+.TP
 .BR \-l ", " \-\-preload
 Load the model for your latest session, then exit:
 the chat profile when it was a chat, otherwise its directory.
@@ -124,9 +148,10 @@ Show the settings in effect and the file locations, then exit: the same output a
 Only one of
 .BR \-\-preload ,
 .BR \-\-unload ,
-.B \-\-sessions
-and
+.BR \-\-sessions ,
 .B \-\-configuration
+and
+.B \-\-optimize
 can be given at a time.
 .TP
 .BR \-V ", " \-\-version
