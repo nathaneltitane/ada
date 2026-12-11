@@ -194,17 +194,22 @@ def directory_change(application, text_rest: str) -> None:
 
 	application.workspace_switch(text_rest.strip("'\""))
 
+def statistics_lines_build(agent, context_limit: int, is_tools: bool) -> list[str]:
+
+	# use to write the last request's and the session's statistics as lines
+
+	lines_statistics = []
+	if agent.last_turn:
+		lines_statistics += agent.last_turn.total_lines(context_limit, LABEL_STATISTICS_LAST, is_tools)
+	lines_statistics += agent.session_statistics.total_lines(context_limit, LABEL_STATISTICS_SESSION, is_tools)
+	lines_statistics += agent.session_statistics.detail_lines(is_tools)
+	return lines_statistics
+
 def statistics_show(application, text_rest: str) -> None:
 
 	# use to show the last request's and the session's statistics
 
-	agent, is_tools = application.agent, not application.arguments.chat
-	lines_statistics = []
-	if agent.last_turn:
-		lines_statistics += agent.last_turn.total_lines(application.configuration["context"], LABEL_STATISTICS_LAST, is_tools)
-	lines_statistics += agent.session_statistics.total_lines(application.configuration["context"], LABEL_STATISTICS_SESSION, is_tools)
-	lines_statistics += agent.session_statistics.detail_lines(is_tools)
-	application.interface.output_show(lines_statistics)
+	application.interface.output_show(statistics_lines_build(application.agent, application.configuration["context"], not application.arguments.chat))
 
 def context_show(application, text_rest: str) -> None:
 
@@ -247,16 +252,21 @@ def session_save(application, text_rest: str) -> None:
 	application.session_persist()
 	application.interface.message_show("success", MESSAGE_SESSION_SAVED.format(application.store.path_build(application.session["id"])), sys.stdout)
 
+def sessions_lines_build(store, key_session: str, text_place: str) -> list[str]:
+
+	# use to write the sessions of a place as lines
+
+	list_sessions = store.sessions_list(key_session)
+	lines_sessions = [items_join(LABEL_SESSIONS, [ITEM_SESSIONS_COUNT.format(len(list_sessions), text_place) if list_sessions else ITEM_SESSIONS_NONE.format(text_place)])]
+	for entry_session in list_sessions[:COUNT_SESSIONS_SHOWN]:
+		lines_sessions.append(session_line_build(entry_session))
+	return lines_sessions
+
 def sessions_show(application, text_rest: str) -> None:
 
 	# use to list the sessions of this place
 
-	list_sessions = application.store.sessions_list(application.session_key_find())
-	text_place = application.text_place
-	lines_sessions = [items_join(LABEL_SESSIONS, [ITEM_SESSIONS_COUNT.format(len(list_sessions), text_place) if list_sessions else ITEM_SESSIONS_NONE.format(text_place)])]
-	for entry_session in list_sessions[:COUNT_SESSIONS_SHOWN]:
-		lines_sessions.append(session_line_build(entry_session))
-	application.interface.output_show(lines_sessions)
+	application.interface.output_show(sessions_lines_build(application.store, application.session_key_find(), application.text_place))
 
 def session_resume(application, text_rest: str) -> None:
 
@@ -335,14 +345,19 @@ def memory_show(application, text_rest: str) -> None:
 	lines_memory += text_index.splitlines() if text_index else [items_join(LABEL_TOPICS, [ITEM_TOPICS_NONE, ITEM_TOPICS_HINT])]
 	application.interface.output_show(lines_memory)
 
+def configuration_lines_build(configuration: dict, system_source: str) -> list[str]:
+
+	# use to write the settings and file locations as lines
+
+	return [items_join(LABEL_SETTINGS_FOLDER, [module_configuration.configuration_locate()]), items_join(LABEL_DATA_FOLDER, [module_configuration.data_locate()]),
+			items_join(LABEL_INSTRUCTIONS, [system_source]),
+			items_join(LABEL_SETTINGS, [ITEM_SETTING.format(name_setting, setting_format(value)) for name_setting, value in configuration.items() if name_setting not in SETTINGS_HIDDEN])]
+
 def configuration_show(application, text_rest: str) -> None:
 
 	# use to show settings and file locations
 
-	application.interface.output_show([items_join(LABEL_SETTINGS_FOLDER, [module_configuration.configuration_locate()]), items_join(LABEL_DATA_FOLDER, [module_configuration.data_locate()]),
-									   items_join(LABEL_INSTRUCTIONS, [application.system_source]),
-									   items_join(LABEL_SETTINGS, [ITEM_SETTING.format(name_setting, setting_format(value)) for name_setting, value in application.configuration.items()
-																	if name_setting not in SETTINGS_HIDDEN])])
+	application.interface.output_show(configuration_lines_build(application.configuration, application.system_source))
 
 # commands that end the session
 

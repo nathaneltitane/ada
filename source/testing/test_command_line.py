@@ -4,6 +4,9 @@ from ada_agent.messages import PROMPT_RESULTS_SHOWN
 from ada_agent import __version__, jsonc
 from ada_agent.messages import DETAIL_WORKSPACE_READY, TICKER_ELAPSED, SEPARATOR_VALUES, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED
 
+from ada_agent.messages import LABEL_STATISTICS_SESSION, ERROR_EXIT_ONLY_CONFLICT, ERROR_UNLOAD_FAILED, MESSAGE_UNLOAD_DONE, MESSAGE_UNLOAD_NONE, LABEL_SESSIONS, LABEL_SETTINGS_FOLDER, LABEL_SETTINGS, DETAIL_PLACE_CHAT
+from ada_agent import command_line
+
 ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ada")
 
 def ada_run(environment, arguments, stdin=None, server_mock=None):
@@ -191,13 +194,13 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(result.returncode, 2)
 			self.assertNotIn("Traceback", result.stderr)
 
-	def test_one_shot_json_statistics_and_session_resume(self):
+	def test_one_shot_statistics_and_session_resume(self):
 
 		# use to check one shot and resume
 
 		with Environment({"module.py": "value = 1\n"}) as environment:
 			server_mock = MockOllama([chunks_call(("read", {"path": "module.py"}), count_prompt=300, count_generated=10), chunks_text("it is x", count_prompt=400, count_generated=5), chunks_text("again", count_prompt=450, count_generated=2)])
-			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "what is in module.py", "--json-statistics", "-v", "2"], server_mock=server_mock)
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "what is in module.py", "--statistics", "json", "-v", "2"], server_mock=server_mock)
 			self.assertEqual(result.returncode, 0, result.stderr)
 			output_json = json.loads(result.stdout.strip().splitlines()[-1])
 			self.assertEqual(output_json["statistics"]["passes"], 2)
@@ -208,7 +211,7 @@ class CommandLineTests(unittest.TestCase):
 			files = sorted(os.listdir(os.path.join(environment.directory_data, "sessions")))
 			self.assertEqual(len(files), 2)
 			self.assertEqual(files[1], "index.json")
-			result_second = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--json-statistics"], server_mock=server_mock)
+			result_second = ada_run(environment, ["-w", environment.directory_workspace, "--resume", "-p", "and now?", "--statistics", "json"], server_mock=server_mock)
 			self.assertEqual(result_second.returncode, 0, result_second.stderr)
 			sent = server_mock.requests[2]["messages"]
 			self.assertEqual([message["role"] for message in sent], ["system", "user", "user", "assistant", "tool", "assistant", "user"])
@@ -972,3 +975,135 @@ class ProfileTests(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class ExitOnlyOptionTests(unittest.TestCase):
+	def test_last_mode_given_wins(self):
+
+		# use to check chat and code set one mode
+
+		for list_options, is_chat in ((["-c", "-a"], True), (["-a", "-c"], False), (["--code", "--chat"], True), (["--chat", "--code"], False), (["-a"], True), (["-c"], False), ([], False)):
+			self.assertEqual(command_line.arguments_parse(list_options).chat, is_chat, list_options)
+		self.assertIsNone(command_line.arguments_parse([]).mode_agent)
+
+	def test_threads_has_a_short_option(self):
+
+		# use to check -e sets threads
+
+		self.assertEqual(command_line.arguments_parse(["-e", "4"]).threads, 4)
+		self.assertEqual(command_line.arguments_parse(["--threads", "3"]).threads, 3)
+
+	def test_unload_with_no_model_loaded(self):
+
+		# use to check an empty server reports it
+
+		with Environment() as environment:
+			server_mock = MockOllama([], loaded=[])
+			result = ada_run(environment, ["-u"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(MESSAGE_UNLOAD_NONE, result.stdout)
+			self.assertEqual(server_mock.requests, [])
+
+	def test_unload_frees_every_loaded_model(self):
+
+		# use to check each model is unloaded and reported without a session
+
+		with Environment() as environment:
+			server_mock = MockOllama([(200, {"done": True}), (200, {"done": True})], loaded=["ada", "other:1"])
+			result = ada_run(environment, ["--unload"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(MESSAGE_UNLOAD_DONE.format("ada"), result.stdout)
+			self.assertIn(MESSAGE_UNLOAD_DONE.format("other:1"), result.stdout)
+			self.assertEqual(server_mock.requests, [{"model": "ada", "keep_alive": 0}, {"model": "other:1", "keep_alive": 0}])
+			self.assertFalse(os.path.exists(os.path.join(environment.directory_data, "sessions")))
+
+	def test_unload_failure_exits_one(self):
+
+		# use to check a refused unload names the model
+
+		with Environment() as environment:
+			server_mock = MockOllama([(200, {"done": True}), (500, {"error": "busy"})], loaded=["ada", "other:1"])
+			result = ada_run(environment, ["-u"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 1)
+			self.assertIn(MESSAGE_UNLOAD_DONE.format("ada"), result.stdout)
+			self.assertIn(ERROR_UNLOAD_FAILED.format("other:1"), result.stderr)
+			self.assertNotIn("Traceback", result.stderr)
+
+	def test_unload_with_the_server_down_exits_one(self):
+
+		# use to check an unreachable server is an error
+
+		with Environment() as environment:
+			result = ada_run(environment, ["-u"])
+			self.assertEqual(result.returncode, 1)
+			self.assertNotIn("Traceback", result.stderr)
+
+	def test_sessions_list_and_exit(self):
+
+		# use to check the sessions of a directory and of chats print without a new session
+
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_text("one", count_prompt=10, count_generated=1), chunks_text("two", count_prompt=10, count_generated=1)])
+			ada_run(environment, ["-w", environment.directory_workspace, "-p", "hello directory"], server_mock=server_mock)
+			result_made = ada_run(environment, ["-a", "-p", "hello chat"], server_mock=server_mock)
+			self.assertEqual(result_made.returncode, 0, result_made.stderr)
+			server_mock.close()
+			count_before = len(os.listdir(os.path.join(environment.directory_data, "sessions")))
+			result = ada_run(environment, ["--sessions", "-w", environment.directory_workspace])
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(LABEL_SESSIONS, result.stdout)
+			self.assertIn("hello directory", result.stdout)
+			self.assertNotIn("hello chat", result.stdout)
+			result_chat = ada_run(environment, ["--sessions", "-a"])
+			self.assertEqual(result_chat.returncode, 0, result_chat.stderr)
+			self.assertIn("hello chat", result_chat.stdout)
+			self.assertNotIn("hello directory", result_chat.stdout)
+			self.assertEqual(len(os.listdir(os.path.join(environment.directory_data, "sessions"))), count_before)
+
+	def test_sessions_none_for_a_new_directory(self):
+
+		# use to check an empty list says so
+
+		with Environment() as environment:
+			result = ada_run(environment, ["--sessions", "-w", environment.directory_workspace])
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(LABEL_SESSIONS, result.stdout)
+
+	def test_configuration_prints_and_exits(self):
+
+		# use to check the settings print once without a session
+
+		with Environment() as environment:
+			result = ada_run(environment, ["--configuration", "-e", "3"])
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(LABEL_SETTINGS_FOLDER, result.stdout)
+			self.assertIn(LABEL_SETTINGS, result.stdout)
+			self.assertIn("threads 3", result.stdout.replace(":", " ").replace("=", " "))
+			self.assertFalse(os.path.exists(os.path.join(environment.directory_data, "sessions")))
+
+	def test_exit_only_options_conflict(self):
+
+		# use to check two exit-only options are refused
+
+		with Environment() as environment:
+			for list_options in (["-u", "--sessions"], ["--sessions", "--configuration"], ["-l", "-u"], ["--configuration", "-l"]):
+				result = ada_run(environment, list_options)
+				self.assertEqual(result.returncode, 2, list_options)
+				self.assertIn(ERROR_EXIT_ONLY_CONFLICT, result.stderr)
+
+	def test_statistics_text_prints_the_command_lines(self):
+
+		# use to check text statistics reuse the in-session lines and a bad format is refused
+
+		with Environment() as environment:
+			server_mock = MockOllama([chunks_text("hello", count_prompt=500, count_generated=3)])
+			result = ada_run(environment, ["-w", environment.directory_workspace, "-p", "hi", "-i", "text"], server_mock=server_mock)
+			server_mock.close()
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertIn(LABEL_STATISTICS_SESSION, result.stdout)
+			self.assertNotIn('"statistics"', result.stdout)
+			result_bad = ada_run(environment, ["-i", "xml"])
+			self.assertEqual(result_bad.returncode, 2)

@@ -3,6 +3,12 @@
   <details open>
   <summary>2026-12-10</summary>
 
+  - New -c, --code opens the coding agent, the default; of --chat and --code the last one given wins
+  - New -u, --unload unloads every model Ollama has loaded and reports each one, then exits
+  - New --sessions lists the saved sessions of a directory (or the chats with --chat) and --configuration shows the settings in effect and the file locations, both then exit
+  - -e is the short form of --threads
+  - -j, --json-statistics is now -i, --statistics FORMAT with json or text: text prints the readable lines of /statistics
+  - Only one of --preload, --unload, --sessions and --configuration can be given at a time
   - Closing the terminal window or stopping ADA runs its normal cleanup: temporary folders and background jobs went with a closed window only when ADA exited by itself
   - A request to read, list or check something calls the tool even when an earlier answer seems to cover it
   - The installer builds an ada model from the downloaded one, and ada is the default model: the model's own template and settings, a 1024 token batch, and no vision part, which kept most of the model off the graphics card

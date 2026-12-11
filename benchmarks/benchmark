@@ -10,7 +10,7 @@ text_description = """ADA benchmark utility.
   benchmark live [--repository PATH] [--cold]  benchmarks A-G against the local Ollama instance
   benchmark smoke --model MODEL                one real tool call through Ollama, for continuous integration
 
-Live runs drive the real `ada` executable with `-p ... --json-statistics`, so they measure
+Live runs drive the real `ada` executable with `-p ... --statistics json`, so they measure
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,
 tools and approvals), alongside the final-pass inference numbers for comparison with
 ADA 0.1 and OpenCode figures. Nothing here modifies a real repository: C, E and F use
@@ -30,7 +30,7 @@ def ada_run(directory_workspace, prompt, environment_process, arguments_extra=()
 	# run one prompt through ada
 
 	time_begin = time.monotonic()
-	result_process = subprocess.run([sys.executable, ADA, "-w", directory_workspace, "-p", prompt, "--json-statistics", "-v", "1", *arguments_extra],
+	result_process = subprocess.run([sys.executable, ADA, "-w", directory_workspace, "-p", prompt, "--statistics", "json", "-v", "1", *arguments_extra],
 						  capture_output=True, text=True, env=environment_process, timeout=seconds_timeout)
 	seconds_wall = time.monotonic() - time_begin
 	result_json = None

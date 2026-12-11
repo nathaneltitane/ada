@@ -286,15 +286,27 @@ def models_list(configuration: dict) -> list[str] | None:
 		connection.close()
 	return sorted(str(entry_model.get("name") or "") for entry_model in information_tags.get("models") or [] if isinstance(entry_model, dict))
 
+def connection_open(configuration: dict, seconds: int):
+
+	# use to open a connection to the server
+
+	url_parsed = urllib.parse.urlparse(configuration["host"])
+	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
+	return class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=seconds)
+
 def model_unload(configuration: dict) -> bool:
 
 	# use to free the model's memory, false when Ollama did not answer
 
-	url_parsed = urllib.parse.urlparse(configuration["host"])
-	class_connection = http.client.HTTPSConnection if url_parsed.scheme == "https" else http.client.HTTPConnection
-	connection = class_connection(url_parsed.hostname, url_parsed.port or (443 if url_parsed.scheme == "https" else 80), timeout=60)
+	return model_unload_named(configuration, configuration["model"])
+
+def model_unload_named(configuration: dict, name: str) -> bool:
+
+	# use to free one named model, false when Ollama did not confirm it
+
+	connection = connection_open(configuration, 60)
 	try:
-		connection.request("POST", "/api/generate", json.dumps({"model": configuration["model"], "keep_alive": 0}), {"Content-Type": "application/json"})
+		connection.request("POST", "/api/generate", json.dumps({"model": name, "keep_alive": 0}), {"Content-Type": "application/json"})
 		response = connection.getresponse()
 		response.read(1_000_000)
 		return response.status == 200
@@ -302,6 +314,37 @@ def model_unload(configuration: dict) -> bool:
 		return False
 	finally:
 		connection.close()
+
+def models_loaded_list(configuration: dict) -> list[str] | None:
+
+	# use to list the models loaded now, none when unreachable
+
+	connection = connection_open(configuration, 10)
+	try:
+		connection.request("GET", "/api/ps")
+		response = connection.getresponse()
+		if response.status != 200:
+			return None
+		information_loaded = json.loads(response.read(5_000_000) or b"{}")
+	except (OSError, http.client.HTTPException, ValueError):
+		return None
+	finally:
+		connection.close()
+	if not isinstance(information_loaded, dict):
+		return None
+	return [str(entry_model.get("name") or entry_model.get("model") or "") for entry_model in information_loaded.get("models") or [] if isinstance(entry_model, dict)]
+
+def models_unload(configuration: dict) -> tuple[list[str], list[str]] | None:
+
+	# use to free every loaded model, the names unloaded and failed, none when the list is unreachable
+
+	names_loaded = models_loaded_list(configuration)
+	if names_loaded is None:
+		return None
+	names_unloaded, names_failed = [], []
+	for name_loaded in names_loaded:
+		(names_unloaded if model_unload_named(configuration, name_loaded) else names_failed).append(name_loaded)
+	return names_unloaded, names_failed
 
 def model_find(name: str, names_installed: list[str]) -> str | None:
 

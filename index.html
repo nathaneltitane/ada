@@ -3591,9 +3591,9 @@
 					</article>
 					<article class="command" id="command-options" data-group="Options">
 						<div class="command-body">
-							<div class="command-head"><h3 class="command-title">Options</h3><span class="command-meta">12 entries</span></div>
+							<div class="command-head"><h3 class="command-title">Options</h3><span class="command-meta">16 entries</span></div>
 							<p class="command-paragraph">Given to ada when it starts.</p>
-							<pre class="command-example"><code class="command-example-code">ada [-w directory] [-m model] [-a] [-t [true|false]] [-r [id]] [-p request] [-v 0..3] [-j] [-n] [-l] [-V] [-h] [--setting value ...] [--root directory] [--ignore pattern] [-s]</code></pre>
+							<pre class="command-example"><code class="command-example-code">ada [-w directory] [-m model] [-a|-c] [-t [true|false]] [-r [id]] [-p request] [-v 0..3] [-i format] [-n] [-l] [-u] [--sessions] [--configuration] [-V] [-h] [--setting value ...] [--root directory] [--ignore pattern] [-s]</code></pre>
 						</div>
 						<div class="options">
 							<div class="option">
@@ -3606,7 +3606,11 @@
 							</div>
 							<div class="option">
 								<code class="option-code">-a, --chat</code>
-								<p class="option-paragraph">Chat with the model in the same interface, without tools, a workspace or instructions. Chats keep their own sessions, apart from your projects.</p>
+								<p class="option-paragraph">Chat with the model in the same interface, without tools, a workspace or instructions. Chats keep their own sessions, apart from your projects. Of --chat and --code, the last one given wins.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-c, --code</code>
+								<p class="option-paragraph">Open the coding agent, which is the default. Of --chat and --code, the last one given wins.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">-t, --think <span class="argument">[true|false]</span></code>
@@ -3625,8 +3629,8 @@
 								<p class="option-paragraph">How much of each tool step to show: 0 nothing, 1 one line, 2 the first lines of each result (default), 3 everything.</p>
 							</div>
 							<div class="option">
-								<code class="option-code">-j, --json-statistics</code>
-								<p class="option-paragraph">With --prompt, print the request statistics as JSON on exit.</p>
+								<code class="option-code">-i, --statistics <span class="argument">format</span></code>
+								<p class="option-paragraph">With --prompt, print the request statistics on exit: json as one JSON line, or text as the readable lines of /statistics.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">-n, --no-session</code>
@@ -3635,6 +3639,18 @@
 							<div class="option">
 								<code class="option-code">-l, --preload</code>
 								<p class="option-paragraph">Load the model for your latest session, then exit: the chat profile when it was a chat, otherwise its directory. The login service uses it so the first request is fast; install also starts it right after installing.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">-u, --unload</code>
+								<p class="option-paragraph">Unload every model Ollama has loaded, from memory and the graphics card, report each one, then exit. It opens no session and no workspace.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--sessions</code>
+								<p class="option-paragraph">List the saved sessions of the directory given with -w or the current one, then exit: the same list as /sessions. With --chat it lists the chat sessions.</p>
+							</div>
+							<div class="option">
+								<code class="option-code">--configuration</code>
+								<p class="option-paragraph">Show the settings in effect and the file locations, then exit: the same output as /configuration.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">-V, --version</code>
@@ -3666,7 +3682,7 @@
 								<p class="option-paragraph">Sampling temperature, 0 keeps answers steady.</p>
 							</div>
 							<div class="option">
-								<code class="option-code">--threads <span class="argument">number</span></code>
+								<code class="option-code">-e, --threads <span class="argument">number</span></code>
 								<p class="option-paragraph">Processor threads, 0 keeps the model&#x27;s own. One thread per physical core is usually fastest: with part of the model on the graphics card, the processor also feeds the card, and more threads than cores wait on each other. ADA sends no graphics card layer count; Ollama&#x27;s own placement leaves room for the context and was fastest on the 4 GB test card.</p>
 							</div>
 							<div class="option">
@@ -3919,7 +3935,7 @@
 						<div class="command-body">
 							<div class="command-head"><h3 class="command-title">Terminal</h3><span class="command-meta">13 entries</span></div>
 							<p class="command-paragraph">The ada function from <a class="reference-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>: it chats by default, codes with -c and takes every setting above.</p>
-							<pre class="command-example"><code class="command-example-code">ada [-a] [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]</code></pre>
+							<pre class="command-example"><code class="command-example-code">ada [-a] [-c] [-t] [-s] [-p prompt] [-n] [-i format] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]</code></pre>
 						</div>
 						<div class="options">
 							<div class="option">
@@ -3947,8 +3963,8 @@
 								<p class="option-paragraph">Keep <span class="marker">n</span>o session record of this run.</p>
 							</div>
 							<div class="option">
-								<code class="option-code">-j, --json-statistics</code>
-								<p class="option-paragraph">Print request statistics as <span class="marker">j</span>son on exit, with --prompt.</p>
+								<code class="option-code">-i, --statistics <span class="argument">format</span></code>
+								<p class="option-paragraph">[Format]          Print request stat<span class="marker">i</span>stics on exit as json or text, with --prompt.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">-l, --preload</code>
@@ -4168,11 +4184,11 @@
 				<details class="notice" open>
 					<summary class="notice-date">2026-12-10</summary>
 					<ul class="notice-list">
-						<li class="notice-item">Closing the terminal window or stopping ADA runs its normal cleanup: temporary folders and background jobs went with a closed window only when ADA exited by itself</li>
-						<li class="notice-item">A request to read, list or check something calls the tool even when an earlier answer seems to cover it</li>
-						<li class="notice-item">The installer builds an ada model from the downloaded one, and ada is the default model: the model&#x27;s own template and settings, a 1024 token batch, and no vision part, which kept most of the model off the graphics card</li>
-						<li class="notice-item">New --vision for the installer and ada-install: keeps the model&#x27;s vision part and builds ada-vision instead, for models that read images; off by default</li>
-						<li class="notice-item">A missing ada model points to ada-install --model instead of ollama pull</li>
+						<li class="notice-item">New -c, --code opens the coding agent, the default; of --chat and --code the last one given wins</li>
+						<li class="notice-item">New -u, --unload unloads every model Ollama has loaded and reports each one, then exits</li>
+						<li class="notice-item">New --sessions lists the saved sessions of a directory (or the chats with --chat) and --configuration shows the settings in effect and the file locations, both then exit</li>
+						<li class="notice-item">-e is the short form of --threads</li>
+						<li class="notice-item">-j, --json-statistics is now -i, --statistics FORMAT with json or text: text prints the readable lines of /statistics</li>
 					</ul>
 				</details>
 

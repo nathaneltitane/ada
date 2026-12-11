@@ -10,7 +10,7 @@ workspace, network isolation, hidden secrets, home and environment, `git` workin
 write access, timeouts and output caps, and the memory and process caps in a systemd scope.
 
 ## Live benchmarks (`benchmarks/benchmark live --model ada --repository /media/internal/Git/studworx`)
-Every request is a real `ada -p … --json-statistics` run. Seconds are wall clock for the complete request.
+Every request is a real `ada -p … --statistics json` run. Seconds are wall clock for the complete request.
 
 | Benchmark                                            | Result                                                 | Seconds                     | Passes / tool calls | Prompt tokens          |
 | ---------------------------------------------------- | ------------------------------------------------------ | --------------------------- | ------------------- | ---------------------- |

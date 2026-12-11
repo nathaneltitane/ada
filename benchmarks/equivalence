@@ -624,7 +624,7 @@ INPUT_COMMANDS = "hi\n/help\n/statistics\n/context\n/sessions\n/save\n/model\n/m
 
 RUNS_TERMINAL = [
 	("prompt answered", ["-p", "hi"], None, [reply_text("Hello", " there.")], {}),
-	("prompt with statistics", ["-p", "hi", "--json-statistics"], None, [reply_text("Hello.")], {}),
+	("prompt with statistics", ["-p", "hi", "--statistics", "json"], None, [reply_text("Hello.")], {}),
 	("prompt with a tool, quiet", ["-p", "show notes", "-v", "0"], None, [reply_calls(("read", {"path": "notes.md"})), reply_text("Notes.")], {}),
 	("prompt with a tool, actions", ["-p", "show notes", "-v", "1"], None, [reply_calls(("read", {"path": "notes.md"})), reply_text("Notes.")], {}),
 	("prompt with a tool, previews", ["-p", "show notes", "-v", "2"], None, [reply_calls(("read", {"path": "notes.md"})), reply_text("Notes.")], {}),

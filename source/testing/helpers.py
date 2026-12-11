@@ -105,14 +105,14 @@ def environment_protect(environment, paths_relative: list) -> None:
 
 class MockOllama:
 
-	def __init__(self, script, parameters="", models=None, is_parallel=False, rendered=None):
+	def __init__(self, script, parameters="", models=None, is_parallel=False, rendered=None, loaded=None):
 
 		# use to script chat replies, models answer the tags list, parallel answers overlapping requests together, rendered answers render-only requests
 
 		self.script, self.requests = list(script), []
 		self.parameters, self.shows = parameters, []
 		self.rendered, self.renders = rendered, []
-		self.models = models
+		self.models, self.loaded = models, loaded
 		mock_server = self
 
 		# scripted chat handler
@@ -128,6 +128,11 @@ class MockOllama:
 
 				# use to list models when some are given
 
+				if self.path == "/api/ps" and mock_server.loaded is not None:
+					self.send_response(200)
+					self.end_headers()
+					self.wfile.write(json.dumps({"models": [{"name": name_model} for name_model in mock_server.loaded]}).encode())
+					return
 				if self.path != "/api/tags" or mock_server.models is None:
 					self.send_response(404)
 					self.end_headers()

@@ -10,13 +10,16 @@ No subscription, no account, and it runs well on low to mid tier hardware: teste
 ## Use
 
 ```text
-command ada [-w WORKSPACE] [-m MODEL] [-a] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-l] [-V] [-h]
+command ada [-w WORKSPACE] [-m MODEL] [-a | -c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-i FORMAT] [-n] [-l] [-u] [--sessions] [--configuration] [-e N] [-V] [-h]
           [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
-Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-statistics --no-session --preload --version --help`.
+Every flag has a long form: `--workspace --model --chat --code --think --resume --prompt --verbosity --statistics --no-session --preload --unload --sessions --configuration --version --help`; `-e` is the short form of `--threads`.
+`-c, --code` opens the coding agent, the default; of `--chat` and `--code` the last one given wins.
+`-u, --unload` unloads every model Ollama has loaded, reports each and exits. `--sessions` lists the saved sessions of the directory (with `--chat` the chat sessions) and exits, and `--configuration` shows the settings in effect and the file locations and exits, the same as `/sessions` and `/configuration`. Only one of `--preload`, `--unload`, `--sessions` and `--configuration` can be given at a time.
 `-a, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
+`-i, --statistics FORMAT` prints the request statistics on exit with `--prompt`: `json` as one JSON line, `text` as the lines of `/statistics`.
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Thinking is off by default.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads

@@ -7,7 +7,7 @@ ada \- Local Autonomous Development Agent
 .IR directory ]
 .RB [ \-m
 .IR model ]
-.RB [ \-a ]
+.RB [ \-a | \-c ]
 .RB [ \-t
 .RI [ true | false ]]
 .RB [ \-r
@@ -16,9 +16,13 @@ ada \- Local Autonomous Development Agent
 .IR request ]
 .RB [ \-v
 .IR 0..3 ]
-.RB [ \-j ]
+.RB [ \-i
+.IR format ]
 .RB [ \-n ]
 .RB [ \-l ]
+.RB [ \-u ]
+.RB [ \-\-sessions ]
+.RB [ \-\-configuration ]
 .RB [ \-V ]
 .RB [ \-h ]
 .RB [ \-\-setting
@@ -53,6 +57,19 @@ Use this Ollama model.
 .BR \-a ", " \-\-chat
 Chat with the model in the same interface, without tools, a workspace or instructions.
 Chats keep their own sessions, apart from your projects.
+Of
+.B \-\-chat
+and
+.BR \-\-code ,
+the last one given wins.
+.TP
+.BR \-c ", " \-\-code
+Open the coding agent, which is the default.
+Of
+.B \-\-chat
+and
+.BR \-\-code ,
+the last one given wins.
 .TP
 .BR \-t ", " \-\-think " [\fItrue\fR|\fIfalse\fR]"
 Let a thinking model think before it answers, shown dimmed above the answer and never saved.
@@ -69,10 +86,15 @@ Run one request without the interactive prompt, then exit.
 .BR \-v ", " \-\-verbosity " \fI0..3\fR"
 How much of each tool step to show: 0 nothing, 1 one line, 2 the first lines of each result (default), 3 everything.
 .TP
-.BR \-j ", " \-\-json\-statistics
+.BR \-i ", " \-\-statistics " \fIformat\fR"
 With
 .BR \-\-prompt ,
-print the request statistics as JSON on exit.
+print the request statistics on exit:
+.B json
+as one JSON line, or
+.B text
+as the readable lines of
+.BR /statistics .
 .TP
 .BR \-n ", " \-\-no\-session
 Do not save this run.
@@ -81,6 +103,31 @@ Do not save this run.
 Load the model for your latest session, then exit:
 the chat profile when it was a chat, otherwise its directory.
 The login service uses it so the first request is fast; install also starts it right after installing.
+.TP
+.BR \-u ", " \-\-unload
+Unload every model Ollama has loaded, from memory and the graphics card, report each one, then exit.
+It opens no session and no workspace.
+.TP
+.BR \-\-sessions
+List the saved sessions of the directory given with
+.B \-w
+or the current one, then exit: the same list as
+.BR /sessions .
+With
+.B \-\-chat
+it lists the chat sessions.
+.TP
+.BR \-\-configuration
+Show the settings in effect and the file locations, then exit: the same output as
+.BR /configuration .
+.PP
+Only one of
+.BR \-\-preload ,
+.BR \-\-unload ,
+.B \-\-sessions
+and
+.B \-\-configuration
+can be given at a time.
 .TP
 .BR \-V ", " \-\-version
 Show the version.
@@ -102,7 +149,7 @@ Longest answer in tokens.
 .BI \-\-temperature " decimal"
 Sampling temperature, 0 keeps answers steady.
 .TP
-.BI \-\-threads " number"
+.BR \-e ", " \-\-threads " \fInumber\fR"
 Processor threads, 0 keeps the model's own.
 One thread per physical core is usually fastest: with part of the model on the graphics card, the processor also feeds the card, and more threads than cores wait on each other.
 ADA sends no graphics card layer count; Ollama's own placement leaves room for the context and was fastest on the 4 GB test card.

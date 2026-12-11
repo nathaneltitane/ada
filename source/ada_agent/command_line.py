@@ -15,18 +15,18 @@ import time
 from . import __version__, configuration as module_configuration, ollama as module_ollama, output as module_output, permissions as module_permissions
 from . import screen as module_screen
 from .agent import KIND_APPROVAL, KIND_CONTEXT_FULL, KIND_DONE, KIND_LENGTH, KIND_STEP_LIMIT, Agent
-from .commands import COMMANDS, COMMANDS_CHAT, command_run, completion_setup, model_missing_text
+from .commands import COMMANDS, COMMANDS_CHAT, command_run, completion_setup, configuration_lines_build, model_missing_text, sessions_lines_build, statistics_lines_build
 from .filesystem import OutsideRootsError, PathError, Workspace
 from .instructions import SECONDS_WAITING_SHOWN, instructions_load, workspace_context_load
 from .messages import (DETAIL_DONE, DETAIL_FAILED, DETAIL_INSTRUCTIONS_CHAT, DETAIL_INTERRUPTED, DETAIL_PLACE_CHAT, DETAIL_PLACE_DIRECTORY, DETAIL_SETTINGS_READY,
 	DETAIL_STOP_APPROVAL, DETAIL_STOP_CONTEXT_FULL, DETAIL_STOP_LENGTH, DETAIL_STOP_STEP_LIMIT, DETAIL_UNCHECKED, DETAIL_WORKSPACE_READY,
-	ERROR_ROOT_REFUSED, ERROR_SANDBOX_START, ERROR_SAVE_EMPTY, ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
-	ERROR_UNEXPECTED, FORMAT_STATUS_CODE, FORMAT_STATUS_MESSAGE, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_IGNORE,
-	HELP_OPTION_JSON_STATISTICS, HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
-	HELP_OPTION_ROOT, HELP_OPTION_SAVE, HELP_OPTION_THINK, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
+	ERROR_EXIT_ONLY_CONFLICT, ERROR_ROOT_REFUSED, ERROR_SANDBOX_START, ERROR_SAVE_EMPTY, ERROR_SESSION_MISSING, ERROR_SESSION_SAVE, ERROR_TYPE_BOOLEAN, ERROR_TYPE_DURATION,
+	ERROR_UNEXPECTED, ERROR_UNLOAD_FAILED, ERROR_UNLOAD_LIST, FORMAT_STATUS_CODE, FORMAT_STATUS_MESSAGE, HELP_DESCRIPTION, HELP_GROUP_PROFILE, HELP_OPTION_CHAT, HELP_OPTION_CODE, HELP_OPTION_CONFIGURATION, HELP_OPTION_IGNORE,
+	HELP_OPTION_MODEL, HELP_OPTION_NO_SESSION, HELP_OPTION_PRELOAD, HELP_OPTION_PROMPT, HELP_OPTION_RESUME,
+	HELP_OPTION_ROOT, HELP_OPTION_SAVE, HELP_OPTION_SESSIONS, HELP_OPTION_STATISTICS, HELP_OPTION_THINK, HELP_OPTION_UNLOAD, HELP_OPTION_VERBOSITY, HELP_OPTION_WORKSPACE, LABEL_ITEM_APPROVALS, LABEL_ITEM_BYTES,
 	LABEL_ITEM_GENERATED, LABEL_ITEM_INFERENCE, LABEL_ITEM_TOOLS, LABEL_ITEM_WAITING, LABEL_PRELOAD, LABEL_PRELOAD_SHARED, LABEL_STOP_APPROVAL,
 	LABEL_STOP_CONTEXT_FULL, LABEL_STOP_LENGTH, LABEL_STOP_STEP_LIMIT, LABEL_TIMING_LOAD, LABEL_TIMING_PROMPT, MESSAGE_MODEL_LOADED,
-	MESSAGE_PRELOAD_BACKGROUND, MESSAGE_READY, MESSAGE_SETTINGS_SAVED, MESSAGE_STEPS_REPAIRED, SECONDS_TICKER, SEPARATOR_VALUES, STATUS_DONE,
+	MESSAGE_PRELOAD_BACKGROUND, MESSAGE_READY, MESSAGE_SETTINGS_SAVED, MESSAGE_STEPS_REPAIRED, MESSAGE_UNLOAD_DONE, MESSAGE_UNLOAD_NONE, SECONDS_TICKER, SEPARATOR_VALUES, STATUS_DONE,
 	STATUS_FAILED, STATUS_INTERRUPTED, STATUS_LOAD_PROGRESS, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED,
 	STATUS_REQUEST_PROGRESS, STATUS_STOPPED, STATUS_UNCHECKED, TICKER_ELAPSED, UNIT_PASS, UNIT_SECONDS_DECIMAL, UNIT_TOOL, WARNING_PRELOAD_FAILED,
 	count_build, detail_format)
@@ -77,6 +77,19 @@ def outcome_build(result: dict) -> tuple[str, str, str, int]:
 	return STATUS_STOPPED.format(label_stop), "warning", detail_stop.format(result["value"]), CODE_STOPPED
 
 
+# the two modes, and the short option of a setting
+
+MODE_CHAT = "chat"
+MODE_CODE = "code"
+FORMAT_STATISTICS_JSON = "json"
+FORMAT_STATISTICS_TEXT = "text"
+FORMATS_STATISTICS = (FORMAT_STATISTICS_JSON, FORMAT_STATISTICS_TEXT)
+OPTIONS_SHORT_SETTINGS = {"threads": "-e"}
+
+# options that do one thing and exit
+
+NAMES_EXIT_ONLY = ("preload", "unload", "sessions", "configuration")
+
 # errors that keep a place from opening
 
 ERRORS_OPEN = (module_configuration.ConfigurationError, PathError, module_permissions.PermissionsError)
@@ -88,29 +101,41 @@ def parser_build() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(prog="ada", description=HELP_DESCRIPTION)
 	parser.add_argument("--workspace", "-w", help=HELP_OPTION_WORKSPACE)
 	parser.add_argument("--model", "-m", help=HELP_OPTION_MODEL)
-	parser.add_argument("--chat", "-a", action="store_true", help=HELP_OPTION_CHAT)
+	parser.add_argument("--chat", "-a", dest="mode_agent", action="store_const", const=MODE_CHAT, help=HELP_OPTION_CHAT)
+	parser.add_argument("--code", "-c", dest="mode_agent", action="store_const", const=MODE_CODE, help=HELP_OPTION_CODE)
 	parser.add_argument("--think", "-t", nargs="?", const="true", choices=("true", "false"), help=HELP_OPTION_THINK)
 	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help=HELP_OPTION_RESUME)
 	parser.add_argument("--prompt", "-p", help=HELP_OPTION_PROMPT)
 	parser.add_argument("--verbosity", "-v", type=int, choices=range(0, 4), help=HELP_OPTION_VERBOSITY)
-	parser.add_argument("--json-statistics", "-j", action="store_true", help=HELP_OPTION_JSON_STATISTICS)
+	parser.add_argument("--statistics", "-i", choices=FORMATS_STATISTICS, metavar="FORMAT", help=HELP_OPTION_STATISTICS)
 	parser.add_argument("--no-session", "-n", action="store_true", help=HELP_OPTION_NO_SESSION)
 	parser.add_argument("--preload", "-l", action="store_true", help=HELP_OPTION_PRELOAD)
+	parser.add_argument("--unload", "-u", action="store_true", help=HELP_OPTION_UNLOAD)
+	parser.add_argument("--sessions", action="store_true", help=HELP_OPTION_SESSIONS)
+	parser.add_argument("--configuration", action="store_true", help=HELP_OPTION_CONFIGURATION)
 	parser.add_argument("--version", "-V", action="version", version=f"ada {__version__}")
 
 	# one option per setting
 
 	group_profile = parser.add_argument_group("profile", HELP_GROUP_PROFILE)
 	for name_setting, (kind, text_help) in module_configuration.PROFILE_OPTIONS.items():
-		name_option = "--" + name_setting.replace("_", "-")
+		names_option = ["--" + name_setting.replace("_", "-"), *OPTIONS_SHORT_SETTINGS.get(name_setting, "").split()]
 		if kind in module_configuration.CHOICES:
-			group_profile.add_argument(name_option, choices=module_configuration.CHOICES[kind], help=text_help)
+			group_profile.add_argument(*names_option, choices=module_configuration.CHOICES[kind], help=text_help)
 		else:
-			group_profile.add_argument(name_option, type=PROFILE_TYPES[kind], metavar=kind.upper(), help=text_help)
+			group_profile.add_argument(*names_option, type=PROFILE_TYPES[kind], metavar=kind.upper(), help=text_help)
 	group_profile.add_argument("--root", action="append", metavar="DIRECTORY", help=HELP_OPTION_ROOT)
 	group_profile.add_argument("--ignore", action="append", metavar="PATTERN", help=HELP_OPTION_IGNORE)
 	group_profile.add_argument("--save", "-s", action="store_true", help=HELP_OPTION_SAVE)
 	return parser
+
+def arguments_parse(argv: list[str] | None = None) -> argparse.Namespace:
+
+	# use to read the command line, the chat flag true only when chat was the last mode given
+
+	arguments = parser_build().parse_args(argv)
+	arguments.chat = arguments.mode_agent == MODE_CHAT
+	return arguments
 
 def keep_alive_type(text: str):
 
@@ -161,6 +186,49 @@ def error_report(message: str, code: int = 2) -> int:
 
 	module_output.message_print("error", message)
 	return code
+
+def models_unload_run(overrides: dict) -> int:
+
+	# use to unload every loaded model and report each
+
+	try:
+		configuration = module_configuration.configuration_load(None, overrides)[0]
+	except module_configuration.ConfigurationError as error:
+		return error_report(str(error))
+	result_unload = module_ollama.models_unload(configuration)
+	if result_unload is None:
+		return error_report(ERROR_UNLOAD_LIST.format(configuration["host"]), 1)
+	names_unloaded, names_failed = result_unload
+	if not names_unloaded and not names_failed:
+		module_output.message_print("information", MESSAGE_UNLOAD_NONE, sys.stdout)
+	for name_unloaded in names_unloaded:
+		module_output.message_print("success", MESSAGE_UNLOAD_DONE.format(name_unloaded), sys.stdout)
+	for name_failed in names_failed:
+		error_report(ERROR_UNLOAD_FAILED.format(name_failed), 1)
+	return 1 if names_failed else 0
+
+def sessions_print(arguments: argparse.Namespace, store: SessionStore, path_workspace: str) -> int:
+
+	# use to list the sessions of the directory or the chats, then exit
+
+	key_session, text_place = (WORKSPACE_CHAT, DETAIL_PLACE_CHAT) if arguments.chat else (path_workspace, DETAIL_PLACE_DIRECTORY)
+	module_output.output_print(sessions_lines_build(store, key_session, text_place), sys.stdout)
+	return 0
+
+def configuration_print(application: CommandLine) -> int:
+
+	# use to show the settings in effect and the file locations, then exit
+
+	arguments = application.arguments
+	try:
+		configuration, warnings = application.configuration_open(application.path_workspace if not arguments.chat and os.path.isdir(application.path_workspace) else None)
+		system_source = DETAIL_INSTRUCTIONS_CHAT if arguments.chat else instructions_load(configuration)[1]
+	except module_configuration.ConfigurationError as error:
+		return error_report(str(error))
+	for warning in warnings:
+		module_output.message_print("warning", warning)
+	module_output.output_print(configuration_lines_build(configuration, system_source), sys.stdout)
+	return 0
 
 def model_preload_wait(agent: Agent, configuration: dict, path_workspace: str) -> int:
 
@@ -296,7 +364,7 @@ class CommandLine:
 
 		# login preload follows the newest session, so a chat loads what the next chat shares
 
-		if arguments.preload and not arguments.chat and not arguments.workspace:
+		if arguments.preload and arguments.mode_agent is None and not arguments.workspace:
 			list_sessions = self.store.sessions_list()
 			arguments.chat = bool(list_sessions) and list_sessions[0]["workspace"] == WORKSPACE_CHAT
 			self.text_place = DETAIL_PLACE_CHAT if arguments.chat else DETAIL_PLACE_DIRECTORY
@@ -610,9 +678,14 @@ class CommandLine:
 
 		if self.is_interrupted:
 			return CODE_INTERRUPTED
-		if self.arguments.json_statistics and result:
+		if self.arguments.statistics == FORMAT_STATISTICS_JSON and result:
 			module_output.machine_print(json.dumps({"stop": result["stop"], "checked": result["checked"], "text": result["text"], "statistics": result["statistics"].dictionary_create(),
 							  "session_statistics": self.agent.session_statistics.dictionary_create()}))
+
+		# text reuses the statistics command lines
+
+		if self.arguments.statistics == FORMAT_STATISTICS_TEXT and result:
+			module_output.output_print(statistics_lines_build(self.agent, self.configuration["context"], not self.arguments.chat), sys.stdout)
 		return self.code_request
 
 	def line_handle(self, line_input: str) -> bool:
@@ -724,9 +797,14 @@ def main(argv: list[str] | None = None) -> int:
 
 	# use to run the command line
 
-	arguments = parser_build().parse_args(argv)
+	arguments = arguments_parse(argv)
 	overrides = overrides_collect(arguments)
 	lists = lists_collect(arguments)
+
+	# one exit-only option at a time
+
+	if sum(bool(getattr(arguments, name_option)) for name_option in NAMES_EXIT_ONLY) > 1:
+		return error_report(ERROR_EXIT_ONLY_CONFLICT)
 
 	# the whole system is never trusted
 
@@ -735,13 +813,27 @@ def main(argv: list[str] | None = None) -> int:
 	if arguments.save and not overrides and not lists:
 		return error_report(ERROR_SAVE_EMPTY)
 
+	# unloading needs no place and no session
+
+	if arguments.unload:
+		return models_unload_run(overrides)
+
+	store = SessionStore(module_configuration.data_locate())
+	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
+
+	# listing sessions and settings opens no screen and no session
+
+	if arguments.sessions:
+		return sessions_print(arguments, store, path_workspace)
+	if arguments.configuration:
+		return configuration_print(CommandLine(arguments, overrides, lists, store, path_workspace, False))
+
 	# commands only run sandboxed, so no start without it
 
 	is_available, text_reason = sandbox_check()
 	if not is_available:
 		return error_report(ERROR_SANDBOX_START.format(text_reason))
-	store = SessionStore(module_configuration.data_locate())
-	path_workspace = os.path.realpath(os.path.expanduser(arguments.workspace or os.getcwd()))
+
 	is_interactive = arguments.prompt is None and not arguments.preload and sys.stdin.isatty()
 
 	# record for resize repaints
