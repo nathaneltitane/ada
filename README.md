@@ -237,7 +237,7 @@ Another computer will differ: `ada -o` finds the fastest thread count and with `
 
 From 758 to 441 seconds in five changes.
 
-The seven live tasks below [A to G] end to end on the computer above after each change.
+The seven live tasks below [A to G: first request, simple reply, git status, find entry point, fix a bug, 8 reads, code navigation] end to end on the computer above after each change.
 
 | Change                                                       | Layers on the card | Writing   | Whole run | What changed?                                                                                                                                   |
 | ------------------------------------------------------------ | ------------------ | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |

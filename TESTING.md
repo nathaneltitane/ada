@@ -1,5 +1,32 @@
 # ADA test results
 
+Live benchmarks A to H, by title: A first request, B simple reply, C git status, D find entry point, E fix a bug, F 8 reads, G code navigation, H listing summary. What each checks: `resources/documentation/USAGE.md`, Tests and benchmarks.
+
+## December 11, 2026
+
+### Memory lock after 19 hours of uptime, drives and listing summaries
+
+`benchmarks/benchmark live --model ada --repository /media/internal/Git/studworx`, `ada` model, thinking off, model loaded, rclone and the file indexer running. Times in seconds.
+
+| Benchmark            | 08:55, up 19 hours, before the fixes | 10:13, fixes | 10:25, link targets |
+| -------------------- | -----------------------------------: | -----------: | ------------------: |
+| A, first request     |                                 12.8 |         13.1 |                12.9 |
+| B, simple reply      |                                  0.5 |          0.5 |                 0.5 |
+| C, git status        |                                 19.1 |         20.3 |                28.3 |
+| D, find entry point  |                                 38.0 |         39.4 |                39.0 |
+| E, fix a bug         |                                 45.3 |         46.0 |                43.7 |
+| F, 8 reads           |                                251.3 |        253.5 |               252.2 |
+| G, code navigation   |                                119.4 |        116.4 |               112.5 |
+| H, listing summary   |                                      |         23.3 |                21.6 |
+| Total A to G         |                                  486 |          489 |                 489 |
+| Writing, tk/s        |                                 16.0 |         15.9 |                16.5 |
+
+- Every answer right in all three runs. C at 10:25 first asked for `cd … && git status --short`, which the allow rule does not cover, then ran the allowed command.
+- The memory lock holds: 20.8 GB locked after 19 hours, the runner read 1,603 pages from disk over the whole first run (18,506 in a single reply before the lock), and Ollama's service stalled on memory for 0.26 seconds since boot. Against 441 seconds on December 10 the difference is the card: 40 of 42 layers fit this morning, about 100 MB of card memory held by the display server since the day before.
+- The memory stall of the system (59% of uptime) was the file indexer alone: a 14 GB index under a 1000 MB service limit, 37.7 GB read in 19 hours. The model folder and the music folder are now excluded from it.
+- H at 10:13 was right but called the link's target "link", the text every link line ended with; the listing now shows the target and H checks it.
+- Drives, from the home folder, the installed copy: "what's in my internal drive" and "what's in my external drive" listed /media/internal and /media/external (3 of 3 and 1 of 1 from the working tree, where "my usb drive" also chose /media/external), then said the path is outside the workspace and named /cd. The first wording, `Drives: / (os-a), …`, was ignored: the model listed /home/nathanel/internal.
+
 ## December 10, 2026
 
 ### Model pages out of memory, then a fresh boot

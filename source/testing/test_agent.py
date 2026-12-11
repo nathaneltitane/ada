@@ -1239,6 +1239,44 @@ class WorkspaceLineTests(unittest.TestCase):
 			server_mock.close()
 			self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root}\n{PROMPT_RESULTS_HIDDEN}")
 
+	def test_drives_follow_the_workspace(self):
+
+		# use to check mounted drives with their labels follow the workspace line, one per device
+
+		with Environment() as environment:
+			directory_labels = os.path.join(environment.directory_root, "labels")
+			os.makedirs(directory_labels)
+			os.symlink("/dev/sdz1", os.path.join(directory_labels, "external"))
+			os.symlink("/dev/nvme9n1", os.path.join(directory_labels, "my\\x20drive"))
+			with open(environment.file_mounts, "w") as handle:
+				handle.write("\n".join((
+					"/dev/nvme8n1p2 / ext4 rw 0 0",
+					"/dev/nvme8n1p1 /boot/efi vfat rw 0 0",
+					"/dev/nvme9n1 /media/my\\040drive ext4 rw 0 0",
+					"/dev/nvme9n1 /home/user/bind ext4 rw 0 0",
+					"/dev/sdz1 /media/external exfat rw 0 0",
+					"/dev/loop0 /snap/core/1 squashfs ro 0 0",
+					"tmpfs /tmp tmpfs rw 0 0",
+				)) + "\n")
+			labels_before = module_filesystem.DIRECTORY_LABELS
+			module_filesystem.DIRECTORY_LABELS = directory_labels
+			try:
+				agent, server_mock, interface = agent_make(environment, [chunks_text("ok")])
+				server_mock.close()
+			finally:
+				module_filesystem.DIRECTORY_LABELS = labels_before
+			line_drives = agent.workspace_line.splitlines()[1]
+			self.assertEqual(line_drives, "Mounted drives: /, my drive at /media/my drive, external at /media/external. \"My <label> drive\" or a label means that path; ask when no drive matches.")
+
+	def test_drives_unreadable_leave_the_line_out(self):
+
+		# use to check no drives line when the mount table cannot be read
+
+		with Environment() as environment:
+			agent, server_mock, interface = agent_make(environment, [chunks_text("ok")])
+			server_mock.close()
+			self.assertNotIn("Mounted drives:", agent.workspace_line)
+
 	def test_other_workspace_has_no_home_note(self):
 
 		# use to check other workspaces keep the plain workspace line

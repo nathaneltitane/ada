@@ -3859,7 +3859,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">list / glob</code>
-								<p class="option-paragraph">Bounded discovery; Git-aware, ignore rules, <code class="reference-code">all=true</code> to include ignored directories.</p>
+								<p class="option-paragraph">Bounded discovery; Git-aware, ignore rules, <code class="reference-code">all=true</code> to include ignored directories; list counts protected entries unnamed.</p>
 								<div class="values"><span class="value">allow</span></div>
 							</div>
 							<div class="option">
@@ -4128,13 +4128,12 @@
 				<p class="lead">Read the latest changes to ADA.</p>
 
 				<details class="notice" open>
-					<summary class="notice-date">2026-12-10</summary>
+					<summary class="notice-date">2026-12-11</summary>
 					<ul class="notice-list">
-						<li class="notice-item">A model name can be given as a plain word: ada qwen3:8b is ada --model qwen3:8b, and a word after --resume that is no session id names the model</li>
-						<li class="notice-item">ADA draws its own screen on a terminal: the animated status line, the critter, the command sheet, the model, context, memory, processor, system, server and session values and the memory bar, above the session line and the conversation, so ada alone looks the way the Terminal function did; the environment variables ADA_ROW_SESSION and ADA_PID_PANELS are gone</li>
-						<li class="notice-item">New --panels true|false (panels in configuration.json, true by default) turns the screen off; --prompt, --preload, --unload, --sessions, --configuration, --optimize and piped runs stay plain</li>
-						<li class="notice-item">Values come from Ollama&#x27;s API, /proc, /sys and the Ollama service log, and one that cannot be read stays empty</li>
-						<li class="notice-item">A threads value above the logical processors of the computer is refused, naming the setting and the range</li>
+						<li class="notice-item">The model is told the mounted drives with their labels, after the workspace, so &quot;my internal drive&quot; or a label finds its mount point; a drive that matches none is asked about</li>
+						<li class="notice-item">A folder listing ends with the number of protected entries it hides, such as [2 protected, not shown], and a summary names only the entries a result shows, with its marks: a home folder summary listed .ssh and called a plain file linked</li>
+						<li class="notice-item">A folder listing shows where each link points, such as shortcut@ -&gt; notes.txt: every link read -&gt; link, and a summary called a link&#x27;s target &quot;link&quot;</li>
+						<li class="notice-item">New live benchmark H checks a folder summary against its listing</li>
 					</ul>
 				</details>
 

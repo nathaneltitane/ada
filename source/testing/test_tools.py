@@ -103,6 +103,21 @@ class FilesystemTests(unittest.TestCase):
 			self.assertIn("limit 7 reached", output_deep)
 			self.assertEqual(len([line for line in output_deep.splitlines() if not line.startswith("[")]), 7)
 
+	def test_list_counts_protected_entries(self):
+
+		# use to check a listing says how many protected entries it hides, without their names
+
+		with Environment({".ssh/config": "Host x", ".env": "KEY=1", ".profile": "content", "notes.txt": "content"}) as environment:
+			output = environment.tools.tool_run("list", {})
+			self.assertIn("[2 protected, not shown]", output)
+			self.assertNotIn(".ssh", output)
+			self.assertNotIn(".env", output)
+			self.assertIn(".profile", output)
+			os.symlink("notes.txt", environment.path_join("shortcut"))
+			self.assertIn("shortcut@ -> notes.txt", environment.tools.tool_run("list", {}))
+		with Environment({"notes.txt": "content"}) as environment:
+			self.assertNotIn("protected", environment.tools.tool_run("list", {}))
+
 	def test_glob_limit_and_ignore_nongit(self):
 
 		# use to check glob limit and ignore nongit

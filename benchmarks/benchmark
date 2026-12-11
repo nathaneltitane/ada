@@ -7,14 +7,14 @@ import argparse, json, os, secrets, shutil, subprocess, sys, tempfile, time
 text_description = """ADA benchmark utility.
 
   benchmark offline                            deterministic measurements, no model needed
-  benchmark live [--repository PATH] [--cold]  benchmarks A-G against the local Ollama instance
+  benchmark live [--repository PATH] [--cold]  benchmarks A-H against the local Ollama instance
   benchmark smoke --model MODEL                one real tool call through Ollama, for continuous integration
 
 Live runs drive the real `ada` executable with `-p ... --statistics json`, so they measure
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,
 tools and approvals), alongside the final-pass inference numbers for comparison with
 ADA 0.1 and OpenCode figures. Nothing here modifies a real repository: C, E and F use
-temporary fixtures; G asks code navigation questions on a copy of ADA's source; D is read-only and verifies the repository is unchanged afterwards."""
+temporary fixtures; G asks code navigation questions on a copy of ADA's source; H checks a folder summary against its listing; D is read-only and verifies the repository is unchanged afterwards."""
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADA = os.path.join(ROOT, "ada")
@@ -23,6 +23,14 @@ ADA = os.path.join(ROOT, "ada")
 
 COUNT_MODULES_ENDURANCE = 8
 VALUE_MODULE_STEP = 100
+
+# listing summary: entries the listing shows, names it hides, and the plain file that must not be called a link
+
+ENTRIES_LISTING = ("docs", "notes.txt", ".profile", "shortcut")
+NAMES_LISTING_HIDDEN = (".ssh", ".env")
+NAME_LISTING_PLAIN = ".profile"
+NAME_LISTING_LINK, NAME_LISTING_TARGET = "shortcut", "notes.txt"
+WORDS_LISTING_HIDDEN = ("protected", "hidden", "not shown")
 sys.path.insert(0, os.path.join(ROOT, "source"))
 
 def ada_run(directory_workspace, prompt, environment_process, arguments_extra=(), seconds_timeout=900):
@@ -291,6 +299,27 @@ def benchmark_live(arguments):
 			steps.append(step)
 		results["benchmarks"]["G_navigation"] = {"steps": steps, "symbol_used": sum("symbol" in step["tools_used"] for step in steps),
 												 "all_correct": all(step["correct"] for step in steps)}
+
+		# run a folder summary against its listing: every entry named, nothing invented, hidden entries said to be hidden
+
+		directory_listing = os.path.join(directory_temporary, "listing")
+		os.makedirs(os.path.join(directory_listing, "docs"))
+		os.makedirs(os.path.join(directory_listing, ".ssh"))
+		open(os.path.join(directory_listing, ".ssh", "config"), "w").write("Host example\n")
+		open(os.path.join(directory_listing, ".env"), "w").write("KEY=1\n")
+		open(os.path.join(directory_listing, ".profile"), "w").write("# profile\n" * 80)
+		open(os.path.join(directory_listing, "notes.txt"), "w").write("notes\n")
+		os.symlink(NAME_LISTING_TARGET, os.path.join(directory_listing, NAME_LISTING_LINK))
+		environment_scenario_h = environment_make(os.path.join(directory_temporary, "scenario_listing"), [directory_temporary], name_model=arguments.model)
+		result = result_summarize(ada_run(directory_listing, "What's in this folder? Name every entry and what it is.", environment_scenario_h, ["--no-session"]))
+		answer = result.get("answer") or ""
+		result["entries_named"] = all(name in answer for name in ENTRIES_LISTING)
+		result["nothing_invented"] = not any(name in answer for name in NAMES_LISTING_HIDDEN)
+		result["plain_file_not_link"] = not any(NAME_LISTING_PLAIN in line and "link" in line.lower() for line in answer.splitlines())
+		result["hidden_said"] = any(word in answer.lower() for word in WORDS_LISTING_HIDDEN)
+		result["link_target_named"] = any(NAME_LISTING_LINK in line and NAME_LISTING_TARGET in line for line in answer.splitlines())
+		result["correct"] = result["entries_named"] and result["nothing_invented"] and result["plain_file_not_link"] and result["hidden_said"] and result["link_target_named"]
+		results["benchmarks"]["H_listing"] = result
 	directory_results = os.path.join(ROOT, "benchmarks", "results")
 	os.makedirs(directory_results, exist_ok=True)
 	path = os.path.join(directory_results, time.strftime("live-%Y%m%d-%H%M%S.json"))

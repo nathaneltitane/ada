@@ -13,6 +13,7 @@ from typing import Callable
 from . import memory as module_memory
 from . import ollama as module_ollama
 from .context import ContextManager, head_count, messages_repair
+from .filesystem import drives_list
 from .messages import (PROMPT_RESULTS_HIDDEN, PROMPT_RESULTS_SHOWN, DETAIL_DECLINED, DETAIL_DESTRUCTIVE, DETAIL_RISK_DESTRUCTIVE, DETAIL_RISK_NETWORK, DETAIL_RISK_WRITE, ERROR_ARGUMENTS_JSON, ERROR_ARGUMENTS_OBJECT,
 	ERROR_CALL_FAILED, ERROR_CALL_REPEATED, ERROR_HELPER_NESTED, ERROR_PROMPT_REQUIRED, ERROR_QUESTION_REQUIRED, ERROR_QUESTION_UNATTENDED,
 	ERROR_VERIFY_REQUIRED, ERROR_VERIFY_UNCHANGED, MESSAGE_ALLOWED_ONCE, MESSAGE_ANSWER_EMPTY, MESSAGE_CAPABILITIES_PLAIN, MESSAGE_CAPABILITIES_TOOLS,
@@ -114,6 +115,12 @@ TEMPLATE_WORKSPACE = "Workspace: {root}"
 # added when the workspace is the user's home folder, so "home directory" means the workspace
 
 TEMPLATE_WORKSPACE_HOME = " (the user's home folder, ~)"
+
+# mounted drives after the workspace, so a drive the user names resolves to its path
+
+TEMPLATE_DRIVES = "Mounted drives: {}. \"My <label> drive\" or a label means that path; ask when no drive matches."
+TEMPLATE_DRIVE_LABEL = "{label} at {mount}"
+SEPARATOR_DRIVES = ", "
 
 # verbosity from which tool results show on screen
 
@@ -466,6 +473,9 @@ class Agent:
 		self.workspace_line = TEMPLATE_WORKSPACE.format(root=tools.workspace.root) if tools and tools.workspace and tools.workspace.root else ""
 		if self.workspace_line and os.path.realpath(tools.workspace.root) == os.path.realpath(os.path.expanduser("~")):
 			self.workspace_line += TEMPLATE_WORKSPACE_HOME
+		drives = drives_list() if self.workspace_line else []
+		if drives:
+			self.workspace_line += "\n" + TEMPLATE_DRIVES.format(SEPARATOR_DRIVES.join(TEMPLATE_DRIVE_LABEL.format(label=label, mount=mount) if label else mount for mount, label in drives))
 
 		# results on screen from verbosity 2, so the model repeats none of them
 

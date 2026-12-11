@@ -94,7 +94,7 @@ piped answers stay plain markdown for scripts.
 | plan        | the model's task list for work of three or more steps: pending, active, done; the latest list is kept whole when the context is trimmed                                                                                                                                                                                                                                                                                                                                                                                                                                | allow                                            |
 | ask         | a question to you at the prompt, with numbered suggested answers; in a run with no one to answer the model is told to choose and say what it assumed; a question asking leave for network or write is not asked, the model makes the call and its approval asks                                                                                                                                                                                                                                                                                                        | allow                                            |
 | task        | a helper with its own context and read-only tools (`project`, `list`, `glob`, `grep`, `read`, `git`, `diagnostics`) runs up to `helper_steps` steps and returns a short report; it cannot start helpers or ask anything                                                                                                                                                                                                                                                                                                                                                | allow                                            |
-| list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | allow                                            |
+| list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories; list counts protected entries unnamed                                                                                                                                                                                                                                                                                                                                                                                                                                            | allow                                            |
 | grep        | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs, scripts without an extension going by their first line's interpreter; a pattern with regex characters that finds nothing, or is no valid regex, is searched again as plain text; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed; a search for a plain name in code ends with the matching `symbol` call | allow                                            |
 | symbol      | code index: `definition` of a name or `owner.name` (similar names when none), `references` with the definition marked and each use's enclosing function or class, `outline` of a file, `map` of the most used files (`path` narrows to a folder); Python with `ast`, about 15 other languages by patterns; refreshed by modification time on every call                                                                                                                                                                                                                | allow                                            |
 | read        | numbered line ranges, explicit truncation with "more available, continue with start=N", binary rejected; a file with more than one hard link asks first                                                                                                                                                                                                                                                                                                                                                                                                                | allow                                            |
@@ -113,7 +113,8 @@ piped answers stay plain markdown for scripts.
 
 Paths are relative to the workspace; `~` names your home folder, as in a shell. A path outside the workspace is refused with the
 workspace named, such as `path escapes workspace /home/user: /home`, and the tool line shows the full folder for the workspace itself. When
-the workspace is your home folder, the workspace line tells the model so.
+the workspace is your home folder, the workspace line tells the model so. The mounted drives follow it, each mount point with its label, so a drive
+you name, such as "my internal drive", is found by its label.
 
 Background commands run in their own sandbox, each with its own namespace (no network unless `network`), so a server started in the background cannot be
 reached by a later command: start a server and its tests in one `command`, such as `python3 -m http.server 8000 & sleep 1; python3 test_client.py`. At most 4 jobs run at once, each stops after its `timeout` (default 1800 seconds, at most 3600),
@@ -246,12 +247,23 @@ the count: saving a new session past it sends the oldest to the Trash through gi
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 354 tests; Bubblewrap required
+python3 -W ignore -m unittest discover -s source/testing          # 522 tests; Bubblewrap required
 python3 benchmarks/benchmark offline                      # deterministic tools, no model
-python3 benchmarks/benchmark live --repository /path/to/repository --cold   # A-G against your Ollama
+python3 benchmarks/benchmark live --repository /path/to/repository --cold   # A-H against your Ollama
 ```
 
 `live` uses only temporary fixtures except benchmark D, which is read-only and checks the repository is unchanged afterwards.
+
+| ID | Title            | What it checks                                                                                      |
+| -- | ---------------- | --------------------------------------------------------------------------------------------------- |
+| A  | First request    | "Reply exactly OK." answered, loading the model with `--cold`                                       |
+| B  | Simple reply     | The same request with the model loaded                                                              |
+| C  | Git status       | `git status --short` run in the shell through an allow rule and reported                            |
+| D  | Find entry point | The main entry point of `--repository` named, the repository left unchanged                         |
+| E  | Fix a bug        | A one-line defect fixed, the `unit` check run through verify, the tests passing on their own        |
+| F  | 8 reads          | Eight requests in one resumed session, each reading a file and giving the value in it               |
+| G  | Code navigation  | Three questions on callers, methods and definitions in a copy of ADA's source                       |
+| H  | Listing summary  | A folder summary that names every entry and a link's target, invents none, says protected are hidden |
 Results are written to `benchmarks/results/`. See `resources/documentation/RESULTS.md` for what was and was not run.
 
 More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`, `RESULTS.md`, `DIRECTORIES.md`, `SETTINGS.md` (all in `resources/documentation/`).

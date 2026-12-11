@@ -1,6 +1,16 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-11</summary>
+
+  - The model is told the mounted drives with their labels, after the workspace, so "my internal drive" or a label finds its mount point; a drive that matches none is asked about
+  - A folder listing ends with the number of protected entries it hides, such as [2 protected, not shown], and a summary names only the entries a result shows, with its marks: a home folder summary listed .ssh and called a plain file linked
+  - A folder listing shows where each link points, such as shortcut@ -> notes.txt: every link read -> link, and a summary called a link's target "link"
+  - New live benchmark H checks a folder summary against its listing
+
+  </details>
+
+  <details>
   <summary>2026-12-10</summary>
 
   - A model name can be given as a plain word: ada qwen3:8b is ada --model qwen3:8b, and a word after --resume that is no session id names the model

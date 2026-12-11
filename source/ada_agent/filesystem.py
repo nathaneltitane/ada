@@ -30,6 +30,17 @@ COUNT_ENTRIES_SCANNED = 20000
 PROTECTED_DIRECTORIES = {".git", ".ssh", ".gnupg", ".aws", ".kube", ".ada"}
 PROTECTED_EXCEPTIONS = {".env.example", ".env.sample", ".env.template"}
 
+# mounted drives: real disks from the mount table, labels from the label links
+
+FILE_MOUNTS = "/proc/mounts"
+ENVIRONMENT_MOUNTS = "ADA_MOUNTS_FILE"
+DIRECTORY_LABELS = "/dev/disk/by-label"
+PREFIX_DEVICE = "/dev/"
+PREFIXES_DEVICE_SKIPPED = ("/dev/loop", "/dev/zram", "/dev/ram")
+PREFIXES_MOUNT_SKIPPED = ("/boot", "/snap", "/var/snap")
+PATTERN_MOUNT_ESCAPE = re.compile(r"\\([0-7]{3})")
+PATTERN_LABEL_ESCAPE = re.compile(r"\\x([0-9a-fA-F]{2})")
+
 # path outside the workspace
 
 class PathError(Exception):
@@ -61,6 +72,34 @@ def protected_check(path_relative: str) -> bool:
 	if name in PROTECTED_EXCEPTIONS:
 		return False
 	return any(fnmatch.fnmatch(name, pattern) for pattern in PROTECTED_NAMES)
+
+def drives_list() -> list[tuple[str, str]]:
+
+	# use to list mounted drives as (mount point, label), one per device
+
+	try:
+		with open(os.environ.get(ENVIRONMENT_MOUNTS) or FILE_MOUNTS, encoding="utf-8", errors="replace") as file_mounts:
+			lines = file_mounts.read().splitlines()
+	except OSError:
+		return []
+	labels = {}
+	try:
+		for name in os.listdir(DIRECTORY_LABELS):
+			labels[os.path.realpath(os.path.join(DIRECTORY_LABELS, name))] = PATTERN_LABEL_ESCAPE.sub(lambda match: chr(int(match.group(1), 16)), name)
+	except OSError:
+		pass
+	drives, devices_seen = [], set()
+	for line in lines:
+		fields = line.split()
+		if len(fields) < 2 or not fields[0].startswith(PREFIX_DEVICE) or fields[0].startswith(PREFIXES_DEVICE_SKIPPED):
+			continue
+		mount = PATTERN_MOUNT_ESCAPE.sub(lambda match: chr(int(match.group(1), 8)), fields[1])
+		if any(mount == prefix or mount.startswith(prefix + "/") for prefix in PREFIXES_MOUNT_SKIPPED) or fields[0] in devices_seen:
+			continue
+		devices_seen.add(fields[0])
+		drives.append((mount, labels.get(os.path.realpath(fields[0]), "")))
+	return drives
+
 
 def _pattern_convert(pattern: str) -> re.Pattern:
 

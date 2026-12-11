@@ -79,6 +79,8 @@ conversation pays for neither and the start stays cached.
 The workspace line (`Workspace: <path>`) is the first user message, marked `_head`, after the system prompt and tool schemas: Ollama's
 template puts the tools after the system text, so a path inside the system prompt made every `cd` read about 2,800 tokens again. Trimming
 keeps it with the system prompt (`context.head_count`) and it never counts as a turn.
+The mounted drives follow on the same message (`filesystem.drives_list`: real disks from `/proc/mounts`, one per device, labels from
+`/dev/disk/by-label`, `/boot` and snaps left out).
 Built once per session (again on `/reset`; `cd` changes only the workspace line) and ordered identically on every request; a memory saved mid-session counts from the next one.
 Memory topic hints ride on the user message, so they never change the cached start. Otherwise static,
 no date, no per-turn metadata; the repository map is not rebuilt between requests. History is append-only until pruning triggers; pruning is deterministic and hysteretic
