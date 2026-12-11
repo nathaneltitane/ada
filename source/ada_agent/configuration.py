@@ -19,7 +19,7 @@ from .messages import (PROMPT_SYSTEM_BUILTIN, DETAIL_SOURCE_BUILTIN, DETAIL_SOUR
 	HELP_SETTING_COLOR, HELP_SETTING_CONTEXT, HELP_SETTING_DIAGNOSTICS_TIMEOUT, HELP_SETTING_HELPER_STEPS, HELP_SETTING_HOST, HELP_SETTING_KEEP_ALIVE,
 	HELP_SETTING_MEMORY, HELP_SETTING_MEMORY_INDEX_CHARACTERS, HELP_SETTING_MODE, HELP_SETTING_OUTPUT, HELP_SETTING_PRELOAD_SECONDS,
 	HELP_SETTING_PREVIEW_LINES, HELP_SETTING_PROJECT_FILE, HELP_SETTING_PROJECT_FILE_CHARACTERS, HELP_SETTING_PRUNE_AT, HELP_SETTING_PRUNE_TO,
-	HELP_SETTING_REPOSITORY_MAP_CHARACTERS, HELP_SETTING_REQUEST_TIMEOUT, HELP_SETTING_SANDBOX_MASK_LIMIT, HELP_SETTING_SANDBOX_MEMORY_MEGABYTES,
+	HELP_SETTING_REPOSITORY_MAP_CHARACTERS, HELP_SETTING_REQUEST_TIMEOUT, HELP_SETTING_SANDBOX_MASK_LIMIT, HELP_SETTING_SANDBOX_MEMORY_SIZE,
 	HELP_SETTING_SANDBOX_PROCESSES, HELP_SETTING_SEARCH_TIMEOUT, HELP_SETTING_SEARCH_URL, HELP_SETTING_SESSIONS_KEEP, HELP_SETTING_SHELL_OUTPUT_BYTES,
 	HELP_SETTING_SHELL_TIMEOUT, HELP_SETTING_STEP_LIMIT, HELP_SETTING_SYSTEM, HELP_SETTING_SYSTEM_FILE, HELP_SETTING_TEMPERATURE, HELP_SETTING_THREADS,
 	HELP_SETTING_TOOL_CHARACTERS, HELP_SETTING_VISION_MODEL, HELP_SETTING_WEB, WARNING_SETTING_IGNORED, detail_format)
@@ -86,7 +86,7 @@ DEFAULTS: dict[str, Any] = {
 
 	# sandbox memory cap
 
-	"sandbox_memory_megabytes": 4096,
+	"sandbox_memory_size": 4096,
 
 	# sandbox process cap
 
@@ -158,7 +158,7 @@ DEFAULTS: dict[str, Any] = {
 
 KEYS_PROJECT = {"model", "context", "output", "step_limit", "tool_characters", "system", "verify", "ignore", "temperature", "mode"}
 KEYS_INTEGER = ("context", "output", "step_limit", "tool_characters", "preview_lines", "verbosity", "threads",
-			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_megabytes", "sandbox_processes", "request_timeout", "preload_seconds", "sessions_keep",
+			"shell_timeout", "shell_output_bytes", "search_timeout", "sandbox_mask_limit", "sandbox_memory_size", "sandbox_processes", "request_timeout", "preload_seconds", "sessions_keep",
 			"memory_index_characters", "project_file_characters", "repository_map_characters", "diagnostics_timeout", "helper_steps")
 
 # settings the command line sets, with their kind and help
@@ -190,7 +190,7 @@ PROFILE_OPTIONS: dict[str, tuple[str, str]] = {
 	"shell_output_bytes": ("number", HELP_SETTING_SHELL_OUTPUT_BYTES),
 	"search_timeout": ("number", HELP_SETTING_SEARCH_TIMEOUT),
 	"sandbox_mask_limit": ("number", HELP_SETTING_SANDBOX_MASK_LIMIT),
-	"sandbox_memory_megabytes": ("number", HELP_SETTING_SANDBOX_MEMORY_MEGABYTES),
+	"sandbox_memory_size": ("number", HELP_SETTING_SANDBOX_MEMORY_SIZE),
 	"sandbox_processes": ("number", HELP_SETTING_SANDBOX_PROCESSES),
 	"request_timeout": ("number", HELP_SETTING_REQUEST_TIMEOUT),
 	"sessions_keep": ("number", HELP_SETTING_SESSIONS_KEEP),

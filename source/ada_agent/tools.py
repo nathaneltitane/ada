@@ -75,7 +75,7 @@ class Tools:
 
 		# use to gather sandbox limits, paths and caps
 
-		return {"paths_readonly": self.workspace.protected_inside_list(), "memory_megabytes": int(self.configuration.get("sandbox_memory_megabytes") or 0),
+		return {"paths_readonly": self.workspace.protected_inside_list(), "memory_megabytes": int(self.configuration.get("sandbox_memory_size") or 0),
 				"processes": int(self.configuration.get("sandbox_processes") or 0), "paths_mounted": module_configuration.sandbox_paths_list(self.configuration)[0]}
 
 	def verify_names(self) -> list[str]:

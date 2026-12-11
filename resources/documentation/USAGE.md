@@ -10,19 +10,19 @@ No subscription, no account, and it runs well on low to mid tier hardware: teste
 ## Use
 
 ```text
-command ada [-w WORKSPACE] [-m MODEL] [-c] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-l] [-V] [-h]
+command ada [-w WORKSPACE] [-m MODEL] [-a] [-t [true|false]] [-r [ID]] [-p "one request"] [-v 0..3] [-j] [-n] [-l] [-V] [-h]
           [--setting VALUE ...] [--root DIRECTORY] [--ignore PATTERN] [-s]
 ```
 
 Every flag has a long form: `--workspace --model --chat --think --resume --prompt --verbosity --json-statistics --no-session --preload --version --help`.
-`-c, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
+`-a, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
 `-t, --think` lets a thinking model think before it answers, dimmed above the answer and never saved; `--think false` turns
 thinking off. Thinking is off by default.
 Profile options set any configuration key for one run, on top of the files: `--context --output --temperature --threads
 --keep-alive --step-limit --tool-characters --preview-lines --preload-seconds --host --color --approvals --mode --system --system-file --memory
 --memory-index-characters --project-file --project-file-characters --repository-map-characters --prune-at
---prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-megabytes --sandbox-processes --request-timeout --sessions-keep
+--prune-to --shell-timeout --shell-output-bytes --search-timeout --sandbox-mask-limit --sandbox-memory-size --sandbox-processes --request-timeout --sessions-keep
 --web --search-url --vision-model --diagnostics-timeout --helper-steps`, plus `--root DIRECTORY`
 (trusts a directory for this run) and `--ignore PATTERN`, both repeatable. Values are checked like the files; a bad one exits
 with code 2. `--keep-alive` takes seconds, a duration such as `10m` or `1h30m`, or `-1` for always.
@@ -166,7 +166,7 @@ Protected paths: `protected_paths` lists files and directories no tool may chang
 always added. They stay readable, but `edit`, `write` and `trash` refuse them, and writable shell and verify commands see them read only.
 Links count under both names. This keeps a trusted home folder from reaching ADA's own `permissions.json` and `approvals.json`.
 
-Resource caps: every sandboxed command runs in a systemd user scope with `sandbox_memory_megabytes` (default 4096) and `sandbox_processes`
+Resource caps: every sandboxed command runs in a systemd user scope with `sandbox_memory_size` (default 4096 megabytes) and `sandbox_processes`
 (default 256); `0` turns a cap off. Without a systemd user session each process gets its own memory limit instead and there is no process cap.
 
 Sandbox paths: commands see an empty home folder, except the folders in `sandbox_paths` (default `~/.local/bin`, `~/.local/lib`,
@@ -186,7 +186,7 @@ Trusted directories: `roots` lists the directories ADA may work in. Starting ADA
 `configuration.json` and never asks again for it or anything inside it, no exits with an error. One-shot (`-p`) and piped runs never ask, and `/`
 is always refused.
 System prompt precedence: `system_file` > non-empty `system` string in configuration.json > `system.md` > built-in.
-Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_lines verbosity color approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_megabytes sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
+Keys: `model context output roots step_limit tool_characters system threads think host temperature keep_alive preview_lines verbosity color approvals mode system_file memory memory_index_characters project_file project_file_characters repository_map_characters shell_timeout shell_output_bytes search_timeout sandbox_mask_limit sandbox_memory_size sandbox_processes sandbox_paths protected_paths prune_at prune_to request_timeout sessions_keep verify ignore`.
 `context` 0 (the default) reads `num_ctx` from the model file through Ollama's `/api/show` at start and on `/model`, and uses 16384
 when the model sets none or Ollama does not answer. `output` (default 4096) is cut to half of the context.
 `temperature` is sent on every request, so it wins over the model file's own `temperature`; `top_p`, `top_k` and the other sampling

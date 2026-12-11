@@ -178,7 +178,7 @@ class ConfigTests(unittest.TestCase):
 
 			# caps refuse negatives
 
-			for name_setting in ("sandbox_memory_megabytes", "sandbox_processes"):
+			for name_setting in ("sandbox_memory_size", "sandbox_processes"):
 				with self.assertRaises(module_configuration.ConfigurationError, msg=name_setting):
 					module_configuration.configuration_load(None, {name_setting: -1})
 

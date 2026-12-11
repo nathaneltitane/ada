@@ -218,11 +218,11 @@
 
 	// "sandbox_mask_limit": 50000,
 
-	// memory cap in megabytes for each sandboxed command, so one runaway build cannot freeze the machine (--sandbox-memory-megabytes)
+	// memory cap in megabytes for each sandboxed command, so one runaway build cannot freeze the machine (--sandbox-memory-size)
 	// a systemd user scope caps the whole command; without systemd each process gets its own memory limit
 	// range: 0 or more; 0 turns the cap off
 
-	// "sandbox_memory_megabytes": 4096,
+	// "sandbox_memory_size": 4096,
 
 	// process cap for each sandboxed command, needs a systemd user scope (--sandbox-processes)
 	// range: 0 or more; 0 turns the cap off

@@ -88,7 +88,7 @@ def parser_build() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(prog="ada", description=HELP_DESCRIPTION)
 	parser.add_argument("--workspace", "-w", help=HELP_OPTION_WORKSPACE)
 	parser.add_argument("--model", "-m", help=HELP_OPTION_MODEL)
-	parser.add_argument("--chat", "-c", action="store_true", help=HELP_OPTION_CHAT)
+	parser.add_argument("--chat", "-a", action="store_true", help=HELP_OPTION_CHAT)
 	parser.add_argument("--think", "-t", nargs="?", const="true", choices=("true", "false"), help=HELP_OPTION_THINK)
 	parser.add_argument("--resume", "-r", nargs="?", const="latest", metavar="ID", help=HELP_OPTION_RESUME)
 	parser.add_argument("--prompt", "-p", help=HELP_OPTION_PROMPT)

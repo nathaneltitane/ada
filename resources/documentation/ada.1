@@ -7,7 +7,7 @@ ada \- Local Autonomous Development Agent
 .IR directory ]
 .RB [ \-m
 .IR model ]
-.RB [ \-c ]
+.RB [ \-a ]
 .RB [ \-t
 .RI [ true | false ]]
 .RB [ \-r
@@ -50,7 +50,7 @@ Work in this directory instead of the current one.
 .BR \-m ", " \-\-model " \fImodel\fR"
 Use this Ollama model.
 .TP
-.BR \-c ", " \-\-chat
+.BR \-a ", " \-\-chat
 Chat with the model in the same interface, without tools, a workspace or instructions.
 Chats keep their own sessions, apart from your projects.
 .TP
@@ -183,7 +183,7 @@ Time limit for a search in seconds.
 .BI \-\-sandbox\-mask\-limit " number"
 Most protected paths the sandbox hides.
 .TP
-.BI \-\-sandbox\-memory\-megabytes " number"
+.BI \-\-sandbox\-memory\-size " number"
 Memory cap in megabytes for each sandboxed command, 0 turns it off.
 .TP
 .BI \-\-sandbox\-processes " number"

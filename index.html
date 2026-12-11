@@ -3593,7 +3593,7 @@
 						<div class="command-body">
 							<div class="command-head"><h3 class="command-title">Options</h3><span class="command-meta">12 entries</span></div>
 							<p class="command-paragraph">Given to ada when it starts.</p>
-							<pre class="command-example"><code class="command-example-code">ada [-w directory] [-m model] [-c] [-t [true|false]] [-r [id]] [-p request] [-v 0..3] [-j] [-n] [-l] [-V] [-h] [--setting value ...] [--root directory] [--ignore pattern] [-s]</code></pre>
+							<pre class="command-example"><code class="command-example-code">ada [-w directory] [-m model] [-a] [-t [true|false]] [-r [id]] [-p request] [-v 0..3] [-j] [-n] [-l] [-V] [-h] [--setting value ...] [--root directory] [--ignore pattern] [-s]</code></pre>
 						</div>
 						<div class="options">
 							<div class="option">
@@ -3605,7 +3605,7 @@
 								<p class="option-paragraph">Use this Ollama model.</p>
 							</div>
 							<div class="option">
-								<code class="option-code">-c, --chat</code>
+								<code class="option-code">-a, --chat</code>
 								<p class="option-paragraph">Chat with the model in the same interface, without tools, a workspace or instructions. Chats keep their own sessions, apart from your projects.</p>
 							</div>
 							<div class="option">
@@ -3758,7 +3758,7 @@
 								<p class="option-paragraph">Most protected paths the sandbox hides.</p>
 							</div>
 							<div class="option">
-								<code class="option-code">--sandbox-memory-megabytes <span class="argument">number</span></code>
+								<code class="option-code">--sandbox-memory-size <span class="argument">number</span></code>
 								<p class="option-paragraph">Memory cap in megabytes for each sandboxed command, 0 turns it off.</p>
 							</div>
 							<div class="option">
@@ -3917,11 +3917,15 @@
 					</article>
 					<article class="command" id="command-terminal" data-group="Terminal">
 						<div class="command-body">
-							<div class="command-head"><h3 class="command-title">Terminal</h3><span class="command-meta">12 entries</span></div>
+							<div class="command-head"><h3 class="command-title">Terminal</h3><span class="command-meta">13 entries</span></div>
 							<p class="command-paragraph">The ada function from <a class="reference-link" href="https://github.com/nathaneltitane/terminal">Terminal</a>: it chats by default, codes with -c and takes every setting above.</p>
-							<pre class="command-example"><code class="command-example-code">ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]</code></pre>
+							<pre class="command-example"><code class="command-example-code">ada [-a] [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]</code></pre>
 						</div>
 						<div class="options">
+							<div class="option">
+								<code class="option-code">-a, --chat</code>
+								<p class="option-paragraph">Ch<span class="marker">a</span>t instead, also after an alias that adds -c; the later option wins.</p>
+							</div>
 							<div class="option">
 								<code class="option-code">-c, --code</code>
 								<p class="option-paragraph">Open the <span class="marker">c</span>oding agent in this folder, under the same header and with the same model.</p>
