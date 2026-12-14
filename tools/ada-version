@@ -78,6 +78,7 @@ file_manual="resources/documentation/ada.1"
 file_notice="NOTICE.md"
 name_branch_release="main"
 name_tool="tools/ada-version"
+name_tool_release="tools/ada-release"
 message_commit="Code & Features Update"
 pattern_date='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
 
@@ -309,6 +310,7 @@ version_bump () {
 	local hash_remote
 	local line_file
 	local line_notice
+	local status_release
 
 	local -a lines_release=()
 	local -a lines_example=()
@@ -332,6 +334,17 @@ version_bump () {
 	if [ "${state_main}" = 0 ] || [ "${name_branch}" != "${name_branch_release}" ]
 	then
 		exit 0
+	fi
+
+	# release gate: the pushed commit must be the tested one, with nothing open
+
+	"${directory_source}/${name_tool_release}" --check "${hash_head}" || status_release="${?}"
+
+	if [ -n "${status_release}" ]
+	then
+		printf "%s\n" "push refused by ${name_tool_release}, run ${name_tool_release} --test on this commit and close every open task"
+
+		exit 1
 	fi
 
 	version_read

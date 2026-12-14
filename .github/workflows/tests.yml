@@ -26,11 +26,11 @@ jobs:
     - name: Install bubblewrap
       run: sudo apt-get update && sudo apt-get install --yes bubblewrap libglib2.0-bin
 
-    - name: Run tests
-      run: python -B -W ignore -m unittest discover -s source/testing
-
-    - name: Run offline benchmark
-      run: python -B benchmarks/benchmark offline --files 2000
+    - name: Run tests and offline benchmark
+      # fails on any failure and when no test runs
+      env:
+        ADA_RELEASE_PYTHON: python
+      run: bash tools/ada-release --test
 
   smoke:
     runs-on: ubuntu-latest

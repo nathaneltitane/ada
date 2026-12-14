@@ -1,0 +1,596 @@
+#!/bin/bash
+
+# test a release candidate and gate pushes on the evidence
+
+# the pre-push hook (tools/ada-version) runs: tools/ada-release --check <commit>
+
+# utf-8 text handling
+
+export LC_ALL="C.UTF-8"
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+version="2026-12-14"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+if [ "$#" -eq 0 ]
+then
+	set -- --help
+fi
+
+unset mode_run
+unset commit_check
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-t|--test)
+			mode_run="test"
+		;;
+
+		-c|--check)
+			mode_run="check"
+
+			if [ -n "${2}" ] && [[ ${2} != -* ]]
+			then
+				commit_check="${2}"
+
+				shift
+			fi
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} [OPTION] [PARAMETER]"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:                  Status GREEN / GO exits 0, AMBER / NO-GO 1, RED / NO-GO 2."
+			echo
+			echo -e "Note:                  ADA_RELEASE_PYTHON names the Python to test with, python3 by default."
+			echo
+			echo -e "-t, --test             Run the [t]ests and offline benchmark, record them for the working tree, judge them."
+			echo
+			echo -e "-c, --check [commit]   [C]heck the record and open tasks against a commit, the working tree by default."
+			echo
+			echo -e "-h, --help             Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'          [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# empty argument
+			# nothing to do
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} [OPTION] [PARAMETER]"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+# repository root and git folder
+
+directory_source="$(git rev-parse --show-toplevel)"
+directory_git="$(git rev-parse --absolute-git-dir)"
+
+# evidence kept beside the repository, never in the candidate
+
+directory_evidence="${directory_git}/ada-release"
+file_evidence="${directory_evidence}/evidence"
+file_log_tests="${directory_evidence}/tests.log"
+file_log_benchmark="${directory_evidence}/benchmark.log"
+file_index="${directory_evidence}/index"
+file_index_git="${directory_git}/index"
+
+# task ledger and its open section
+
+file_tasks="TASKS.md"
+heading_open="## Open"
+pattern_heading='^## '
+pattern_item='^[[:space:]]*([0-9]+\.|-|\*)[[:space:]]'
+
+# commands of the candidate test
+
+command_python="${ADA_RELEASE_PYTHON:-python3}"
+file_benchmark="benchmarks/benchmark"
+directory_tests="source/testing"
+count_files_benchmark="2000"
+
+command_tests=(
+	"${command_python}"
+	-B
+	-W
+	ignore
+	-m
+	unittest
+	discover
+	-s
+	"${directory_tests}"
+)
+
+command_benchmark=(
+	"${command_python}"
+	-B
+	"${file_benchmark}"
+	offline
+	--files
+	"${count_files_benchmark}"
+)
+
+# evidence keys, all required
+
+keys_evidence=(
+	tree
+	date
+	tests_run
+	tests_failed
+	tests_errors
+	tests_skipped
+	status_tests
+	status_benchmark
+)
+
+# result lines of unittest
+
+pattern_ran='^Ran ([0-9]+) tests? in'
+pattern_failures='failures=([0-9]+)'
+pattern_errors='errors=([0-9]+)'
+pattern_skipped='skipped=([0-9]+)'
+pattern_number='^[0-9]+$'
+pattern_tree='^[0-9a-f]{40,64}$'
+
+# statuses and exit codes
+
+status_green="GREEN / GO"
+status_amber="AMBER / NO-GO"
+status_red="RED / NO-GO"
+code_green=0
+code_amber=1
+code_red=2
+
+# work from the repository, nothing to judge outside one
+
+if [ -z "${directory_source}" ] || [ -z "${directory_git}" ]
+then
+	printf "%s\n" "not inside a git repository" "status: ${status_amber}"
+
+	exit "${code_amber}"
+fi
+
+cd "${directory_source}" || exit "${code_amber}"
+
+# functions ────────────────────────────────────────────────────────────────────
+
+tree_working () {
+
+	# use to fingerprint the working tree, untracked files included, ignored ones left out
+
+	local status_add
+
+	unset tree_candidate
+
+	mkdir -p "${directory_evidence}"
+
+	# start from the real index for speed
+
+	if [ -f "${file_index_git}" ]
+	then
+		cp "${file_index_git}" "${file_index}"
+	else
+		GIT_INDEX_FILE="${file_index}" git read-tree --empty
+	fi
+
+	GIT_INDEX_FILE="${file_index}" git add --all > /dev/null 2>&1 || status_add="${?}"
+
+	if [ -z "${status_add}" ]
+	then
+		tree_candidate="$(GIT_INDEX_FILE="${file_index}" git write-tree)"
+	fi
+
+}
+
+tree_commit () {
+
+	# use to fingerprint a commit
+
+	local commit_target="${1}"
+
+	unset tree_candidate
+
+	tree_candidate="$(git rev-parse --verify --quiet "${commit_target}^{tree}")"
+
+}
+
+tests_run () {
+
+	# use to run the suite and benchmark and record the result
+
+	local line_log
+	local count_run=0
+	local count_failed=0
+	local count_errors=0
+	local count_skipped=0
+	local status_tests=0
+	local status_benchmark=0
+	local date_run
+
+	mkdir -p "${directory_evidence}"
+
+	# fingerprint before the run, so a change during it shows as stale
+
+	tree_working
+
+	if [ -z "${tree_candidate}" ]
+	then
+		printf "%s\n" "working tree not readable by git, nothing recorded"
+
+		exit "${code_amber}"
+	fi
+
+	# suite
+
+	printf "%s\n" "running ${command_tests[*]}"
+
+	"${command_tests[@]}" > "${file_log_tests}" 2>&1 || status_tests="${?}"
+
+	while IFS= read -r line_log
+	do
+		if [[ ${line_log} =~ ${pattern_ran} ]]
+		then
+			count_run="${BASH_REMATCH[1]}"
+		fi
+
+		if [[ ${line_log} == OK* ]] || [[ ${line_log} == FAILED* ]]
+		then
+			if [[ ${line_log} =~ ${pattern_failures} ]]
+			then
+				count_failed="${BASH_REMATCH[1]}"
+			fi
+
+			if [[ ${line_log} =~ ${pattern_errors} ]]
+			then
+				count_errors="${BASH_REMATCH[1]}"
+			fi
+
+			if [[ ${line_log} =~ ${pattern_skipped} ]]
+			then
+				count_skipped="${BASH_REMATCH[1]}"
+			fi
+		fi
+	done < "${file_log_tests}"
+
+	# offline benchmark, missing counts as failed
+
+	if [ -f "${file_benchmark}" ]
+	then
+		printf "%s\n" "running ${command_benchmark[*]}"
+
+		"${command_benchmark[@]}" > "${file_log_benchmark}" 2>&1 || status_benchmark="${?}"
+	else
+		printf "%s\n" "benchmark missing: ${file_benchmark}" > "${file_log_benchmark}"
+
+		status_benchmark=127
+	fi
+
+	# full logs of what failed, for the terminal and CI
+
+	if [ "${status_tests}" != 0 ]
+	then
+		printf "%s\n" "suite exited ${status_tests}, log:"
+
+		cat "${file_log_tests}"
+	fi
+
+	if [ "${status_benchmark}" != 0 ]
+	then
+		printf "%s\n" "benchmark exited ${status_benchmark}, log:"
+
+		cat "${file_log_benchmark}"
+	fi
+
+	# record
+
+	printf -v date_run "%(%Y-%m-%dT%H:%M:%S%z)T" -1
+
+	printf "%s\n" \
+		"tree=${tree_candidate}" \
+		"date=${date_run}" \
+		"tests_run=${count_run}" \
+		"tests_failed=${count_failed}" \
+		"tests_errors=${count_errors}" \
+		"tests_skipped=${count_skipped}" \
+		"status_tests=${status_tests}" \
+		"status_benchmark=${status_benchmark}" \
+		> "${file_evidence}"
+
+	printf "%s\n" "recorded ${file_evidence}, logs ${file_log_tests} and ${file_log_benchmark}"
+
+}
+
+gate_print () {
+
+	# use to print one gate and raise the overall level
+
+	local name_gate="${1}"
+	local level_gate="${2}"
+	local detail_gate="${3}"
+
+	printf "%-10s %-6s %s\n" "${name_gate}" "${level_gate}" "${detail_gate}"
+
+	if [ "${level_gate}" = "RED" ]
+	then
+		level_overall="RED"
+	elif [ "${level_gate}" = "AMBER" ] && [ "${level_overall}" != "RED" ]
+	then
+		level_overall="AMBER"
+	fi
+
+}
+
+evidence_read () {
+
+	# use to read the record into evidence_values, fail closed on anything malformed
+
+	local line_evidence
+	local key_evidence
+
+	state_evidence=1
+
+	if [ ! -f "${file_evidence}" ]
+	then
+		state_evidence=0
+
+		detail_evidence="no record, run ${script} --test"
+
+		return
+	fi
+
+	while IFS= read -r line_evidence
+	do
+		if [[ ${line_evidence} == *=* ]]
+		then
+			evidence_values["${line_evidence%%=*}"]="${line_evidence#*=}"
+		fi
+	done < "${file_evidence}"
+
+	for key_evidence in "${keys_evidence[@]}"
+	do
+		if [ -z "${evidence_values[${key_evidence}]}" ]
+		then
+			state_evidence=0
+
+			detail_evidence="record misses ${key_evidence}, run ${script} --test"
+
+			return
+		fi
+
+		if [ "${key_evidence}" != "tree" ] &&
+		   [ "${key_evidence}" != "date" ] &&
+		   [[ ! ${evidence_values[${key_evidence}]} =~ ${pattern_number} ]]
+		then
+			state_evidence=0
+
+			detail_evidence="record value not a number: ${key_evidence}, run ${script} --test"
+
+			return
+		fi
+	done
+
+	if [[ ! ${evidence_values[tree]} =~ ${pattern_tree} ]]
+	then
+		state_evidence=0
+
+		detail_evidence="record tree not a hash, run ${script} --test"
+
+		return
+	fi
+
+	detail_evidence="${file_evidence}, ${evidence_values[date]}"
+
+}
+
+tasks_open () {
+
+	# use to count items in the open section of the ledger
+
+	local line_task
+	local state_section=0
+	local state_found=0
+
+	state_tasks=1
+	count_open=0
+
+	if [ ! -f "${file_tasks}" ]
+	then
+		state_tasks=0
+
+		return
+	fi
+
+	while IFS= read -r line_task
+	do
+		if [ "${line_task}" = "${heading_open}" ]
+		then
+			state_section=1
+			state_found=1
+
+			continue
+		fi
+
+		if [ "${state_section}" = 1 ] && [[ ${line_task} =~ ${pattern_heading} ]]
+		then
+			break
+		fi
+
+		if [ "${state_section}" = 1 ] && [[ ${line_task} =~ ${pattern_item} ]]
+		then
+			(( count_open ++ ))
+		fi
+	done < "${file_tasks}"
+
+	if [ "${state_found}" != 1 ]
+	then
+		state_tasks=0
+	fi
+
+}
+
+release_check () {
+
+	# use to judge the candidate from the record, fail closed
+
+	local commit_target="${1}"
+	local state_ledger="${2}"
+	local label_candidate
+	local detail_evidence
+	local state_evidence
+	local state_tasks
+	local count_open
+
+	local -A evidence_values=()
+
+	level_overall="GREEN"
+
+	# candidate
+
+	if [ -n "${commit_target}" ]
+	then
+		tree_commit "${commit_target}"
+
+		label_candidate="commit ${commit_target}"
+	else
+		tree_working
+
+		label_candidate="working tree"
+	fi
+
+	printf "%s\n" "candidate: ${label_candidate}, tree ${tree_candidate:-unknown}"
+
+	# record
+
+	evidence_read
+
+	if [ "${state_evidence}" = 0 ]
+	then
+		gate_print "evidence" "AMBER" "${detail_evidence}"
+		gate_print "candidate" "AMBER" "no record to compare"
+		gate_print "tests" "AMBER" "not run"
+		gate_print "benchmark" "AMBER" "not run"
+	else
+		gate_print "evidence" "PASS" "${detail_evidence}"
+
+		# the tested tree must be the candidate
+
+		if [ -z "${tree_candidate}" ]
+		then
+			gate_print "candidate" "AMBER" "candidate tree unknown"
+		elif [ "${tree_candidate}" != "${evidence_values[tree]}" ]
+		then
+			gate_print "candidate" "AMBER" "tested tree ${evidence_values[tree]} is stale, run ${script} --test"
+		else
+			gate_print "candidate" "PASS" "tested tree matches"
+		fi
+
+		# suite, zero tests is not a pass
+
+		if [ "${evidence_values[tests_failed]}" != 0 ] ||
+		   [ "${evidence_values[tests_errors]}" != 0 ]
+		then
+			gate_print "tests" "RED" "${evidence_values[tests_failed]} failed, ${evidence_values[tests_errors]} errors of ${evidence_values[tests_run]}"
+		elif [ "${evidence_values[tests_run]}" = 0 ]
+		then
+			gate_print "tests" "AMBER" "no tests ran, exit ${evidence_values[status_tests]}"
+		elif [ "${evidence_values[status_tests]}" != 0 ]
+		then
+			gate_print "tests" "RED" "suite exited ${evidence_values[status_tests]}"
+		else
+			gate_print "tests" "PASS" "${evidence_values[tests_run]} ran, 0 failed, ${evidence_values[tests_skipped]} skipped"
+		fi
+
+		# benchmark
+
+		if [ "${evidence_values[status_benchmark]}" != 0 ]
+		then
+			gate_print "benchmark" "RED" "offline benchmark exited ${evidence_values[status_benchmark]}"
+		else
+			gate_print "benchmark" "PASS" "offline benchmark exited 0"
+		fi
+	fi
+
+	# ledger, left to --check when only testing
+
+	if [ "${state_ledger}" = 0 ]
+	then
+		printf "%s\n" "${file_tasks} is judged by ${script} --check"
+	else
+		tasks_open
+	fi
+
+	if [ "${state_ledger}" = 0 ]
+	then
+		:
+	elif [ "${state_tasks}" = 0 ]
+	then
+		gate_print "tasks" "AMBER" "${file_tasks} or its '${heading_open}' section missing"
+	elif [ "${count_open}" != 0 ]
+	then
+		gate_print "tasks" "AMBER" "${count_open} open in ${file_tasks}"
+	else
+		gate_print "tasks" "PASS" "0 open in ${file_tasks}"
+	fi
+
+	# overall
+
+	if [ "${level_overall}" = "RED" ]
+	then
+		printf "%s\n" "status: ${status_red}"
+
+		exit "${code_red}"
+	fi
+
+	if [ "${level_overall}" = "AMBER" ]
+	then
+		printf "%s\n" "status: ${status_amber}"
+
+		exit "${code_amber}"
+	fi
+
+	printf "%s\n" "status: ${status_green}"
+
+	exit "${code_green}"
+
+}
+
+# release ──────────────────────────────────────────────────────────────────────
+
+if [ "${mode_run}" = "test" ]
+then
+	tests_run
+
+	release_check "" 0
+fi
+
+if [ "${mode_run}" = "check" ]
+then
+	release_check "${commit_check}" 1
+fi
