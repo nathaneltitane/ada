@@ -4,11 +4,21 @@
 
 # enable as the pre-push hook with: ln -s ../../tools/ada-version .git/hooks/pre-push
 
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# frobulator markers from the local library, when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
 # stop on any error
 
 set -e
 
-script="$(basename -- "${BASH_SOURCE[0]}")"
 version="2026-11-29"
 
 # usage ────────────────────────────────────────────────────────────────────────
@@ -49,7 +59,7 @@ do
 			echo
 			echo -e "-h, --help           Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'          [ Version // ${version} ]"
+			echo -e "'${script}'          [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit

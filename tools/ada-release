@@ -9,6 +9,16 @@
 export LC_ALL="C.UTF-8"
 
 script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# frobulator markers from the local library, when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
 version="2026-12-14"
 
 # usage ────────────────────────────────────────────────────────────────────────
@@ -56,7 +66,7 @@ do
 			echo
 			echo -e "-h, --help             Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'          [ Version // ${version} ]"
+			echo -e "'${script}'          [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -101,6 +111,15 @@ file_log_tests="${directory_evidence}/tests.log"
 file_log_benchmark="${directory_evidence}/benchmark.log"
 file_index="${directory_evidence}/index"
 file_index_git="${directory_git}/index"
+
+# outputs of the run itself, never part of the candidate
+
+patterns_generated=(
+	"benchmarks/results/*"
+	"__pycache__/*"
+	"*/__pycache__/*"
+	"*.pyc"
+)
 
 # task ledger and its open section
 
@@ -186,6 +205,12 @@ tree_working () {
 	# use to fingerprint the working tree, untracked files included, ignored ones left out
 
 	local status_add
+	local path_untracked
+	local pattern_generated
+	local state_generated
+
+	local -a paths_untracked=()
+	local -a paths_kept=()
 
 	unset tree_candidate
 
@@ -200,7 +225,36 @@ tree_working () {
 		GIT_INDEX_FILE="${file_index}" git read-tree --empty
 	fi
 
-	GIT_INDEX_FILE="${file_index}" git add --all > /dev/null 2>&1 || status_add="${?}"
+	# tracked changes and deletions
+
+	GIT_INDEX_FILE="${file_index}" git add --update > /dev/null 2>&1 || status_add="${?}"
+
+	# untracked files git does not ignore, generated outputs left out
+
+	mapfile -d '' -t paths_untracked < <(git ls-files -z --others --exclude-standard)
+
+	for path_untracked in "${paths_untracked[@]}"
+	do
+		state_generated=0
+
+		for pattern_generated in "${patterns_generated[@]}"
+		do
+			if [[ ${path_untracked} == ${pattern_generated} ]]
+			then
+				state_generated=1
+			fi
+		done
+
+		if [ "${state_generated}" = 0 ]
+		then
+			paths_kept+=("${path_untracked}")
+		fi
+	done
+
+	if [ -z "${status_add}" ] && [ "${#paths_kept[@]}" -gt 0 ]
+	then
+		GIT_LITERAL_PATHSPECS=1 GIT_INDEX_FILE="${file_index}" git add -- "${paths_kept[@]}" > /dev/null 2>&1 || status_add="${?}"
+	fi
 
 	if [ -z "${status_add}" ]
 	then

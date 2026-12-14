@@ -28,6 +28,9 @@ def text_benchmark(code_exit):
 
 	return f"import sys\n\nsys.exit({code_exit})\n"
 
+TEXT_BENCHMARK_OUTPUTS = "import os\n\nfor path in ['benchmarks/results/offline.json', 'source/__pycache__/module.cpython.pyc', 'source/module.pyc']:\n\tos.makedirs(os.path.dirname(path), exist_ok=True)\n\topen(path, 'w').write('x')\n"
+TEXT_TEST_WRITES_SOURCE = TEXT_TEST_PASSING + "\n\tdef test_write(self):\n\n\t\topen('source/written.py', 'w').write('VALUE = 1')\n"
+
 def file_write(path, content):
 
 	# use to write a whole file, folders included
@@ -158,6 +161,33 @@ class TestRelease(unittest.TestCase):
 		self.assert_status(result, CODE_RED, STATUS_RED)
 		self.assertIn("offline benchmark exited 127", result.stdout)
 
+	def test_generated_outputs_leave_candidate_alone(self):
+
+		# no ignore file: a fresh clone in continuous integration sees every generated file
+
+		file_write(os.path.join(self.directory, ".git", "info", "exclude"), "")
+		file_write(os.path.join(self.directory, "benchmarks", "benchmark"), TEXT_BENCHMARK_OUTPUTS)
+		result = self.release_run("--test")
+		self.assert_status(result, CODE_GREEN, STATUS_GREEN)
+		self.assertTrue(os.path.exists(os.path.join(self.directory, "benchmarks", "results", "offline.json")))
+
+	def test_generated_outputs_already_ignored_are_fine(self):
+
+		# a local clone that ignores generated folders itself
+
+		file_write(os.path.join(self.directory, ".git", "info", "exclude"), "TASKS.md\n__pycache__/\n*.pyc\nbenchmarks/results/\n")
+		file_write(os.path.join(self.directory, "benchmarks", "benchmark"), TEXT_BENCHMARK_OUTPUTS)
+		self.release_run("--test")
+		result = self.release_run("--test")
+		self.assert_status(result, CODE_GREEN, STATUS_GREEN)
+
+	def test_source_written_during_run_is_stale(self):
+
+		self.repository_fill(text_test=TEXT_TEST_WRITES_SOURCE)
+		result = self.release_run("--test")
+		self.assert_status(result, CODE_AMBER, STATUS_AMBER)
+		self.assertIn("is stale", result.stdout)
+
 	def test_change_after_test_is_stale(self):
 
 		self.release_run("--test")
@@ -285,6 +315,32 @@ class TestRelease(unittest.TestCase):
 			result = subprocess.run(["bash", FILE_RELEASE, "--check"], cwd=directory_plain, env=self.environment, capture_output=True, text=True)
 		self.assert_status(result, CODE_AMBER, STATUS_AMBER)
 		self.assertIn("not inside a git repository", result.stdout)
+
+	def test_help_footer_uses_frobulator_markers(self):
+
+		# a stand-in frobulator with its own hint marker
+
+		directory_home = os.path.join(self.directory, "home")
+		file_write(os.path.join(directory_home, ".local", "bin", "frobulator"), "marker_hnt='HINT'\nmarker_spc='_'\n")
+		for path_tool in [FILE_RELEASE, FILE_VERSION_TOOL]:
+			with self.subTest(tool=os.path.basename(path_tool)):
+				result = subprocess.run(["bash", path_tool, "--help"], cwd=self.directory, env={**self.environment, "HOME": directory_home}, capture_output=True, text=True)
+				self.assertEqual(result.returncode, 0, result.stderr)
+				self.assertRegex(result.stdout, r"\[ Version_HINT_[0-9]{4}-[0-9]{2}-[0-9]{2} \]")
+
+	def test_bash_tools_type_no_hint_separator(self):
+
+		# hints come from frobulator's markers, never a typed separator
+
+		directory_tools = os.path.join(ROOT, "tools")
+		for name_tool in sorted(os.listdir(directory_tools)):
+			path_tool = os.path.join(directory_tools, name_tool)
+			with open(path_tool, encoding="utf-8") as handle:
+				text_tool = handle.read()
+			if not text_tool.startswith("#!/bin/bash"):
+				continue
+			with self.subTest(tool=name_tool):
+				self.assertNotIn(" // ", text_tool)
 
 	def test_unknown_option_is_refused(self):
 

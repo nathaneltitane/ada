@@ -248,7 +248,7 @@ the count: saving a new session past it sends the oldest to the Trash through gi
 ## Tests and benchmarks
 
 ```bash
-python3 -W ignore -m unittest discover -s source/testing          # 546 tests; Bubblewrap required
+python3 -W ignore -m unittest discover -s source/testing          # 551 tests; Bubblewrap required
 python3 benchmarks/benchmark offline                      # deterministic tools, no model
 tools/ada-release --test                                  # both, recorded for the pre-push release gate
 python3 benchmarks/benchmark live --repository /path/to/repository --cold   # A-H against your Ollama
