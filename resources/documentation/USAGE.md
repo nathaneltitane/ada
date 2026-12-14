@@ -72,6 +72,7 @@ Approval prompt: `y`es, `n`o, `a`lways (this exact call, kept in `~/.config/ada/
 `"approvals": "general"` (the default), only in the directory it was given in with `"approvals": "directory"`, or `--approvals` for one run;
 for a call that deletes or discards, writes or reaches the network, always first warns `Always keeps this for good` and asks
 `Keep it for good? [y]es / [n]o`: yes keeps it, no runs the call this once without keeping it). Remove a line there to be asked again.
+Every question (approvals, keep it for good, the model's questions, trusted directories) shows the answer as it is typed, even during a request, and drops keys pressed before it appeared, so a stray Enter never answers it; an empty or unknown answer asks again.
 Conversation comes first in both modes: greetings, general questions and questions about ADA get a plain answer, and an answer that
 ends in a question back to you ends the request, dropping any tool call beside it. Mode (`"mode"` in `configuration.json`, `--mode` for one run): `strict` (the default)
 takes paths only as given (a near miss is named, not read) and maps only projects; `lenient` reads

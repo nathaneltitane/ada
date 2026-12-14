@@ -1,6 +1,6 @@
 import json, os, re, subprocess, sys, time, unittest
 from helpers import *  # noqa
-from ada_agent.messages import PROMPT_RESULTS_SHOWN
+from ada_agent.messages import PROMPT_RESULTS_SHOWN, PROMPT_TRUST
 from ada_agent import __version__, jsonc
 from ada_agent.messages import DETAIL_WORKSPACE_READY, TICKER_ELAPSED, SEPARATOR_VALUES, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED
 
@@ -19,11 +19,11 @@ def ada_run(environment, arguments, stdin=None, server_mock=None):
 	environment_variables = {**os.environ, "ADA_CONFIGURATION_DIRECTORY": environment.directory_configuration, "ADA_DATA_DIRECTORY": environment.directory_data, "COLUMNS": "400"}
 	return subprocess.run([sys.executable, ADA] + arguments, input=stdin, capture_output=True, text=True, env=environment_variables, timeout=60)
 
-def ada_run_terminal(environment, arguments, text_input, is_configuration_written=True):
+def ada_run_terminal(environment, arguments, text_input, is_configuration_written=True, text_wait=None):
 
-	# use to run ada on a terminal
+	# use to run ada on a terminal, typing once text_wait shows: a question drops keys typed before it
 
-	import pty
+	import pty, threading
 	if is_configuration_written:
 		configuration = {"roots": [environment.directory_root], "host": "http://127.0.0.1:1", "color": "never"}
 		with open(os.path.join(environment.directory_configuration, "configuration.json"), "w") as handle:
@@ -32,12 +32,29 @@ def ada_run_terminal(environment, arguments, text_input, is_configuration_writte
 	descriptor_primary, descriptor_secondary = pty.openpty()
 	process = subprocess.Popen([sys.executable, ADA] + arguments, stdin=descriptor_secondary, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment_variables)
 	os.close(descriptor_secondary)
-	os.write(descriptor_primary, text_input.encode())
+	parts = {"stdout": [], "stderr": []}
+
+	def stream_follow(name_stream):
+
+		# use to collect one stream as it comes
+
+		for text_chunk in iter(lambda: getattr(process, name_stream).read(1), ""):
+			parts[name_stream].append(text_chunk)
+
+	threads = [threading.Thread(target=stream_follow, args=(name_stream,), daemon=True) for name_stream in parts]
+	for thread in threads:
+		thread.start()
 	try:
-		text_output, text_error = process.communicate(timeout=60)
+		time_end = time.monotonic() + 60
+		while text_wait and text_wait not in "".join(parts["stdout"] + parts["stderr"]) and process.poll() is None and time.monotonic() < time_end:
+			time.sleep(0.05)
+		os.write(descriptor_primary, text_input.encode())
+		process.wait(timeout=60)
+		for thread in threads:
+			thread.join(10)
 	finally:
 		os.close(descriptor_primary)
-	return process.returncode, text_output, text_error
+	return process.returncode, "".join(parts["stdout"]), "".join(parts["stderr"])
 
 def roots_read(environment):
 
@@ -53,14 +70,14 @@ class TrustTests(unittest.TestCase):
 		with Environment() as environment:
 			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
 			os.makedirs(directory_outside)
-			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "y\n/exit\n")
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "y\n/exit\n", text_wait=PROMPT_TRUST)
 			self.assertEqual(code_exit, 0, text_error)
 			self.assertIn("[y]es for this session / [n]o / [a]lways", text_output + text_error)
 			self.assertEqual(roots_read(environment), [environment.directory_root])
 
 			# the next session asks again
 
-			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "n\n", is_configuration_written=False)
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "n\n", is_configuration_written=False, text_wait=PROMPT_TRUST)
 			self.assertEqual(code_exit, 2)
 			self.assertIn("trusted directories list", text_error)
 
@@ -71,7 +88,7 @@ class TrustTests(unittest.TestCase):
 		with Environment() as environment:
 			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
 			os.makedirs(directory_outside)
-			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "a\n/exit\n")
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "a\n/exit\n", text_wait=PROMPT_TRUST)
 			self.assertEqual(code_exit, 0, text_error)
 			self.assertIn("trusted directories list", text_error)
 			self.assertEqual(roots_read(environment), [environment.directory_root, directory_outside])
@@ -92,7 +109,7 @@ class TrustTests(unittest.TestCase):
 		with Environment() as environment:
 			directory_outside = os.path.join(os.path.realpath(environment.directory_temporary.name), "outside")
 			os.makedirs(directory_outside)
-			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "n\n")
+			code_exit, text_output, text_error = ada_run_terminal(environment, ["-w", directory_outside], "n\n", text_wait=PROMPT_TRUST)
 			self.assertEqual(code_exit, 2)
 			self.assertIn("trusted directories list", text_error)
 			self.assertEqual(roots_read(environment), [environment.directory_root])
@@ -538,11 +555,45 @@ class CommandLineTests(unittest.TestCase):
 		from ada_agent.terminal import Terminal
 		terminal = Terminal({"color": "never", "verbosity": 1}, interactive=True)
 		output = io.StringIO()
-		for text_answer, is_kept in (("y", True), ("yes", True), ("n", False), ("", False)):
-			with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", return_value=text_answer) as input_mock:
+		for answers, is_kept in ((["y"], True), (["yes"], True), (["n"], False), (["", "maybe", "no"], False)):
+			with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", side_effect=answers) as input_mock:
 				self.assertEqual(terminal.approval_confirm("shell git reset --hard", "deletes or discards"), is_kept)
 			self.assertIn("Keep it for good? [y]es / [n]o", input_mock.call_args[0][0])
+
+			# an empty or unknown answer asks again
+
+			self.assertEqual(input_mock.call_count, len(answers))
 		self.assertIn("Always keeps this for good: shell git reset --hard deletes or discards", output.getvalue())
+
+	def test_approval_answers_ask_again_until_they_mean_something(self):
+
+		# use to check an empty or unknown answer never counts as a refusal
+
+		import io
+		from unittest import mock as module_mock
+		from ada_agent.terminal import Terminal
+		terminal = Terminal({"color": "never", "verbosity": 1}, interactive=True)
+		output = io.StringIO()
+		for answers, answer_expected in ((["", "a"], "always"), (["x", " A "], "always"), (["", "n"], "no"), (["Y"], "yes"), (["always"], "always")):
+			with module_mock.patch("sys.stdout", new=output), module_mock.patch("sys.stderr", new=output), module_mock.patch("builtins.input", side_effect=answers) as input_mock:
+				self.assertEqual(terminal.approval_ask("search studworx", "reads the web", ""), answer_expected)
+			self.assertEqual(input_mock.call_count, len(answers))
+
+	def test_questions_drop_early_keys_and_show_the_answer(self):
+
+		# use to check a question during a request drops keys typed before it and turns echo on while it reads, then puts the request's settings back
+
+		import termios
+		from unittest import mock as module_mock
+		from ada_agent import terminal_input
+		calls = []
+		with module_mock.patch.object(sys.stdin, "isatty", return_value=True), \
+				module_mock.patch.object(termios, "tcflush", side_effect=lambda *arguments: calls.append("flush")), \
+				module_mock.patch.object(terminal_input, "echo_set", side_effect=lambda is_echo: calls.append(("echo", is_echo)) or ["settings"]), \
+				module_mock.patch.object(terminal_input, "echo_restore", side_effect=lambda settings: calls.append(("restore", settings))), \
+				module_mock.patch.object(terminal_input, "input_read", side_effect=lambda prompt: calls.append("read") or "a"):
+			self.assertEqual(terminal_input.question_read("Allow? "), "a")
+		self.assertEqual(calls, ["flush", ("echo", True), "read", ("restore", ["settings"])])
 
 	def test_results_and_questions_sit_apart(self):
 

@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from . import output as module_output, screen as module_screen
-from .messages import MESSAGE_TRUST_EFFECT, PROMPT_TRUST, QUESTION_TRUST
+from .messages import ANSWERS_APPROVAL, MESSAGE_TRUST_EFFECT, PROMPT_TRUST, QUESTION_TRUST
 
 # Page Up and the mark it leaves in the line
 
@@ -215,6 +215,38 @@ def echo_restore(settings: list | None) -> None:
 	except (OSError, ValueError, termios.error):
 		pass
 
+def input_discard() -> None:
+
+	# use to drop keys typed before a question, so a stray Enter never answers it
+
+	if not sys.stdin.isatty():
+		return
+	try:
+		import termios
+	except ImportError:
+		return
+	try:
+		termios.tcflush(sys.stdin, termios.TCIFLUSH)
+	except (OSError, ValueError, AttributeError, termios.error):
+		pass
+
+def question_read(prompt: str) -> str:
+
+	# use to read the answer to a question: keys typed before it are dropped and the answer shows as it is typed, even during a request
+
+	input_discard()
+	settings = echo_set(True) if sys.stdin.isatty() else None
+	try:
+		return input_read(prompt)
+	finally:
+		echo_restore(settings)
+
+def answer_match(answer: str, answers: dict) -> str | None:
+
+	# use to turn a typed answer into its meaning, None when it means nothing and the question is asked again
+
+	return next((meaning for meaning, words in answers.items() if answer.strip().lower() in words), None)
+
 def editor_find() -> list[str]:
 
 	# use to find the user's editor command
@@ -245,7 +277,7 @@ def question_ask(lines: list[str], prompt: str) -> str:
 	is_redrawn = sys.stdin.isatty() and hasattr(signal, "SIGWINCH") and "readline" not in sys.modules and not module_screen.screen_active()
 	handler_previous = signal.signal(signal.SIGWINCH, block_redraw) if is_redrawn else None
 	try:
-		return input_read(prompt)
+		return question_read(prompt)
 	finally:
 		if is_redrawn:
 			signal.signal(signal.SIGWINCH, handler_previous if handler_previous is not None else signal.SIG_DFL)
@@ -262,7 +294,11 @@ def trust_ask(path: str) -> str:
 		"",
 	]
 	try:
-		answer = question_ask(lines_question, module_output.prompt_format(PROMPT_TRUST)).strip().lower()
+
+		# an answer that means nothing asks again
+
+		while (answer := answer_match(question_ask(lines_question, module_output.prompt_format(PROMPT_TRUST)), ANSWERS_APPROVAL)) is None:
+			pass
 	except (EOFError, KeyboardInterrupt):
 		return "no"
 	finally:
@@ -270,4 +306,4 @@ def trust_ask(path: str) -> str:
 		# blank line after the question
 
 		module_output.line_space()
-	return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
+	return answer

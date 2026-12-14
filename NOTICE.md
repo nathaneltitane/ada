@@ -1,6 +1,16 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-14</summary>
+
+  - Every question shows the answer as it is typed, even during a request: typing a for always at an approval showed nothing
+  - A question drops keys pressed before it appeared, so an extra Enter no longer answers the next approval as a refusal
+  - An empty or unknown answer asks again instead of counting as no
+  - A new configuration.json lists its trusted directories as full paths, such as /home/you/Projects, instead of ~/Projects
+
+  </details>
+
+  <details>
   <summary>2026-12-11</summary>
 
   - The model is told the mounted drives with their labels, after the workspace, so "my internal drive" or a label finds its mount point; a drive that matches none is asked about

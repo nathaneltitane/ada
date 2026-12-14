@@ -9,8 +9,8 @@ from typing import Callable
 
 from . import __version__, configuration as module_configuration, output as module_output, screen as module_screen
 from .render import MarkdownRender
-from .terminal_input import editor_find, editor_run, input_read
-from .messages import (COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_PREVIEW_MORE, ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_REFUSED, INDENT, ITEM_OPTION, LABEL_TOOL,
+from .terminal_input import answer_match, editor_find, editor_run, question_read
+from .messages import (ANSWERS_APPROVAL, ANSWERS_CONFIRM, COLOR_FADED, COLOR_LABEL, COLOR_MARKER, DETAIL_PREVIEW_MORE, ERROR_EDIT_DROPPED, ERROR_EDIT_EDITOR, ERROR_REFUSED, INDENT, ITEM_OPTION, LABEL_TOOL,
 	LABEL_VERSION, MESSAGE_RESULT_SHORTENED, PROMPT_ALLOW, PROMPT_ANSWER, PROMPT_ANSWER_OPTIONS, PROMPT_KEEP, QUESTION_CHOICES, QUESTION_CHOICE_DIFF,
 	QUESTION_CHOICE_EDIT, SEPARATOR_VALUES, STATUS_ANSWER_PROGRESS, STATUS_APPROVAL_PENDING, STATUS_QUESTION_PENDING, STATUS_REQUEST_PROGRESS,
 	STATUS_THINKING_PROGRESS, STATUS_TOOL_PROGRESS, STYLE_BOLD, UNIT_SECOND, UNIT_SECONDS, WARNING_ALWAYS_RISK, WARNING_DECLINED_UNATTENDED,
@@ -365,7 +365,7 @@ class Terminal:
 		text_choices = QUESTION_CHOICES + (QUESTION_CHOICE_DIFF if is_longer else "") + (QUESTION_CHOICE_EDIT if is_editable else "")
 		while True:
 			try:
-				answer = module_output.prompt_print(PROMPT_ALLOW.format(text_choices), input_read).strip().lower()
+				answer = module_output.prompt_print(PROMPT_ALLOW.format(text_choices), question_read).strip().lower()
 			except (EOFError, KeyboardInterrupt):
 				return "no"
 			if is_longer and answer in ("d", "diff"):
@@ -386,7 +386,12 @@ class Terminal:
 					return "yes"
 				details["content_edited"] = text_edited
 				return "edited"
-			return {"y": "yes", "yes": "yes", "a": "always", "always": "always"}.get(answer, "no")
+
+			# an answer that means nothing asks again
+
+			answer_meant = answer_match(answer, ANSWERS_APPROVAL)
+			if answer_meant is not None:
+				return answer_meant
 
 	def approval_confirm(self, summary: str, kind_risk: str) -> bool:
 
@@ -395,10 +400,14 @@ class Terminal:
 		self.phase_set(STATUS_APPROVAL_PENDING)
 		self.message_show("warning", WARNING_ALWAYS_RISK.format(summary, kind_risk))
 		try:
-			answer = module_output.prompt_print(PROMPT_KEEP, input_read).strip().lower()
+
+			# an answer that means nothing asks again
+
+			while (answer := answer_match(module_output.prompt_print(PROMPT_KEEP, question_read), ANSWERS_CONFIRM)) is None:
+				pass
 		except (EOFError, KeyboardInterrupt):
 			return False
-		return answer in ("y", "yes")
+		return answer == "yes"
 
 	def content_edit(self, text: str, path: str) -> str | None:
 
@@ -437,7 +446,7 @@ class Terminal:
 		if options:
 			module_output.detail_print([ITEM_OPTION.format(number, option) for number, option in enumerate(options, 1)], sys.stderr, self.color)
 		try:
-			answer = module_output.prompt_print(PROMPT_ANSWER + (PROMPT_ANSWER_OPTIONS if options else "") + ": ", input_read).strip()
+			answer = module_output.prompt_print(PROMPT_ANSWER + (PROMPT_ANSWER_OPTIONS if options else "") + ": ", question_read).strip()
 		except (EOFError, KeyboardInterrupt):
 			return None
 

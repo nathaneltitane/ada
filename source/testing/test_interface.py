@@ -124,7 +124,7 @@ class ApprovalTests(unittest.TestCase):
 
 		# use to check the choice only when useful
 
-		answer, output, prompts = self.approval_run(["d"], {"diff_full": "+short"})
+		answer, output, prompts = self.approval_run(["d", "n"], {"diff_full": "+short"})
 		self.assertEqual(answer, "no")
 		self.assertNotIn("[d]iff", prompts[0])
 		self.assertNotIn("[e]dit", prompts[0])

@@ -306,6 +306,9 @@ name_manual="ada.1"
 name_completion="ada"
 name_memory="memory"
 name_index="MEMORY.md"
+name_settings="configuration.json"
+mark_line_comment="//"
+prefix_home_short="\"~/"
 
 list_configuration=(
 	configuration.json
@@ -1139,42 +1142,86 @@ library_install () {
 
 }
 
+home_expand () {
+
+	# use to print a settings file with its active ~/ paths written in full, comments kept as they are
+
+	local file_source="${1}"
+	local line_text
+	local -a list_lines=()
+
+	mapfile -t list_lines < "${file_source}"
+
+	for line_text in "${list_lines[@]}"
+	do
+		if [[ "${line_text#"${line_text%%[![:space:]]*}"}" == "${mark_line_comment}"* ]]
+		then
+			printf '%s\n' "${line_text}"
+		else
+			printf '%s\n' "${line_text//"${prefix_home_short}"/\"${HOME}/}"
+		fi
+	done
+
+}
+
+default_text () {
+
+	# use to print the default of a settings file as it is installed, ADA's own settings with full paths
+
+	local name_file="${1}"
+	local file_source="${directory_source_configuration}/${name_file}"
+
+	if [ "${name_file}" = "${name_settings}" ]
+	then
+		home_expand "${file_source}"
+	else
+		printf '%s\n' "$(< "${file_source}")"
+	fi
+
+}
+
+default_write () {
+
+	# use to write the default of a settings file where it is installed
+
+	local name_file="${1}"
+	local file_target="${2}"
+
+	default_text "${name_file}" > "${file_target}"
+
+}
+
 configuration_install () {
 
 	# use to install missing settings
 
 	local name_file
-	local file_source
 	local file_target
-	local status_compare
+	local text_default
 
 	step_run frobulator.directory "${directory_configuration}" || return
 
 	for name_file in "${list_configuration[@]}"
 	do
-		file_source="${directory_source_configuration}/${name_file}"
 		file_target="${directory_configuration}/${name_file}"
+		text_default="$(default_text "${name_file}")"
 
 		# missing file gets the default
 
 		if [ ! -e "${file_target}" ]
 		then
-			step_run frobulator.copy "${directory_source_configuration}" "${directory_configuration}" "${name_file}" || return
+			step_run default_write "${name_file}" "${file_target}" || return
 
 			frobulator.inf "Installed default" "[ ${file_target} ]"
 
 			continue
 		fi
 
-		cmp --silent "${file_source}" "${file_target}"
-
-		status_compare="${?}"
-
 		# changed file keeps the user's copy
 
-		if [ "${status_compare}" -ne 0 ]
+		if [ "$(< "${file_target}")" != "${text_default}" ]
 		then
-			step_run cp -- "${file_source}" "${file_target}${extension_default}" || return
+			step_run default_write "${name_file}" "${file_target}${extension_default}" || return
 
 			frobulator.inf "Kept your ${name_file} - new default saved beside it" "[ ${name_file}${extension_default} ]"
 		fi

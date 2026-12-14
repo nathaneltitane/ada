@@ -160,9 +160,17 @@ class InstallTests(unittest.TestCase):
 			self.assertIn("Completion installed", result.stdout)
 			self.assertEqual(subprocess.run(["bash", "-n", path_completion]).returncode, 0)
 
-			# user customization survives a re-install
+			# the installed settings hold full paths, never ~, and an unchanged default is not saved again beside it
 
 			configuration = os.path.join(directory_home, ".config/ada/configuration.json")
+			text_installed = file_read(configuration)
+			self.assertIn('"' + os.path.join(directory_home, "Projects") + '"', text_installed)
+			self.assertEqual([line for line in text_installed.splitlines() if '"~/' in line and not line.strip().startswith("//")], [])
+			installer_run(directory_home)
+			self.assertFalse(os.path.exists(configuration + ".default"))
+
+			# user customization survives a re-install
+
 			file_write(configuration, '{"model": "custom:1"}')
 			file_index = os.path.join(directory_home, ".config/ada/memory/MEMORY.md")
 			file_write(file_index, "- [mine](mine.md): kept\n")

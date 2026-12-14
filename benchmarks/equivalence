@@ -617,6 +617,9 @@ def files_read(directory_workspace: str) -> dict:
 # pause so each run's session starts in its own second
 
 SECONDS_BETWEEN_RUNS = 1.1
+SECONDS_RUN_LIMIT = 120
+SECONDS_WAIT_STEP = 0.05
+TEXT_QUESTION_TRUST = "Add directory?"
 
 # command line runs: label, arguments, typed input on a terminal or none, replies, settings
 
@@ -648,11 +651,11 @@ RUNS_TERMINAL = [
 	("interactive outside roots for this session", ["-w", "<outside>"], "y\n/exit\n", [], {"preload_seconds": 0}),
 ]
 
-def terminal_run(directory_tree: str, directory_source: str, directories: dict, arguments: list, text_input: str | None, server_url: str) -> tuple:
+def terminal_run(directory_tree: str, directory_source: str, directories: dict, arguments: list, text_input: str | None, server_url: str, text_wait: str = "") -> tuple:
 
-	# use to run the ada launcher once, on a terminal when input is given
+	# use to run the ada launcher once, on a terminal when input is given, typing once text_wait shows: a question drops keys typed before it
 
-	import pty
+	import pty, threading
 	environment = {**os.environ, "ADA_LIBRARY": directory_source, "ADA_CONFIGURATION_DIRECTORY": directories["configuration"], "ADA_DATA_DIRECTORY": directories["data"],
 				   "COLUMNS": "100", "LINES": "40", "TERM": "dumb"}
 	argv = [sys.executable, "-B", os.path.join(directory_tree, "ada"), "-w", directories["workspace"]] + arguments
@@ -664,12 +667,29 @@ def terminal_run(directory_tree: str, directory_source: str, directories: dict, 
 	descriptor_primary, descriptor_secondary = pty.openpty()
 	process = subprocess.Popen(argv, stdin=descriptor_secondary, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment)
 	os.close(descriptor_secondary)
-	os.write(descriptor_primary, text_input.encode())
+	parts = {"stdout": [], "stderr": []}
+
+	def stream_follow(name_stream: str) -> None:
+
+		# use to collect one stream as it comes
+
+		for text_chunk in iter(lambda: getattr(process, name_stream).read(1), ""):
+			parts[name_stream].append(text_chunk)
+
+	threads = [threading.Thread(target=stream_follow, args=(name_stream,), daemon=True) for name_stream in parts]
+	for thread in threads:
+		thread.start()
 	try:
-		text_output, text_error = process.communicate(timeout=120)
+		time_end = time.monotonic() + SECONDS_RUN_LIMIT
+		while text_wait and text_wait not in "".join(parts["stdout"] + parts["stderr"]) and process.poll() is None and time.monotonic() < time_end:
+			time.sleep(SECONDS_WAIT_STEP)
+		os.write(descriptor_primary, text_input.encode())
+		process.wait(timeout=SECONDS_RUN_LIMIT)
+		for thread in threads:
+			thread.join(SECONDS_RUN_LIMIT)
 	finally:
 		os.close(descriptor_primary)
-	return process.returncode, text_output, text_error
+	return process.returncode, "".join(parts["stdout"]), "".join(parts["stderr"])
 
 def sessions_read(directory_data: str, contents_known: dict) -> list:
 
@@ -712,8 +732,9 @@ def terminal_collect(directory_tree: str, directory_source: str, directory_scrat
 			configuration = {"roots": [directories["root"]], "host": server.url, "color": "never", "preload_seconds": 0, **override}
 			with open(os.path.join(directories["configuration"], "configuration.json"), "w") as handle:
 				json.dump(configuration, handle)
+			text_wait = TEXT_QUESTION_TRUST if "<outside>" in arguments else ""
 			arguments = [directory_outside if argument == "<outside>" else argument for argument in arguments]
-			code, text_output, text_error = terminal_run(directory_tree, directory_source, directories, arguments, text_input, server.url)
+			code, text_output, text_error = terminal_run(directory_tree, directory_source, directories, arguments, text_input, server.url, text_wait)
 			record(f"{label}: code", code)
 			record(f"{label}: output", text_output.splitlines())
 			record(f"{label}: errors", text_error.splitlines())

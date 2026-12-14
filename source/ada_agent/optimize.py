@@ -31,7 +31,7 @@ from .messages import (ANSWERS_ALWAYS, ANSWERS_YES, ARGUMENT_MODEL, ARGUMENT_MOD
 	SECONDS_LIMIT_WARNING, SECONDS_PER_MINUTE, SECONDS_TRIAL_ESTIMATE, SECONDS_TRIAL_GRACE, SECONDS_TRIAL_LIMIT, SECONDS_TRIAL_TICKER, SEQUENCE_CURSOR_HIDE,
 	SEQUENCE_CURSOR_SAVE, SEQUENCE_CURSOR_SHOW, SEQUENCE_LINE_RESTORE, STATE_PRELOAD_ACTIVATING, STATE_PRELOAD_LOADED, SUFFIX_LATEST, SUFFIX_TRIAL_ERRORS, SUFFIX_TRIAL_JSON,
 	TEXT_TRIAL_PROMPT, UNIT_PRELOAD, WORD_OLLAMA_CREATE, WORD_OLLAMA_PULL)
-from .terminal_input import echo_restore, echo_set
+from .terminal_input import echo_restore, echo_set, input_discard
 
 # names of the measured figures
 
@@ -370,18 +370,6 @@ def answer_read(text: str) -> str:
 		module_output.text_write("\n", sys.stdout)
 	module_output.space_set(False)
 	return answer
-
-def input_discard() -> None:
-
-	# use to drop keys typed while the trials ran
-
-	if not sys.stdin.isatty():
-		return
-	try:
-		import termios
-		termios.tcflush(sys.stdin, termios.TCIFLUSH)
-	except Exception:
-		pass
 
 def block_print(kind: str, text: str, details: list[str] | tuple = (), stream=None) -> None:
 

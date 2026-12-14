@@ -1000,7 +1000,10 @@ CHARACTER_GAUGE = "█"
 CHARACTER_GAUGE_POINTER = " "
 MARKER_BEST = "◀ best"
 ANSWERS_YES = ("yes", "y")
+ANSWERS_NO = ("no", "n")
 ANSWERS_ALWAYS = ("always", "a")
+ANSWERS_APPROVAL = {"yes": ANSWERS_YES, "no": ANSWERS_NO, "always": ANSWERS_ALWAYS}
+ANSWERS_CONFIRM = {"yes": ANSWERS_YES, "no": ANSWERS_NO}
 
 # optimize: wording
 
