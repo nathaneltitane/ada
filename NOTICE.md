@@ -1,6 +1,14 @@
 ### NOTICE
 
   <details open>
+  <summary>2026-12-29</summary>
+
+  - ADA says directory everywhere instead of mixing folder and directory: messages, help, the manual, the guides and the comments in configuration.json
+  - ada --configuration names its locations Settings directory: and Data directory:, so a script that looks for Settings folder: or Data folder: needs the new words
+
+  </details>
+
+  <details>
   <summary>2026-12-14</summary>
 
   - Every question shows the answer as it is typed, even during a request: typing a for always at an approval showed nothing

@@ -1,3 +1,3 @@
 # ada package version
 
-__version__ = "2026-12-14"
+__version__ = "2026-12-29"
