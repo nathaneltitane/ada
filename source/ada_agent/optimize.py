@@ -636,7 +636,7 @@ class Optimization:
 
 	def directory_prepare(self) -> bool:
 
-		# use to make the empty folder the trials work in
+		# use to make the empty directory the trials work in
 
 		try:
 			directory_base = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), DIRECTORY_OPTIMIZE_CACHE)
@@ -788,7 +788,7 @@ class Optimization:
 				return OUTCOME_DONE, 0, {}
 			self.processes_close(entries)
 
-		# the folder and the quiet terminal
+		# the directory and the quiet terminal
 
 		if not self.directory_prepare():
 			return OUTCOME_DONE, 1, {}

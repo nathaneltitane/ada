@@ -14,9 +14,9 @@
   <summary>2026-12-11</summary>
 
   - The model is told the mounted drives with their labels, after the workspace, so "my internal drive" or a label finds its mount point; a drive that matches none is asked about
-  - A folder listing ends with the number of protected entries it hides, such as [2 protected, not shown], and a summary names only the entries a result shows, with its marks: a home folder summary listed .ssh and called a plain file linked
-  - A folder listing shows where each link points, such as shortcut@ -> notes.txt: every link read -> link, and a summary called a link's target "link"
-  - New live benchmark H checks a folder summary against its listing
+  - A directory listing ends with the number of protected entries it hides, such as [2 protected, not shown], and a summary names only the entries a result shows, with its marks: a home directory summary listed .ssh and called a plain file linked
+  - A directory listing shows where each link points, such as shortcut@ -> notes.txt: every link read -> link, and a summary called a link's target "link"
+  - New live benchmark H checks a directory summary against its listing
 
   </details>
 
@@ -36,7 +36,7 @@
   - -j, --json-statistics is now -i, --statistics FORMAT with json or text: text prints the readable lines of /statistics
   - Only one of --preload, --unload, --sessions, --configuration and --optimize can be given at a time
   - New -o, --optimize [model|context] times the thread counts, or the thread counts then the context windows, in short trials of ADA itself, shows a table with the fastest marked, and offers to go on with them for this run (yes), keep them in the settings (always) or keep your settings
-  - Closing the terminal window or stopping ADA runs its normal cleanup: temporary folders and background jobs went with a closed window only when ADA exited by itself
+  - Closing the terminal window or stopping ADA runs its normal cleanup: temporary directories and background jobs went with a closed window only when ADA exited by itself
   - A request to read, list or check something calls the tool even when an earlier answer seems to cover it
   - The installer builds an ada model from the downloaded one, and ada is the default model: the model's own template and settings, a 1024 token batch, and no vision part, which kept most of the model off the graphics card
   - New --vision for the installer and ada-install: keeps the model's vision part and builds ada-vision instead, for models that read images; off by default
@@ -53,7 +53,7 @@
   - A shell command line of plain words, such as git status --short, runs as its words, so a rule that allows those words applies to it; command lines with pipes, redirects, quotes, globs or variables still run through bash and ask
   - The first request after a preload starts at once on models with recurrent layers such as Qwen3.6: preload reads only the start every request shares, so "hi" after a reload took 2.4 seconds instead of 16.7
   - Switching directory with /cd no longer rereads about 1,000 tokens of instructions on Qwen3.6: the first request in the new directory took 15 seconds longer before
-  - ADA knows its own folders: asked where its settings are, it named another tool's folder before
+  - ADA knows its own directories: asked where its settings are, it named another tool's directory before
 
   </details>
 
@@ -67,9 +67,9 @@
   - Release and clone installs moved to the install details in the usage guide
   - --ollama is now --server, which takes the server's name and installs Ollama when none is given
   - --model takes a model name too, and without one downloads the default, qwen3-coder:30b
-  - ada-install moves itself to ~/.local/bin after installing and keeps itself up to date, so upgrading is just ada-install from any folder; uninstalling trashes it too
+  - ada-install moves itself to ~/.local/bin after installing and keeps itself up to date, so upgrading is just ada-install from any directory; uninstalling trashes it too
   - Narration beside a tool call ("I see the issue. Let's…") no longer shows, and a closing offer of more help ("Is there anything else…", "Let me know if…") is dropped from the end of an answer; questions that ask for a decision stay
-  - A path outside the workspace tells the model to say so and point to /cd, instead of quietly trying another folder
+  - A path outside the workspace tells the model to say so and point to /cd, instead of quietly trying another directory
   - Closing offers are caught when the answer streams word by word too, so "Hello! How can I assist you today?" shows as "Hello!"
   - Tool results show on screen by default: verbosity 2 is the default and shows the first 20 lines of each result, then how many more
   - --preview-characters is now --preview-lines (preview_lines in configuration.json), counting lines instead of characters
@@ -87,9 +87,9 @@
   - At verbosity 0 a finished request prints nothing, but stops and failures still say why
   - The manual's exit status section and the usage guide list every status with its code
   - The reason and the figures sit together as two faded summary lines, without a marker or a blank line between them
-  - When the workspace is your home folder, the model is told so, and `~` in a path names your home folder
+  - When the workspace is your home directory, the model is told so, and `~` in a path names your home directory
   - A path outside the workspace is refused with the workspace named, so the model corrects it in one step
-  - The tool line shows the full folder when a tool works on the workspace itself, instead of `.`
+  - The tool line shows the full directory when a tool works on the workspace itself, instead of `.`
   - Simple requests get a short answer: no narration between tool calls and no closing offer of more help
   - A tool call tag the model writes into its answer no longer shows on screen while the answer streams
   - With Terminal's `ada` function, the panels show the layers on the graphics card and the card memory in use, other programs' share of the card is its own part of the memory bar, and an orange `/unload` hint appears when other programs crowded the card as the model loaded
@@ -132,8 +132,8 @@
   - Every approval offers yes, no and always, and always keeps it for good: starting in a new directory asks yes for this session, no or always
   - Always for a command that deletes, writes or reaches the internet warns and asks a second yes before keeping it; no runs it this once
   - The session line keeps its own row and always shows what is happening: loading, waiting, thinking, answering, running a tool, waiting for an approval or unloading, with the seconds and a turning quarter circle
-  - The session line no longer names the model, and a chat shows no folder in it
-  - Changing folders updates the session line in place instead of adding a new one
+  - The session line no longer names the model, and a chat shows no directory in it
+  - Changing directories updates the session line in place instead of adding a new one
   - The request after /unload shows the model loading again
   - Preload statuses read Preload requested, Preload in progress and Preload pending
   - Messages say server instead of naming the model server
@@ -165,19 +165,19 @@
   - Opening a terminal during a matching login preload shares the work and shows how long you have been waiting
   - Tool calls say so: each one shows as Tool · name · what it works on, and the Done line names the tools used
   - Room to read: tool results, approvals, questions and their answers each sit apart by a blank line
-  - Quick folder changes: a cd no longer makes the model read everything again, so Ready comes back fast
-  - Right folder: asking where you are gives the real path, and a folder full of projects is described as a folder, with the projects inside named
+  - Quick directory changes: a cd no longer makes the model read everything again, so Ready comes back fast
+  - Right directory: asking where you are gives the real path, and a directory full of projects is described as a directory, with the projects inside named
   - Questions directed at you pause the request, while a rhetorical question followed by a work step lets the tool run
   - The installer checks for running ADA sessions and starts preload in the background after a fresh install or upgrade
-  - Project discovery skips hidden folders when scanning a plain folder, keeping tool caches out of the overview
+  - Project discovery skips hidden directories when scanning a plain directory, keeping tool caches out of the overview
   - Running the version helper by hand shows usage immediately
   - A standalone test prompt asks what to test, and a standalone capabilities question answers without opening the workspace
   - An explicitly named configured check stays in the edit-and-check workflow when the model tries a Python test through shell
   - Upgrades refresh the previous bundled system prompt when its contents still match the original
   - The CI smoke check uses a tool-capable model to read a fresh token from a file
-  - Changing folders skips a new preload when the model and shared instructions stay the same
+  - Changing directories skips a new preload when the model and shared instructions stay the same
   - Startup shows the preload request, elapsed wait, and reported Ollama timings when it is ready
-  - Faster start: ADA no longer maps the folder when it opens, and a plain chat leaves more room in the context
+  - Faster start: ADA no longer maps the directory when it opens, and a plain chat leaves more room in the context
   - /unload frees the model's memory when you need it for something else, and the next request loads it again
   - Ctrl+C during the preload skips only the wait: the model keeps loading in the background and the first answer may wait for it
 
@@ -192,15 +192,15 @@
   - Searches that find: a search with symbols in it that finds nothing is tried again as plain text, and a search by file type finds scripts without an extension too
   - Session line stays: moving or resizing the window brings the session line back
   - Quieter Done line: the numbers are grey
-  - Strict or lenient: strict (the default) takes paths exactly and maps only projects; lenient lets the model decide, fixes near-miss paths and maps any folder, your home too
-  - Mapping you can follow: when reading a folder takes a while, ADA shows the folder, the files read so far and the seconds as it goes
-  - Loading in the session line: the countdown sits in the line above the conversation and turns into the folder path when the model is ready
+  - Strict or lenient: strict (the default) takes paths exactly and maps only projects; lenient lets the model decide, fixes near-miss paths and maps any directory, your home too
+  - Mapping you can follow: when reading a directory takes a while, ADA shows the directory, the files read so far and the seconds as it goes
+  - Loading in the session line: the countdown sits in the line above the conversation and turns into the directory path when the model is ready
   - Honest start: Ready waits until the model can answer, including while the login preload is still running
   - Waiting shown: the Done line and /statistics say how long a request waited for a busy model
   - Bytes per token: how many bytes of prompt each token holds, in the Done line and /statistics
   - Readable Done line: dot separated
   - Short commands: /stats, /info and /config work, and so does any unique start of a command
-  - Wrong path, right file: when the model asks for a file that is not there, ADA names the file it most likely meant instead of a bare "not found", and a read that is only off by its leading folders reads the right file and says so
+  - Wrong path, right file: when the model asks for a file that is not there, ADA names the file it most likely meant instead of a bare "not found", and a read that is only off by its leading directories reads the right file and says so
   - Styled answers: headings, bold, lists, quotes and code blocks with colored keywords, text and comments, right in the terminal
   - Full diff on request: when a change is longer than what is shown, d shows all of it before you answer
   - Edit before applying: e opens the proposed file in your editor, and your version is what gets written
@@ -213,7 +213,7 @@
   - Paging: long files and pages end with where to continue reading
   - More Git: show a commit, blame lines, compare against a branch or commit, list branches, and see a file's history with its changes
   - Command lines: one bash line with pipes and && runs after a single approval, and is checked word by word for refused programs
-  - Kept shell settings: a working folder and variables set once stay for later commands
+  - Kept shell settings: a working directory and variables set once stay for later commands
   - Background commands: long builds and servers run in the background, their output read or stopped with the job tool
   - Separate errors: a command's error output is shown apart from its normal output
   - Task list: the model keeps a visible plan for longer work
@@ -224,15 +224,15 @@
   - Diagnostics: an installed language server reports errors and warnings in a file without running it
   - Code index: the model finds where a name is defined, every place it is used, and the outline of a file, and is pointed to it when it searches for a name
   - Repository map: a short summary of the most used files and their functions arrives with the first look at the project, so the model knows its way around
-  - Ignore rules: '.gitignore' files are followed everywhere, with '!' to bring a file back and a leading '/' for the top folder only
-  - Faster commands: the protected-file scan before each sandboxed command only looks again in folders that changed
+  - Ignore rules: '.gitignore' files are followed everywhere, with '!' to bring a file back and a leading '/' for the top directory only
+  - Faster commands: the protected-file scan before each sandboxed command only looks again in directories that changed
   - Smarter method: the model explores, plans, edits, checks and reports in that order, and keeps its reasoning for the whole request
   - Checked changes: a change made without running a check gets a reminder, and ADA says so when it still went unchecked
-  - Folder rules: an AGENTS.md or CLAUDE.md in a subfolder applies as soon as the model works there
+  - Directory rules: an AGENTS.md or CLAUDE.md in a subdirectory applies as soon as the model works there
   - Exact context size: ADA counts the conversation from the size Ollama measured, so trimming starts at the right moment
   - Trimmed results remember: a tool result taken out of the context leaves a line with its file, lines, verdict and errors behind
   - Shorter paths: command and test output name files relative to your project
-  - Your tools: commands can use what you installed in your home folder, such as Node from nvm, Rust and your own scripts, without seeing the rest of it
+  - Your tools: commands can use what you installed in your home directory, such as Node from nvm, Rust and your own scripts, without seeing the rest of it
   - Your name: commands know who you are, so Git and other tools stop warning
   - Internet on request: a command can install dependencies from the internet, and ADA asks you every time
   - Real memory use: the panel shows the memory the model really holds, its share on the graphics card included, and draws its bar from that figure
@@ -242,7 +242,7 @@
   <details>
   <summary>2026-11-29</summary>
 
-  - Protected paths: ADA can read but never change its own settings, your shell startup files and other listed paths, even in a trusted home folder
+  - Protected paths: ADA can read but never change its own settings, your shell startup files and other listed paths, even in a trusted home directory
   - Safer commands: emptying a file, moving files out of the workspace or discarding uncommitted Git changes is refused or always asks
   - Approved edits: the change you approve is exactly the change written, and it is refused if the file changed while you looked
   - Resource caps: each sandboxed command gets a memory and process cap, so one runaway build cannot freeze the machine

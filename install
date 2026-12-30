@@ -348,7 +348,7 @@ directory_service="${directory_home}/.config/systemd/user"
 directory_target="${directory_service}/${name_target}"
 directory_manual="${directory_home}/.local/share/man/man1"
 
-# completions follow XDG_DATA_HOME, a test home keeps its own folder
+# completions follow XDG_DATA_HOME, a test home keeps its own directory
 
 directory_data_home="${directory_home}/.local/share"
 

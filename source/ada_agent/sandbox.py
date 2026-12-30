@@ -165,7 +165,7 @@ def files_identity_paths() -> tuple[str, str]:
 
 def directories_binary_find(paths_mounted: list[str]) -> list[str]:
 
-	# use to find program folders in mounted paths
+	# use to find program directories in mounted paths
 
 	directories = []
 	for path_mounted in paths_mounted:
@@ -208,7 +208,7 @@ def sandbox_check() -> tuple[bool, str]:
 
 def _masks_directory_scan(path_directory: str, directory_relative: str, names_skip: set[str]) -> dict:
 
-	# use to scan one folder for masks
+	# use to scan one directory for masks
 
 	entry_scan = {"files": [], "directories": [], "subdirectories": [], "count": 0}
 	try:
@@ -230,13 +230,13 @@ def _masks_directory_scan(path_directory: str, directory_relative: str, names_sk
 			if entry.name == ".git" and not directory_relative:
 				continue
 
-			# protected folders are masked whole
+			# protected directories are masked whole
 
 			if entry.name in PROTECTED_DIRECTORIES:
 				entry_scan["directories"].append(entry.name)
 				continue
 
-			# skipped and linked folders count
+			# skipped and linked directories count
 
 			entry_scan["count"] += 1
 			if entry.name in names_skip or is_link:
@@ -258,7 +258,7 @@ def masks_find(root: str, count_limit: int) -> tuple[list[str], list[str], bool]
 	files_masked, directories_masked, count_seen, is_truncated = [], [], 0, False
 	names_skip = {directory_name.strip("/") for directory_name in DEFAULT_EXCLUDES} - {".git"}
 
-	# folder scans kept by modification time
+	# directory scans kept by modification time
 
 	caches = _sandbox_state.setdefault("masks", {})
 	cache_previous = caches.get(root, {})
@@ -268,7 +268,7 @@ def masks_find(root: str, count_limit: int) -> tuple[list[str], list[str], bool]
 		directory_relative = stack.pop()
 		path_directory = os.path.join(root, directory_relative) if directory_relative else root
 
-		# a folder that changed is scanned again
+		# a directory that changed is scanned again
 
 		try:
 			time_modified = os.lstat(path_directory).st_mtime_ns
@@ -284,7 +284,7 @@ def masks_find(root: str, count_limit: int) -> tuple[list[str], list[str], bool]
 			entry_scan["settled"] = time.time_ns() - time_modified > 2_000_000_000
 		cache_next[directory_relative] = entry_scan
 
-		# collect the masks of this folder
+		# collect the masks of this directory
 
 		files_masked += [os.path.join(path_directory, name_file) for name_file in entry_scan["files"]]
 		directories_masked += [os.path.join(path_directory, name_directory) for name_directory in entry_scan["directories"]]
@@ -442,7 +442,7 @@ def bubblewrap_argv_build(root: str, write: bool, argv: list[str], files_mask: l
 				command += ["--ro-bind", os.path.realpath(path_network), path_network]
 	command += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
 
-	# a throwaway home with tool folders read only
+	# a throwaway home with tool directories read only
 
 	command += ["--tmpfs", home]
 	for path_mounted in paths_mounted or []:

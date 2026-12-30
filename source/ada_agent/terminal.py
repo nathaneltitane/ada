@@ -55,7 +55,7 @@ def header_line(root: str, id_session: str, is_color: bool, text_status: str, wi
 
 	# use to build the session line
 
-	# a chat has no folder, its session key is only the name in the record
+	# a chat has no directory, its session key is only the name in the record
 
 	text_place = "" if root == WORKSPACE_CHAT else root
 	text_information = LABEL_VERSION.format(__version__) + (SEPARATOR_VALUES if text_place or text_status else "")

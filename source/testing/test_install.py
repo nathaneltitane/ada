@@ -153,7 +153,7 @@ class InstallTests(unittest.TestCase):
 
 			self.assertIn(".TH ADA 1", file_read(os.path.join(directory_home, ".local/share/man/man1/ada.1")))
 
-			# bash completion installed in the user's data folder
+			# bash completion installed in the user's data directory
 
 			path_completion = os.path.join(directory_home, ".local/share/bash-completion/completions/ada")
 			self.assertEqual(file_read(path_completion), file_read(os.path.join(ROOT, "resources", "completion", "ada")))

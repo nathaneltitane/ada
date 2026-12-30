@@ -108,7 +108,7 @@ Measure and offer the fastest settings, then go on or exit.
 (the default) times each thread count, and
 .B context
 times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count.
-Each setting runs two trials, in turn the other way round the second time, and each trial runs ADA itself on a short request in an empty temporary folder, with a limit of 10 minutes.
+Each setting runs two trials, in turn the other way round the second time, and each trial runs ADA itself on a short request in an empty temporary directory, with a limit of 10 minutes.
 A trial over the limit is left out of the comparison.
 The thread counts are the cores, the logical processors and half the cores; a table shows the setup time, reading and writing speed, and first and whole answer, with the fastest marked.
 Other ADA sessions, downloads, model builds, the login preload service and loaded models share the memory, and ADA asks before it closes them.
@@ -224,10 +224,10 @@ answers count: in every directory, or only in the one they were given in.
 .BR \-\-mode " \fIstrict\fR|\fIlenient\fR"
 How tightly ADA keeps to its rules.
 .B strict
-(the default) answers a greeting or thanks briefly without tools (a message that is only small talk ends with the answer, even if the model calls a tool), takes paths only as given and maps only project folders, those with git or a manifest.
+(the default) answers a greeting or thanks briefly without tools (a message that is only small talk ends with the answer, even if the model calls a tool), takes paths only as given and maps only project directories, those with git or a manifest.
 .B lenient
-leaves tools to the model, reads the one match of a path off by its leading folders or a dropped dot, and maps any folder, the home folder too.
-Mapping that takes a second or more is shown as it happens: the folder, the files walked and the seconds.
+leaves tools to the model, reads the one match of a path off by its leading directories or a dropped dot, and maps any directory, the home directory too.
+Mapping that takes a second or more is shown as it happens: the directory, the files walked and the seconds.
 .TP
 .BI \-\-system " text"
 System prompt text.
@@ -249,7 +249,7 @@ Most characters of the project instructions file read, 0 for no limit.
 .TP
 .BI \-\-repository\-map\-characters " number"
 Most characters of the repository map read at start, 0 turns it off.
-The map is built for projects, and for other folders of at most 5000 files.
+The map is built for projects, and for other directories of at most 5000 files.
 .TP
 .BI \-\-prune\-at " decimal"
 Share of the context that starts shrinking older messages.
@@ -381,7 +381,7 @@ Changes count from the next session or
 .B /exit
 End the session.
 .SH MEMORY
-ADA keeps your rules and facts between sessions, one topic per file, in its memory folder.
+ADA keeps your rules and facts between sessions, one topic per file, in its memory directory.
 The index lists every topic in one line and is read at the start of each session;
 ADA opens a topic when a request touches it, and notes the topics whose words match your request.
 When you correct it or state a lasting rule, ADA offers to save it, and asks first.
@@ -389,8 +389,8 @@ Forgotten topics go to the Trash.
 .PP
 ADA also reads the project instructions file,
 .I AGENTS.md
-by default, from the top of the directory you work in, and from each subfolder the first time it works there.
-A folder without one is read for
+by default, from the top of the directory you work in, and from each subdirectory the first time it works there.
+A directory without one is read for
 .I CLAUDE.md
 instead.
 .SH APPROVALS
@@ -431,14 +431,14 @@ for always keeps it trusted for good, and
 .B n
 refuses.
 .SH PROTECTED PATHS
-ADA never changes its own settings and data folders, or the files and directories in
+ADA never changes its own settings and data directories, or the files and directories in
 .B protected_paths
 in
 .IR configuration.json :
-shell startup files, autostart and systemd user folders, other agents' settings and the global Git settings by default.
+shell startup files, autostart and systemd user directories, other agents' settings and the global Git settings by default.
 ADA can still read them, but edits, new files and trash calls are refused, and writable commands see them read only.
 .SH SANDBOX
-Commands see your home folder empty, except the folders in
+Commands see your home directory empty, except the directories in
 .B sandbox_paths
 in
 .IR configuration.json ,
@@ -472,10 +472,10 @@ Your memory: the index
 and one file per topic.
 .TP
 .I ~/.config/ada/ignore
-Files and folders ADA leaves out of searches.
+Files and directories ADA leaves out of searches.
 .TP
 .I <project>/AGENTS.md
-Project instructions, read at start; one in a subfolder is read when ADA first works there.
+Project instructions, read at start; one in a subdirectory is read when ADA first works there.
 .I CLAUDE.md
 is read where there is none.
 .TP

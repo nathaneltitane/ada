@@ -39,7 +39,7 @@ class FilesystemTests(unittest.TestCase):
 		# use to check that the trash tool sends checked paths to gio and refuses the workspace, protected and outside paths
 
 		from unittest import mock
-		with Environment({"note.txt": "hi\n", "folder/inner.txt": "content"}, git=True) as environment:
+		with Environment({"note.txt": "hi\n", "directory/inner.txt": "content"}, git=True) as environment:
 			list_calls = []
 
 			def process_run_fake(argv, **keywords):
@@ -47,13 +47,13 @@ class FilesystemTests(unittest.TestCase):
 				return mock.Mock(returncode=0, stdout="", stderr="")
 
 			with mock.patch("ada_agent.tool_trash.subprocess.run", side_effect=process_run_fake):
-				self.assertEqual(environment.tools.tool_run("trash", {"paths": ["note.txt", "folder"]}), "trashed note.txt, folder")
+				self.assertEqual(environment.tools.tool_run("trash", {"paths": ["note.txt", "directory"]}), "trashed note.txt, directory")
 				self.assertIn("workspace itself", environment.tools.tool_run("trash", {"paths": ["."]}))
 				self.assertIn("protected", environment.tools.tool_run("trash", {"paths": [".git"]}))
 				self.assertIn("escapes", environment.tools.tool_run("trash", {"paths": ["../../configuration"]}))
 				self.assertIn("not found", environment.tools.tool_run("trash", {"paths": ["missing"]}))
 				self.assertIn("non-empty list", environment.tools.tool_run("trash", {"paths": []}))
-			self.assertEqual(list_calls, [["gio", "trash", "--", environment.path_join("note.txt"), environment.path_join("folder")]])
+			self.assertEqual(list_calls, [["gio", "trash", "--", environment.path_join("note.txt"), environment.path_join("directory")]])
 
 	def test_workspace_must_be_inside_roots(self):
 
@@ -587,7 +587,7 @@ class LinkSafeOpenTests(unittest.TestCase):
 				file_open(environment.directory_workspace, environment.path_join("alias/note.txt"))
 
 class MissingPathTests(unittest.TestCase):
-	def test_wrong_folder_suggests_the_file(self):
+	def test_wrong_directory_suggests_the_file(self):
 
 		# use to check a near path is named
 
@@ -598,7 +598,7 @@ class MissingPathTests(unittest.TestCase):
 
 	def test_read_takes_the_one_tail_match(self):
 
-		# use to check a read off by leading folders still reads in lenient mode
+		# use to check a read off by leading directories still reads in lenient mode
 
 		with Environment({"token.txt": "x\n"}, configuration_override={"mode": "lenient"}) as environment:
 			for path_wrong in ("/tmp/parent/token.txt", "workspace/token.txt", "/token.txt"):
@@ -619,7 +619,7 @@ class MissingPathTests(unittest.TestCase):
 
 			self.assertNotIn("error", environment.tools.tool_run("edit", {"path": "token.txt", "old": "x", "new": "y"}))
 
-	def test_hidden_folder_without_its_dot_is_read(self):
+	def test_hidden_directory_without_its_dot_is_read(self):
 
 		# use to check /local/share stands for .local/share
 
@@ -649,13 +649,13 @@ class MissingPathTests(unittest.TestCase):
 		# use to check hints reveal nothing hidden
 
 		with Environment({".env": "SECRET=1\n", "node_modules/pkg/main.js": ""}) as environment:
-			self.assertNotIn("did you mean", environment.tools.tool_run("read", {"path": "folder/.env"}))
+			self.assertNotIn("did you mean", environment.tools.tool_run("read", {"path": "directory/.env"}))
 			self.assertNotIn("did you mean", environment.tools.tool_run("read", {"path": "main.js"}))
 
 if __name__ == "__main__":
 	unittest.main()
 
-class HomeFolderTests(unittest.TestCase):
+class HomeDirectoryTests(unittest.TestCase):
 
 	def test_escape_error_names_the_workspace(self):
 
@@ -667,7 +667,7 @@ class HomeFolderTests(unittest.TestCase):
 
 	def test_home_path_is_expanded(self):
 
-		# use to check a path starting with ~ names the home folder
+		# use to check a path starting with ~ names the home directory
 
 		with Environment({"a.txt": "home file\n"}) as environment:
 			home_before = os.environ.get("HOME")
@@ -678,9 +678,9 @@ class HomeFolderTests(unittest.TestCase):
 			finally:
 				os.environ["HOME"] = home_before
 
-	def test_tool_line_shows_the_workspace_folder(self):
+	def test_tool_line_shows_the_workspace_directory(self):
 
-		# use to check an empty or dot path shows the full folder on the tool line
+		# use to check an empty or dot path shows the full directory on the tool line
 
 		with Environment({"a.txt": "x\n"}) as environment:
 			root = environment.workspace.root

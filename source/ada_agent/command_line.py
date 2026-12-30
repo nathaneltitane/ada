@@ -543,7 +543,7 @@ class CommandLine:
 		self.place_set(result_open)
 		self.session = self.store.session_create(self.workspace.root, self.configuration["model"])
 
-		# keep a folder change independent of ollama when the prompt prefix is the same
+		# keep a directory change independent of ollama when the prompt prefix is the same
 
 		if preload_changed:
 			self.model_preload(self.workspace.root, is_spaced=False)
@@ -576,7 +576,7 @@ class CommandLine:
 
 	def status_stop(self, event_stop: threading.Event, thread_status: threading.Thread | None) -> None:
 
-		# use to bring the session line back to the folder once the request ends
+		# use to bring the session line back to the directory once the request ends
 
 		if thread_status is None:
 			return
@@ -790,7 +790,7 @@ class CommandLine:
 
 def signals_end_follow() -> None:
 
-	# use to run the normal cleanup when the terminal closes or a stop is asked, then end by that signal, so temporary folders and background jobs go
+	# use to run the normal cleanup when the terminal closes or a stop is asked, then end by that signal, so temporary directories and background jobs go
 
 	state_received: dict[str, int] = {}
 

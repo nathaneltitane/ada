@@ -226,7 +226,7 @@ class MemoryToolTests(unittest.TestCase):
 
 	def test_instructions_name_the_directories_of_ada(self):
 
-		# use to check the base instructions give ADA's own folders, so it answers questions about its settings from them
+		# use to check the base instructions give ADA's own directories, so it answers questions about its settings from them
 
 		with Environment() as environment:
 			from ada_agent import instructions as module_instructions

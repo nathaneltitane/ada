@@ -1002,7 +1002,7 @@ class CompletionTests(unittest.TestCase):
 			file_write(os.path.join(directory_bin, "ollama"), "#!/bin/bash\nprintf '%s\\n' 'NAME ID SIZE' 'listed:1 abc 1GB'\n")
 			for name_file in ("ada", "curl", "ollama"):
 				os.chmod(os.path.join(directory_bin, name_file), 0o755)
-			os.makedirs(os.path.join(directory, "work", "folder_one"))
+			os.makedirs(os.path.join(directory, "work", "directory_one"))
 			file_write(os.path.join(directory, "work", "file_one.txt"), "x")
 			for name_file in files or []:
 				file_write(os.path.join(directory, "work", name_file), "x")
@@ -1024,7 +1024,7 @@ class CompletionTests(unittest.TestCase):
 
 		# use to check the path words
 
-		self.assertEqual(self.completion_run("ada --root fo"), ["folder_one"])
+		self.assertEqual(self.completion_run("ada --root directory"), ["directory_one"])
 		self.assertEqual(self.completion_run("ada --system-file file"), ["file_one.txt"])
 
 	def test_words_after_optimize_and_statistics(self):

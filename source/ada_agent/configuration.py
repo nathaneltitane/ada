@@ -96,7 +96,7 @@ DEFAULTS: dict[str, Any] = {
 
 	"sandbox_processes": 256,
 
-	# home tool folders the sandbox mounts read only
+	# home tool directories the sandbox mounts read only
 
 	"sandbox_paths": ["~/.local/bin", "~/.local/lib", "~/.cargo", "~/.rustup", "~/.nvm", "~/go"],
 
@@ -276,11 +276,11 @@ def paths_protected_list(configuration: dict) -> list[str]:
 
 def sandbox_paths_list(configuration: dict) -> tuple[list[str], list[str]]:
 
-	# use to pick the folders the sandbox mounts read only, with refusals
+	# use to pick the directories the sandbox mounts read only, with refusals
 
 	home = os.path.realpath(os.path.expanduser("~"))
 
-	# mounts are read only, so only private folders matter, not protected_paths
+	# mounts are read only, so only private directories matter, not protected_paths
 
 	paths_private = [os.path.realpath(path) for path in (configuration_locate(), data_locate())]
 	paths_mounted: list[str] = []
@@ -291,14 +291,14 @@ def sandbox_paths_list(configuration: dict) -> tuple[list[str], list[str]]:
 		path = os.path.normpath(os.path.abspath(os.path.expanduser(entry)))
 		path_real = os.path.realpath(path)
 
-		# never the home folder, a folder above it or above a protected path
+		# never the home directory, a directory above it or above a protected path
 
 		if any(path_real == path_held or path_held.startswith(path_real.rstrip(os.sep) + os.sep) for path_held in [home] + paths_private):
 			problems.append(ERROR_SETTING_SANDBOX_HOME.format(entry))
 		elif any(path_real.startswith(path_private.rstrip(os.sep) + os.sep) for path_private in paths_private) or protected_check(path) or protected_check(path_real):
 			problems.append(ERROR_SETTING_SANDBOX_PRIVATE.format(entry))
 
-		# missing folders are skipped
+		# missing directories are skipped
 
 		elif os.path.isdir(path_real) and path not in paths_mounted:
 			paths_mounted.append(path)

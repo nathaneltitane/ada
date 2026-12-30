@@ -108,13 +108,13 @@ RETRIES_EMPTY = 1
 
 MESSAGE_PRELOAD = {"role": "user", "content": "."}
 
-# the workspace line follows the tool definitions, so the cached system prompt and tools hold in every folder
+# the workspace line follows the tool definitions, so the cached system prompt and tools hold in every directory
 
 TEMPLATE_WORKSPACE = "Workspace: {root}"
 
-# added when the workspace is the user's home folder, so "home directory" means the workspace
+# added when the workspace is the user's home directory, so "home directory" means the workspace
 
-TEMPLATE_WORKSPACE_HOME = " (the user's home folder, ~)"
+TEMPLATE_WORKSPACE_HOME = " (the user's home directory, ~)"
 
 # mounted drives after the workspace, so a drive the user names resolves to its path
 
@@ -615,7 +615,7 @@ class Agent:
 
 	def _instructions_nested(self, name: str, arguments: dict) -> None:
 
-		# use to add instructions of folders a call enters
+		# use to add instructions of directories a call enters
 
 		if name not in TOOLS_PATH or not self.tools or not isinstance(arguments.get("path"), str) or not arguments["path"].strip():
 			return
@@ -744,7 +744,7 @@ class Agent:
 		self.interface.stream_end()
 		calls_succeeded = self._calls_run(calls, state)
 
-		# project context with the first workspace call, then instructions of folders the calls entered
+		# project context with the first workspace call, then instructions of directories the calls entered
 
 		self._workspace_context_add([name for name, arguments in calls_succeeded])
 		for name, arguments in calls_succeeded:

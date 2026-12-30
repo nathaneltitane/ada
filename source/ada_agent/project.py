@@ -11,7 +11,7 @@ import time
 from .filesystem import Workspace, binary_check
 from .messages import (DETAIL_EVIDENCE_LANGUAGE, DETAIL_EVIDENCE_LISTED, DETAIL_EVIDENCE_MATCH, DETAIL_EVIDENCE_NAME, DETAIL_EVIDENCE_ROLE, DETAIL_EVIDENCE_ROOT,
 	DETAIL_EVIDENCE_STATIC, DETAIL_PROJECT_CONFIGURED, DETAIL_PROJECT_TRUNCATED, DETAIL_REFERENCE_CARGO, DETAIL_REFERENCE_CMAKE, DETAIL_REFERENCE_MESON,
-	DETAIL_REFERENCE_NODE, DETAIL_REFERENCE_QMAKE, LABEL_PROJECT_BUILD, LABEL_PROJECT_ENTRY, LABEL_PROJECT_ENTRY_LINE, LABEL_PROJECT_FOLDER, LABEL_PROJECT_GIT,
+	DETAIL_REFERENCE_NODE, DETAIL_REFERENCE_QMAKE, LABEL_PROJECT_BUILD, LABEL_PROJECT_ENTRY, LABEL_PROJECT_ENTRY_LINE, LABEL_PROJECT_DIRECTORY, LABEL_PROJECT_GIT,
 	LABEL_PROJECT_LANGUAGES, LABEL_PROJECT_LANGUAGES_NONE, LABEL_PROJECT_MORE, LABEL_PROJECT_REPOSITORIES, LABEL_PROJECT_ROOT, LABEL_PROJECT_TESTS, LABEL_PROJECT_VERIFY)
 
 try:
@@ -56,7 +56,7 @@ ROLE_PENALTY = {"test": 50, "vendored": 50, "generated": 40, "website": 40, "int
 SKIP_LANGUAGE_ROLES = {"vendored", "generated"}
 CACHE_VERSION = 5
 
-# repositories named inside a folder that is no repository itself
+# repositories named inside a directory that is no repository itself
 
 REPOSITORIES_LISTED = 24
 
@@ -454,7 +454,7 @@ def _project_identify(workspace: Workspace, budget_seconds: float) -> dict:
 
 def repositories_find(root: str) -> list[str]:
 
-	# use to name the git repositories one level inside a folder
+	# use to name the git repositories one level inside a directory
 
 	try:
 		entries = sorted(os.scandir(root), key=lambda entry: entry.name.lower())
@@ -466,7 +466,7 @@ def summary_render(information: dict) -> str:
 
 	# use to describe the project
 
-	text_kind = LABEL_PROJECT_GIT if information["git"] else LABEL_PROJECT_FOLDER
+	text_kind = LABEL_PROJECT_GIT if information["git"] else LABEL_PROJECT_DIRECTORY
 	lines = [LABEL_PROJECT_ROOT.format(information["root"], text_kind, information["files_scanned"], DETAIL_PROJECT_TRUNCATED if information.get("truncated") else "")]
 	repositories = information.get("repositories") or []
 	if repositories:

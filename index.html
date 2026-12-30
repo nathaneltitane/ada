@@ -2971,8 +2971,8 @@
 							} else if ( name_command === '/configuration' ) {
 
 								output_add ( [
-									items_join ( 'Settings folder:', [ path_configuration ] ),
-									items_join ( 'Data folder:', [ path_data ] ),
+									items_join ( 'Settings directory:', [ path_configuration ] ),
+									items_join ( 'Data directory:', [ path_data ] ),
 									items_join ( 'Instructions:', [ 'built-in' ] ),
 									items_join ( 'Settings:', [ 'model ada', 'host http://127.0.0.1:11434', 'context 32768', 'output 4096', 'temperature 0.1', 'think none', 'keep_alive -1', 'threads 4', 'preload_seconds 1', 'request_timeout 600', 'sessions_keep 100', 'roots none' ] )
 								] ) ;
@@ -3296,7 +3296,7 @@
 
 				<p class="lead">ADA talks only to your <a class="section-link" href="https://ollama.com">Ollama</a> server, on the same computer by default. No account, no telemetry, no cloud.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Your code stays with you.</strong> Prompts, files and answers never leave your system. Sessions and memory stay in your settings folder.</p>
+				<p class="section-paragraph"><strong class="section-strong">Your code stays with you.</strong> Prompts, files and answers never leave your system. Sessions and memory stay in your settings directory.</p>
 
 				<p class="section-paragraph"><strong class="section-strong">Web is off by default.</strong> Turn on web access and each request asks first. Public sites only.</p>
 
@@ -3311,7 +3311,7 @@
 
 				<p class="lead">ADA works on your project without risking the rest of your system.</p>
 
-				<p class="section-paragraph"><strong class="section-strong">Commands run in a sandbox.</strong> <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a>: no network, no home folder, a clean environment, and a read-only project unless you approve a write. Memory, processes and run time are capped. No Bubblewrap, no ADA.</p>
+				<p class="section-paragraph"><strong class="section-strong">Commands run in a sandbox.</strong> <a class="section-link" href="https://github.com/containers/bubblewrap">Bubblewrap</a>: no network, no home directory, a clean environment, and a read-only project unless you approve a write. Memory, processes and run time are capped. No Bubblewrap, no ADA.</p>
 
 				<p class="section-paragraph"><strong class="section-strong">Your settings stay untouched.</strong> Shell startup files, autostart entries and ADA&#x27;s own settings are read-only.</p>
 
@@ -3431,7 +3431,7 @@
 					<tr class="table-row"><th class="table-heading">Task</th><th class="table-heading">Parameter</th><th class="table-heading">Previous build</th><th class="table-heading">Current build</th><th class="table-heading">What changed?</th></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Task:">Start the model</td><td class="table-cell" data-label="Parameter:">preload off</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">342.5</span> s</td><td class="table-cell" data-label="Current build:"><span class="figure-better">68.7</span> s ready</td><td class="table-cell" data-label="What changed?"><span class="table-part">Part of the model moved to the graphics card&nbsp;·</span> <span class="table-part"><strong class="table-strong">ADA loads it in the background at login</strong></span></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Task:">Log in and get a first answer</td><td class="table-cell" data-label="Parameter:"><code class="table-code">ada -c</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">122.4</span> s at 8 threads</td><td class="table-cell" data-label="Current build:"><span class="figure-better">72.5</span> s at 4 threads</td><td class="table-cell" data-label="What changed?">One thread per core: the processor also feeds the graphics card, so 8 threads <strong class="table-strong">compete for its 4 cores</strong></td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Task:">Change folder</td><td class="table-cell" data-label="Parameter:"><code class="table-code">cd</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">55.1</span> s</td><td class="table-cell" data-label="Current build:"><span class="figure-better">0.4</span> s</td><td class="table-cell" data-label="What changed?">ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong class="table-strong">reused</strong></td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Task:">Change directory</td><td class="table-cell" data-label="Parameter:"><code class="table-code">cd</code></td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">55.1</span> s</td><td class="table-cell" data-label="Current build:"><span class="figure-better">0.4</span> s</td><td class="table-cell" data-label="What changed?">ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens <strong class="table-strong">reused</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Task:">Chat briefly</td><td class="table-cell" data-label="Parameter:"><span class="table-part">&quot;test&quot;&nbsp;·</span> <span class="table-part">&quot;What can you do?&quot;</span></td><td class="table-cell" data-label="Previous build:"><span class="table-part"><span class="figure-worse">6.0</span> → <span class="figure-worse">79.8</span> s&nbsp;·</span> <span class="table-part">stray tool calls</span></td><td class="table-cell" data-label="Current build:"><span class="table-part"><span class="figure-better">0.13</span> s or less&nbsp;·</span> <span class="table-part">no tool calls</span></td><td class="table-cell" data-label="What changed?">Short chats are answered <strong class="table-strong">without calling the model</strong></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Task:">Chat in a row</td><td class="table-cell" data-label="Parameter:">14 prompts</td><td class="table-cell" data-label="Previous build:"><span class="figure-worse">84</span> tool calls</td><td class="table-cell" data-label="Current build:"><span class="figure-better">4</span> tool calls</td><td class="table-cell" data-label="What changed?"><span class="table-part">Conversation comes first in the instructions&nbsp;·</span> <span class="table-part"><strong class="table-strong">project tools wait for real work</strong></span></td></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Task:">Find and fix a bug</td><td class="table-cell" data-label="Parameter:">run the named test</td><td class="table-cell" data-label="Previous build:"><span class="table-part"><span class="figure-worse">876.1</span> s&nbsp;·</span> <span class="table-part">right fix&nbsp;·</span> <span class="table-part">named test never run</span></td><td class="table-cell" data-label="Current build:"><span class="table-part"><span class="figure-better">91.0</span> s&nbsp;·</span> <span class="table-part">one line fixed&nbsp;·</span> <span class="table-part">named test run and passed</span></td><td class="table-cell" data-label="What changed?"><strong class="table-strong">ADA carries the named test into the work and steers the model to it</strong></td></tr>
@@ -3465,7 +3465,7 @@
 				<tbody class="table-body">
 					<tr class="table-row"><th class="table-heading">Last session</th><th class="table-heading">Preloaded</th><th class="table-heading">Ready</th><th class="table-heading">First answer</th><th class="table-heading">Shared</th></tr>
 					<tr class="table-row"><td class="table-cell" data-label="Last session:">Chat</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada --chat</code></td><td class="table-cell" data-label="Ready:"><span class="figure-better">6</span> → <span class="figure-better">8</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">8</span> → <span class="figure-better">10</span> s</td><td class="table-cell" data-label="Shared:">One request only</td></tr>
-					<tr class="table-row"><td class="table-cell" data-label="Last session:">Code</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada</code> in that folder</td><td class="table-cell" data-label="Ready:"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">73</span> s</td><td class="table-cell" data-label="Shared:"><span class="figure-better">3,309</span> of 3,332 tokens reused</td></tr>
+					<tr class="table-row"><td class="table-cell" data-label="Last session:">Code</td><td class="table-cell" data-label="Preloaded:"><code class="table-code">ada</code> in that directory</td><td class="table-cell" data-label="Ready:"><span class="figure-better">70</span> s</td><td class="table-cell" data-label="First answer:"><span class="figure-better">73</span> s</td><td class="table-cell" data-label="Shared:"><span class="figure-better">3,309</span> of 3,332 tokens reused</td></tr>
 				</tbody>
 				</table>
 				</div>
@@ -3492,7 +3492,7 @@
 					<h2 class="section-title">Use</h2>
 				</header>
 
-				<p class="lead">Open a terminal in your project and start ADA. Asked to trust the folder? Check the path first.</p>
+				<p class="lead">Open a terminal in your project and start ADA. Asked to trust the directory? Check the path first.</p>
 
 				<pre class="terminal"><code class="terminal-code">ada</code></pre>
 
@@ -3506,7 +3506,7 @@
 
 				<pre class="terminal"><code class="terminal-code">alias ada=&#x27;ada --think&#x27;</code></pre>
 
-				<p class="section-paragraph"><code class="section-code">ada</code> codes in this folder and <code class="section-code">ada -a</code> chats.</p>
+				<p class="section-paragraph"><code class="section-code">ada</code> codes in this directory and <code class="section-code">ada -a</code> chats.</p>
 
 				<p class="section-paragraph"><code class="section-code">/help</code> in ADA, <code class="section-code">man ada</code>, or the <a class="section-link" href="https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md">usage guide</a>.</p>
 			</section>
@@ -3638,7 +3638,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">-o, --optimize <span class="argument">[model|context]</span></code>
-								<p class="option-paragraph">Measure and offer the fastest settings, then go on or exit. model (the default) times each thread count, and context times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count. Each setting runs two trials, in turn the other way round the second time, and each trial runs ADA itself on a short request in an empty temporary folder, with a limit of 10 minutes. A trial over the limit is left out of the comparison. The thread counts are the cores, the logical processors and half the cores; a table shows the setup time, reading and writing speed, and first and whole answer, with the fastest marked. Other ADA sessions, downloads, model builds, the login preload service and loaded models share the memory, and ADA asks before it closes them. Answer yes to go on into a normal session with the best --threads (and --context) for this run, or always to also keep them in the settings file; anything else keeps the settings and restarts the preload service. A failed trial offers to restart the trials. It never changes Ollama&#x27;s models or service.</p>
+								<p class="option-paragraph">Measure and offer the fastest settings, then go on or exit. model (the default) times each thread count, and context times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count. Each setting runs two trials, in turn the other way round the second time, and each trial runs ADA itself on a short request in an empty temporary directory, with a limit of 10 minutes. A trial over the limit is left out of the comparison. The thread counts are the cores, the logical processors and half the cores; a table shows the setup time, reading and writing speed, and first and whole answer, with the fastest marked. Other ADA sessions, downloads, model builds, the login preload service and loaded models share the memory, and ADA asks before it closes them. Answer yes to go on into a normal session with the best --threads (and --context) for this run, or always to also keep them in the settings file; anything else keeps the settings and restarts the preload service. A failed trial offers to restart the trials. It never changes Ollama&#x27;s models or service.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">-l, --preload</code>
@@ -3727,7 +3727,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">--mode <span class="argument">strict|lenient</span></code>
-								<p class="option-paragraph">How tightly ADA keeps to its rules. strict (the default) answers a greeting or thanks briefly without tools (a message that is only small talk ends with the answer, even if the model calls a tool), takes paths only as given and maps only project folders, those with git or a manifest. lenient leaves tools to the model, reads the one match of a path off by its leading folders or a dropped dot, and maps any folder, the home folder too. Mapping that takes a second or more is shown as it happens: the folder, the files walked and the seconds.</p>
+								<p class="option-paragraph">How tightly ADA keeps to its rules. strict (the default) answers a greeting or thanks briefly without tools (a message that is only small talk ends with the answer, even if the model calls a tool), takes paths only as given and maps only project directories, those with git or a manifest. lenient leaves tools to the model, reads the one match of a path off by its leading directories or a dropped dot, and maps any directory, the home directory too. Mapping that takes a second or more is shown as it happens: the directory, the files walked and the seconds.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">--system <span class="argument">text</span></code>
@@ -3755,7 +3755,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">--repository-map-characters <span class="argument">number</span></code>
-								<p class="option-paragraph">Most characters of the repository map read at start, 0 turns it off. The map is built for projects, and for other folders of at most 5000 files.</p>
+								<p class="option-paragraph">Most characters of the repository map read at start, 0 turns it off. The map is built for projects, and for other directories of at most 5000 files.</p>
 							</div>
 							<div class="option">
 								<code class="option-code">--prune-at <span class="argument">decimal</span></code>
@@ -3869,7 +3869,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">symbol</code>
-								<p class="option-paragraph">Code index: <code class="reference-code">definition</code> of a name or <code class="reference-code">owner.name</code> (similar names when none), <code class="reference-code">references</code> with the definition marked and each use&#x27;s enclosing function or class, <code class="reference-code">outline</code> of a file, <code class="reference-code">map</code> of the most used files (<code class="reference-code">path</code> narrows to a folder); Python with <code class="reference-code">ast</code>, about 15 other languages by patterns; refreshed by modification time on every call.</p>
+								<p class="option-paragraph">Code index: <code class="reference-code">definition</code> of a name or <code class="reference-code">owner.name</code> (similar names when none), <code class="reference-code">references</code> with the definition marked and each use&#x27;s enclosing function or class, <code class="reference-code">outline</code> of a file, <code class="reference-code">map</code> of the most used files (<code class="reference-code">path</code> narrows to a directory); Python with <code class="reference-code">ast</code>, about 15 other languages by patterns; refreshed by modification time on every call.</p>
 								<div class="values"><span class="value">allow</span></div>
 							</div>
 							<div class="option">
@@ -3889,7 +3889,7 @@
 							</div>
 							<div class="option">
 								<code class="option-code">trash</code>
-								<p class="option-paragraph">Moves files or folders to the trash with <code class="reference-code">gio trash</code> (recoverable); the workspace itself, protected and outside paths refused.</p>
+								<p class="option-paragraph">Moves files or directories to the trash with <code class="reference-code">gio trash</code> (recoverable); the workspace itself, protected and outside paths refused.</p>
 								<div class="values"><span class="value">ask</span></div>
 							</div>
 							<div class="option">
@@ -3986,14 +3986,14 @@
 				<h3 class="section-subtitle">Keep context between requests</h3>
 
 				<ul class="points">
-					<li class="point"><strong class="point-strong">Use project notes.</strong> <code class="point-code">AGENTS.md</code> at the start, folder notes as work reaches them.</li>
+					<li class="point"><strong class="point-strong">Use project notes.</strong> <code class="point-code">AGENTS.md</code> at the start, directory notes as work reaches them.</li>
 					<li class="point"><strong class="point-strong">Save preferences.</strong> Rules kept as memory topics.</li>
 					<li class="point"><strong class="point-strong">Resume a session.</strong> Old results trimmed to fit, summaries kept.</li>
-					<li class="point"><strong class="point-strong">Move between folders.</strong> <code class="point-code">cd</code> starts a fresh session there.</li>
+					<li class="point"><strong class="point-strong">Move between directories.</strong> <code class="point-code">cd</code> starts a fresh session there.</li>
 					<li class="point"><strong class="point-strong">Read back the conversation.</strong> Page Up or /history. Resizes redraw it.</li>
 					<li class="point"><strong class="point-strong">See what happened.</strong> One line per tool call, and after each answer how it ended with its exit code.</li>
 					<li class="point"><strong class="point-strong">Watch the status.</strong> On a terminal, ADA draws it above the conversation (<code class="point-code">--panels false</code> turns it off): model, memory split and GPU layers, processor, card memory, server and session, live, with a hint when other programs crowded the card as the model loaded.</li>
-					<li class="point"><strong class="point-strong">Complete with Tab.</strong> Commands inside ADA. Options, models and folders in the shell.</li>
+					<li class="point"><strong class="point-strong">Complete with Tab.</strong> Commands inside ADA. Options, models and directories in the shell.</li>
 					<li class="point"><strong class="point-strong">Stop any time.</strong> Ctrl+C stops the answer and keeps the conversation.</li>
 				</ul>
 
@@ -4028,10 +4028,10 @@
   │
   └─ One run
       │
-      ├─ Open the place ──┬─ Chat: no folder, no tools
+      ├─ Open the place ──┬─ Chat: no directory, no tools
       │                   │
-      │                   └─ Folder
-      │                        ├─ Trust: ask when the folder is outside the roots
+      │                   └─ Directory
+      │                        ├─ Trust: ask when the directory is outside the roots
       │                        ├─ Permissions: rules and defaults
       │                        ├─ Instructions: system prompt, memory, project file
       │                        ├─ Terminal display
@@ -4044,7 +4044,7 @@
       └─ Interactive session: typed lines                             │
            │                                                          │
            └─ Each line                                               │
-                ├─ cd directory → switch folder, new session          │
+                ├─ cd directory → switch directory, new session          │
                 ├─ /command     → slash command handler               │
                 └─ text         → run the request ────────────────────┘
                                    │
@@ -4099,7 +4099,7 @@
   │                          (context full, length, approval or step limit, with its value)
   ├─ Ctrl+C → status interrupted, warning, exit code 130
   ├─ error  → status failed, error, exit code 1, history kept for a retry
-  ├─ Session line back to the folder
+  ├─ Session line back to the directory
   ├─ Last streamed line finished
   ├─ Session saved: messages, statistics, model
   │
@@ -4131,9 +4131,9 @@
 					<summary class="notice-date">2026-12-11</summary>
 					<ul class="notice-list">
 						<li class="notice-item">The model is told the mounted drives with their labels, after the workspace, so &quot;my internal drive&quot; or a label finds its mount point; a drive that matches none is asked about</li>
-						<li class="notice-item">A folder listing ends with the number of protected entries it hides, such as [2 protected, not shown], and a summary names only the entries a result shows, with its marks: a home folder summary listed .ssh and called a plain file linked</li>
-						<li class="notice-item">A folder listing shows where each link points, such as shortcut@ -&gt; notes.txt: every link read -&gt; link, and a summary called a link&#x27;s target &quot;link&quot;</li>
-						<li class="notice-item">New live benchmark H checks a folder summary against its listing</li>
+						<li class="notice-item">A directory listing ends with the number of protected entries it hides, such as [2 protected, not shown], and a summary names only the entries a result shows, with its marks: a home directory summary listed .ssh and called a plain file linked</li>
+						<li class="notice-item">A directory listing shows where each link points, such as shortcut@ -&gt; notes.txt: every link read -&gt; link, and a summary called a link&#x27;s target &quot;link&quot;</li>
+						<li class="notice-item">New live benchmark H checks a directory summary against its listing</li>
 					</ul>
 				</details>
 
@@ -4642,7 +4642,7 @@
 					[ 'ada', '{green}~/project {blue}${text} ada', '{purple}ADA {dim}// qwen3.6:35b-a3b-coding · 32768 tokens', '', '{blue}> {text}Where does this project read its settings?', '', '{dim}● {text}search {yellow}"load_settings"', '{dim}● {text}read {cyan}source/app/settings.py', '', '{text}Settings come from {cyan}settings.toml{text}, read', '{text}once at start by {yellow}load_settings ( ){text}.' ],
 					[ 'bash', '{blue}${text} ls -la source/app', '{dim}drwxr-xr-x  {text}.', '{dim}drwxr-xr-x  {text}..', '{dim}-rw-r--r--  {text}__init__.py', '{dim}-rw-r--r--  {text}command_line.py', '{dim}-rw-r--r--  {text}settings.py', '{dim}-rw-r--r--  {text}server.py', '{dim}-rw-r--r--  {text}storage.py', '{blue}${text} wc -l source/app/*.py', '{text} 1204 total' ],
 					[ 'settings.py', '{purple}def {blue}load_settings {text}( path ) :', '', '{dim}	# read the file once', '', '{text}	text = path.read_text ( )', '{text}	values = tomllib.loads ( text )', '', '{purple}	if {text}"model" {purple}not in {text}values :', '{purple}		raise {yellow}SettingsError {text}( {green}"no model" {text})', '', '{purple}	return {text}values' ],
-					[ 'README.md', '{blue}### Install', '', '{text}Run the installer from the', '{text}unpacked folder:', '', '{cyan}    bash install', '', '{blue}### Use', '', '{text}Start it inside your project:', '', '{cyan}    ada' ],
+					[ 'README.md', '{blue}### Install', '', '{text}Run the installer from the', '{text}unpacked directory:', '', '{cyan}    bash install', '', '{blue}### Use', '', '{text}Start it inside your project:', '', '{cyan}    ada' ],
 					[ 'tree', '{blue}project/', '{dim}├── {blue}source/', '{dim}│   ├── {blue}app/', '{dim}│   │   ├── {text}settings.py', '{dim}│   │   └── {text}server.py', '{dim}│   └── {text}main.py', '{dim}├── {blue}tests/', '{dim}│   └── {text}test_settings.py', '{dim}├── {text}settings.toml', '{dim}└── {text}README.md', '', '{dim}4 directories, 7 files' ],
 					[ 'git', '{blue}${text} git log --oneline -6', '{yellow}84c5b55 {text}Code & Features Update', '{yellow}a975f0a {text}Code & Features Update', '{yellow}89311a5 {text}Code & Features Update', '{yellow}3f462bf {text}Code & Features Update', '', '{blue}${text} git status --short', '{yellow} M {text}source/app/settings.py', '{yellow} M {text}tests/test_settings.py', '{red}?? {text}notes.md' ],
 					[ 'ollama', '{dim}load: {text}model qwen3.6:35b-a3b-coding Q4_K_M', '{dim}load: {text}vulkan0 Radeon RX Vega M GH', '{dim}load: {text}offloaded {green}26{text}/49 layers to GPU', '{dim}load: {text}context 32768 tokens', '', '{dim}prompt: {text}3299 tokens  {green}51.2 {text}tokens/s', '{dim}cache:  {text}3293 tokens reused', '{dim}answer: {text}150 tokens  {green}3.7 {text}tokens/s', '', '{green}ready {dim}in 1.1 s' ],

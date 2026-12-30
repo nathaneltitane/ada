@@ -4,8 +4,8 @@ from helpers import *  # noqa
 from test_command_line import ada_run
 from ada_agent import output as module_output
 from ada_agent.messages import (COLOR_OUTPUT, INDENT, ITEM_OPTION, ITEM_SESSIONS_COUNT, ITEM_SESSIONS_NONE,
-	ITEM_TOPICS_HINT, ITEM_TOPICS_NONE, LABEL_CONTEXT, LABEL_DATA_FOLDER, LABEL_INSTALLED, LABEL_INSTRUCTIONS, LABEL_MEMORY, LABEL_MODEL,
-	LABEL_SESSIONS, LABEL_SETTINGS, LABEL_SETTINGS_FOLDER, LABEL_STATISTICS_LAST, LABEL_STATISTICS_RATES, LABEL_STATISTICS_SESSION, LABEL_STATISTICS_TIMES,
+	ITEM_TOPICS_HINT, ITEM_TOPICS_NONE, LABEL_CONTEXT, LABEL_DATA_DIRECTORY, LABEL_INSTALLED, LABEL_INSTRUCTIONS, LABEL_MEMORY, LABEL_MODEL,
+	LABEL_SESSIONS, LABEL_SETTINGS, LABEL_SETTINGS_DIRECTORY, LABEL_STATISTICS_LAST, LABEL_STATISTICS_RATES, LABEL_STATISTICS_SESSION, LABEL_STATISTICS_TIMES,
 	LABEL_STATISTICS_TRIMMING, LABEL_TOPICS, SEPARATOR_VALUES, SEPARATOR_WRAPPED, items_join, marker_build)
 
 PROMPT_INPUT = marker_build("input") + " "
@@ -153,8 +153,8 @@ class CommandOutputTests(unittest.TestCase):
 
 		result, environment = self.commands_run("/configuration\n")
 		lines = lines_of(result.stdout)
-		self.assertIn(INDENT + items_join(LABEL_SETTINGS_FOLDER, [environment.directory_configuration]), lines)
-		self.assertIn(INDENT + items_join(LABEL_DATA_FOLDER, [environment.directory_data]), lines)
+		self.assertIn(INDENT + items_join(LABEL_SETTINGS_DIRECTORY, [environment.directory_configuration]), lines)
+		self.assertIn(INDENT + items_join(LABEL_DATA_DIRECTORY, [environment.directory_data]), lines)
 		self.assertTrue(any(line.startswith(INDENT + LABEL_INSTRUCTIONS + " built-in") for line in lines))
 		line_settings = next(line for line in lines if line.startswith(INDENT + LABEL_SETTINGS))
 		self.assertIn("model ada · ", line_settings)

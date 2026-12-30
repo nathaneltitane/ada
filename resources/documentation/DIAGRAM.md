@@ -1,6 +1,6 @@
 # ADA request diagram
 
-One run of ADA from the launcher to the exit code: opening the folder or chat, the session, one request through the agent steps and tools, and how the result is reported. [ARCHITECTURE.md](ARCHITECTURE.md) names the modules and functions behind each part.
+One run of ADA from the launcher to the exit code: opening the directory or chat, the session, one request through the agent steps and tools, and how the result is reported. [ARCHITECTURE.md](ARCHITECTURE.md) names the modules and functions behind each part.
 
 ```
  ADA launcher
@@ -10,10 +10,10 @@ One run of ADA from the launcher to the exit code: opening the folder or chat, t
   │
   └─ One run
       │
-      ├─ Open the place ──┬─ Chat: no folder, no tools
+      ├─ Open the place ──┬─ Chat: no directory, no tools
       │                   │
-      │                   └─ Folder
-      │                        ├─ Trust: ask when the folder is outside the roots
+      │                   └─ Directory
+      │                        ├─ Trust: ask when the directory is outside the roots
       │                        ├─ Permissions: rules and defaults
       │                        ├─ Instructions: system prompt, memory, project file
       │                        ├─ Terminal display
@@ -26,7 +26,7 @@ One run of ADA from the launcher to the exit code: opening the folder or chat, t
       └─ Interactive session: typed lines                             │
            │                                                          │
            └─ Each line                                               │
-                ├─ cd directory → switch folder, new session          │
+                ├─ cd directory → switch directory, new session          │
                 ├─ /command     → slash command handler               │
                 └─ text         → run the request ────────────────────┘
                                    │
@@ -81,7 +81,7 @@ One run of ADA from the launcher to the exit code: opening the folder or chat, t
   │                          (context full, length, approval or step limit, with its value)
   ├─ Ctrl+C → status interrupted, warning, exit code 130
   ├─ error  → status failed, error, exit code 1, history kept for a retry
-  ├─ Session line back to the folder
+  ├─ Session line back to the directory
   ├─ Last streamed line finished
   ├─ Session saved: messages, statistics, model
   │

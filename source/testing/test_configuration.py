@@ -198,12 +198,12 @@ class ConfigTests(unittest.TestCase):
 
 	def test_sandbox_paths_refused_and_skipped(self):
 
-		# use to check sandbox paths refuse home, private folders and skip missing ones
+		# use to check sandbox paths refuse home, private directories and skip missing ones
 
 		with Environment() as environment:
 			directory_tools = os.path.join(environment.directory_temporary.name, "tools")
 			os.makedirs(directory_tools)
-			configuration = dict(environment.configuration, sandbox_paths=[directory_tools, "~", "/", "~/.ssh", environment.directory_configuration, "/missing/folder"])
+			configuration = dict(environment.configuration, sandbox_paths=[directory_tools, "~", "/", "~/.ssh", environment.directory_configuration, "/missing/directory"])
 			paths_mounted, problems = module_configuration.sandbox_paths_list(configuration)
 			self.assertEqual(paths_mounted, [directory_tools])
 			self.assertEqual(len(problems), 4, problems)

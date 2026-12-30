@@ -183,7 +183,7 @@ class ShellPolicyTests(unittest.TestCase):
 		# use to check directory and environment values
 
 		with Environment({"sub/file": "x"}) as environment:
-			self.assertIn("not a folder", environment.tools.tool_run("shell", {"argv": ["true"], "directory": "missing"}).replace("not found", "not a folder"))
+			self.assertIn("not a directory", environment.tools.tool_run("shell", {"argv": ["true"], "directory": "missing"}).replace("not found", "not a directory"))
 			self.assertIn("escapes", environment.tools.tool_run("shell", {"argv": ["true"], "directory": ".."}))
 			self.assertIn("bad variable name", environment.tools.tool_run("shell", {"argv": ["true"], "environment": {"A=B": "1"}}))
 			self.assertIn("give argv", environment.tools.tool_run("shell", {}))
@@ -202,7 +202,7 @@ class ShellSandboxTests(unittest.TestCase):
 			output = environment.tools.tool_run("shell", {"command": "echo $GREETING; ls"})
 			self.assertIn("hello", output)
 			self.assertIn("a.txt", output)
-			self.assertTrue(output.startswith("[folder sub] exit=0"))
+			self.assertTrue(output.startswith("[directory sub] exit=0"))
 			output = environment.tools.tool_run("shell", {"command": "echo $GREETING", "environment": {"GREETING": None}, "directory": "."})
 			self.assertNotIn("hello", output)
 			output = environment.tools.tool_run("shell", {"command": "echo normal; echo broken >&2; exit 3"})

@@ -98,7 +98,7 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# repository root and git folder
+# repository root and git directory
 
 directory_source="$(git rev-parse --show-toplevel)"
 directory_git="$(git rev-parse --absolute-git-dir)"

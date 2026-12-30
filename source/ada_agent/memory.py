@@ -266,7 +266,7 @@ def project_names_list(name: str) -> list[str]:
 
 def project_file_read(directory: str, name: str, limit: int) -> tuple[str, str, bool]:
 
-	# use to read the instructions file of one folder
+	# use to read the instructions file of one directory
 
 	for name_file in project_names_list(name):
 		path = os.path.join(directory, name_file)
@@ -294,7 +294,7 @@ def project_files_nested(root: str, path_target: str, name: str, limit: int, pat
 	root_real = os.path.realpath(root)
 	directory = os.path.realpath(os.path.join(root_real, path_target))
 
-	# start from the folder of a file
+	# start from the directory of a file
 
 	if not os.path.isdir(directory):
 		directory = os.path.dirname(directory)
@@ -317,13 +317,13 @@ def project_files_nested(root: str, path_target: str, name: str, limit: int, pat
 				found.append((text, path, is_cut))
 		directory = os.path.dirname(directory)
 
-	# outermost folder first
+	# outermost directory first
 
 	return found[::-1]
 
 def instructions_build(system: str, configuration: dict, directory_memory: str | None) -> tuple[str, list[str]]:
 
-	# use to join the base prompt parts, the same in every folder; the workspace line and project context come after the tools
+	# use to join the base prompt parts, the same in every directory; the workspace line and project context come after the tools
 
 	parts = [system] if system else []
 	sources = []

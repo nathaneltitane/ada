@@ -348,7 +348,7 @@ class RunTests(unittest.TestCase):
 
 	def test_trial_files_go_to_the_trash_after_the_run(self):
 
-		# use to check the folder and its two files are trashed, never deleted
+		# use to check the directory and its two files are trashed, never deleted
 
 		scenario = Scenario([ANSWER_NO])
 		scenario.run()

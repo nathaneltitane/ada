@@ -47,7 +47,7 @@ def call_run(tools, arguments: dict) -> str:
 		path = tools.workspace.path_resolve(arguments.get("path"))
 	except PathError as error:
 
-		# lenient mode reads the one match of a path off by its leading folders or a dot
+		# lenient mode reads the one match of a path off by its leading directories or a dot
 
 		is_lenient = tools.configuration.get("mode") == module_configuration.MODE_LENIENT
 		path_corrected = tools.workspace.path_correct(arguments.get("path")) if is_lenient and str(error).startswith(PREFIX_PATH_NOT_FOUND) else None

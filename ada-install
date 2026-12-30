@@ -250,7 +250,7 @@ release_unpack () {
 
 	frobulator.fail "Unable to unpack the release" "[ ${file_archive} ]" || return
 
-	# release folder holds the installer
+	# release directory holds the installer
 
 	for directory_item in "${directory_temporary}"/*/
 	do
@@ -271,7 +271,7 @@ release_unpack () {
 
 self_place () {
 
-	# use to keep the newest installer in the user's bin folder
+	# use to keep the newest installer in the user's bin directory
 
 	local directory_source="${directory_script}"
 	local name_source="${script}"

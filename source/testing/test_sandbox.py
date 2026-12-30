@@ -318,9 +318,9 @@ class ResourceLimitTests(unittest.TestCase):
 
 class SandboxHomeTests(unittest.TestCase):
 	@unittest.skipUnless(BUBBLEWRAP_AVAILABLE, "bubblewrap not available")
-	def test_tool_folders_user_and_network(self):
+	def test_tool_directories_user_and_network(self):
 
-		# use to check mounted tool folders, the user lookup and network
+		# use to check mounted tool directories, the user lookup and network
 
 		with Environment({"file": "content"}) as environment:
 			directory_tools = os.path.join(environment.directory_temporary.name, "tools")
@@ -354,7 +354,7 @@ class SandboxHomeTests(unittest.TestCase):
 
 	def test_search_path_finds_bin_and_newest_node(self):
 
-		# use to check program folders and the newest node come first
+		# use to check program directories and the newest node come first
 
 		with Environment() as environment:
 			directory_base = environment.directory_temporary.name

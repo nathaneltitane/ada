@@ -13,7 +13,7 @@
 // Built into ADA and never loosened by this file:
 // removal is refused (rm, rmdir, unlink, shred, git rm, git clean, gio remove, find -delete and the like); the trash tool is the only removal
 // git push, sudo and other ways to gain rights, and network tools such as curl, wget and ssh are refused
-// protected files (keys, credentials, .env, and .git, .ssh, .ada folders) are refused, and so is anything outside the trusted directories
+// protected files (keys, credentials, .env, and .git, .ssh, .ada directories) are refused, and so is anything outside the trusted directories
 // git.commit, shell.write, verify.write, destructive, fetch, search and network never run without asking: allow is read as ask
 // shell command lines (bash -c) always ask, and are checked word by word for these refusals
 

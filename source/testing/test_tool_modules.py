@@ -13,7 +13,7 @@ NAMES_ORDER = ["project", "plan", "ask", "task", "list", "glob", "grep", "symbol
 
 NAMES_CHANGING = {"edit", "write", "trash", "shell", "job", "verify", "memory", "task", "ask", "plan"}
 
-# package folder of the tool modules
+# package directory of the tool modules
 
 DIRECTORY_PACKAGE = os.path.dirname(module_tools.__file__)
 

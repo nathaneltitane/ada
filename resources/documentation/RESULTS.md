@@ -36,7 +36,7 @@ An earlier run the same day, before these fixes, failed C and E:
   masked with `/dev/null` cannot be opened. Masks are now an empty read-only file; `.env` files and other masked files read as empty too.
 - **E:** the model ran the tests through `shell`, was told "user declined" twice and the run stopped without an edit. A refused call in a run
   with no one to approve now says so and points to the `verify` tool; in the second run the model made the fix.
-- **F:** the benchmark looked for its session in the wrong folder, so `history_valid` was never reported. It is now, and the history is valid.
+- **F:** the benchmark looked for its session in the wrong directory, so `history_valid` was never reported. It is now, and the history is valid.
 
 ## Measured without the model (`benchmarks/benchmark offline`, 20,000-file synthetic Git repository)
 Start-up 0.12 seconds. `project` cold 1.13 seconds, cached 0.001 seconds. `list` 0.006 seconds. `glob **/*.cpp` 0.15 seconds. `grep` over every file 1.6 seconds.
@@ -57,11 +57,11 @@ Benchmark E took 110.43 seconds. ADA read the implementation and its tests and d
 - The installed launcher passed all three standalone conversation probes. It also completed benchmark E in 175.65 seconds with the previous bundled prompt active. ADA rejected an attempted shell test in favor of the requested `unit` check, fixed the one-line defect, and reran the named check successfully. Both independent tests passed.
 - With `qwen2.5:1.5b`, four of five single-attempt smoke runs guessed file contents without calling `read`. Adding a smoke-specific system prompt alone produced five further guesses. With the same focused prompt and `qwen3.5:4b`, all five runs made a real `read` call, returned the new token, and refused the unknown model. The workflow now uses that model.
 
-### Preload and folder changes
+### Preload and directory changes
 
 The Ollama journal for the cold-start window records 7.78 seconds to start the runner and 64.93 seconds to evaluate 3,299 uncached prompt tokens. The terminal measured 68.7 seconds to Ready. The server and terminal timings use different intervals.
 
-One folder change took 55.1 seconds while another preload evaluated 2,992 tokens. The folder-change request itself reused 3,293 of 3,299 tokens and evaluated the remaining six in 0.38 seconds. A directory change now skips inference when the model, shared instructions, tool schemas, and runner settings match. If they change, ADA still preloads the new profile. Interactive startup and the installer still preload the model.
+One directory change took 55.1 seconds while another preload evaluated 2,992 tokens. The directory-change request itself reused 3,293 of 3,299 tokens and evaluated the remaining six in 0.38 seconds. A directory change now skips inference when the model, shared instructions, tool schemas, and runner settings match. If they change, ADA still preloads the new profile. Interactive startup and the installer still preload the model.
 
 ## Still open
 - Named-check selection has been verified on benchmark E. Other project configurations and check runners still need broader live coverage.

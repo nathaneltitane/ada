@@ -30,7 +30,7 @@ Each tool lives in `source/ada_agent/tool_<name>.py` and holds everything about 
 `call_run(tools, arguments)`, and when it needs them `call_preflight(tools, arguments, result_preflight)` (summary, policy arguments, destructive
 flag, diff) and `tool_available(tools)` (offered only when turned on or installed). `tools.py` lists the modules in `MODULES_TOOL`, whose order is
 the schema order and stays fixed for the prompt cache, and holds the state the tools share (`Tools`: workspace, configuration, read paths,
-approved plans, the user's edited proposals, the task list, shell folder and variables, background jobs). `tools_shared.py` keeps the helpers several
+approved plans, the user's edited proposals, the task list, shell directory and variables, background jobs). `tools_shared.py` keeps the helpers several
 tools use (argument parsing, diffs, atomic file replace, process result formatting). `test_tool_modules.py` checks that every module file is
 registered, every tool has its module, the schema order and the helper's reading-only set.
 
@@ -55,7 +55,7 @@ The whole run, from the launcher to the exit code, is drawn in [DIAGRAM.md](DIAG
    gets up to two requests to send it again. The model's `thinking` stays on its messages for the rest of the request and is dropped
    when the next request starts. After the tool messages of the first step with a successful workspace call (any tool but `plan`, `ask`,
    `fetch`, `search` and `memory`), the top `AGENTS.md` (or `CLAUDE.md`) and the repository map join as one user message marked `_note` and
-   `_workspace`, built once per conversation and given again from that copy if pruning dropped it. Then the `AGENTS.md` of each subfolder a successful
+   `_workspace`, built once per conversation and given again from that copy if pruning dropped it. Then the `AGENTS.md` of each subdirectory a successful
    path call entered joins as a user message marked `_note` and `_instructions` (outermost first, each file once, the seen set read back
    from the messages so it survives sessions and pruning).
 2. Notes ADA adds mid request (`_note`: retry requests, nested instructions, check reminders) are never turn starts for pruning.
@@ -119,6 +119,6 @@ repository name (+15), primary language of the repository (+15), role penalties 
 Evidence strings are returned with each candidate, plus a confidence level. Nothing is specific to any repository. Cache key: manifest modification times/sizes, root modification time, `.git/index` modification time.
 
 `symbols.py` indexes definitions per file (Python with `ast`, other languages by patterns, C and C++ with brace scopes) and the identifiers each
-file uses, saved as JSON under the data folder and read again per file only when its modification time or size changes. `references` reads only
+file uses, saved as JSON under the data directory and read again per file only when its modification time or size changes. `references` reads only
 files whose identifiers include the name. The map ranks files by how many other files use their distinctive names (defined in at most 3 files,
 4 characters or more), plus entry points and the `project` role weights, and lists each file's top-level symbols within a character budget.

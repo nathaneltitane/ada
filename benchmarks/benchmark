@@ -14,7 +14,7 @@ Live runs drive the real `ada` executable with `-p ... --statistics json`, so th
 exactly what a user gets. Timings are wall-clock for the complete request (all passes,
 tools and approvals), alongside the final-pass inference numbers for comparison with
 ADA 0.1 and OpenCode figures. Nothing here modifies a real repository: C, E and F use
-temporary fixtures; G asks code navigation questions on a copy of ADA's source; H checks a folder summary against its listing; D is read-only and verifies the repository is unchanged afterwards."""
+temporary fixtures; G asks code navigation questions on a copy of ADA's source; H checks a directory summary against its listing; D is read-only and verifies the repository is unchanged afterwards."""
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADA = os.path.join(ROOT, "ada")
@@ -300,7 +300,7 @@ def benchmark_live(arguments):
 		results["benchmarks"]["G_navigation"] = {"steps": steps, "symbol_used": sum("symbol" in step["tools_used"] for step in steps),
 												 "all_correct": all(step["correct"] for step in steps)}
 
-		# run a folder summary against its listing: every entry named, nothing invented, hidden entries said to be hidden
+		# run a directory summary against its listing: every entry named, nothing invented, hidden entries said to be hidden
 
 		directory_listing = os.path.join(directory_temporary, "listing")
 		os.makedirs(os.path.join(directory_listing, "docs"))
@@ -311,7 +311,7 @@ def benchmark_live(arguments):
 		open(os.path.join(directory_listing, "notes.txt"), "w").write("notes\n")
 		os.symlink(NAME_LISTING_TARGET, os.path.join(directory_listing, NAME_LISTING_LINK))
 		environment_scenario_h = environment_make(os.path.join(directory_temporary, "scenario_listing"), [directory_temporary], name_model=arguments.model)
-		result = result_summarize(ada_run(directory_listing, "What's in this folder? Name every entry and what it is.", environment_scenario_h, ["--no-session"]))
+		result = result_summarize(ada_run(directory_listing, "What's in this directory? Name every entry and what it is.", environment_scenario_h, ["--no-session"]))
 		answer = result.get("answer") or ""
 		result["entries_named"] = all(name in answer for name in ENTRIES_LISTING)
 		result["nothing_invented"] = not any(name in answer for name in NAMES_LISTING_HIDDEN)

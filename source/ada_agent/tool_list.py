@@ -38,7 +38,7 @@ def call_run(tools, arguments: dict) -> str:
 	lines, count_listed, count_protected, queue_directories = [], 0, 0, [(path, 0)]
 	is_more = False
 
-	# breadth first, folders before files
+	# breadth first, directories before files
 
 	while queue_directories and not is_more:
 		path_current, level_depth = queue_directories.pop(0)

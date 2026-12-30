@@ -7,9 +7,9 @@ import re
 import shutil
 
 from .messages import (DESCRIPTION_PARAMETER_SHELL_COMMAND, DESCRIPTION_PARAMETER_SHELL_ENVIRONMENT, DESCRIPTION_PARAMETER_SHELL_NETWORK, DESCRIPTION_PARAMETER_SHELL_TIMEOUT,
-	DESCRIPTION_TOOL_SHELL, DETAIL_NEED_NETWORK, DETAIL_NEED_WRITE, DETAIL_SHELL_FOLDER, DETAIL_SUMMARY_BACKGROUND, DETAIL_SWITCH_AND, DETAIL_SWITCH_TRUE, DETAIL_SWITCH_WAS,
-	DETAIL_SWITCH_WERE, ERROR_RUN_FAILED, ERROR_SHELL_ARGV, ERROR_SHELL_DIRECTORY, ERROR_SHELL_ENVIRONMENT, ERROR_SHELL_FOLDER, ERROR_SHELL_VARIABLE, MESSAGE_SANDBOX_SWITCH,
-	RESULT_JOB_STARTED, RESULT_SHELL_FOLDER)
+	DESCRIPTION_TOOL_SHELL, DETAIL_NEED_NETWORK, DETAIL_NEED_WRITE, DETAIL_SHELL_DIRECTORY, DETAIL_SUMMARY_BACKGROUND, DETAIL_SWITCH_AND, DETAIL_SWITCH_TRUE, DETAIL_SWITCH_WAS,
+	DETAIL_SWITCH_WERE, ERROR_RUN_FAILED, ERROR_SHELL_ARGV, ERROR_SHELL_DIRECTORY, ERROR_SHELL_ENVIRONMENT, ERROR_SHELL_DIRECTORY_MISSING, ERROR_SHELL_VARIABLE, MESSAGE_SANDBOX_SWITCH,
+	RESULT_JOB_STARTED, RESULT_SHELL_DIRECTORY)
 from .permissions import argv_destructive
 from .sandbox import sandbox_prepare, sandboxed_run
 from .tools_shared import LENGTH_SUMMARY, PARAMETER_BOOLEAN, PARAMETER_LIST, PARAMETER_STRING, boolean_parse, integer_clamp, parameter, root_shorten, run_format, schema_function
@@ -112,7 +112,7 @@ def sandbox_notes(argv: list[str], result: dict, network: bool, write: bool) -> 
 
 def settings_update(tools, arguments: dict) -> str | None:
 
-	# use to keep folder and variables between calls
+	# use to keep directory and variables between calls
 
 	directory = arguments.get("directory")
 	if directory is not None and directory != "":
@@ -120,7 +120,7 @@ def settings_update(tools, arguments: dict) -> str | None:
 			return ERROR_SHELL_DIRECTORY
 		path_directory = tools.workspace.path_resolve(directory)
 		if not os.path.isdir(path_directory):
-			return ERROR_SHELL_FOLDER.format(directory)
+			return ERROR_SHELL_DIRECTORY_MISSING.format(directory)
 		tools.shell_directory = "" if path_directory == tools.workspace.root else tools.workspace.path_relativize(path_directory)
 	environment = arguments.get("environment")
 	if environment is not None:
@@ -179,7 +179,7 @@ def call_run(tools, arguments: dict) -> str:
 		return refusal
 	directory_working = os.path.join(tools.workspace.root, tools.shell_directory) if tools.shell_directory else None
 	label = text_command(arguments, argv)[:LENGTH_LABEL]
-	note_place = DETAIL_SHELL_FOLDER.format(tools.shell_directory) if tools.shell_directory else ""
+	note_place = DETAIL_SHELL_DIRECTORY.format(tools.shell_directory) if tools.shell_directory else ""
 
 	# background commands return a job
 
@@ -196,4 +196,4 @@ def call_run(tools, arguments: dict) -> str:
 
 	# say where it ran
 
-	return RESULT_SHELL_FOLDER.format(tools.shell_directory, output) if tools.shell_directory else output
+	return RESULT_SHELL_DIRECTORY.format(tools.shell_directory, output) if tools.shell_directory else output

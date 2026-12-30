@@ -4,7 +4,7 @@ from ada_agent.messages import PROMPT_RESULTS_SHOWN, PROMPT_TRUST
 from ada_agent import __version__, jsonc
 from ada_agent.messages import DETAIL_WORKSPACE_READY, TICKER_ELAPSED, SEPARATOR_VALUES, STATUS_PRELOAD_PENDING, STATUS_PRELOAD_PROGRESS, STATUS_PRELOAD_REQUESTED
 
-from ada_agent.messages import LABEL_STATISTICS_SESSION, ERROR_EXIT_ONLY_CONFLICT, ERROR_UNLOAD_FAILED, MESSAGE_UNLOAD_DONE, MESSAGE_UNLOAD_NONE, LABEL_SESSIONS, LABEL_SETTINGS_FOLDER, LABEL_SETTINGS, DETAIL_PLACE_CHAT
+from ada_agent.messages import LABEL_STATISTICS_SESSION, ERROR_EXIT_ONLY_CONFLICT, ERROR_UNLOAD_FAILED, MESSAGE_UNLOAD_DONE, MESSAGE_UNLOAD_NONE, LABEL_SESSIONS, LABEL_SETTINGS_DIRECTORY, LABEL_SETTINGS, DETAIL_PLACE_CHAT
 from ada_agent import command_line
 
 ADA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ada")
@@ -63,7 +63,7 @@ def roots_read(environment):
 	return jsonc.text_parse(file_read(os.path.join(environment.directory_configuration, "configuration.json")))["roots"]
 
 class TrustTests(unittest.TestCase):
-	def test_yes_trusts_the_folder_for_this_session(self):
+	def test_yes_trusts_the_directory_for_this_session(self):
 
 		# use to check yes trusts without saving
 
@@ -81,7 +81,7 @@ class TrustTests(unittest.TestCase):
 			self.assertEqual(code_exit, 2)
 			self.assertIn("trusted directories list", text_error)
 
-	def test_always_trusts_the_folder_for_good(self):
+	def test_always_trusts_the_directory_for_good(self):
 
 		# use to check always adds the root
 
@@ -341,7 +341,7 @@ class CommandLineTests(unittest.TestCase):
 
 	def test_mapping_progress_shown_as_it_happens(self):
 
-		# use to check the mapping line names the folder, files and seconds, then stays
+		# use to check the mapping line names the directory, files and seconds, then stays
 
 		import io
 		from ada_agent import instructions as module_instructions
@@ -432,10 +432,10 @@ class CommandLineTests(unittest.TestCase):
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn("Session:", result.stdout)
-			self.assertIn("Settings folder:", result.stdout)
+			self.assertIn("Settings directory:", result.stdout)
 			self.assertIn("Not a command: /s.", result.stderr)
 
-	def test_chat_has_no_tools_or_folder(self):
+	def test_chat_has_no_tools_or_directory(self):
 
 		# use to check chat sends no tools
 
@@ -694,9 +694,9 @@ class CommandLineTests(unittest.TestCase):
 					self.assertEqual(server_mock.requests[0]["options"]["num_predict"], 1)
 					self.assertEqual(server_mock.requests[1]["messages"][-1]["content"], "ping")
 
-	def test_chat_session_line_names_no_folder(self):
+	def test_chat_session_line_names_no_directory(self):
 
-		# use to check a chat shows no folder in the session line
+		# use to check a chat shows no directory in the session line
 
 		import io
 		from unittest.mock import patch
@@ -738,7 +738,7 @@ class CommandLineTests(unittest.TestCase):
 
 	def test_every_command_has_a_handler(self):
 
-		# use to check each command in the help runs a handler or ends the session, and chat sessions offer no folder commands
+		# use to check each command in the help runs a handler or ends the session, and chat sessions offer no directory commands
 
 		from ada_agent import commands
 		for command in commands.COMMANDS:
@@ -774,7 +774,7 @@ class CommandLineTests(unittest.TestCase):
 		self.assertEqual(matches_list("/cd /s", "/s"), [])
 		self.assertEqual(matches_list("hello /s", "/s"), [])
 
-	def test_folder_switch(self):
+	def test_directory_switch(self):
 
 		# use to check directory switches stay local
 
@@ -789,7 +789,7 @@ class CommandLineTests(unittest.TestCase):
 			self.assertEqual(result.stdout.count(f"{environment.directory_workspace} ] ─"), 2)
 			self.assertIn("nowhere-ada", result.stderr)
 
-	def test_preload_flag_uses_the_latest_folder(self):
+	def test_preload_flag_uses_the_latest_directory(self):
 
 		# use to check the login preload
 
@@ -809,7 +809,7 @@ class CommandLineTests(unittest.TestCase):
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
 			self.assertIn(f"Loaded ada for {directory_other}", result.stdout)
-			# the workspace line follows the system prompt and tools, so the cached prefix holds in every folder
+			# the workspace line follows the system prompt and tools, so the cached prefix holds in every directory
 
 			messages_preload = server_mock.requests[1]["messages"]
 			self.assertNotIn("Workspace: ", messages_preload[0]["content"])
@@ -817,12 +817,12 @@ class CommandLineTests(unittest.TestCase):
 
 	def test_preload_flag_follows_the_newest_session(self):
 
-		# use to check the login preload loads chat after a chat, the folder after a folder
+		# use to check the login preload loads chat after a chat, the directory after a directory
 
 		with Environment() as environment:
 			directory_sessions = os.path.join(environment.directory_data, "sessions")
 			os.makedirs(directory_sessions, exist_ok=True)
-			for id_session, workspace, updated in (("aa-folder", environment.directory_workspace, "2026-12-04T10:00:00"), ("bb-chat", "chat", "2026-12-04T11:00:00")):
+			for id_session, workspace, updated in (("aa-directory", environment.directory_workspace, "2026-12-04T10:00:00"), ("bb-chat", "chat", "2026-12-04T11:00:00")):
 				with open(os.path.join(directory_sessions, f"{id_session}.json"), "w") as handle:
 					json.dump({"id": id_session, "workspace": workspace, "updated": updated, "messages": []}, handle)
 			server_mock = MockOllama([chunks_text("", count_prompt=9, count_generated=1), chunks_text("", count_prompt=800, count_generated=1)])
@@ -835,10 +835,10 @@ class CommandLineTests(unittest.TestCase):
 			self.assertFalse(server_mock.requests[-1].get("tools"))
 			self.assertNotIn("Workspace: ", json.dumps(server_mock.requests[-1]["messages"]))
 
-			# a newer folder session brings the folder back
+			# a newer directory session brings the directory back
 
-			with open(os.path.join(directory_sessions, "cc-folder.json"), "w") as handle:
-				json.dump({"id": "cc-folder", "workspace": environment.directory_workspace, "updated": "2026-12-04T12:00:00", "messages": []}, handle)
+			with open(os.path.join(directory_sessions, "cc-directory.json"), "w") as handle:
+				json.dump({"id": "cc-directory", "workspace": environment.directory_workspace, "updated": "2026-12-04T12:00:00", "messages": []}, handle)
 			result = ada_run(environment, ["-l"], server_mock=server_mock)
 			server_mock.close()
 			self.assertEqual(result.returncode, 0, result.stderr)
@@ -1150,7 +1150,7 @@ class ExitOnlyOptionTests(unittest.TestCase):
 		with Environment() as environment:
 			result = ada_run(environment, ["--configuration", "-e", "3"])
 			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertIn(LABEL_SETTINGS_FOLDER, result.stdout)
+			self.assertIn(LABEL_SETTINGS_DIRECTORY, result.stdout)
 			self.assertIn(LABEL_SETTINGS, result.stdout)
 			self.assertIn("threads 3", result.stdout.replace(":", " ").replace("=", " "))
 			self.assertFalse(os.path.exists(os.path.join(environment.directory_data, "sessions")))

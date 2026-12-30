@@ -74,7 +74,7 @@ def summary_path(tools, name: str, arguments: dict) -> str:
 
 	path_argument = arguments.get("path")
 
-	# the workspace itself shows as its full folder
+	# the workspace itself shows as its full directory
 
 	if path_argument in (".", "./") or (not path_argument and (name == "list" or not arguments.get("pattern"))):
 		path_argument = tools.workspace.root
@@ -144,7 +144,7 @@ def root_shorten(text: str, root: str) -> str:
 	if not root or root == os.sep:
 		return text
 
-	# the root itself stays whole, so a pwd or an absolute path names the real folder
+	# the root itself stays whole, so a pwd or an absolute path names the real directory
 
 	return re.sub(re.escape(root.rstrip(os.sep)) + os.sep + r"(?=[\w.-])", "", text)
 

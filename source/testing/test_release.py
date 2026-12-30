@@ -33,7 +33,7 @@ TEXT_TEST_WRITES_SOURCE = TEXT_TEST_PASSING + "\n\tdef test_write(self):\n\n\t\t
 
 def file_write(path, content):
 
-	# use to write a whole file, folders included
+	# use to write a whole file, directories included
 
 	os.makedirs(os.path.dirname(path), exist_ok=True)
 	with open(path, "w") as handle:
@@ -173,7 +173,7 @@ class TestRelease(unittest.TestCase):
 
 	def test_generated_outputs_already_ignored_are_fine(self):
 
-		# a local clone that ignores generated folders itself
+		# a local clone that ignores generated directories itself
 
 		file_write(os.path.join(self.directory, ".git", "info", "exclude"), "TASKS.md\n__pycache__/\n*.pyc\nbenchmarks/results/\n")
 		file_write(os.path.join(self.directory, "benchmarks", "benchmark"), TEXT_BENCHMARK_OUTPUTS)

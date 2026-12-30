@@ -104,8 +104,8 @@
 	// "approvals": "general",
 
 	// how tightly ADA is held (--mode)
-	// strict: paths must be exact, only project folders are mapped
-	// lenient: near paths are corrected, any folder is mapped
+	// strict: paths must be exact, only project directories are mapped
+	// lenient: near paths are corrected, any directory is mapped
 	// range: strict, lenient
 
 	// "mode": "strict",
@@ -179,7 +179,7 @@
 
 	// ── memory and project instructions ──────────────────────────────────────
 
-	// memory: rules and facts kept between sessions in the memory folder next to this file (--memory)
+	// memory: rules and facts kept between sessions in the memory directory next to this file (--memory)
 	// the index MEMORY.md is read at start, topics are read and saved with the memory tool or /memory
 	// range: true or false; false leaves out the index and the memory tool
 
@@ -190,8 +190,8 @@
 
 	// "memory_index_characters": 2000,
 
-	// project instructions file read from the top of the workspace at start, and from a subfolder when the model first works in it (--project-file)
-	// a folder without it is read for CLAUDE.md instead
+	// project instructions file read from the top of the workspace at start, and from a subdirectory when the model first works in it (--project-file)
+	// a directory without it is read for CLAUDE.md instead
 	// range: a file name such as AGENTS.md; empty turns it off
 
 	// "project_file": "AGENTS.md",
@@ -235,10 +235,10 @@
 
 	// "sandbox_processes": 256,
 
-	// your own tool folders that commands may use, mounted read only at the same place; folders that do not exist are skipped
-	// the rest of your home folder stays hidden, credential files inside these folders stay hidden too, and their bin folders are searched first
+	// your own tool directories that commands may use, mounted read only at the same place; directories that do not exist are skipped
+	// the rest of your home directory stays hidden, credential files inside these directories stay hidden too, and their bin directories are searched first
 	// for nvm, the newest installed Node is found by itself
-	// range: a list of directories; ~ is expanded; your home folder, a folder above it, ADA's own folders and private folders such as ~/.ssh are refused
+	// range: a list of directories; ~ is expanded; your home directory, a directory above it, ADA's own directories and private directories such as ~/.ssh are refused
 
 	// "sandbox_paths": [
 	// 	"~/.local/bin",
@@ -252,7 +252,7 @@
 	// ── protected paths ──────────────────────────────────────────────────────
 
 	// files and directories no tool may change: edit, write and trash refuse them and writable commands see them read only
-	// ADA's own settings and data folders are always protected on top of this list; reading stays allowed
+	// ADA's own settings and data directories are always protected on top of this list; reading stays allowed
 	// range: a list of file and directory paths; ~ is expanded, links count under both names
 
 	// "protected_paths": [

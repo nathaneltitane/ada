@@ -76,7 +76,7 @@ class IgnoreRuleTests(unittest.TestCase):
 		self.assertTrue(rules.hidden_check("docs/a/b/c.tmp"))
 		self.assertTrue(rules.hidden_check("docs/c.tmp"))
 
-		# an ignored folder cannot be reopened inside
+		# an ignored directory cannot be reopened inside
 
 		self.assertTrue(rules.hidden_check("cache/kept.txt"))
 		self.assertTrue(rules.hidden_check("dataX.csv"))
@@ -108,20 +108,20 @@ class IgnoreRuleTests(unittest.TestCase):
 
 	def test_glob_keeps_leading_dot(self):
 
-		# use to check dotted folder globs
+		# use to check dotted directory globs
 
 		self.assertTrue(glob_match(".github/workflows/*.yml", ".github/workflows/ci.yml"))
 		self.assertTrue(glob_match("./source/*.py", "source/a.py"))
 
 class MaskCacheTests(unittest.TestCase):
-	def test_unchanged_folders_are_not_scanned_again(self):
+	def test_unchanged_directories_are_not_scanned_again(self):
 
 		# use to check the mask scan cache
 
 		with Environment({"one/two/a.py": "x", "one/.env": "SECRET=1", "three/b.py": "x"}) as environment:
 			root = environment.directory_workspace
 
-			# settle the folder times in the past
+			# settle the directory times in the past
 
 			time_past = time.time() - 60
 			for directory_base, _, _ in os.walk(root):
@@ -132,7 +132,7 @@ class MaskCacheTests(unittest.TestCase):
 				self.assertEqual(scan.call_count, 0)
 				self.assertEqual(files_first, files_second)
 
-				# a new protected file changes its folder
+				# a new protected file changes its directory
 
 				with open(os.path.join(root, "three", "id_rsa"), "w") as handle:
 					handle.write("key")
@@ -316,9 +316,9 @@ class SymbolIndexTests(unittest.TestCase):
 			text_off, _ = module_instructions.workspace_context_load({**environment.configuration, "repository_map_characters": 0}, environment.workspace)
 			self.assertNotIn("Repository map", text_off)
 
-	def test_strict_maps_projects_and_lenient_any_folder(self):
+	def test_strict_maps_projects_and_lenient_any_directory(self):
 
-		# use to check strict mode skips a folder with no git or manifest
+		# use to check strict mode skips a directory with no git or manifest
 
 		with Environment({"tool.py": "def run():\n\tpass\n"}) as environment:
 			self.assertEqual(module_symbols.map_build(environment.workspace, None, 2000), "")

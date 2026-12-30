@@ -17,7 +17,7 @@ command ada [-w WORKSPACE] [-m MODEL] [-a | -c] [-t [true|false]] [-r [ID]] [-p 
 Every flag has a long form: `--workspace --model --chat --code --think --resume --prompt --verbosity --statistics --no-session --optimize --preload --unload --sessions --configuration --version --help`; `-e` is the short form of `--threads`.
 `-c, --code` opens the coding agent, the default; of `--chat` and `--code` the last one given wins.
 `-u, --unload` unloads every model Ollama has loaded, reports each and exits. `--sessions` lists the saved sessions of the directory (with `--chat` the chat sessions) and exits, and `--configuration` shows the settings in effect and the file locations and exits, the same as `/sessions` and `/configuration`. Only one of `--preload`, `--unload`, `--sessions`, `--configuration` and `--optimize` can be given at a time.
-`-o, --optimize [model|context]` measures and offers the fastest settings. `model` (the default) times each thread count: the cores, the logical processors and half the cores; `context` times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count. Each setting runs two trials, the second round in the opposite order, and a trial runs ADA itself on a short request in an empty temporary folder with a limit of 10 minutes; a trial over the limit is left out. The header shows the trial count and the minutes to expect, and a table shows setup, reading, writing, first answer and whole answer, with the fastest marked. ADA asks before it closes other ADA sessions, downloads, model builds, the login preload service and loaded models, and puts them back or starts the preload service again when it ends. A failed trial offers to restart the trials, and Ctrl+C restores everything. Then answer `yes` to go on into a normal session with the best `--threads` (and `--context`) for this run, `always` to also keep them in `configuration.json`, or anything else to keep your settings. It never rewrites an Ollama model: the installer is the only builder of `ada`.
+`-o, --optimize [model|context]` measures and offers the fastest settings. `model` (the default) times each thread count: the cores, the logical processors and half the cores; `context` times the thread counts, then the context windows 32768, 16384 and 8192 at the best thread count. Each setting runs two trials, the second round in the opposite order, and a trial runs ADA itself on a short request in an empty temporary directory with a limit of 10 minutes; a trial over the limit is left out. The header shows the trial count and the minutes to expect, and a table shows setup, reading, writing, first answer and whole answer, with the fastest marked. ADA asks before it closes other ADA sessions, downloads, model builds, the login preload service and loaded models, and puts them back or starts the preload service again when it ends. A failed trial offers to restart the trials, and Ctrl+C restores everything. Then answer `yes` to go on into a normal session with the best `--threads` (and `--context`) for this run, `always` to also keep them in `configuration.json`, or anything else to keep your settings. It never rewrites an Ollama model: the installer is the only builder of `ada`.
 `-a, --chat` chats with the model in the same interface, without tools, a workspace or instructions: no trusted directory
 question, no `/cd`, and a plain `cd` line goes to the model as words. Chats keep their own sessions, separate from every directory.
 `-i, --statistics FORMAT` prints the request statistics on exit with `--prompt`: `json` as one JSON line, `text` as the lines of `/statistics`.
@@ -45,7 +45,7 @@ Ctrl+C during a request stops it and saves the conversation so far; at the promp
 A blank line parts every prompt from its response, whether an answer, a command or a directory switch.
 `/cd directory` (or a plain `cd directory` line) switches directory and starts a new session; it never goes to the model.
 ADA preloads the model on interactive startup and after a directory change that changes the preload profile.
-The login preload (`--preload`) follows the newest saved session: after a chat it loads the chat profile, so the next `ada --chat` shares it; otherwise it loads the latest session's folder. With no sessions it takes the first trusted folder, then the current folder.
+The login preload (`--preload`) follows the newest saved session: after a chat it loads the chat profile, so the next `ada --chat` shares it; otherwise it loads the latest session's directory. With no sessions it takes the first trusted directory, then the current directory.
 `preload_seconds` is a legacy setting name. A positive value enables interactive preload and `0` disables it.
 The session line shows when ADA requests preload and how long it has been waiting for Ollama. That wait can include time in the queue, model setup, and prompt evaluation. When the model is ready, the line returns to showing the path and ADA reports the elapsed time and any available Ollama timings.
 
@@ -76,9 +76,9 @@ Every question (approvals, keep it for good, the model's questions, trusted dire
 Conversation comes first in both modes: greetings, general questions and questions about ADA get a plain answer, and an answer that
 ends in a question back to you ends the request, dropping any tool call beside it. Mode (`"mode"` in `configuration.json`, `--mode` for one run): `strict` (the default)
 takes paths only as given (a near miss is named, not read) and maps only projects; `lenient` reads
-the one match of a path off by its leading folders or a dropped dot (`/local/share` for `.local/share`) and maps any folder.
+the one match of a path off by its leading directories or a dropped dot (`/local/share` for `.local/share`) and maps any directory.
 `d` shows the whole diff when the first 30 lines leave some out, then asks again. `e` (file changes, with `VISUAL` or `EDITOR` set)
-opens the proposed file in the editor through a draft in the cache folder: saving it unchanged is a yes, a changed draft is written
+opens the proposed file in the editor through a draft in the cache directory: saving it unchanged is a yes, a changed draft is written
 instead of the proposal and the model is told to read the file again; an editor that fails asks again. Neither is kept as always.
 `/model` lists the installed models from Ollama's `/api/tags` and refuses one that is not installed (a missing tag means `latest`);
 `--model` is checked the same way at start. When Ollama does not answer, `/model` sets it with a warning and `--model` is not checked.
@@ -97,11 +97,11 @@ piped answers stay plain markdown for scripts.
 | task        | a helper with its own context and read-only tools (`project`, `list`, `glob`, `grep`, `read`, `git`, `diagnostics`) runs up to `helper_steps` steps and returns a short report; it cannot start helpers or ask anything                                                                                                                                                                                                                                                                                                                                                | allow                                            |
 | list / glob | bounded discovery; Git-aware, ignore rules, `all=true` to include ignored directories; list counts protected entries unnamed                                                                                                                                                                                                                                                                                                                                                                                                                                            | allow                                            |
 | grep        | regular expression search; `context`, `before`, `after` lines (`path-N-` beside `path:N:` matches, `--` between groups), `mode` `files` or `count`, `type` such as `py,c,js` beside `include` globs, scripts without an extension going by their first line's interpreter; a pattern with regex characters that finds nothing, or is no valid regex, is searched again as plain text; at most 10 matches per file, said when more exist; `rg` on the path picks the files first when installed; a search for a plain name in code ends with the matching `symbol` call | allow                                            |
-| symbol      | code index: `definition` of a name or `owner.name` (similar names when none), `references` with the definition marked and each use's enclosing function or class, `outline` of a file, `map` of the most used files (`path` narrows to a folder); Python with `ast`, about 15 other languages by patterns; refreshed by modification time on every call                                                                                                                                                                                                                | allow                                            |
+| symbol      | code index: `definition` of a name or `owner.name` (similar names when none), `references` with the definition marked and each use's enclosing function or class, `outline` of a file, `map` of the most used files (`path` narrows to a directory); Python with `ast`, about 15 other languages by patterns; refreshed by modification time on every call                                                                                                                                                                                                                | allow                                            |
 | read        | numbered line ranges, explicit truncation with "more available, continue with start=N", binary rejected; a file with more than one hard link asks first                                                                                                                                                                                                                                                                                                                                                                                                                | allow                                            |
 | edit        | file read first; one exact, unique match (a leading tabs/spaces difference is applied in the file's own indentation), `replace_all`, or several `edits` all or none; atomic; keeps mode and CRLF; applies exactly the diff that was approved, refused if the file changed meanwhile                                                                                                                                                                                                                                                                                    | allow (ask if destructive)                       |
 | write       | creates new files; replaces a file read first only after approval of its diff, refused if the file changed meanwhile                                                                                                                                                                                                                                                                                                                                                                                                                                                   | allow (replacing asks)                           |
-| trash       | moves files or folders to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused                                                                                                                                                                                                                                                                                                                                                                                                                                          | ask                                              |
+| trash       | moves files or directories to the trash with `gio trash` (recoverable); the workspace itself, protected and outside paths refused                                                                                                                                                                                                                                                                                                                                                                                                                                          | ask                                              |
 | git         | status, diff (`ref` against a commit or range), log (`patch` with changes, `path` narrows), show, blame (`start`, `lines`), branch, commit with named paths; hooks, pagers and external diff disabled                                                                                                                                                                                                                                                                                                                                                                  | allow / commit asks / push denied                |
 | shell       | `argv`, or `command` as one bash line with pipes and `&&`, in Bubblewrap without network unless `network` (asks unless kept as always, which asks a second time); workspace read-only unless `write`; `directory` and `environment` are kept for later calls; standard error comes in its own section; `background` returns a job number                                                                                                                                                                                                                               | ask (command lines always ask)                   |
 | job         | new output of a background command, its exit code, or stops it; no number lists them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | allow                                            |
@@ -112,9 +112,9 @@ piped answers stay plain markdown for scripts.
 | fetch       | a public web page as text, 20,000 characters per call, offered with `"web": true`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | always asks                                      |
 | search      | titles, links and snippets from `search_url` (DuckDuckGo's HTML page by default), offered with `"web": true`                                                                                                                                                                                                                                                                                                                                                                                                                                                           | always asks                                      |
 
-Paths are relative to the workspace; `~` names your home folder, as in a shell. A path outside the workspace is refused with the
-workspace named, such as `path escapes workspace /home/user: /home`, and the tool line shows the full folder for the workspace itself. When
-the workspace is your home folder, the workspace line tells the model so. The mounted drives follow it, each mount point with its label, so a drive
+Paths are relative to the workspace; `~` names your home directory, as in a shell. A path outside the workspace is refused with the
+workspace named, such as `path escapes workspace /home/user: /home`, and the tool line shows the full directory for the workspace itself. When
+the workspace is your home directory, the workspace line tells the model so. The mounted drives follow it, each mount point with its label, so a drive
 you name, such as "my internal drive", is found by its label.
 
 Background commands run in their own sandbox, each with its own namespace (no network unless `network`), so a server started in the background cannot be
@@ -146,12 +146,12 @@ index, the note and the tool.
 
 The project instructions file (`project_file`, default `AGENTS.md`, empty turns it off) is read from the top of the workspace with
 the first tool call that works in it, once per conversation (again after `/cd` and `/reset`), up to `project_file_characters` (default 4000, `0` reads it whole). A linked file is not followed.
-A folder without it is read for `CLAUDE.md` instead. Subfolders can hold their own: the first time the model reads, edits, lists or
-searches under one, its file is added to the conversation ("Instructions read: …"), outermost folder first, once per conversation.
+A directory without it is read for `CLAUDE.md` instead. Subdirectories can hold their own: the first time the model reads, edits, lists or
+searches under one, its file is added to the conversation ("Instructions read: …"), outermost directory first, once per conversation.
 The repository map (the most used files with their top-level symbols, from the `symbol` index) comes with the project file
 ("Project context read: …"), up to
-`repository_map_characters` (default 2000, `0` turns it off). It is built for projects (a `.git` folder or a build manifest such as
-`Makefile`, `pyproject.toml` or `package.json`) in strict mode, and for any folder, the home folder too, in lenient mode. A mapping that
+`repository_map_characters` (default 2000, `0` turns it off). It is built for projects (a `.git` directory or a build manifest such as
+`Makefile`, `pyproject.toml` or `package.json`) in strict mode, and for any directory, the home directory too, in lenient mode. A mapping that
 takes a second or more is shown as it happens (`Mapping /home/user · 12000 files · 3.2 seconds`) and its line stays once done.
 Conversation that calls no workspace tool reads neither, and indexes nothing. `/configuration` lists every instructions source read at start.
 
@@ -169,17 +169,17 @@ Project configuration can never change `roots`, `protected_paths`, `sandbox_path
 `ask`/`deny` rules.
 
 Protected paths: `protected_paths` lists files and directories no tool may change (shell startup files, `~/.config/autostart`,
-`~/.config/systemd`, `~/.config/claude`, `~/.config/ollama`, `~/.gitconfig` by default); ADA's own settings and data folders are
+`~/.config/systemd`, `~/.config/claude`, `~/.config/ollama`, `~/.gitconfig` by default); ADA's own settings and data directories are
 always added. They stay readable, but `edit`, `write` and `trash` refuse them, and writable shell and verify commands see them read only.
-Links count under both names. This keeps a trusted home folder from reaching ADA's own `permissions.json` and `approvals.json`.
+Links count under both names. This keeps a trusted home directory from reaching ADA's own `permissions.json` and `approvals.json`.
 
 Resource caps: every sandboxed command runs in a systemd user scope with `sandbox_memory_size` (default 4096 megabytes) and `sandbox_processes`
 (default 256); `0` turns a cap off. Without a systemd user session each process gets its own memory limit instead and there is no process cap.
 
-Sandbox paths: commands see an empty home folder, except the folders in `sandbox_paths` (default `~/.local/bin`, `~/.local/lib`,
-`~/.cargo`, `~/.rustup`, `~/.nvm`, `~/go`), mounted read only at the same place when they exist. Their `bin` folders come first in
+Sandbox paths: commands see an empty home directory, except the directories in `sandbox_paths` (default `~/.local/bin`, `~/.local/lib`,
+`~/.cargo`, `~/.rustup`, `~/.nvm`, `~/go`), mounted read only at the same place when they exist. Their `bin` directories come first in
 `PATH`, and for nvm the newest installed Node is added. Protected names directly inside them (such as `.cargo/credentials.toml`) are hidden.
-Your home folder, a folder above it, ADA's own folders and private folders such as `~/.ssh` are refused. Language servers are found
+Your home directory, a directory above it, ADA's own directories and private directories such as `~/.ssh` are refused. Language servers are found
 in the same `PATH`. Commands also get an `/etc/passwd` and `/etc/group` holding only your user and `nobody`, so Git, ssh and build
 tools find your name without warnings.
 
@@ -234,7 +234,7 @@ The tool count names each tool called once, in calling order. The wait shows fro
 Each tool call shows as `[  ▷  ] Tool · shell · pwd`: the label in tan, the tool name in bold, then its argument (a command, path or
 pattern). At verbosity 2, the default, the first lines of the result follow, indented and faded, with a blank line above and below it; approvals, diffs, options
 and answer prompts each sit apart by a blank line the same way. Shell output keeps the workspace path whole and shortens only the paths
-inside it, so `pwd` names the real folder.
+inside it, so `pwd` names the real directory.
 
 ## Sessions
 
@@ -265,7 +265,7 @@ python3 benchmarks/benchmark live --repository /path/to/repository --cold   # A-
 | E  | Fix a bug        | A one-line defect fixed, the `unit` check run through verify, the tests passing on their own        |
 | F  | 8 reads          | Eight requests in one resumed session, each reading a file and giving the value in it               |
 | G  | Code navigation  | Three questions on callers, methods and definitions in a copy of ADA's source                       |
-| H  | Listing summary  | A folder summary that names every entry and a link's target, invents none, says protected are hidden |
+| H  | Listing summary  | A directory summary that names every entry and a link's target, invents none, says protected are hidden |
 Results are written to `benchmarks/results/`. See `resources/documentation/RESULTS.md` for what was and was not run.
 
 More: `README.md`, `NOTICE.md`, `ARCHITECTURE.md`, `SECURITY.md`, `RESEARCH.md`, `RESULTS.md`, `DIRECTORIES.md`, `SETTINGS.md` (all in `resources/documentation/`).
@@ -283,11 +283,11 @@ ada-install --uninstall                                          # program and i
 ada-install --uninstall --purge                                  # settings, sessions, logs and backups to the Trash too
 ```
 
-`ada-install` downloads the latest release into a temporary folder, runs its `install` with the same
-options, then removes the temporary folder. After a successful install it moves itself to
+`ada-install` downloads the latest release into a temporary directory, runs its `install` with the same
+options, then removes the temporary directory. After a successful install it moves itself to
 `~/.local/bin/ada-install` (copied instead when run from a clone), replaced by a newer copy from
-get.ada-cli.run when one exists, so `ada-install` works from any folder. From a [release](https://github.com/nathaneltitane/ada/releases)
-folder or a clone, run `bash install` with the same options instead:
+get.ada-cli.run when one exists, so `ada-install` works from any directory. From a [release](https://github.com/nathaneltitane/ada/releases)
+directory or a clone, run `bash install` with the same options instead:
 
 ```text
 tar -xzf ada-*.tar.gz && bash ada-*/install                                        # release
@@ -316,7 +316,7 @@ from it (`ada` and `ada-vision` when present) before preload loads the new one. 
 the existing builds. The old copy leaves memory before the rebuild, so a locked model and the new one
 never need memory at the same time.
 
-Every file and folder the installer creates, and the option that removes it: [DIRECTORIES.md](DIRECTORIES.md).
+Every file and directory the installer creates, and the option that removes it: [DIRECTORIES.md](DIRECTORIES.md).
 Existing configuration is never overwritten (a changed default is saved beside yours as `<name>.default`), the previous
 library moves into the backup so removed modules never linger, and your Bash `ada` function, your models and Ollama stay in place.
 

@@ -36,7 +36,7 @@ No NVIDIA card · no cloud · no subscription · runs on what you have.
 
 ADA talks only to your [Ollama](https://ollama.com) server, on the same computer by default. No account, no telemetry, no cloud.
 
-**Your code stays with you.** Prompts, files and answers never leave your system. Sessions and memory stay in your settings folder.
+**Your code stays with you.** Prompts, files and answers never leave your system. Sessions and memory stay in your settings directory.
 
 **Web is off by default.** Turn on web access and each request asks first. Public sites only.
 
@@ -48,7 +48,7 @@ ADA talks only to your [Ollama](https://ollama.com) server, on the same computer
 
 ADA works on your project without risking the rest of your system.
 
-**Commands run in a sandbox.** [Bubblewrap](https://github.com/containers/bubblewrap): no network, no home folder, a clean environment, and a read-only project unless you approve a write. Memory, processes and run time are capped. No Bubblewrap, no ADA.
+**Commands run in a sandbox.** [Bubblewrap](https://github.com/containers/bubblewrap): no network, no home directory, a clean environment, and a read-only project unless you approve a write. Memory, processes and run time are capped. No Bubblewrap, no ADA.
 
 **Your settings stay untouched.** Shell startup files, autostart entries and ADA's own settings are read-only.
 
@@ -154,7 +154,7 @@ The seven live tasks below [A to G] end to end on the computer above after each 
 | ----------------------------- | --------------------------- | --------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | Start the model               | preload off                 | {-342.5} s                                    | {+68.7} s ready                                        | Part of the model moved to the graphics card · **ADA loads it in the background at login**                |
 | Log in and get a first answer | `ada -c`                    | {-122.4} s at 8 threads                       | {+72.5} s at 4 threads                                 | One thread per core: the processor also feeds the graphics card, so 8 threads **compete for its 4 cores** |
-| Change folder                 | `cd`                        | {-55.1} s                                     | {+0.4} s                                               | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused**  |
+| Change directory                 | `cd`                        | {-55.1} s                                     | {+0.4} s                                               | ADA skips a second model load when nothing it sends has changed: 3,293 of 3,299 prompt tokens **reused**  |
 | Chat briefly                  | "test" · "What can you do?" | {-6.0} → {-79.8} s · stray tool calls         | {+0.13} s or less · no tool calls                      | Short chats are answered **without calling the model**                                                    |
 | Chat in a row                 | 14 prompts                  | {-84} tool calls                              | {+4} tool calls                                        | Conversation comes first in the instructions · **project tools wait for real work**                       |
 | Find and fix a bug            | run the named test          | {-876.1} s · right fix · named test never run | {+91.0} s · one line fixed · named test run and passed | **ADA carries the named test into the work and steers the model to it**                                   |
@@ -180,7 +180,7 @@ The seven live tasks below [A to G] end to end on the computer above after each 
 | Last session | Preloaded            | Ready         | First answer   | Shared                          |
 | ------------ | -------------------- | ------------- | -------------- | ------------------------------- |
 | Chat         | `ada --chat`         | {+6} → {+8} s | {+8} → {+10} s | One request only                |
-| Code         | `ada` in that folder | {+70} s       | {+73} s        | {+3,309} of 3,332 tokens reused |
+| Code         | `ada` in that directory | {+70} s       | {+73} s        | {+3,309} of 3,332 tokens reused |
 
 ## Install
 
@@ -200,7 +200,7 @@ Run `ada-install` again to upgrade; your settings stay. More in the [install det
 
 [//]: # (use | lavender | Use)
 
-Open a terminal in your project and start ADA. Asked to trust the folder? Check the path first.
+Open a terminal in your project and start ADA. Asked to trust the directory? Check the path first.
 
 ```
 ada
@@ -220,7 +220,7 @@ Same options every time? Alias them in your .bashrc:
 alias ada='ada --think'
 ```
 
-`ada` codes in this folder and `ada -a` chats.
+`ada` codes in this directory and `ada -a` chats.
 
 `/help` in ADA, `man ada`, or the [usage guide](https://github.com/nathaneltitane/ada/blob/main/resources/documentation/USAGE.md).
 

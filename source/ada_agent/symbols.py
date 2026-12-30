@@ -670,7 +670,7 @@ def index_get(workspace: Workspace, directory_data: str | None) -> SymbolIndex:
 
 def map_check(workspace: Workspace) -> bool:
 
-	# use to tell a project folder, one with git or a manifest at its root
+	# use to tell a project directory, one with git or a manifest at its root
 
 	if os.path.exists(os.path.join(workspace.root, ".git")):
 		return True

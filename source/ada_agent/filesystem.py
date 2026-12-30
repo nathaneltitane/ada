@@ -22,7 +22,7 @@ PROTECTED_NAMES = [
 
 COUNT_SUGGESTIONS = 3
 
-# a path starting with this names the user's home folder
+# a path starting with this names the user's home directory
 
 PREFIX_HOME = "~"
 COUNT_ENTRIES_SCANNED = 20000
@@ -191,7 +191,7 @@ class IgnoreRule:
 		if self.is_directory_only and not is_directory:
 			return False
 
-		# nested rules apply below their folder
+		# nested rules apply below their directory
 
 		if self.base:
 			if not path_relative.startswith(self.base + "/"):
@@ -264,7 +264,7 @@ class IgnoreRules:
 		rules = rules_nested + self.rules
 		parts = [name_part for name_part in path_relative.split("/") if name_part]
 
-		# an ignored folder hides everything inside
+		# an ignored directory hides everything inside
 
 		for index_part in range(1, len(parts)):
 			path_directory = "/".join(parts[:index_part])
@@ -318,7 +318,7 @@ class Workspace:
 		self.is_git = self._git_detect()
 		self.ignore = ignore_load(directory_ignore, patterns_ignore_extra or [])
 
-		# gitignore rules by folder
+		# gitignore rules by directory
 
 		self._gitignore_cache: dict[str, tuple[int, list[IgnoreRule]]] = {}
 
@@ -328,7 +328,7 @@ class Workspace:
 
 	def _gitignore_rules(self, directory_relative: str) -> list[IgnoreRule]:
 
-		# use to read one folder's gitignore
+		# use to read one directory's gitignore
 
 		path_file = os.path.join(self.root, directory_relative, ".gitignore") if directory_relative else os.path.join(self.root, ".gitignore")
 
@@ -393,7 +393,7 @@ class Workspace:
 		if not isinstance(path, str) or not path or "\x00" in path:
 			raise PathError(ERROR_PATH_INVALID)
 
-		# a home folder path names the user's home, as in a shell
+		# a home directory path names the user's home, as in a shell
 
 		if path.startswith(PREFIX_HOME):
 			path = os.path.expanduser(path)
@@ -430,7 +430,7 @@ class Workspace:
 
 	def path_correct(self, path: str) -> str | None:
 
-		# use to find the path with leading folders dropped, longest first
+		# use to find the path with leading directories dropped, longest first
 
 		text_path = str(path).replace("\\", "/")
 		parts = [name_part for name_part in text_path.split("/") if name_part and name_part != "."]
@@ -440,7 +440,7 @@ class Workspace:
 		for index_part in range(0 if text_path.startswith("/") else 1, len(parts)):
 			path_joined = "/".join(parts[index_part:])
 
-			# a hidden folder may lose its dot, /local/share for .local/share
+			# a hidden directory may lose its dot, /local/share for .local/share
 
 			for path_relative in (path_joined, "." + path_joined) if not path_joined.startswith(".") else (path_joined,):
 				path_candidate = os.path.join(self.root, path_relative)
@@ -456,7 +456,7 @@ class Workspace:
 		if not parts:
 			return []
 
-		# the same path with leading folders dropped
+		# the same path with leading directories dropped
 
 		path_corrected = self.path_correct(path)
 		if path_corrected:

@@ -84,7 +84,7 @@ class ProjectTests(unittest.TestCase):
 			languages_count = dict(result_project["languages"])
 			self.assertGreater(languages_count["C++"], languages_count["Python"])
 
-	def test_plain_folder_overview_ignores_hidden_tool_directories(self):
+	def test_plain_directory_overview_ignores_hidden_tool_directories(self):
 
 		with Environment({"main.py": "print(1)\n", ".codex/skills/tool.py": "print(2)\n"}) as environment:
 			result = module_project.project_identify(environment.workspace)
@@ -92,13 +92,13 @@ class ProjectTests(unittest.TestCase):
 			self.assertEqual(dict(result["languages"]), {"Python": 1})
 			self.assertIn((".codex/skills/tool.py", False), list(environment.workspace.files_iterate()))
 
-	def test_folder_of_repositories_is_named_plainly(self):
+	def test_directory_of_repositories_is_named_plainly(self):
 
-		# use to check a folder holding repositories is not called one
+		# use to check a directory holding repositories is not called one
 
 		with Environment({"first/main.py": "print(1)\n", "first/.git/HEAD": "ref: refs/heads/main\n", "second/.git/HEAD": "ref: refs/heads/main\n", "notes/readme.md": "x\n"}) as environment:
 			text = module_project.summary_render(module_project.project_identify(environment.workspace))
-			self.assertIn(f"root: {environment.workspace.root} (a folder, not a git repository)", text)
+			self.assertIn(f"root: {environment.workspace.root} (a directory, not a git repository)", text)
 			self.assertIn("separate repositories inside (2): first, second", text)
 
 	def test_cmake_executables_and_tests(self):

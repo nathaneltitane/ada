@@ -8,7 +8,7 @@ text_description = """ADA equivalence check.
   equivalence                       compare the working tree with the last commit, every suite
   equivalence --base REVISION       compare with another commit
   equivalence --suite tools         one suite: tools, agent or terminal
-  equivalence --source PATH         compare another ada_agent folder, such as an installed copy
+  equivalence --source PATH         compare another ada_agent directory, such as an installed copy
   equivalence --print               print one version's results as json
 
 tools     every tool through fixed calls, preflight then run
@@ -173,7 +173,7 @@ CALLS_OFF = [("memory", {"operation": "list"}), ("fetch", {"url": "x"}), ("searc
 
 def workspace_build(directory_fixture: str) -> dict:
 
-	# use to lay out a fresh workspace and its folders
+	# use to lay out a fresh workspace and its directories
 
 	directories = {name: os.path.join(directory_fixture, name) for name in ("root", "configuration", "data", "memory")}
 	directories["workspace"] = os.path.join(directories["root"], "workspace")
@@ -230,7 +230,7 @@ class Recorder:
 
 def tools_collect(directory_source: str, directory_scratch: str) -> list:
 
-	# use to run every tool call on one source folder
+	# use to run every tool call on one source directory
 
 	from unittest import mock
 	directory_fixture = tempfile.mkdtemp(prefix="fixture-", dir=directory_scratch)
@@ -515,7 +515,7 @@ SCENARIOS_AGENT = [
 	("write always, then remembered", {}, ["always"], True, ["make two notes", "again"],
 	 [reply_calls(("write", {"path": "first.md", "content": "one\n"})), reply_text("Made."), reply_calls(("write", {"path": "first.md", "content": "one\n"})),
 	  reply_text("Made again.")]),
-	("shell write always needs confirming", {}, ["always", "no"], True, ["make a folder"],
+	("shell write always needs confirming", {}, ["always", "no"], True, ["make a directory"],
 	 [reply_calls(("shell", {"argv": ["mkdir", "made"], "write": True})), reply_text("Made."), reply_text("No check needed.")]),
 	("destructive command declined", {}, ["no"], True, ["clean up"], [reply_calls(("shell", {"argv": ["rm", "-rf", "source"]})), reply_text("Kept.")]),
 	("unattended refusals stop the run", {}, [], False, ["change files"],
@@ -557,7 +557,7 @@ SCENARIOS_AGENT = [
 
 def agent_collect(directory_source: str, directory_scratch: str) -> list:
 
-	# use to run every scripted request on one source folder
+	# use to run every scripted request on one source directory
 
 	sys.path.insert(0, directory_source)
 	from ada_agent import configuration as module_configuration
@@ -759,7 +759,7 @@ def results_collect(suite: str, directory_tree: str, directory_source: str, dire
 
 def tree_export(revision: str, directory_scratch: str) -> str:
 
-	# use to unpack a commit's launcher and source folder
+	# use to unpack a commit's launcher and source directory
 
 	directory_export = tempfile.mkdtemp(prefix="tree-", dir=directory_scratch)
 	archive = subprocess.run(["git", "-C", ROOT, "archive", revision, "ada", "source"], capture_output=True, check=True).stdout
@@ -783,10 +783,10 @@ def main() -> int:
 	parser = argparse.ArgumentParser(description=text_description, formatter_class=argparse.RawDescriptionHelpFormatter)
 	parser.add_argument("--base", default="HEAD", help="commit to compare with (default HEAD)")
 	parser.add_argument("--suite", choices=SUITES + ("all",), default="all", help="tools, agent, terminal or all (default all)")
-	parser.add_argument("--tree", default=ROOT, help="folder holding the ada launcher (default this repository)")
-	parser.add_argument("--source", help="folder holding ada_agent; with --print or --compare-source it replaces the working tree")
+	parser.add_argument("--tree", default=ROOT, help="directory holding the ada launcher (default this repository)")
+	parser.add_argument("--source", help="directory holding ada_agent; with --print or --compare-source it replaces the working tree")
 	parser.add_argument("--print", action="store_true", help="print one version's results as json instead of comparing")
-	parser.add_argument("--scratch", help="folder for fixtures (default a new temporary folder)")
+	parser.add_argument("--scratch", help="directory for fixtures (default a new temporary directory)")
 	arguments = parser.parse_args()
 	directory_scratch = arguments.scratch or tempfile.mkdtemp(prefix="ada-equivalence-")
 	suites = SUITES if arguments.suite == "all" else (arguments.suite,)

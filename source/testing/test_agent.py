@@ -505,10 +505,10 @@ class AgentLoopTests(unittest.TestCase):
 		# use to check a call tag split across chunks is never streamed
 
 		with Environment() as environment:
-			agent, server_mock, interface = agent_make(environment, [chunks_text("The folder holds notes.", "<tool", "_call>"), chunks_text("unused")])
+			agent, server_mock, interface = agent_make(environment, [chunks_text("The directory holds notes.", "<tool", "_call>"), chunks_text("unused")])
 			agent.turn_run("hello")
 			server_mock.close()
-			self.assertEqual("".join(interface.streamed), "The folder holds notes.")
+			self.assertEqual("".join(interface.streamed), "The directory holds notes.")
 
 	def test_stream_filter_shows_plain_angle_text(self):
 
@@ -548,12 +548,12 @@ class AgentLoopTests(unittest.TestCase):
 		# use to check an offer of more help ending the answer is dropped, the answer stays
 
 		with Environment() as environment:
-			agent, server_mock, interface = agent_make(environment, [chunks_text("The folder holds notes. Is there anything", " specific you'd like to know?")])
+			agent, server_mock, interface = agent_make(environment, [chunks_text("The directory holds notes. Is there anything", " specific you'd like to know?")])
 			result = agent.turn_run("what is here")
 			server_mock.close()
-			self.assertEqual("".join(interface.streamed).strip(), "The folder holds notes.")
-			self.assertEqual(agent.messages[-1]["content"], "The folder holds notes.")
-			self.assertEqual(result["text"], "The folder holds notes.")
+			self.assertEqual("".join(interface.streamed).strip(), "The directory holds notes.")
+			self.assertEqual(agent.messages[-1]["content"], "The directory holds notes.")
+			self.assertEqual(result["text"], "The directory holds notes.")
 
 	def test_stream_filter_drops_offer_streamed_word_by_word(self):
 
@@ -800,7 +800,7 @@ class AgentLoopTests(unittest.TestCase):
 
 	def test_nested_instructions_added_once(self):
 
-		# use to check subfolder instructions arrive once
+		# use to check subdirectory instructions arrive once
 
 		files = {"AGENTS.md": "top rules", "part/AGENTS.md": "part rules", "part/deep/CLAUDE.md": "deep rules", "part/deep/code.py": "x = 1\n", "other/code.py": "y = 1\n"}
 		with Environment(files) as environment:
@@ -1218,7 +1218,7 @@ class WorkspaceLineTests(unittest.TestCase):
 
 	def test_home_workspace_is_named_on_the_workspace_line(self):
 
-		# use to check the workspace line says when the workspace is the user's home folder
+		# use to check the workspace line says when the workspace is the user's home directory
 
 		with Environment() as environment:
 			home_before = os.environ.get("HOME")
@@ -1226,7 +1226,7 @@ class WorkspaceLineTests(unittest.TestCase):
 			try:
 				agent, server_mock, interface = agent_make(environment, [chunks_text("ok")])
 				server_mock.close()
-				self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root} (the user's home folder, ~)\n{PROMPT_RESULTS_SHOWN}")
+				self.assertEqual(agent.workspace_line, f"Workspace: {environment.workspace.root} (the user's home directory, ~)\n{PROMPT_RESULTS_SHOWN}")
 			finally:
 				os.environ["HOME"] = home_before
 

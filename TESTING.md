@@ -23,10 +23,10 @@ Live benchmarks A to H, by title: A first request, B simple reply, C git status,
 
 - Every answer right in all three runs. C at 10:25 first asked for `cd … && git status --short`, which the allow rule does not cover, then ran the allowed command.
 - The memory lock holds: 20.8 GB locked after 19 hours, the runner read 1,603 pages from disk over the whole first run (18,506 in a single reply before the lock), and Ollama's service stalled on memory for 0.26 seconds since boot. Against 441 seconds on December 10 the difference is the card: 40 of 42 layers fit this morning, about 100 MB of card memory held by the display server since the day before.
-- The memory stall of the system (59% of uptime) was the file indexer alone: a 14 GB index under a 1000 MB service limit, 37.7 GB read in 19 hours. The model folder and the music folder are now excluded from it.
+- The memory stall of the system (59% of uptime) was the file indexer alone: a 14 GB index under a 1000 MB service limit, 37.7 GB read in 19 hours. The model directory and the music directory are now excluded from it.
 - H at 10:13 was right but called the link's target "link", the text every link line ended with; the listing now shows the target and H checks it.
 - The lockup after hours of use: llama.cpp's prompt cache keeps whole saved prompts in system memory, up to 8192 MiB by default, about 2 GB each at a 32k context. After three live runs it held 3 prompts, 6,136 MiB, the runner's own memory had grown from 0.46 to 6.86 GB beside the 20.8 GB locked weights, and 188 MB was left for everything else (no swap). `utility-llm-gpu -l` now limits it to 2560 MiB, one saved prompt (terminal 92d1709). A fourth run at 10:47: 488 seconds for A to G, every answer right, the cache at 1 prompt (2,204 MiB), the runner at 2.67 GB and 4.3 GB left free.
-- Drives, from the home folder, the installed copy: "what's in my internal drive" and "what's in my external drive" listed /media/internal and /media/external (3 of 3 and 1 of 1 from the working tree, where "my usb drive" also chose /media/external), then said the path is outside the workspace and named /cd. The first wording, `Drives: / (os-a), …`, was ignored: the model listed /home/nathanel/internal.
+- Drives, from the home directory, the installed copy: "what's in my internal drive" and "what's in my external drive" listed /media/internal and /media/external (3 of 3 and 1 of 1 from the working tree, where "my usb drive" also chose /media/external), then said the path is outside the workspace and named /cd. The first wording, `Drives: / (os-a), …`, was ignored: the model listed /home/nathanel/internal.
 
 ## December 10, 2026
 
@@ -77,7 +77,7 @@ Commit 1fe6750 from a clean copy, `ada` model (text only, 4 threads, draft heads
 - Stray shell ended: the evening runs shared a core with a leftover shell from a closed Konsole that had spun at 100% for 9 days; with it ended (December 10, 07:10), llama.cpp's 4 threads each have a core and writing rose by half.
 - Every answer right (D found `source/application/sw_main.cpp`, F 8 of 8 with each file read, G 3 of 3), session history valid, StudWorx unchanged.
 - A first evening run answered F steps 3 to 8 right without reading the file, from the pattern of the earlier answers, although each prompt says to read it (TASKS item 102); the rerun above read every file.
-- Settings changed since the morning: llama.cpp keeps 512 MiB of the card free instead of 1,024 (`LLAMA_ARG_FIT_TARGET`), so 42 layers fit with the desktop running; weights are copied to the card only for reads of 500 tokens or more (`GGML_OP_OFFLOAD_MIN_BATCH`); preload leaves a cache point where the instructions end, so a request in another folder rereads about 50 tokens instead of 1,000; the Radeon stays powered (`power/control` on), as a runtime suspend after 5 seconds idle moved the model into system memory, where reads ran at 7.8 tokens per second until a reload.
+- Settings changed since the morning: llama.cpp keeps 512 MiB of the card free instead of 1,024 (`LLAMA_ARG_FIT_TARGET`), so 42 layers fit with the desktop running; weights are copied to the card only for reads of 500 tokens or more (`GGML_OP_OFFLOAD_MIN_BATCH`); preload leaves a cache point where the instructions end, so a request in another directory rereads about 50 tokens instead of 1,000; the Radeon stays powered (`power/control` on), as a runtime suspend after 5 seconds idle moved the model into system memory, where reads ran at 7.8 tokens per second until a reload.
 
 ### Draft heads and threads
 
@@ -176,7 +176,7 @@ A refactor must keep every behaviour. Run these after each moved piece, cheapest
 
 ### First launch after login, both login profiles
 
-ADA `d411f1b`, local Ollama 0.40.19, the `ada` model with `num_thread 8` and a 32,768-token context. Every trial began with all models unloaded. The login preload ran as the service runs it (`ada --preload`), with either the workspace profile (`--workspace`, as for the latest session's folder) or the chat profile (`--chat`). One second later a pseudo-terminal started the arguments the shell wrapper passes for bare `ada` (chat) or `ada -c` (workspace), and asked "What is 17 times 23?" at Ready. Every answer was 391. Two runs per pair in alternating order, times in seconds from the login preload start, excluding OS login and the wrapper panels.
+ADA `d411f1b`, local Ollama 0.40.19, the `ada` model with `num_thread 8` and a 32,768-token context. Every trial began with all models unloaded. The login preload ran as the service runs it (`ada --preload`), with either the workspace profile (`--workspace`, as for the latest session's directory) or the chat profile (`--chat`). One second later a pseudo-terminal started the arguments the shell wrapper passes for bare `ada` (chat) or `ada -c` (workspace), and asked "What is 17 times 23?" at Ready. Every answer was 391. Two runs per pair in alternating order, times in seconds from the login preload start, excluding OS login and the wrapper panels.
 
 | Login profile | Terminal  |         Ready |  First answer |
 | ------------- | --------- | ------------: | ------------: |
@@ -239,16 +239,16 @@ ADA `87bf3b6`, the `ada` model, 4 threads, `benchmarks/benchmark live --model ad
 
 ### Small talk
 
-Eight one-request probes, chat and folder, each a fresh run of the installed ADA.
+Eight one-request probes, chat and directory, each a fresh run of the installed ADA.
 
-| Prompt       | Chat               | Folder             |
+| Prompt       | Chat               | Directory             |
 | ------------ | ------------------ | ------------------ |
 | hello        | 0 tools · 7 words  | 0 tools · 7 words  |
 | test         | 0 tools · 7 words  | 0 tools · 7 words  |
 | how are you? | 0 tools · 27 words | 0 tools · 16 words |
 | thanks       | 0 tools · 11 words | 0 tools · 15 words |
 
-Every reply was one or two sentences, with no tool call and no reading of the folder.
+Every reply was one or two sentences, with no tool call and no reading of the directory.
 
 ### Graphics card placement
 

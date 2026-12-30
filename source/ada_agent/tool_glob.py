@@ -21,7 +21,7 @@ SCHEMA = schema_function(NAME, DESCRIPTION_TOOL_GLOB, {
 
 def subdirectory_resolve(tools, path) -> str:
 
-	# use to resolve an optional subfolder
+	# use to resolve an optional subdirectory
 
 	if not path or path in (".", "./"):
 		return ""
@@ -50,7 +50,7 @@ def call_run(tools, arguments: dict) -> str:
 			count_hidden += 1
 			continue
 
-		# patterns match inside the subfolder
+		# patterns match inside the subdirectory
 
 		if glob_match(pattern, path_relative[len(path_subdirectory) + 1:] if path_subdirectory and path_relative.startswith(path_subdirectory + "/") else path_relative):
 			paths_matching.append(path_relative)

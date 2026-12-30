@@ -17,7 +17,7 @@ SCHEMA = schema_function(NAME, DESCRIPTION_TOOL_DIAGNOSTICS, {"path": PARAMETER_
 
 def search_path(tools) -> str:
 
-	# use to search the sandbox's own folders for servers
+	# use to search the sandbox's own directories for servers
 
 	return search_path_build(tools.limits_build()["paths_mounted"])
 

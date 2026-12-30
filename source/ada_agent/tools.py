@@ -55,7 +55,7 @@ class Tools:
 
 		self.plan: list[dict] = []
 
-		# shell folder and variables kept between calls
+		# shell directory and variables kept between calls
 
 		self.shell_directory = ""
 		self.shell_environment: dict[str, str] = {}

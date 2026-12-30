@@ -13,7 +13,7 @@ from .messages import (SEPARATOR_VALUES, STATUS_MAP_DONE, STATUS_MAP_PROGRESS, U
 
 SECONDS_WAITING_SHOWN = 1.0
 
-# ADA's own files, so a question about its settings is answered from them and not from another tool's folder
+# ADA's own files, so a question about its settings is answered from them and not from another tool's directory
 
 PROMPT_DIRECTORIES_OWN = "Your own files as ADA: settings, instructions (system.md) and approvals in {configuration}, memory in {memory}, sessions, logs and library in {data}."
 
